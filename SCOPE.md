@@ -42,7 +42,13 @@ call starts and records after the user says yes, or without asking if they turne
 also start it for any app, by click or by voice. Live transcripts, telling voices apart, other meeting
 apps and sharing notes wait.
 
+## Linux, Omarchy first
+
+One core shared by every platform, in Blood (ADR 0096), then dictation on Omarchy built on it. The
+Mac app keeps working throughout and stays in Swift. The assistant on Linux waits for
+dictation there.
+
 ## Not now
 
-Windows and Linux. Accounts, sync, a hosted cloud. Mobile apps. Any
+Windows. Accounts, sync, a hosted cloud. Mobile apps. Any
 feature that costs us money per user.

@@ -5,6 +5,7 @@ Part of `just check` (its static stage)."""
 import importlib.util
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("boundaries", Path(__file__).with_name("boundaries.py"))
@@ -79,6 +80,14 @@ class BoundariesTests(unittest.TestCase):
         self.fails(self.check({"Sources/MorseText/x.swift": "import AppKit\n"}), "MorseText", "AppKit")
         target = '.target(name: "MorseText", dependencies: ["Svc"])'
         self.fails(self.check(targets={"MorseText": target}), "MorseText", "dependencies")
+
+    def test_text_processing_may_use_its_blood_core(self):
+        targets = {
+            "MorseText": '.target(name: "MorseText", dependencies: ["MorseTextCore"])',
+            "MorseTextCore": '.binaryTarget(name: "MorseTextCore", path: "MorseTextCore.xcframework")',
+        }
+        with unittest.mock.patch.dict(globals(), LAYERS=LAYERS.replace('"MorseText",', '"MorseText", "MorseTextCore",')):
+            self.assertEqual(self.check(targets=targets), [])
 
     def test_feature_importing_another_feature_fails(self):
         self.fails(self.check({"Sources/FeatA/x.swift": "import FeatB\n"}), "FeatA (feature:one)", "FeatB", "Sources/FeatA/x.swift")
