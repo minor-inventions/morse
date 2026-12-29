@@ -109,9 +109,8 @@ struct ModelPicker: View {
         let selected = choice == model.current(task)
         let missing = choice.asset.flatMap { model.ready($0) ? nil : $0 }
         let label = RadioLabel(title: title, detail: description, selected: selected)
-        let modes = choice.asset == .speech(.ultra) && missing == nil ? model.speechModels : nil
         return VStack(spacing: 0) {
-            UltraModeRow(models: modes) { picker in
+            SpeechOptionRow(picker: SpeechOptionPicker(model: model, asset: choice.asset)) { picker in
                 HStack(spacing: Look.Space.x8) {
                     if selected || missing != nil || isLoading(choice) {
                         label.accessibilityElement(children: .combine).accessibilityAddTraits(

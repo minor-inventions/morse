@@ -71,10 +71,17 @@ Contrast in macOS gives you a solid background.
 
 **Settings → Dictation → Speech recognition** also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
-this Mac like Parakeet. Parakeet Ultra has two modes in one download (about 630 MB).
+this Mac like Parakeet. It listens for English unless you pick one of 13 other languages beside it: Arabic,
+Chinese, Dutch, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish or
+Vietnamese. Parakeet Ultra has two modes in one download (about 630 MB).
 **English** applies English formatting rules for numbers and code. **Multilingual** supports
 25 languages including English and keeps digits as transcribed. If you previously picked
 Parakeet Multilingual, Morse keeps that selection as Ultra’s Multilingual mode.
+
+**TinyASR** is a smaller English option (about 34 MB). It runs on this Mac and listens for
+words from your vocabulary. It made more mistakes than Parakeet Clean in our English tests,
+especially on names. Parakeet Clean remains the default. Choose TinyASR in **Speech recognition**
+or download it first in **Local models**.
 
 ## Development updates
 
@@ -106,7 +113,7 @@ build older than your beta keeps your words, keys and permissions, but:
 
 - Cleanup set to on-device or ChatGPT stops cleaning until you update again (your text still
   pastes).
-- Cohere Nano or Parakeet Ultra is replaced by Parakeet Clean.
+- Cohere Nano, TinyASR or Parakeet Ultra is replaced by Parakeet Clean.
 
 ## Switches and shortcuts
 
@@ -418,7 +425,7 @@ A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
 If another model is in use, Morse saves the mode for the next time you use Ultra.
 
-If your connection drops while Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
+If your connection drops while TinyASR, Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
 picks the file up where it stopped. If the connection stays down for about ten seconds, or
 goes silent for a minute, the download fails. **Retry**, or **Download** after you quit Morse,
 continues from what arrived. That part waits in macOS’s temporary folder. **Cancel** deletes it,
@@ -1504,6 +1511,10 @@ When it isn't clear, the transcript says “Them”: when people talk at once, s
 device, or the call is minimized or behind another tab. Names need the meeting app in
 English. Opening its list of people helps.
 
+**Languages.** Meetings use the speech model you picked for dictation. Parakeet Clean hears only English.
+For a call in another language, pick Parakeet Ultra’s **Multilingual** mode or Cohere Nano and its language
+before the call ends.
+
 Morse transcribes everything your Mac plays during the call, music and videos included. Headphones
 keep the other side out of your microphone.
 
@@ -1731,7 +1742,9 @@ Morse goes online for these purposes:
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
   Hugging Face, checked against hashes built into Morse. After a dropped connection, Morse asks
-  for the rest of the file by position.
+  for the rest of the file by position. Choosing or downloading TinyASR requests the English
+  pack and Silero voice detector from TelegramMessenger/TinyASR on Hugging Face. Audio
+  and vocabulary hints stay on your Mac during recognition.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - For a text answer or a diagram, Morse checks for secure input, a password manager and the kind of
   focused field, and sends nothing if it finds a password. An app too busy to name its field doesn’t

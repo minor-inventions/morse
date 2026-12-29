@@ -17,11 +17,15 @@ public struct SpeechModel: Identifiable, Hashable, Sendable {
         case parakeet
         /// Cohere Transcribe 2 on the GPU, through MLX (`CohereSpeech`).
         case cohere
+        case tinyASR
     }
 
     public static let clean = SpeechModel(
         id: "parakeet-clean", name: "Parakeet Clean",
         purpose: "English. Drops “um”s, false starts and repeated words.", megabytes: 440)
+    public static let tinyASR = SpeechModel(
+        id: "tinyasr", name: "TinyASR",
+        purpose: "English. Small download, less accurate than Parakeet Clean.", megabytes: 34, engine: .tinyASR)
     public static let verbatim = SpeechModel(
         id: "parakeet-verbatim", name: "Parakeet Verbatim",
         purpose: "English, word for word, “um”s included.", megabytes: 430)
@@ -30,7 +34,7 @@ public struct SpeechModel: Identifiable, Hashable, Sendable {
         purpose: "25 European languages, English included.", megabytes: 630)
     public static let cohereNano = SpeechModel(
         id: "cohere-nano", name: "Cohere Nano",
-        purpose: "English. Best for fast speech and code words.", megabytes: 570, engine: .cohere)
+        purpose: "14 languages. Best for fast speech and code words.", megabytes: 570, engine: .cohere)
     /// Parakeet Ultra in English, with Morse's rules for how it writes numbers.
     /// The same files as Multilingual, so picking one after the other downloads nothing.
     public static let ultra = SpeechModel(
@@ -48,7 +52,7 @@ public struct SpeechModel: Identifiable, Hashable, Sendable {
         }
     }
 
-    public static let all: [SpeechModel] = [.clean, .verbatim, .multilingual, .cohereNano, .ultra]
+    public static let all: [SpeechModel] = [.clean, .verbatim, .multilingual, .cohereNano, .ultra, .tinyASR]
     public static let standard = SpeechModel.clean
 
     /// The model with this saved id, if it's still in the list.

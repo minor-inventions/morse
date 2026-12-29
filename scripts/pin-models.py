@@ -4,13 +4,13 @@
 
 Run after bumping FluidAudio or moving a model to a newer Hugging Face commit, on a Mac
 where Morse (or `just test-e2e`) has downloaded every model with the new FluidAudio, and
-Cohere Nano, Gemma 4 E2B and EmbeddingGemma 2 into Morse's own model folder (download in Settings → Local):
+TinyASR, Cohere Nano, Gemma 4 E2B and EmbeddingGemma 2 into Morse's own model folder (download in Settings → Local):
 
     python3 -I scripts/pin-models.py                 # pin each repo's current commit
     python3 -I scripts/pin-models.py --keep          # keep the commits pinned now, re-check files
 
 For each model it lists the repo at the commit, then checks every file downloaded (in
-~/Library/Application Support/FluidAudio/Models, or Morse/Models for the MLX ones) against that listing:
+~/Library/Application Support/FluidAudio/Models, or Morse/Models for TinyASR and the MLX models) against that listing:
 LFS files by SHA-256, the rest by Git blob hash. Any file that isn't in the listing, or
 doesn't match, stops it. Only then does it write the sizes and SHA-256s Morse ships.
 Read the diff before committing it: a changed hash is a changed model.
@@ -26,6 +26,7 @@ MORSE_MODELS = os.path.expanduser("~/Library/Application Support/Morse/Models")
 # folder that holds it. Morse downloads only the files it needs from an MLX repo, so for those
 # only the files on disk are pinned.
 PINS = [
+    ("tinyASR", "TelegramMessenger/TinyASR", "", "tinyasr-en", MORSE_MODELS),
     ("clean", "FluidInference/bark-3.0-coreml", "bark-3.0-clean", "bark-3.0-clean", MODELS),
     ("verbatim", "FluidInference/bark-3.0-coreml", "bark-3.0", "bark-3.0", MODELS),
     ("multilingual", "FluidInference/parakeet-ultra-coreml", "", "parakeet-ultra", MODELS),

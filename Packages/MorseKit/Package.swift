@@ -33,7 +33,7 @@ let shell = ["MorseShell"]
 // Tools and tests may use anything. MorseBenchmarks runs only in Debug Morse Dev.
 let tools = [
     "MorseBenchmarks", "MorseClips", "MorseEval", "morse-eval", "morse-record", "morse-do", "morse-decide",
-    "morse-notify", "MorseKitTests",
+    "morse-notify", "morse-meetings", "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
 // that removes it. The check fails on one that no longer exists, so the list only shrinks.
@@ -59,6 +59,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../MorseShared"),
+        .package(path: "../TinyASR"),
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
         // Cohere Transcribe 2 Nano runs on MLX. Exact
         // versions: a model runtime only moves in a PR that measures it again.
@@ -77,6 +78,7 @@ let package = Package(
             name: "MorseSpeech",
             dependencies: [
                 "MorseCore", "MorseText", "MorseModels", modelCore,
+                .product(name: "TinyASR", package: "TinyASR"),
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXVLM", package: "mlx-swift-lm"),
@@ -109,6 +111,7 @@ let package = Package(
                 "MorseSpeech", "MorseText", "MorseMacPaste", "MorseVisuals", "MorseSearch",
             ],
             resources: [
+                .copy("Resources/TinyASR-LICENSE.txt"), .copy("Resources/Silero-LICENSE.txt"),
                 .copy("Resources/MorseIntent.mlpackage"), .copy("Resources/intent-schema.json"),
                 .copy("Resources/intent-vocab.txt"), .copy("Resources/BERT-LICENSE.txt"),
                 .copy("Resources/INTENT-NOTICES.txt"), .copy("Resources/BLOOD-NOTICES.txt"),
@@ -145,6 +148,8 @@ let package = Package(
         // A coding agent's hook calls this to say a session is done or needs you. Shipped in
         // Morse.app/Contents/Helpers (project.yml); ADR 0093.
         .executableTarget(name: "morse-notify", dependencies: ["MorseAgentWaiting"]),
+        // Writes up made-up calls for `just meeting-eval`.
+        .executableTarget(name: "morse-meetings", dependencies: ["MorseCore", "MorseMeetings", "MorseSpeech"]),
         // The decision judgment set's runner (`just decide-eval`).
         .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
         .testTarget(

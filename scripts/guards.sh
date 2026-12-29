@@ -4,7 +4,7 @@
 # 1. App/ imports no vendor SDK. Allowed: Apple's SDK, our own Morse* modules, and the
 #    named exceptions below. Apple's own engines (Speech, CoreML, FoundationModels) count
 #    as vendor SDKs here too: engines go behind SpeechToText or Cleanup in MorseKit.
-# 2. Only MorseSpeech imports a speech runtime: FluidAudio, or MLX and the packages that
+# 2. Only MorseSpeech imports a speech runtime: TinyASR, FluidAudio, or MLX and the packages that
 #    come with mlx-audio-swift.
 # 3. Network APIs appear only in MorseModels, MorseModelCore and MorseChatGPT.
 # 4. Every `@unchecked Sendable` has a `// @unchecked: <why it's safe>` comment on the
@@ -106,9 +106,9 @@ done < <(code_matches '^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]'
 # 2. Speech runtimes outside MorseSpeech
 others=()
 while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseSpeech/* ]] || others+=("$f"); done < <(swift_files App Packages/MorseKit/Sources Packages/MorseShared/Sources iPhone/Sources iPhone/Shared iPhone/Activity)
-runtimes='FluidAudio|MLX[A-Za-z]*|Cmlx|HuggingFace|Hub|Transformers|Tokenizers'
+runtimes='TinyASR|FluidAudio|MLX[A-Za-z]*|Cmlx|HuggingFace|Hub|Transformers|Tokenizers'
 bad=$(code_matches "^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]+([a-z]+[[:space:]]+)?($runtimes)\\b" ${others[@]+"${others[@]}"})
-[[ -n "$bad" ]] && fail "a speech runtime (FluidAudio, MLX) is imported outside MorseSpeech. Speech engines live in MorseSpeech, behind SpeechToText." \
+[[ -n "$bad" ]] && fail "a speech runtime (TinyASR, FluidAudio, MLX) is imported outside MorseSpeech. Speech engines live in MorseSpeech, behind SpeechToText." \
     "move the code into Packages/MorseKit/Sources/MorseSpeech and expose what you need through SpeechToText or a MorseSpeech type." \
     "$bad"
 

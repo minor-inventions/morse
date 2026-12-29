@@ -6,7 +6,7 @@ public enum LocalModelOption: Hashable, Sendable {
     case speech(SpeechModel), cleanup(LocalTextModel), search
 
     public static func speechOptions(ultraMode: UltraMode) -> [Self] {
-        [.speech(.clean), .speech(.verbatim), .speech(ultraMode.model), .speech(.cohereNano)]
+        [.speech(.clean), .speech(.verbatim), .speech(ultraMode.model), .speech(.cohereNano), .speech(.tinyASR)]
     }
 
     public static var cleanupOptions: [Self] {

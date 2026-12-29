@@ -160,6 +160,9 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
 <details>
 <summary>Models, libraries and acknowledgements</summary>
 
+- [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (Apache-2.0) is an optional
+  34 MB download for English dictation with [Silero VAD](https://github.com/snakers4/silero-vad)
+  (MIT). See [the native runtime](Packages/TinyASR) for build instructions.
 - [Parakeet](https://huggingface.co/FluidInference/bark-3.0-coreml) speech models in
   FluidInference's Core ML builds (CC-BY-4.0), run through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).
