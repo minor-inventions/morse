@@ -1,0 +1,277 @@
+namespace morse.text
+
+/// How some speech models write what they heard, put back the way it was said. Cohere Transcribe
+/// writes what a style guide would ("2 minutes", "$420", "8%", "at 4.05"); Morse's later stages
+/// were built on Parakeet, which writes what was said ("two minutes"), and turn numbers into
+/// digits only where code needs them.
+@derive(Copy, Eq, Show)
+pub enum Style {
+    /// "$420" → "four hundred and twenty dollars". Whole dollars under a thousand only.
+    Money
+    /// "8%" → "eight percent".
+    Percent
+    /// "-2 degrees" → "minus two degrees". Only before "degrees": elsewhere a dash and a number
+    /// can be a flag ("head -5").
+    Minus
+    /// "at 4.05" → "at four oh five", "by 10:30" → "by ten thirty". After a word that makes it a
+    /// time, so "3.14" and "2.0" are left alone.
+    Times
+    /// A number standing alone, under a thousand, as words: "20 minutes" → "twenty minutes", "a
+    /// 404" → "a four oh four" (how a status code is said). Left as digits: anything stuck to a
+    /// letter or symbol (`gap-4`, `python3`, `#12`), decimals and times, numbers with a leading
+    /// zero, and a thousand or more (ports, years).
+    Numbers
+    /// "the content-type header" → "the content dash type header", as Parakeet writes it.
+    Headers
+    /// "docker compose up-d" → "docker compose up -d": a one-letter flag glued to the word
+    /// before it.
+    Flags
+    /// "speech-to-text" → "speech to text": words of two letters or more joined by hyphens. A
+    /// number or a single letter keeps its hyphen.
+    Hyphens
+}
+
+/// A match that ends before `end`. No text: what matched stays as it is.
+priv struct Found { end: u64, text: Option<str> }
+
+/// The edits `style` makes to `text`.
+pub fn style_edits(style: Style, text: str) -> Vec<Edit> {
+    let chars = scalars(text)
+    let edits: Vec<Edit> = []
+    let at: u64 = 0
+    let offset: u64 = 0
+    while at < chars.len() {
+        let found = match style {
+            Style.Money => money(chars, at),
+            Style.Percent => percent(chars, at),
+            Style.Minus => minus(chars, at),
+            Style.Times => time(chars, at),
+            Style.Numbers => number(chars, at),
+            Style.Headers => header(chars, at),
+            Style.Flags => flag(chars, at),
+            Style.Hyphens => hyphenated(chars, at),
+        }
+        let end = at + 1
+        let replacement: Option<str> = .None
+        if move found is .Some(match_) {
+            end = match_.end
+            replacement = match_.text
+        }
+        let start = offset
+        while at < end {
+            offset = offset + utf16_width(chars[at])
+            at = at + 1
+        }
+        if move replacement is .Some(new) { edits.push(Edit { at: Span { start, end: offset }, replacement: new }) }
+    }
+    edits
+}
+
+/// 0...999 as said: "seven", "forty two", "five hundred", "four hundred and twenty".
+pub fn number_words(value: u64) -> str requires value < 1000 {
+    if value < 20 { return ONES[value].clone() }
+    if value < 100 {
+        let ten = TENS[value / 10]
+        return if value % 10 == 0 { ten.clone() } else { "$ten ${ONES[value % 10]}" }
+    }
+    let hundreds = ONES[value / 100]
+    if value % 100 == 0 { "$hundreds hundred" } else { "$hundreds hundred and ${number_words(value % 100)}" }
+}
+
+priv const ONES: [str; 20] = [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+    "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+]
+priv const TENS: [str; 10] = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+
+/// Words that make the number after them a time.
+priv const BEFORE_TIMES: [str; 10] = [
+    "at", "by", "until", "till", "before", "after", "around", "from", "to", "since",
+]
+/// Words a single letter can hang off in English: "plan-B", "vitamin-D", "type-A".
+priv const NOT_FLAGS: [str; 8] = ["plan", "vitamin", "type", "grade", "class", "size", "side", "list"]
+
+/// Whether the scalar at `at` is one of `any`.
+priv fn has(chars: [u32], at: u64, any: str) -> bool {
+    if at >= chars.len() || chars[at] > 127 { return false }
+    for i in 0..any.len() { if chars[at] == any.byte(i).to_u32() { return true } }
+    false
+}
+
+/// Whether the scalar before `at` is part of a word or one of `any`.
+priv fn follows(chars: [u32], at: u64, any: str) -> bool {
+    at > 0 && (is_word(chars[at - 1]) || has(chars, at - 1, any))
+}
+
+priv fn digit(chars: [u32], at: u64) -> bool { at < chars.len() && is_digit(chars[at]) }
+
+/// Where up to `most` digits from `at` end.
+priv fn digits(chars: [u32], at: u64, most: u64) -> u64 {
+    let end = at
+    while end < at + most && digit(chars, end) { end = end + 1 }
+    end
+}
+
+/// The number written there. None for digits of another script, which are left as they are.
+priv fn value(chars: [u32], from: u64, to: u64) -> Option<u64> {
+    let n: u64 = 0
+    for i in from..to {
+        if chars[i] > 57 { return .None }
+        n = n * 10 + (chars[i] - 48).to_u64()
+    }
+    .Some(n)
+}
+
+priv fn copied(chars: [u32], from: u64, to: u64) -> str {
+    let out = ""
+    for i in from..to { std.text.push_char(mut out, std.text.Char(chars[i])) }
+    out
+}
+
+/// Whether `word`, or `word` and an "s", ends at a word's end from `at`.
+priv fn plural(chars: [u32], at: u64, word: str) -> bool {
+    let .Some(end) = literal(chars, at, word) else { return false }
+    is_boundary(chars, end) || (has(chars, end, "s") && is_boundary(chars, end + 1))
+}
+
+priv fn money(chars: [u32], at: u64) -> Option<Found> {
+    if !has(chars, at, "$$") || follows(chars, at, "$$") { return .None }
+    let last = digits(chars, at + 1, 3)
+    if last == at + 1 { return .None }
+    let end = literal(chars, last, ".00") ?? last
+    if digit(chars, end) { return .None }
+    if end < chars.len() && (is_word(chars[end]) || has(chars, end, ".,")) && digit(chars, end + 1) { return .None }
+    let text: Option<str> = .None
+    if value(chars, at + 1, last) is .Some(n) {
+        text = .Some("${number_words(n)} ${if n == 1 { "dollar" } else { "dollars" }}")
+    }
+    .Some(Found { end, text })
+}
+
+priv fn percent(chars: [u32], at: u64) -> Option<Found> {
+    if !digit(chars, at) || follows(chars, at, ".,-") { return .None }
+    let last = digits(chars, at, 3)
+    if !has(chars, last, "%") { return .None }
+    let text: Option<str> = .None
+    if value(chars, at, last) is .Some(n) { text = .Some("${number_words(n)} percent") }
+    .Some(Found { end: last + 1, text })
+}
+
+priv fn minus(chars: [u32], at: u64) -> Option<Found> {
+    if !has(chars, at, "-") || follows(chars, at, "-") { return .None }
+    let end = digits(chars, at + 1, 3)
+    if end == at + 1 || !plural(chars, end, " degree") { return .None }
+    let text: Option<str> = .None
+    if value(chars, at + 1, end) is .Some(n) { text = .Some("minus ${number_words(n)}") }
+    .Some(Found { end, text })
+}
+
+priv fn time(chars: [u32], at: u64) -> Option<Found> {
+    if !is_boundary(chars, at) { return .None }
+    let space = at
+    for word in BEFORE_TIMES {
+        if space == at && any_case(chars, at, word) && has(chars, at + word.len(), " ") {
+            space = at + word.len()
+        }
+    }
+    if space == at { return .None }
+    let last = digits(chars, space + 1, 2)
+    if last == space + 1 || !has(chars, last, ".:") { return .None }
+    let end = last + 3
+    if !has(chars, last + 1, "012345") || !digit(chars, last + 2) || digit(chars, end) { return .None }
+    if end < chars.len() && (is_word(chars[end]) || has(chars, end, ".:")) && digit(chars, end + 1) { return .None }
+    if has(chars, end, "%") || (has(chars, end, " ") && has(chars, end + 1, "%")) { return .None }
+
+    let text: Option<str> = .None
+    if value(chars, space + 1, last) is .Some(hour) {
+        if value(chars, last + 1, end) is .Some(minutes) {
+            if hour >= 1 && hour <= 12 {
+                let said = if minutes == 0 {
+                    "o'clock"
+                } else if minutes < 10 {
+                    "oh ${number_words(minutes)}"
+                } else {
+                    number_words(minutes)
+                }
+                text = .Some("${copied(chars, at, space)} ${number_words(hour)} $said")
+            }
+        }
+    }
+    .Some(Found { end, text })
+}
+
+/// Whether `word`, given in lowercase, is at `at` in any case.
+priv fn any_case(chars: [u32], at: u64, word: str) -> bool {
+    if at + word.len() > chars.len() { return false }
+    for i in 0..word.len() {
+        // A regular expression counts the long s as an s.
+        let c = if chars[at + i] == 383 { 115 } else { chars[at + i] }
+        let small = if c >= 65 && c <= 90 { c + 32 } else { c }
+        if small != word.byte(i).to_u32() { return false }
+    }
+    true
+}
+
+priv fn number(chars: [u32], at: u64) -> Option<Found> {
+    if !digit(chars, at) || follows(chars, at, ".,:/#@$$%+-'") { return .None }
+    let end = digits(chars, at, 3)
+    if end < chars.len() && is_word(chars[end]) || has(chars, end, "%'") { return .None }
+    if has(chars, end, ".:,/-") && digit(chars, end + 1) { return .None }
+    let text: Option<str> = .None
+    if value(chars, at, end) is .Some(n) {
+        if chars[at] != 48 || end == at + 1 {
+            text = .Some(if n >= 100 && n % 100 > 0 && n % 100 < 10 {
+                "${number_words(n / 100)} oh ${number_words(n % 100)}"
+            } else {
+                number_words(n)
+            })
+        }
+    }
+    .Some(Found { end, text })
+}
+
+priv fn header(chars: [u32], at: u64) -> Option<Found> {
+    if follows(chars, at, "-") { return .None }
+    let end = at
+    let parts: u64 = 0
+    while true {
+        if end == chars.len() || !is_small(chars[end]) { return .None }
+        while end < chars.len() && (is_small(chars[end]) || has(chars, end, "0123456789")) { end = end + 1 }
+        parts = parts + 1
+        if !has(chars, end, "-") { break }
+        end = end + 1
+    }
+    if parts < 2 || !plural(chars, end, " header") { return .None }
+    .Some(Found { end, text: .Some(copied(chars, at, end).replace("-", " dash ")) })
+}
+
+priv fn flag(chars: [u32], at: u64) -> Option<Found> {
+    if !is_small(chars[at]) || !is_boundary(chars, at) { return .None }
+    let dash = at
+    while dash < chars.len() && is_small(chars[dash]) { dash = dash + 1 }
+    let end = dash + 2
+    if dash < at + 2 || !has(chars, dash, "-") || end > chars.len() { return .None }
+    let letter = chars[dash + 1]
+    if !is_small(letter) && !(letter >= 65 && letter <= 90) { return .None }
+    if end < chars.len() && (is_word(chars[end]) || has(chars, end, "-")) { return .None }
+    let word = copied(chars, at, dash)
+    let text: Option<str> = .Some("$word -${copied(chars, dash + 1, end)}")
+    for known in NOT_FLAGS { if word == known { text = .None } }
+    .Some(Found { end, text })
+}
+
+priv fn hyphenated(chars: [u32], at: u64) -> Option<Found> {
+    if follows(chars, at, "-") { return .None }
+    let end = at
+    let parts: u64 = 0
+    while true {
+        let start = end
+        while end < chars.len() && is_small(chars[end]) { end = end + 1 }
+        if end < start + 2 { return .None }
+        parts = parts + 1
+        if !has(chars, end, "-") { break }
+        end = end + 1
+    }
+    if parts < 2 || (end < chars.len() && is_word(chars[end])) { return .None }
+    .Some(Found { end, text: .Some(copied(chars, at, end).replace("-", " ")) })
+}
