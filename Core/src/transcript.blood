@@ -1,0 +1,60 @@
+namespace morse.text
+
+/// A transcript without the speech model's own markers, and with single spaces. Only known,
+/// freestanding markers go: brackets can be part of a name, an index or an instruction, even
+/// when the speaker never closes one.
+pub fn clean(raw: str) -> str {
+    let chars = scalars(raw)
+    let kept = ""
+    let at: u64 = 0
+    while at < chars.len() {
+        if at == 0 || is_space(chars[at - 1]) {
+            if marker(chars, at) is .Some(end) {
+                at = end
+                continue
+            }
+        }
+        std.text.push_char(mut kept, std.text.Char(chars[at]))
+        at = at + 1
+    }
+    single_spaced(kept)
+}
+
+/// Where the marker at `at` ends, if one stands there on its own.
+priv fn marker(chars: [u32], at: u64) -> Option<u64> {
+    let end = at
+    if literal(chars, at, "[BLANK_AUDIO]") is .Some(after) {
+        end = after
+    } else {
+        let .Some(word) = literal(chars, at, "(keyboard") else { return .None }
+        end = word
+        while end < chars.len() && is_space(chars[end]) { end = end + 1 }
+        if end == word { return .None }
+        let .Some(after) = literal(chars, end, "clicking)") else { return .None }
+        end = after
+    }
+    if end < chars.len() && !is_space(chars[end]) { .None } else { .Some(end) }
+}
+
+/// Where `word` ends if it's at `at`.
+priv fn literal(chars: [u32], at: u64, word: str) -> Option<u64> {
+    if at + word.len() > chars.len() { return .None }
+    for i in 0..word.len() { if chars[at + i] != word.byte(i).to_u32() { return .None } }
+    .Some(at + word.len())
+}
+
+priv fn single_spaced(text: str) -> str {
+    let marks = characters(text)
+    let out = ""
+    let gap = false
+    for i in 0..marks.len() - 1 {
+        if is_space(first_scalar(text, marks[i])) {
+            gap = true
+            continue
+        }
+        if gap && !out.is_empty() { out.push(" ") }
+        gap = false
+        out.push(text[marks[i]..marks[i + 1]])
+    }
+    out
+}
