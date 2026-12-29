@@ -45,7 +45,7 @@ stable beta notes="/dev/null":
 # Generate Morse.xcodeproj from project.yml
 gen: (_gen "debug")
 
-_gen destination:
+_gen destination: _core
     scripts/seed-packages.sh {{destination}}
     xcodegen generate --quiet
 
@@ -193,9 +193,18 @@ release-dry-run version="0.4.0-beta.1":
 brand:
     swift scripts/brand.swift .
 
+# The Blood core MorseKit links (Core/), built if its source changed. The first time, this
+# downloads the pinned compiler.
+_core:
+    @scripts/core.sh build
+
+# The Blood core's own tests. Also runs on Linux.
+core-test:
+    scripts/core.sh test
+
 # Unit tests for MorseKit. `just test --filter <Name>` runs one suite; `--filter 'A|B'` several.
 [positional-arguments]
-test *args:
+test *args: _core
     @if [[ ! -d Packages/MorseKit/.build/checkouts ]]; then scripts/seed-packages.sh tests; fi
     cd Packages/MorseKit && swift test {{spm}} "$@"
 
@@ -300,22 +309,22 @@ test-cua-package:
     scripts/test-cua.sh
 
 # End-to-end speech test: `say` speaks a prompt, Parakeet transcribes it
-test-e2e:
+test-e2e: _core
     cd Packages/MorseKit && MORSE_E2E=1 swift test {{spm}} -c release --filter EndToEnd
 
 # Cleanup against a real provider: prints the cleaned text and the time per prompt.
 # Uses ANTHROPIC_API_KEY / OPENAI_API_KEY, or the key saved in Settings.
-test-cleanup:
+test-cleanup: _core
     cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test {{spm}} --filter LiveCleanup
 
 # Spoken corrections through Gemma 4 E2B and Apple Intelligence on this Mac: each raw reply,
 # and which check would refuse it. Made-up sentences; nothing leaves the Mac.
-test-corrections:
+test-corrections: _core
     cd Packages/MorseKit && MORSE_LIVE_CORRECTIONS=1 swift test {{spm}} --filter LiveLocalCorrection
 
 # Where cleanup's time goes, against OpenAI with your key: `just cleanup-timing models`,
 # `spread`, `idle` or `beforeAfter`. Fractions of a cent. Details in LiveCleanupTimingTests.swift.
-cleanup-timing test="beforeAfter":
+cleanup-timing test="beforeAfter": _core
     cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test {{spm}} --filter "LiveCleanupTimingTests/{{test}}"
 
 # What CI runs on every pull request: formatting, no audio in git, the network guard, the
@@ -332,13 +341,13 @@ check *args:
 # `--local-cleanup gemma4-e2b|apple` scores the app's local cleanup models;
 # `qwen|qwen3.5-2b|gemma4-e4b` downloads one the app doesn't offer, to compare:
 # docs/research/cleanup-models.md.
-eval *args:
+eval *args: _core
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
 # Score meeting write-ups on real recorded meetings and four other languages: words wrong, missed and
 # invented, key terms, short replies, who said it, echo, noise, speed, memory and how long a dictation
 # waits meanwhile. Needs uv. Downloads about 3.5 GB of public recordings once, outside the repo.
-meeting-eval:
+meeting-eval: _core
     #!/usr/bin/env bash
     set -euo pipefail
     cache="$HOME/Library/Caches/morse-meeting-eval"
@@ -353,7 +362,7 @@ meeting-eval:
 # Score how well the assistant hears app names and your own words: how many it gets right plainly and
 # then listening for them, and whether everyday sentences stay as they were. `--all` prints each change,
 # `--assistant mac` uses the apps on this Mac, `--mine apps` your own recordings.
-eval-assistant *args:
+eval-assistant *args: _core
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/assistant-names.json" --words evals/assistant-words.txt --assistant evals/assistant-apps.txt {{args}}
 
 # The decision model's judgment set (evals/decisions/set.json): right answers per question and
@@ -361,7 +370,7 @@ eval-assistant *args:
 # OpenAI Decisions and rules+OpenAI, billed per input token. `--backend rules|openai|combined`,
 # `--backend openrouter --model ID` uses OPENROUTER_API_KEY and may incur charges.
 # `--repeat N`, `--all` prints every answer, `--json <file>`.
-decide-eval *args:
+decide-eval *args: _core
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-decide --set "{{justfile_directory()}}/evals/decisions/set.json" {{args}}
 
 # Research tool: the eval clips through Parakeet, other local models and Deepgram's
@@ -370,7 +379,7 @@ decide-eval *args:
 # (docs/research/speech-providers.md says how). `--providers parakeet` needs neither.
 # `--cloud`: the shortlisted cloud speech providers and voices with your keys, after showing
 # the cost and asking y/n (docs/research/speech-landscape.md §7).
-speech-bench *args:
+speech-bench *args: _core
     scripts/seed-packages.sh speech
     cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
 
@@ -387,7 +396,7 @@ scoreboard *args:
 # and 23 requests, most naming an app (`just eval-assistant --mine apps`, `--part apps` records them alone). Clips stay in
 # ~/Library/Application Support/Morse/Recordings, never the repo. Resume any time;
 # `--redo <id>` records one again, `--part questions` does one part.
-record-evals *args:
+record-evals *args: _core
     cd Packages/MorseKit && swift run {{spm}} --quiet -c release morse-record --evals "{{justfile_directory()}}/evals" {{args}}
 
 # `just do --dry-run --text "open gmail"`: looks at the screen, asks the planner and prints
@@ -400,7 +409,7 @@ record-evals *args:
 # N`. Needs Screen Recording and Accessibility for the terminal. Step timings, never words:
 # agent-steps.jsonl in ~/Library/Application Support/Morse Dev (Morse until Morse Dev has run here).
 [positional-arguments]
-do *args:
+do *args: _core
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"
 
 # Fix formatting

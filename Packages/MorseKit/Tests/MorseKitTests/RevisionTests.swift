@@ -6,6 +6,14 @@ import Testing
 @testable import MorseDictation
 
 @Suite struct RevisionTests {
+    @Test("Replacing one emoji with another that starts the same keeps both halves")
+    func emoji() {
+        var revision = Revision("say 😀 ok")
+        revision.apply([Edit(range: 4..<6, replacement: "😁")], as: "rule")
+        #expect(revision.text == "say 😁 ok")
+        #expect(revision.changes == [Change(source: "rule", range: 4..<6)])
+    }
+
     @Test(
         "Front apps sort into places by bundle ID; anything unknown is prose",
         arguments: [

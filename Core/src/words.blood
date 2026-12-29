@@ -1,0 +1,322 @@
+namespace morse.text
+
+/// A word Morse should spell the way the user writes it: "use effect" → `useEffect`.
+@derive(Eq, Show)
+pub struct Entry {
+    /// How it's said, in lowercase words with single spaces: "use effect", "dot swift", "g h".
+    pub said: str
+    /// How it's written: "useEffect", ".swift", "gh".
+    pub written: str
+}
+
+@derive(Eq, Show)
+pub struct Spelled {
+    pub text: str
+    /// What entries wrote. Later stages never edit inside these, so the user's words win.
+    pub spans: Vec<Span>
+}
+
+/// A transcript, by character. Positions below count characters.
+priv struct Heard {
+    text: view str
+    /// Where each character starts in `text`, then where the last ends.
+    marks: Vec<u64>
+    words: Vec<Word>
+}
+
+priv struct Word {
+    /// Lowercase and canonical.
+    key: str
+    start: u64
+    end: u64
+    /// Where the gap before this word starts: the end of the previous word.
+    gap: u64
+}
+
+/// An entry that could match this transcript.
+priv struct Phrase {
+    /// Canonical, as are its words.
+    key: str
+    words: Vec<str>
+    size: u64
+    entry: u64
+}
+
+priv struct Match {
+    start: u64
+    end: u64
+    /// The first word after the match.
+    next: u64
+}
+
+/// Replaces said words in a transcript with how they're written. Matches whole words, ignoring
+/// case, and allows for how the speech model writes spoken spelling: "y m. l." for "y m l",
+/// "model. swift" for "model dot swift". No two entries may say the same thing.
+pub fn spell(text: view str, entries: [Entry]) -> Spelled {
+    let heard = listen(text)
+    let words = heard.words.len()
+    if words == 0 || entries.len() == 0 { return Spelled { text: text.to_owned(), spans: [] } }
+
+    // Only phrases that can start here. A period can stand for "dot".
+    let starts = Set.new<str>()
+    starts.insert("dot")
+    // "PyTest", "GHPR" and "appmodel.swift" can match words run together. Ordinary prose needs
+    // no second index of the whole dictionary.
+    let can_join = false
+    for word in heard.words {
+        starts.insert(word.key.clone())
+        if heard.part(word.gap, word.start) == "." || heard.capital_inside(word.start, word.end) { can_join = true }
+    }
+    let phrases: Vec<Phrase> = []
+    let candidates: Vec<u64> = []
+    let joined = Map.new<str, u64>()
+    for i in 0..entries.len() {
+        let key = canonical(entries[i].said)
+        let said = std.text.split(key, " ").filter { part => !part.is_empty() }
+        if said.is_empty() { continue }
+        let begins = starts.contains(said[0])
+        let joins = can_join && said.len() > 1
+        if !begins && !joins { continue }
+        let size = characters(key).len() - 1
+        phrases.push(Phrase { key, words: said, size, entry: i })
+        let at = phrases.len() - 1
+        if begins { candidates.push(at) }
+        if joins {
+            let together = canonical(std.text.join(phrases[at].words, ""))
+            let taken = false
+            if joined.lookup(together) is .Some(other) { taken = before(phrases[other], phrases[at]) != .Greater }
+            if !taken { joined.insert(together, at) }
+        }
+    }
+    candidates.sort_by({ (a: u64, b: u64) -> std.Ordering => before(phrases[a], phrases[b]) })
+
+    let out = ""
+    let written_to: u64 = 0  // length of `out`, in UTF-16
+    let copied: u64 = 0  // characters before this are already in `out`
+    let spans: Vec<Span> = []
+    let index: u64 = 0
+    while index < words {
+        let found: Option<Match> = .None
+        let written = ""
+        let ends_in_letter = false
+        for at in candidates {
+            let phrase = phrases[at]
+            if heard.match_at(index, phrase.words, entries[phrase.entry].written) is .Some(hit) {
+                found = .Some(hit)
+                written = entries[phrase.entry].written.clone()
+                ends_in_letter = single(phrase.words[phrase.words.len() - 1])
+                break
+            }
+        }
+        if found.is_none() && can_join {
+            if heard.joined_at(index, phrases, entries, joined) is .Some(run) {
+                found = .Some(run.0)
+                let phrase = phrases[run.1]
+                written = "${run.2}${entries[phrase.entry].written}"
+                ends_in_letter = single(phrase.words[phrase.words.len() - 1])
+            }
+        }
+        let .Some(hit) = found else {
+            index = index + 1
+            continue
+        }
+        if hit.start < copied {
+            index = index + 1
+            continue
+        }
+        let kept = heard.part(copied, hit.start).to_owned()
+        let start = written_to + utf16_len(kept)
+        written_to = start + utf16_len(written)
+        out.push(kept)
+        out.push(written)
+        spans.push(Span { start, end: written_to })
+        copied = hit.end
+        index = hit.next
+        // "agents. m. d. first": the dot after a spelled last letter is part of the spelling, not
+        // the end of a sentence.
+        if ends_in_letter && heard.is(copied, ".") && heard.is_gap_space(copied + 1) {
+            let after = copied + 1
+            while heard.is_gap_space(after) { after = after + 1 }
+            if after < heard.size() && is_lower(heard.part(after, after + 1)) { copied = copied + 1 }
+        }
+    }
+    out.push(text[heard.marks[copied]..text.len()])
+    Spelled { text: out, spans }
+}
+
+/// Longest first, so "app model dot swift" wins over "app model".
+priv fn before(a: Phrase, b: Phrase) -> std.Ordering {
+    if a.size != b.size { b.size.cmp(a.size) } else { std.bytes.cmp(a.key, b.key) }
+}
+
+/// Whether `text` is one character.
+priv fn single(text: str) -> bool { std.text.next_grapheme(text, 0) == text.len() }
+
+priv fn listen(text: view str) -> Heard from { text } {
+    let heard = Heard { text, marks: characters(text), words: [] }
+    let gap: u64 = 0
+    let at: u64 = 0
+    while at < heard.size() {
+        if !heard.in_word(at) {
+            at = at + 1
+            continue
+        }
+        let start = at
+        while at < heard.size() && heard.in_word(at) { at = at + 1 }
+        let said = heard.part(start, at).to_owned()
+        let key = canonical(lower(said))
+        heard.words.push(Word { key, start, end: at, gap })
+        gap = at
+    }
+    heard
+}
+
+priv fn Heard.size(h: Heard) -> u64 { h.marks.len() - 1 }
+
+priv fn Heard.part(h: Heard, from: u64, to: u64) -> view str { h.text[h.marks[from]..h.marks[to]] }
+
+/// Whether the character at `at` is exactly `one`.
+priv fn Heard.is(h: Heard, at: u64, one: str) -> bool { at < h.size() && h.part(at, at + 1) == one }
+
+priv fn Heard.in_word(h: Heard, at: u64) -> bool {
+    let c = first_scalar(h.text, h.marks[at])
+    std.text.is_alphabetic(std.text.Char(c)) || in_ranges(NUMERIC, c) || h.is(at, "_") || h.is(at, "'")
+}
+
+priv fn Heard.is_gap_space(h: Heard, at: u64) -> bool { at < h.size() && is_space(first_scalar(h.text, h.marks[at])) }
+
+priv fn Heard.capital_inside(h: Heard, start: u64, end: u64) -> bool {
+    for at in start + 1..end { if is_upper(h.part(at, at + 1)) { return true } }
+    false
+}
+
+/// Between spoken words: spaces, commas, hyphens, or a dot the model added.
+priv fn Heard.is_gap(h: Heard, word: Word) -> bool {
+    if word.gap == word.start { return false }
+    for at in word.gap..word.start {
+        if !h.is_gap_space(at) && !h.is(at, ",") && !h.is(at, "-") && !h.is(at, ".") { return false }
+    }
+    !h.starts_sentence(word)
+}
+
+/// A dot then a space before a capital ("done. Go") ends a sentence.
+priv fn Heard.starts_sentence(h: Heard, word: Word) -> bool {
+    if word.gap == word.start || !h.is_gap_space(word.start - 1) { return false }
+    if !is_upper(h.part(word.start, word.start + 1)) { return false }
+    for at in word.gap..word.start { if h.is(at, ".") { return true } }
+    false
+}
+
+/// The "." in the gap before `word` with only spaces after it.
+priv fn Heard.dot_before(h: Heard, word: Word) -> Option<u64> {
+    let at = word.start
+    while at > word.gap {
+        at = at - 1
+        if h.is(at, ".") { return .Some(at) }
+        if !h.is_gap_space(at) { return .None }
+    }
+    .None
+}
+
+/// Whether `said` matches the transcript's words starting at word `first`. "dot" matches the
+/// word "dot" or a "." the model wrote between words.
+priv fn Heard.match_at(h: Heard, first: u64, said: [str], written: str) -> Option<Match> {
+    let index = first
+    let start: Option<u64> = .None
+    let end: u64 = 0
+    let in_gap = false  // a said "dot" was matched by the "." in the gap before this word
+    for position in 0..said.len() {
+        if index == h.words.len() { return .None }
+        let word = h.words[index]
+        if position > 0 && !in_gap && !h.is_gap(word) { return .None }
+        if said[position] != "dot" {
+            if word.key != said[position] { return .None }
+            start = .Some(start ?? word.start)
+        } else if word.key == "dot" {
+            // A spoken dot joins a suffix to its stem, or starts a take ("dot env").
+            if position == 0 && word.start != 0 && !h.is_gap(word) { return .None }
+            start = .Some(start ?? word.gap)
+        } else {
+            if in_gap || h.starts_sentence(word) || (position > 0 && !h.is_gap(word)) { return .None }
+            // Keep anything before a written dot, as in "cat ~/.env".
+            let .Some(dot) = h.dot_before(word) else { return .None }
+            start = .Some(start ?? dot)
+            in_gap = true
+            continue
+        }
+        end = word.end
+        index = index + 1
+        in_gap = false
+    }
+    let .Some(from) = start else { return .None }
+    if in_gap { return .None }
+    // "_" joins the words either side: "api underscore key" → "api_key". A name that only starts
+    // or ends with one (__init__) stands on its own.
+    let joins = true
+    for i in 0..written.len() { if written.byte(i) != 95 { joins = false } }
+    if joins {
+        from = std.num.min(from, h.words[first].gap)
+        if index < h.words.len() {
+            let spaces = true
+            for at in end..h.words[index].start { if !h.is_gap_space(at) { spaces = false } }
+            if spaces { end = h.words[index].start }
+        }
+    }
+    .Some(Match { start: from, end, next: index })
+}
+
+/// Said words a model ran together: one word with a capital inside ("PyTest" for "py test",
+/// "GHPR" for "g h p r"), or a file name with nothing between its words ("appmodel.swift" for
+/// "app model dot swift"). A lone lowercase word is never taken, so English ("attest") isn't
+/// read as code. Not when it's already written the listed way. Returns the match, the phrase,
+/// and what goes before how it's written.
+priv fn Heard.joined_at(h: Heard, first: u64, phrases: [Phrase], entries: [Entry], joined: Map<str, u64>)
+    -> Option<(Match, u64, str)> {
+    // The word, then the words after it joined by a lone "." ("appmodel" "." "swift").
+    let last = first
+    while last + 1 < h.words.len() && h.part(h.words[last + 1].gap, h.words[last + 1].start) == "." { last = last + 1 }
+    let start = h.words[first].start
+    while true {
+        let run = h.words[first].key.clone()
+        for i in first + 1..last + 1 {
+            run.push("dot")
+            run.push(h.words[i].key)
+        }
+        let key = canonical(run)
+        let end = h.words[last].end
+        let hit = Match { start, end, next: last + 1 }
+        if joined.lookup(key) is .Some(at) {
+            // Keep an exact filename intact even if its stem has another spelling.
+            if last == first && !h.capital_inside(start, end) { return .None }
+            let heard = h.part(start, end).to_owned()
+            if canonical(heard) == canonical(entries[phrases[at].entry].written) { return .None }
+            return .Some((hit, at, ""))
+        }
+        // A file name with the word before it run on: "OpenStatusView.swift",
+        // "DebugkeyMonitor.swift". Split where a listed file name starts.
+        if last > first {
+            if h.glued_file(key, h.words[first], phrases, entries, joined) is .Some(glued) {
+                return .Some((hit, glued.1, "${glued.0} "))
+            }
+        }
+        if last == first { return .None }
+        last = last - 1
+    }
+    .None
+}
+
+/// The word glued onto a listed file name at the start of `key`, as heard, and that file's
+/// phrase. The word must be three letters or more, and the longest file name wins.
+priv fn Heard.glued_file(h: Heard, key: str, word: Word, phrases: [Phrase], entries: [Entry], joined: Map<str, u64>)
+    -> Option<(str, u64)> {
+    let marks = characters(key)
+    for cut in 3..word.end - word.start {
+        let .Some(at) = joined.lookup(key[marks[cut]..key.len()]) else { continue }
+        if !entries[phrases[at].entry].written.contains(".") { continue }
+        for i in word.start..word.start + cut {
+            if !std.text.is_alphabetic(std.text.Char(first_scalar(h.text, h.marks[i]))) { return .None }
+        }
+        return .Some((h.part(word.start, word.start + cut).to_owned(), at))
+    }
+    .None
+}

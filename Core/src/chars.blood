@@ -1,0 +1,207 @@
+namespace morse.text
+
+// Text as Swift's `String` and `NSRegularExpression` see it, so both sides of the port agree:
+// characters are grapheme clusters judged by their first scalar, equal strings are canonically
+// equivalent, and offsets that leave the core are UTF-16.
+
+/// Whether `c` is in a table of first and last scalars.
+priv fn in_ranges(runs: [u32], c: u32) -> bool {
+    let low: u64 = 0
+    let high = runs.len() / 2
+    while low < high {
+        let mid = (low + high) / 2
+        if c < runs[mid * 2] { high = mid } else if c > runs[mid * 2 + 1] { low = mid + 1 } else { return true }
+    }
+    false
+}
+
+/// The row of `width` numbers that starts with `c`, as an index into `rows`.
+priv fn row(rows: [u32], width: u64, c: u32) -> Option<u64> {
+    let low: u64 = 0
+    let high = rows.len() / width
+    while low < high {
+        let mid = (low + high) / 2
+        let found = rows[mid * width]
+        if c < found { high = mid } else if c > found { low = mid + 1 } else { return .Some(mid * width) }
+    }
+    .None
+}
+
+priv fn is_digit(c: u32) -> bool {
+    if c < 128 { c >= 48 && c <= 57 } else { in_ranges(DIGIT, c) }
+}
+
+priv fn is_small(c: u32) -> bool { c >= 97 && c <= 122 }
+
+/// A regular expression's `\w`.
+priv fn is_word(c: u32) -> bool {
+    if c < 128 { return is_small(c) || (c >= 65 && c <= 90) || is_digit(c) || c == 95 }
+    std.text.is_alphabetic(std.text.Char(c)) || in_ranges(WORD_EXTRA, c)
+}
+
+priv fn is_space(c: u32) -> bool { std.text.is_whitespace(std.text.Char(c)) }
+
+/// Whether a regular expression's `\b` holds before `chars[at]`.
+priv fn is_boundary(chars: [u32], at: u64) -> bool {
+    let next = false
+    if at < chars.len() {
+        if in_ranges(BOUNDARY_SKIP, chars[at]) { return false }
+        next = is_word(chars[at])
+    }
+    let before = at
+    while before > 0 {
+        before = before - 1
+        if !in_ranges(BOUNDARY_SKIP, chars[before]) { return next != is_word(chars[before]) }
+    }
+    next
+}
+
+priv fn scalars(text: str) -> Vec<u32> {
+    let out = Vec.with_capacity<u32>(text.len())
+    for c in text.chars() {
+        let scalar: u32 = c
+        out.push(scalar)
+    }
+    out
+}
+
+priv fn utf16_width(c: u32) -> u64 { if c > 65535 { 2 } else { 1 } }
+
+priv fn utf16_len(text: str) -> u64 {
+    let n: u64 = 0
+    for c in text.chars() { n = n + utf16_width(c) }
+    n
+}
+
+/// Where each character of `text` starts, in bytes, then where the last one ends.
+priv fn characters(text: str) -> Vec<u64> {
+    let out = Vec.with_capacity<u64>(text.len() + 1)
+    let at: u64 = 0
+    while at < text.len() {
+        out.push(at)
+        // Between two ASCII bytes there is always a break, except in "\r\n".
+        let plain = text.byte(at) < 128 && at + 1 < text.len() && text.byte(at + 1) < 128 && text.byte(at) != 13
+        at = if plain { at + 1 } else { std.text.next_grapheme(text, at) }
+    }
+    out.push(text.len())
+    out
+}
+
+/// The scalar that decides what kind of character starts at byte `at`.
+priv fn first_scalar(text: str, at: u64) -> u32 { std.text.decode_char(text, at).c }
+
+priv fn lower(text: str) -> str {
+    let out = std.text.ascii_lower_str(text)
+    if out.len() == text.len() && is_ascii(text) { return out }
+    out = ""
+    for c in text.chars() {
+        // The one letter whose lowercase is two scalars.
+        if c == 304 { out.push("i\u{307}") } else { std.text.push_char(mut out, std.text.lower_char(c)) }
+    }
+    out
+}
+
+priv fn is_ascii(text: str) -> bool {
+    for i in 0..text.len() { if text.byte(i) > 127 { return false } }
+    true
+}
+
+/// Whether `one`, a single character, is a capital letter.
+priv fn is_upper(one: str) -> bool {
+    let first = std.text.decode_char(one, 0)
+    if first.len == one.len() && in_ranges(UPPERCASE, first.c) { return true }
+    if is_ascii(one) { return false }
+    canonical(std.text.upper(one)) == canonical(one) && canonical(lower(one)) != canonical(one)
+}
+
+/// Whether `one`, a single character, is a small letter.
+priv fn is_lower(one: str) -> bool {
+    let first = std.text.decode_char(one, 0)
+    if first.len == one.len() && in_ranges(LOWERCASE, first.c) { return true }
+    if is_ascii(one) { return false }
+    canonical(lower(one)) == canonical(one) && canonical(std.text.upper(one)) != canonical(one)
+}
+
+/// Text in the form in which equal strings are the same bytes (NFC).
+priv fn canonical(text: str) -> str {
+    // Nothing before U+0300 combines, and UTF-8 writes that as 0xCC 0x80.
+    let settled = true
+    for i in 0..text.len() { if text.byte(i) >= 204 { settled = false } }
+    if settled { return text.clone() }
+
+    let parts: Vec<u32> = []
+    for c in text.chars() { decompose(c, mut parts) }
+    // Marks after a base go in order of their class; equal classes keep their order.
+    for i in 1..parts.len() {
+        let at = i
+        let class = combining(parts[i])
+        while class > 0 && at > 0 && combining(parts[at - 1]) > class {
+            let mark = parts[at]
+            parts[at] = parts[at - 1]
+            parts[at - 1] = mark
+            at = at - 1
+        }
+    }
+    let out: Vec<u32> = []
+    let base: Option<u64> = .None
+    let last: u32 = 0
+    for c in parts {
+        let class = combining(c)
+        if base is .Some(b) {
+            let next_to_base = out.len() == b + 1
+            if next_to_base || (last < class && last > 0) {
+                if compose(out[b], c) is .Some(whole) {
+                    out[b] = whole
+                    continue
+                }
+            }
+        }
+        if class == 0 { base = .Some(out.len()) }
+        last = class
+        out.push(c)
+    }
+    let made = ""
+    for c in out { std.text.push_char(mut made, std.text.Char(c)) }
+    made
+}
+
+priv fn combining(c: u32) -> u32 {
+    if c < 768 { return 0 }
+    if row(COMBINING, 2, c) is .Some(at) { COMBINING[at + 1] } else { 0 }
+}
+
+priv fn decompose(c: u32, mut out: Vec<u32>) {
+    if c >= 44032 && c < 55204 {
+        let syllable = c - 44032
+        out.push(4352 + syllable / 588)
+        out.push(4449 + syllable % 588 / 28)
+        if syllable % 28 > 0 { out.push(4519 + syllable % 28) }
+        return
+    }
+    if row(DECOMPOSED, 3, c) is .Some(at) {
+        decompose(DECOMPOSED[at + 1], mut out)
+        if DECOMPOSED[at + 2] > 0 { decompose(DECOMPOSED[at + 2], mut out) }
+    } else {
+        out.push(c)
+    }
+}
+
+priv fn compose(a: u32, b: u32) -> Option<u32> {
+    if a >= 4352 && a < 4371 && b >= 4449 && b < 4470 { return .Some(44032 + ((a - 4352) * 21 + b - 4449) * 28) }
+    if a >= 44032 && a < 55204 && (a - 44032) % 28 == 0 && b > 4519 && b < 4547 { return .Some(a + b - 4519) }
+    let low: u64 = 0
+    let high = COMPOSED.len() / 3
+    while low < high {
+        let mid = (low + high) / 2
+        let first = COMPOSED[mid * 3]
+        let second = COMPOSED[mid * 3 + 1]
+        if a < first || (a == first && b < second) {
+            high = mid
+        } else if a > first || b > second {
+            low = mid + 1
+        } else {
+            return .Some(COMPOSED[mid * 3 + 2])
+        }
+    }
+    .None
+}
