@@ -75,6 +75,7 @@
                 ("muted", .recording(since: since, .muted)), ("noting", .recording(since: since, .note)),
                 ("writing", .writing), ("ready", .ready("Friday launch plan")),
                 ("failed", .failed("Couldn’t write your notes", opens: true)),
+                ("cut-short", .failed("Your notes stop early: the recording was cut short", opens: true)),
                 (
                     "problem",
                     .failed(
@@ -106,16 +107,33 @@
         private func shootBehind(_ top: PillPanel.Model, _ notch: NotchPanel, _ look: String, _ folder: URL) async {
             top.recordsMeeting = true
             model.pill.model.recordsMeeting = true
-            defer { model.pill.model.recordsMeeting = false }
+            defer {
+                model.pill.model.recordsMeeting = false
+                model.pill.showsChat = false
+            }
+            let turns = Chat.turns(history: AppModel.snapshotChat.entries, live: nil)
             let faces: [(String, Pill)] = [
                 ("listening", .listening), ("handsfree", .handsFree), ("working", .working),
                 ("assistant", .assistant(.working("Opening mail.google.com"))), ("chat", .chat(.ready)),
             ]
             for (label, pill) in faces {
+                let chat = label == "chat"
+                top.showsChat = chat
+                model.pill.showsChat = chat
+                if chat {
+                    top.chat = turns
+                    model.pill.chat = turns
+                    // The card is still growing after the usual wait.
+                    _ = model.snapshotPill(pill, level: 0.6)
+                    try? await Task.sleep(for: .seconds(1))
+                }
                 await shot(model.snapshotPill(pill, level: 0.6), "meetings-pill-behind-\(label)\(look)", folder)
                 _ = top.stage.show(pill, landed: false)
-                top.showsChat = label == "chat"
                 await shot(notch.window, "meetings-notch-behind-\(label)\(look)", folder)
+                if label == "handsfree" {
+                    _ = top.stage.hover(true)
+                    await shot(notch.window, "meetings-notch-behind-finish\(look)", folder)
+                }
             }
             top.showsChat = false
         }
