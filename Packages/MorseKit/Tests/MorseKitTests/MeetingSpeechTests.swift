@@ -54,7 +54,7 @@ import Testing
     @Test func aMissingUltraIsNeverDownloaded() async {
         let cache = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         await #expect(throws: ParakeetSpeech.NotInstalled.self) {
-            _ = try await ParakeetSpeech.loadInstalled(.multilingual, cache: cache.appending(path: "ultra"))
+            _ = try await ParakeetSpeech.loadInstalled(.ultra, cache: cache.appending(path: "ultra"))
         }
         #expect(!FileManager.default.fileExists(atPath: cache.path))
     }

@@ -69,15 +69,14 @@ public actor ParakeetSpeech: SpeechToText {
     public static func loadInstalled(_ model: SpeechModel, cache: URL? = nil) async throws -> ParakeetSpeech {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
         AppLogger.minimumLevel = .warning
-        let pinned = pinnedModel(for: version)
+        let pinned = model.pinned
         let directory = folder(of: pinned, near: cache ?? AsrModels.defaultCacheDirectory(for: version))
-        guard pinned.isPresent(in: directory) else { throw NotInstalled(model: model.downloadModel.name) }
-        try pinned.verify(directory, model: model.downloadModel.name)
+        guard pinned.isPresent(in: directory) else { throw NotInstalled(model: model.name) }
+        try pinned.verify(directory, model: model.name)
         let manager = AsrManager(config: .default)
         try await manager.loadModels(AsrModels.loadLocal(from: directory, version: version))
         return ParakeetSpeech(
-            name: model.name, style: style(of: model), manager: manager,
-            decoderLayers: await manager.decoderLayerCount, ctcModels: nil)
+            name: model.name, manager: manager, decoderLayers: await manager.decoderLayerCount, ctcModels: nil)
     }
 
     struct NotInstalled: LocalizedError {
