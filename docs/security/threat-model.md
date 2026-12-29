@@ -281,7 +281,9 @@ from `huggingface.co/FluidInference/...` on first use
 (`Packages/MorseKit/Sources/MorseSpeech/ParakeetSpeech.swift`). Cohere Nano (about 570 MB,
 only on request) is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
-commit, into `~/Library/Application Support/Morse/Models`. It sends no token and
+commit, into `~/Library/Application Support/Morse/Models`. TinyASR uses the same downloader
+on request for two gzip files (34 MB) from `huggingface.co/TelegramMessenger/TinyASR`.
+Morse verifies both files before inflating them in memory to fixed sizes. The downloader sends no token and
 no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). After a dropped connection it asks
 huggingface.co again for the rest of the file, at most five times without real progress. The part
 that arrived is kept in Morse's own folder inside the user's temporary folder, never in the model's
@@ -361,8 +363,8 @@ deletes the folder and says so in the pill. Tests: `PinnedModelTests`, and the o
 still sent to Hugging Face if set.
 
 **Threats.**
-- **A poisoned model.** Someone who takes over the FluidInference (or, for Cohere Nano,
-  mlx-community) Hugging Face org, or one of its maintainers, pushes a new model. Every new Morse install, and every install
+- **A poisoned model.** Someone who takes over the FluidInference, TelegramMessenger or
+  mlx-community Hugging Face org, or one of its maintainers, pushes a new model. Every new Morse install, and every install
   that re-downloads, gets it. A Core ML model (or Cohere Nano's safetensors and JSON) isn't a
   program, but it's a large file parsed in-process, so it could carry an exploit for a parser bug, or simply transcribe badly or
   on purpose wrong ("don't" heard as "do"). Likelihood low, impact high. **Fixed** by the
@@ -527,6 +529,10 @@ manifest.
   `MorseSpeech`. Their network code is still linked in. mlx-audio prints a transcript only
   when asked to (`verbose`), which Morse never does. Likelihood low, impact high, as for
   FluidAudio; the same mitigation (exact pins, a PR that measures again to move them).
+- **TinyASR** runs in-process with access to audio and vocabulary hints. Its static
+  Apple Silicon library is checked into `Packages/TinyASR` and linked at build time.
+  Review the pinned upstream source and rebuild with `rebuild.sh` when updating it.
+  The model downloader cannot update the runtime.
 - **KeyboardShortcuts** talks to no network and reads only the keys it registers.
 - **Build checks.** GitHub runs the checks on every pull request, and the merge queue runs all
   of them again on exactly the commit that lands on `main`. An automatic beta builds only a

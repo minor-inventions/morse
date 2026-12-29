@@ -13,6 +13,7 @@ import Testing
         #expect(Set(SpeechModel.all.map(\.id)).count == SpeechModel.all.count)
         for model in SpeechModel.all {
             switch model.engine {
+            case .tinyASR: #expect(model == .tinyASR)
             case .parakeet: #expect(ParakeetSpeech.supports(model), "\(model.name)")
             case .cohere: #expect(model == .cohereNano, "\(model.name)")
             }
@@ -92,6 +93,20 @@ import Testing
         #expect(models.engine?.name == "Parakeet Verbatim")
         #expect(models.active == .verbatim)
         #expect(models.loading == nil)
+    }
+
+    @Test func optionalTinyASR() async {
+        let models = SpeechModels(defaults: defaults) { model, _ in
+            FixedSpeech(name: model.name, text: model.name)
+        }
+        await models.start()
+        #expect(models.active == .clean)
+        await models.choose(.tinyASR)
+        #expect(models.active == .tinyASR)
+        #expect(models.engine?.name == "TinyASR")
+        #expect(makeModels().chosen == .tinyASR)
+        await models.choose(.clean)
+        #expect(models.active == .clean)
     }
 
     @Test("Switching engines mid-dictation: the dictation finishes on the old one, which is then let go")

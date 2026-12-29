@@ -3,6 +3,16 @@
 // re-run the script.
 
 extension PinnedModel {
+    static let tinyASR = PinnedModel(
+        repo: "TelegramMessenger/TinyASR", revision: "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+        folder: "tinyasr-en",
+        files: [
+            "models/en-es-it-pt.tzf.gz": .init(
+                32201841, "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"),
+            "models/silero_vad.onnx.gz": .init(
+                1936861, "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"),
+        ])
+
     static let clean = PinnedModel(
         repo: "FluidInference/bark-3.0-coreml", revision: "73b0c0da665d29ea0332e9f0d32da8e26a4cdb38",
         folder: "bark-3.0-clean",
