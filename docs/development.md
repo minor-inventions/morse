@@ -706,6 +706,23 @@ was right, and check whether a distractor replaced the other name. Review
 changed context separately. A correct number with a different noun can still
 be a bad dictation. Neither condition is an independent human holdout.
 
+To isolate a wrong name, repeat the roster run with `--roster --no-boost`.
+This keeps the text replacements while turning off acoustic rescoring.
+`--no-vocabulary` removes both the starter dictionary and rescoring. These
+conditions are labeled separately in the report. For a number error on
+Parakeet Ultra, compare the English and multilingual modes of the same
+weights without cleanup or vocabulary. Multilingual skips English number
+formatting. Identical substitutions in both outputs point upstream of that
+formatting step. The pipeline still runs, so this is not raw model output.
+
+```sh
+for model in parakeet-ultra parakeet-multilingual; do
+  python3 scripts/derby.py "$DERBY" --protocol detail-v1 --no-vocabulary \
+    --model "$model" > ".build/$model.json"
+  python3 "$DERBY/details.py" ".build/$model.json"
+done
+```
+
 `just record-evals` records your own voice in one sitting of under 20 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant, 10 messy dictations
 (`just eval --mine messy`) and 23 requests, most naming an app (`just eval-assistant --mine apps`;

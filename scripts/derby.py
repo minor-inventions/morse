@@ -55,10 +55,17 @@ def main():
     parser.add_argument("--model", default="parakeet-clean")
     parser.add_argument("--gemma", action="store_true", help="enable local Gemma 4 E2B cleanup")
     parser.add_argument("--protocol", choices=MANIFESTS, default="v1")
-    parser.add_argument("--roster", action="store_true", help="supply a fixed synthetic detail-v1 dictionary")
+    vocabulary = parser.add_mutually_exclusive_group()
+    vocabulary.add_argument("--roster", action="store_true", help="supply a fixed synthetic detail-v1 dictionary")
+    vocabulary.add_argument("--no-vocabulary", action="store_true",
+                            help="disable the starter dictionary and audio word checker")
+    parser.add_argument("--no-boost", action="store_true",
+                        help="keep dictionary replacements but disable audio rescoring")
     args = parser.parse_args()
     if args.roster and args.protocol != "detail-v1":
         parser.error("--roster requires --protocol detail-v1")
+    if args.no_vocabulary and args.no_boost:
+        parser.error("--no-vocabulary already disables audio rescoring")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
         revision += "-dirty"
@@ -72,11 +79,19 @@ def main():
             dictionary = Path(folder) / "names.txt"
             dictionary.write_text("".join(f"{name.lower()} -> {name}\n" for name in ROSTER))
             command.extend(["--words", str(dictionary)])
+        if args.no_vocabulary:
+            command.extend(["--no-words", "--no-boost"])
+        elif args.no_boost:
+            command.append("--no-boost")
         output = subprocess.check_output(command, cwd=ROOT, text=True)
     trials = parse_trials(output, ids)
     label = f"Morse {args.model}" + (" + Gemma 4 E2B" if args.gemma else "")
     if args.roster:
         label += " + synthetic roster"
+    if args.no_vocabulary:
+        label += " + no vocabulary"
+    elif args.no_boost:
+        label += " + text dictionary only"
     app = dict(name=label, version=revision, processing="local")
     print(json.dumps(dict(protocol=args.protocol, manifest=MANIFESTS[args.protocol], platform=platform.platform(),
                           mode="offline-text", reports=[dict(app=app, trials=trials)]), indent=2))

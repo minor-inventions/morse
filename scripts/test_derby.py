@@ -56,6 +56,34 @@ class DerbyTests(unittest.TestCase):
             self.assertEqual(report["manifest"], MANIFESTS["detail-v1"])
             self.assertIn("synthetic roster", report["reports"][0]["app"]["name"])
 
+    @patch("derby.platform.platform", return_value="test")
+    def test_vocabulary_controls_are_labeled_and_independent(self, _platform):
+        for flags, no_words, no_boost, label in [
+            ([], False, False, "Morse parakeet-clean"),
+            (["--no-vocabulary"], True, True, "Morse parakeet-clean + no vocabulary"),
+            (["--roster", "--no-boost"], False, True,
+             "Morse parakeet-clean + synthetic roster + text dictionary only"),
+        ]:
+            with self.subTest(flags=flags), \
+                 patch("sys.argv", ["derby.py", ".", "--protocol", "detail-v1", *flags]), \
+                 patch("derby.prepare", return_value=(Path("set.json"), ["one"])), \
+                 patch("derby.subprocess.check_output", side_effect=[
+                     "abc", "", 'trial {"id":"one","status":"error"}']) as run, \
+                 patch("sys.stdout", new_callable=io.StringIO) as stream:
+                main()
+                cmd = run.call_args.args[0]
+                self.assertEqual("--no-words" in cmd, no_words)
+                self.assertEqual("--no-boost" in cmd, no_boost)
+                self.assertEqual("--words" in cmd, "--roster" in flags)
+                self.assertEqual(json.loads(stream.getvalue())["reports"][0]["app"]["name"], label)
+
+    def test_conflicting_controls_stop_before_inference(self):
+        for extra in ("--roster", "--no-boost"):
+            with patch("sys.argv", ["derby.py", ".", "--protocol", "detail-v1", "--no-vocabulary", extra]), \
+                 patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 2)
+
     def test_roster_cannot_change_v1(self):
         with patch("sys.argv", ["derby.py", ".", "--roster"]), patch("sys.stderr", io.StringIO()):
             with self.assertRaises(SystemExit) as error:
