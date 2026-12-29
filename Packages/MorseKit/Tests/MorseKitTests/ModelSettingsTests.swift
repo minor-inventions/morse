@@ -82,6 +82,33 @@ import Testing
         #expect(reopened.active == .multilingual)
     }
 
+    @Test("Cohere Nano listens for English until told otherwise, without loading again, and remembers")
+    func cohereLanguage() async throws {
+        let fixture = ProviderFixture()
+        fixture.defaults.set(SpeechModel.cohereNano.id, forKey: SpeechModels.key)
+        let models = SpeechModels(defaults: fixture.defaults) { _, _ in Polyglot() }
+        await models.start()
+        let english = try #require(models.engine)
+        #expect(try await english.transcribe([0.1]) == "en")
+        models.cohereLanguage = .japanese
+        #expect(models.loading == nil)
+        #expect(try await #require(models.engine).transcribe([0.1]) == "ja")
+        // A take that already started keeps its language.
+        #expect(try await english.transcribe([0.1]) == "en")
+        let reopened = SpeechModels(defaults: fixture.defaults) { _, _ in Polyglot() }
+        #expect(reopened.cohereLanguage == .japanese)
+        // Another model isn't touched by it.
+        let clean = SpeechModels(defaults: fixture.defaults) { _, _ in FixedSpeech(text: "plain") }
+        await clean.choose(.clean)
+        #expect(try await #require(clean.engine).transcribe([0.1]) == "plain")
+    }
+
+    @Test("Every language offered is one Cohere Nano knows")
+    func cohereLanguages() {
+        #expect(Set(SpokenLanguage.allCases.map(\.rawValue)) == Set(CohereSpeech.languages))
+        #expect(SpokenLanguage.allCases.first == .english)
+    }
+
     @Test("Removal rechecks shared files, active, loading and selected models")
     func protectedDownloads() async throws {
         let library = LocalLibrary { _, _ in Issue.record("unexpected download") }
@@ -166,4 +193,12 @@ import Testing
         try await index.waitUntilReady()
         #expect(index.state == .ready)
     }
+}
+
+/// Hears only which language it was told to listen for.
+private struct Polyglot: PicksLanguage {
+    var name = "Cohere Nano"
+    var language = "none"
+    func transcribe(_ samples: [Float]) async throws -> String { language }
+    func speaking(_ language: String) -> any SpeechToText { Polyglot(language: language) }
 }
