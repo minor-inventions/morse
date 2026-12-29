@@ -1,5 +1,5 @@
 import Foundation
-import MorseSpeech
+import MorseText
 
 /// Code names in the text around the cursor, as a word list: `ParakeetSpeech`
 /// on screen means "parakeet speech" is written that way. Only names that

@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import MorseDictation
+@testable import MorseMacPaste
 
 /// After a password paste, the clipboard from before goes back; an ordinary dictation
 /// stays (docs/security/threat-model.md, section 2).

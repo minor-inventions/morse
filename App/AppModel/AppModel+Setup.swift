@@ -3,6 +3,7 @@ import AppKit
 import MorseContext
 import MorseCore
 import MorseDictation
+import MorseMacPaste
 import MorseShell
 import MorseSpeech
 

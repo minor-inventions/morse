@@ -1,4 +1,3 @@
-import Carbon
 import Foundation
 import MorseAudio
 import MorseContext
@@ -6,6 +5,7 @@ import MorseCore
 import MorseDictation
 import MorseModels
 import MorseSpeech
+import MorseText
 
 /// Effects owned by the app. No view, key monitor or app defaults in a take.
 @MainActor
@@ -137,7 +137,7 @@ public final class DictationSession {
     func lookUpContext(_ front: FrontApp?) {
         let place = Place(front)
         privacy = TakePrivacy(front: front)
-        let secureInputOn = IsSecureEventInputEnabled()
+        let secureInputOn = SecureInput.isEnabled
         let start = FocusedField.destination(includeCursor: false)
         startingField = start.identity
         _ = privacy.check(

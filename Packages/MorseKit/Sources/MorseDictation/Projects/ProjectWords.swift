@@ -1,6 +1,6 @@
 import Foundation
 import MorseContext
-import MorseSpeech
+import MorseText
 
 /// Each project's words, scanned once and kept until they go stale. Only
 /// names are kept, in memory, never on disk.

@@ -3,6 +3,7 @@ import Foundation
 import MorseCore
 import MorseEval
 import MorseSpeech
+import MorseText
 
 /// Cohere Transcribe 2.0 (2B) and 2.0 Nano (450M) on Core ML, through FluidAudio's
 /// `CoherePipeline` (0.18.6). Research only: the app doesn't link this.
@@ -46,7 +47,8 @@ struct Cohere: LocalEngine {
         let folder = evaluationURL(
             ".build/speech-bench/models/pinned/\(build.repo)/\(build.commit)/\(build.folder)")
         guard FileManager.default.fileExists(atPath: folder.appendingPathComponent("vocab.json").path) else {
-            throw Failure(description: "No \(size) model at \(folder.path). Run: python3 -I research/asr-cohere/fetch.py")
+            throw Failure(
+                description: "No \(size) model at \(folder.path). Run: python3 -I research/asr-cohere/fetch.py")
         }
         let models = try await CoherePipeline.loadModels(
             encoderDir: folder, decoderDir: folder, vocabDir: folder, model: build.model)

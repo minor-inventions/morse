@@ -1,5 +1,5 @@
 import Foundation
-import MorseSpeech
+import MorseText
 
 /// A said dot between two names is member access: "recorder dot stop" →
 /// `recorder.stop`, "audio dot loudness" → `audio.loudness`, and "recorder.

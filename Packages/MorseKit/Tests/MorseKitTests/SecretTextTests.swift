@@ -2,6 +2,7 @@ import AppKit
 import Testing
 
 @testable import MorseDictation
+@testable import MorseMacPaste
 @testable import MorseModelCore
 @testable import MorseModels
 

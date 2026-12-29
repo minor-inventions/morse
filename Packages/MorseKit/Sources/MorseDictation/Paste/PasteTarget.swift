@@ -1,5 +1,5 @@
 import MorseContext
-import MorseSpeech
+import MorseText
 
 /// The process at key-down and the privacy checks for this take. A matching
 /// process cannot establish that the same window or field still has focus.

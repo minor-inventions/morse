@@ -92,16 +92,7 @@ public struct AgentRun: Sendable {
     private func run(_ state: inout State) async throws -> Ending {
         let replies = RunReplies.current
         if released != nil { state.mark(.transcribed) }
-        if let workflow { return try await workflow.perform(in: self) }
-        if quick, let shortcut = BrowserShortcut.parse(task) {
-            guard task == said, !executor.answersOnly else {
-                return .asked("Please ask for a browser action on its own.", choices: [])
-            }
-            return try await state.navigate(shortcut)
-        }
-        // Screen reviews disable action shortcuts, but can still answer a read-only question.
-        if quick || executor.answersOnly, let ending = try await state.checkboxAnswer() { return ending }
-        if quick, let ending = try await shortcut(&state) { return ending }
+        if let ending = try await start(&state) { return ending }
         guard let planner else { return try await state.localPress() }
         state.session = (planner as? any SessionPlanner)?.openSession()
         // Retry an unusable reply once, until a step runs again, without charging a turn.

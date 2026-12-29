@@ -1,8 +1,8 @@
 import Foundation
+import MorseText
 import Testing
 
 @testable import MorseShell
-@testable import MorseSpeech
 
 @Suite("The share card")
 struct ShareCardTests {

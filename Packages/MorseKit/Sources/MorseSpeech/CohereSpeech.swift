@@ -3,6 +3,7 @@ import MLX
 import MLXAudioSTT
 import MorseCore
 import MorseModels
+import MorseText
 
 /// Cohere Transcribe 2 Nano on the GPU, through MLX (mlx-audio-swift). English unless told
 /// otherwise (`speaking`), in its

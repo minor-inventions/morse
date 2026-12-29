@@ -9,6 +9,8 @@ import IOKit
 /// treats a dictation as secret only when the app it pastes into holds it, or when it can't
 /// tell who does.
 public enum SecureInput {
+    public static var isEnabled: Bool { IsSecureEventInputEnabled() }
+
     /// A process macOS reports as holding secure input.
     public struct Holder: Sendable, Equatable {
         public let pid: Int32
@@ -36,7 +38,7 @@ public enum SecureInput {
 
     /// The same, read now.
     public static func isSecret(front: FrontApp?) -> Bool {
-        isSecret(on: IsSecureEventInputEnabled(), holders: holders(), front: front)
+        isSecret(on: isEnabled, holders: holders(), front: front)
     }
 
     /// Every process macOS reports as holding secure input. Two places report it and they

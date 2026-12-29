@@ -3,13 +3,10 @@ import MorseContext
 
 extension AgentRun.State {
     /// Only ask about a binary state. Neither labels nor field contents go into the answer.
-    func checkboxAnswer() async throws -> AgentRun.Ending? {
-        guard run.task == run.said, RunReplies.current?.pending != true,
-            let match = run.task.wholeMatch(of: /(?i)is the ([a-z]+(?: [a-z]+){0,3}) checkbox checked\??/)
-        else { return nil }
+    func checkboxAnswer(_ label: String) async throws -> AgentRun.Ending? {
+        guard RunReplies.current?.pending != true else { return nil }
         try Task.checkCancellation()
         let sight = try await run.observer.observeControls()
-        let label = String(match.1)
         var result = AgentRun.Ending.asked("I couldn’t verify that checkbox. Can you check it?", choices: [])
         if let box = sight.uniqueControl(label, role: "checkbox"), box.value == "0" || box.value == "1",
             try await confirmed(box, value: box.value, on: sight)

@@ -1,6 +1,7 @@
 import MorseContext
 import MorseCore
 import MorseDictation
+import MorseMacPaste
 import MorseSpeech
 
 extension DictationSession {

@@ -28,9 +28,9 @@ extension DoCoordinator {
     ) {
         guard editableRevision == revision, let model else { return }
         conversation.record(question, answer: reply, revision: revision, namedPart: namedPart)
-        model.recent.add(
+        model.history.recent.add(
             question, app: "Morse", answer: reply, steps: [], requestRoute: route, aboutDrawing: true)
-        if model.keepHistory { model.saveHistory() }
+        model.history.save()
     }
 
     /// Draws under the answer just saved. The chat stays free to use meanwhile, and if the drawing
@@ -52,7 +52,7 @@ extension DoCoordinator {
                 what, history: model.recent, planner: planner, visuals: visuals, trace: trace,
                 allowed: { model.assistant.selectionRevision == generation && allowed() })
             guard let visual, !Task.isCancelled, model.assistant.selectionRevision == generation,
-                canvas.window == nil, model.recent.illustrate(answer, with: visual)
+                canvas.window == nil, model.history.recent.illustrate(answer, with: visual)
             else { return }
             trace.capture(visual.flow)
             trace.finish(.committed, kind: visual.flow.scene?.kind)
@@ -60,7 +60,7 @@ extension DoCoordinator {
             canvas.diagnostic = (visual.flow.revision, trace)
             conversation.bind(visual)
             canvas.guideStart = (visual.flow.revision, .now, true)
-            if model.keepHistory { model.saveHistory() }
+            model.history.save()
             refresh()
         }
     }
@@ -290,7 +290,7 @@ extension DoCoordinator {
             }
             switch result {
             case .answer(let visual):
-                guard visual.commit(text, into: &model.recent, requestRoute: decision) else {
+                guard visual.commit(text, into: &model.history.recent, requestRoute: decision) else {
                     trace.event(.delivery, .stale)
                     trace.finish(.failed)
                     work.cancel(); return Self.drawingChanged
@@ -304,7 +304,7 @@ extension DoCoordinator {
                 conversation.bind(
                     visual, replacing: route == .edit ? last?.flow.revision : nil, edit: route == .edit ? text : nil,
                     selectedPart: selectedPart)
-                if model.keepHistory { model.saveHistory() }
+                model.history.save()
                 if route == .edit, canvas.current?.revision == last?.flow.revision {
                     canvas.update(visual.flow)
                     if !fromChat && canvas.window == nil { canvas.present(visual.flow, fromChat: false) }
@@ -329,12 +329,12 @@ extension DoCoordinator {
                         allowed()
                     else { return }
                     if selected != visual {
-                        guard model.recent.selectVisual(visual, with: selected) else { return }
+                        guard model.history.recent.selectVisual(visual, with: selected) else { return }
                         trace.capture(selected.flow)
                         trace.event(.selection, .replaced)
                         self.canvas.diagnostic = (selected.flow.revision, trace)
                         self.conversation.bind(selected, replacing: visual.flow.revision)
-                        if model.keepHistory { model.saveHistory() }
+                        model.history.save()
                         if self.canvas.current?.revision == visual.flow.revision { self.canvas.update(selected.flow) }
                         self.refresh()
                     }
@@ -361,13 +361,13 @@ extension DoCoordinator {
                             assess: { await VisualReview.assess($0, request: text) })
                     }
                     guard let improved = replacement, canReview(),
-                        model.recent.refineVisual(visual, with: improved)
+                        model.history.recent.refineVisual(visual, with: improved)
                     else { trace.event(.refinement, Task.isCancelled ? .cancelled : .unchanged); return }
                     trace.capture(improved.flow)
                     trace.event(.refinement, .replaced)
                     self.canvas.diagnostic = (improved.flow.revision, trace)
                     self.conversation.bind(improved, replacing: visual.flow.revision)
-                    if model.keepHistory { model.saveHistory() }
+                    model.history.save()
                     if self.canvas.current?.revision == visual.flow.revision { self.canvas.update(improved.flow) }
                 }
                 if route == .draw, VisualRoute.lessonRequested(text),

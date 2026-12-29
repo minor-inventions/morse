@@ -13,8 +13,7 @@ extension AgentRun {
     /// "Undo that" right after Morse changed the calendar: taken back on the Mac, no model asked.
     /// A change that tells other people waits on the countdown first. Nil, as when this calendar
     /// has no recent change, leaves it to the planner.
-    func calendarUndo() async throws -> String? {
-        guard let calendar = executor.calendar, CalendarQuestion.undoPhrase(task) else { return nil }
+    func calendarUndo(_ calendar: CalendarDesk) async throws -> String? {
         // A stopped request's save can land during the look at who's invited. Then it's the last
         // change, and its own invitees decide.
         while let made = await calendar.recent {

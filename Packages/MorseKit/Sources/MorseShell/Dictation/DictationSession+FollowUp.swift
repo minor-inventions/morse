@@ -1,6 +1,7 @@
 import MorseContext
 import MorseDictation
-import MorseSpeech
+import MorseMacPaste
+import MorseText
 
 extension DictationSession {
     struct Previous {

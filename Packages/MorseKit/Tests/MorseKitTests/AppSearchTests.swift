@@ -40,7 +40,10 @@ import Testing
         let workspace = FakeWorkspace(apps: ["calculator": calculator])
         let observer = FixedObserver()
         let searches = Mutex<[String]>([])
-        for task in ["Open Calculator", "Search my files for receipts", "Open MissingApp"] {
+        for task in [
+            "Open Calculator", "Search my files for receipts", "Open MissingApp",
+            "Open PDF Expert", "Search my files for Calculator",
+        ] {
             let run = AgentRun(
                 task: task, planner: nil, observer: observer, executor: Executor(workspace: workspace),
                 appSearch: AppSearch(workspace: workspace),
@@ -53,7 +56,7 @@ import Testing
             }
         }
         #expect(workspace.opened.withLock { $0 } == [calculator.path])
-        #expect(searches.withLock { $0 } == ["receipts"])
+        #expect(searches.withLock { $0 } == ["receipts", "pdf expert", "calculator"])
         #expect(observer.looks.withLock { $0 } == 0)
     }
 

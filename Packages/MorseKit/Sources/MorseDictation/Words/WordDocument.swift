@@ -1,5 +1,5 @@
 import Foundation
-import MorseSpeech
+import MorseText
 
 /// A word file opened for editing, as Settings does. Words can be added,
 /// changed and removed; comments and lines that aren't words are kept exactly

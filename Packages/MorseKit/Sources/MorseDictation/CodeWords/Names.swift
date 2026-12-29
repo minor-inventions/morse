@@ -1,5 +1,5 @@
 import Foundation
-import MorseSpeech
+import MorseText
 
 /// A run of words right before a code noun is that thing's name: "the speech
 /// to text protocol" → `the SpeechToText protocol`, "the get user by id

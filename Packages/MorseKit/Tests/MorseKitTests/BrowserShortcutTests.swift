@@ -77,6 +77,23 @@ import Testing
         if expected == nil, case .done = result { Issue.record("Claimed success") }
     }
 
+    @Test("A blocked browser request cannot fall through to opening an app or asking the planner")
+    func blockedFindBar() async throws {
+        let planner = ScriptedPlanner(pieces: ["done\n"])
+        let browser = Browser(sight: sight())
+        let run = AgentRun(
+            task: "Open the find bar", said: "Open it", planner: planner, observer: browser, executor: DryRunExecutor())
+        let review = AgentRun(
+            task: "Open the find bar", planner: planner, observer: browser, executor: SettingReview(DryRunExecutor()))
+        for request in [run, review] {
+            let events = Events()
+            let ending = try await request.run(events.add)
+            #expect(ending == .asked("Please ask for a browser action on its own.", choices: []))
+            #expect(events.all.isEmpty)
+        }
+        #expect(planner.asked.withLock { $0.isEmpty })
+    }
+
     @Test func verificationNeverDispatchesAgain() async throws {
         let first = sight("com.google.Chrome")
         let initial = BrowserState(

@@ -10,9 +10,6 @@ public struct TotalsFile: Sendable {
         self.url = url
     }
 
-    /// `~/Library/Application Support/Morse/totals.json`, or Morse Dev's.
-    public static let standard = TotalsFile(url: AppIdentity.current.folder.appendingPathComponent("totals.json"))
-
     /// Read-only convenience. Use a Session when saving changes after loading.
     public func load() -> DailyTotals? {
         try? read()

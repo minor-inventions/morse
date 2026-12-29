@@ -6,6 +6,7 @@ import MorseSpeech
 import Testing
 
 @testable import MorseDictation
+@testable import MorseMacPaste
 @testable import MorseShell
 
 /// Only a closed set of synthetic inputs can cross from the diagnostics CLI.

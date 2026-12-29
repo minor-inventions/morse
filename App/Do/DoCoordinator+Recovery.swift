@@ -22,7 +22,7 @@ extension DoCoordinator {
                 let tail = await recovery.continuation(
                     item, generation: model.assistant.selectionRevision, planner: planner),
                 !Task.isCancelled, currentRecovery == recovery,
-                model.recent.completeReply(item, tail: tail)
+                model.history.recent.completeReply(item, tail: tail)
             else {
                 if !Task.isCancelled {
                     model?.pill.model.recoveryNotice = "Couldn’t continue. Your reply is still here."
@@ -30,7 +30,7 @@ extension DoCoordinator {
                 return "Couldn’t continue the reply."
             }
             end(.finished(tail), run: run)
-            if model.keepHistory { model.saveHistory() }
+            model.history.save()
             return tail
         }
     }

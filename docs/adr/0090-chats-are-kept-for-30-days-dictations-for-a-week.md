@@ -1,5 +1,5 @@
 ---
-code: [Packages/MorseKit/Sources/MorseShell/History/RecentDictations.swift, Packages/MorseKit/Sources/MorseShell/History/AboutYou.swift, Packages/MorseKit/Sources/MorseShell/ChatRecall.swift, Packages/MorseKit/Sources/MorseShell/AssistantMemory.swift, Packages/MorseKit/Sources/MorseShell/Insights/DailyTotals.swift, Packages/MorseKit/Sources/MorseShell/Insights/TotalsFile.swift, Packages/MorseKit/Sources/MorseShell/Insights/InsightsSummary.swift, App/AppModel/AppModel+History.swift, App/AppModel/AppModel+Memory.swift]
+code: [Packages/MorseKit/Sources/MorseShell/History/HistoryStore.swift, Packages/MorseKit/Sources/MorseShell/History/RecentDictations.swift, Packages/MorseKit/Sources/MorseShell/History/AboutYou.swift, Packages/MorseKit/Sources/MorseShell/ChatRecall.swift, Packages/MorseKit/Sources/MorseShell/AssistantMemory.swift, Packages/MorseKit/Sources/MorseShell/Insights/DailyTotals.swift, Packages/MorseKit/Sources/MorseShell/Insights/TotalsFile.swift, Packages/MorseKit/Sources/MorseShell/Insights/InsightsSummary.swift, App/AppModel/AppModel+History.swift, App/AppModel/AppModel+Memory.swift]
 ---
 
 # 90. Chats are kept for 30 days, dictations for a week, and counts and a short list about the user outlive both

@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import MorseDictation
+@testable import MorseMacPaste
 
 @MainActor
 struct PrivateOfferTests {

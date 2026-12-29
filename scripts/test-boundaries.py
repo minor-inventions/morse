@@ -16,6 +16,7 @@ LAYERS = """
 let grandfathered = ["FeatA -> FeatB"]
 */
 let services = [
+    "MorseText",
     "Svc",  // a shared service [see "notes]"
 ]
 let features = [
@@ -28,6 +29,7 @@ let grandfathered: [String] = [GRANDFATHERED]
 """
 
 TARGETS = {
+    "MorseText": '.target(name: "MorseText")',
     "Svc": '.target(name: "Svc")',
     "FeatA": '.target(name: "FeatA", dependencies: ["Svc", "FeatA2"])',
     "FeatA2": '.target(name: "FeatA2", dependencies: [.target(name: "Svc")])',
@@ -72,6 +74,11 @@ class BoundariesTests(unittest.TestCase):
 
     def test_morsekit_passes(self):
         self.assertEqual(boundaries.check(boundaries.PACKAGE), [])
+
+    def test_text_processing_stays_independent_of_runtimes_and_desktop_frameworks(self):
+        self.fails(self.check({"Sources/MorseText/x.swift": "import AppKit\n"}), "MorseText", "AppKit")
+        target = '.target(name: "MorseText", dependencies: ["Svc"])'
+        self.fails(self.check(targets={"MorseText": target}), "MorseText", "dependencies")
 
     def test_feature_importing_another_feature_fails(self):
         self.fails(self.check({"Sources/FeatA/x.swift": "import FeatB\n"}), "FeatA (feature:one)", "FeatB", "Sources/FeatA/x.swift")

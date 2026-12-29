@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseText
 
 /// A speech-to-text model. Every engine (local or cloud) fits behind this,
 /// so users can pick their own.

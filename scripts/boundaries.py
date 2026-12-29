@@ -5,6 +5,7 @@ Packages/MorseKit/Package.swift puts every target in one layer: shared services,
 feature, the shell or tools. This checks each target's dependencies in the manifest and
 each `import` in its sources against those layers:
 
+- MorseText uses only Foundation and the standard library.
 - a shared service uses only other shared services: it knows nothing about any feature;
 - a feature uses shared services and its own targets: never another feature or the shell;
 - the shell and tools may use anything.
@@ -212,7 +213,13 @@ def check(package: Path) -> list[str]:
             failures.append(f"{name}: no Swift files in {shown(folder, package)}, so its imports can't be checked")
             continue
         try:
-            for module in sorted(imported(sources, package) & set(declared) - {name}):
+            imports = imported(sources, package)
+            if name == "MorseText":
+                if target["dependencies"]:
+                    failures.append("MorseText must build without package or target dependencies.")
+                for module in sorted(imports - {"Swift", "Foundation"}):
+                    failures.append(f"MorseText imports {module}. Keep transcript processing independent of runtimes and the desktop.")
+            for module in sorted(imports & set(declared) - {name}):
                 if (name, module) in edges:
                     continue
                 where = folder
