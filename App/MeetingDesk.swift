@@ -100,8 +100,11 @@ struct MeetingPanelView: View {
                 Spacer(minLength: Look.Space.x12)
                 Button("Stop") { notes.stop() }.morseButton(primary: true)
             } else {
-                Text(notes.starting ? "Starting…" : offer).font(Look.bodyStrong)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: Look.Space.x2) {
+                    Text(offer).font(Look.bodyStrong)
+                    Text(notes.starting ? "Starting…" : "Take notes?").font(Look.callout).foregroundStyle(Look.quiet)
+                }
+                .lineLimit(1)
                 Spacer(minLength: Look.Space.x12)
                 Button("Not now") { notes.dismissOffer() }.morseButton()
                 Button("Take notes") { Task { await notes.record() } }.morseButton(primary: true)
@@ -111,13 +114,13 @@ struct MeetingPanelView: View {
         .font(Look.body)
         .foregroundStyle(Look.ink)
         .padding(Look.Space.x12)
-        .frame(width: 340)
+        .frame(width: 380)
         .background(Look.sheet, in: .rect(cornerRadius: Look.Radius.md))
         .overlay { RoundedRectangle(cornerRadius: Look.Radius.md).strokeBorder(Look.rule) }
     }
 
     private var offer: String {
         let platform = notes.offer.flatMap { MeetingPlatform.named($0.platform) }
-        return "\(platform?.name ?? "Meeting") call. Take notes?"
+        return platform.map { "\($0.name) call" } ?? "Meeting notes"
     }
 }

@@ -49,7 +49,7 @@
                 }
                 for (label, recording) in [("offer", false), ("recording", true)] {
                     notes.showForSnapshot(
-                        offer: Call(platform: "meet", bundleID: "com.google.Chrome"), recording: recording)
+                        offer: Call(platform: "teams", bundleID: "com.microsoft.teams2"), recording: recording)
                     let panel = model.meetings.makePanel()
                     panel.sharingType = .readOnly
                     panel.orderFrontRegardless()
