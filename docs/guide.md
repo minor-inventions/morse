@@ -1494,7 +1494,8 @@ It goes under **Your notes**, out of the transcript, the summary, **Copy** and t
 Morse says "You're muted" the first time, and his red dot shows a crossed-out microphone for as long as
 you are, or a pencil during a note. The menu bar has the same button. To skip the button, turn on **Add a note whenever I'm
 muted** in **Meetings**: then anything you say while muted is kept there, even to someone in the
-room. Without either sign, Morse can't tell you're muted, and what you say goes in the transcript. This needs Accessibility and the
+room. While Morse does something else the dot is plain. If it's
+plain when he isn't, Morse can't tell you're muted, and what you say goes in the transcript. This needs Accessibility and the
 meeting app in English, and works in Zoom, Meet and Teams.
 
 **Names.** Your side is “You”. Morse names the others from the meeting's window, which needs

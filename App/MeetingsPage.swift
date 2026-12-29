@@ -45,7 +45,7 @@ struct MeetingsPage: View {
                                 (notes.notesWhenMuted
                                     ? "Morse keeps everything you say while muted under Your notes, even to someone in the room."
                                     : "Morse leaves out what you say while muted, unless you choose Add a note.")
-                                    + " Look for the crossed-out microphone on his red dot, or the pencil. Without one, Morse can’t tell you’re muted, and your words go in the transcript."
+                                    + " When he isn’t busy with something else, his red dot shows a crossed-out microphone while you’re muted, or a pencil during a note. If it doesn’t, Morse can’t tell you’re muted, and your words go in the transcript."
                             )
                             .font(Look.callout).foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)
