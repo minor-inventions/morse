@@ -280,7 +280,9 @@ When space in the Parakeet word checker is limited, your own spellings get
 priority, then nearby identifiers, then other project names. When the speech model nearly hears one of those names ("app modal dot
 switch", or "app model docs work" said fast), Morse writes the real name
 (`AppModel.swift`). If Parakeet hears a listed filename like “core tests dot swift”,
-its word checker keeps it even if another file sounds similar. The list of names stays
+its word checker keeps it even if another file sounds similar. It also keeps
+matched dictionary names written as two or more capitalized words, such as
+“Jordan Blake”, when checking a similar spelling. The list of names stays
 in memory on this Mac. Add your own in **Dictionary**, or in
 `~/Library/Application Support/Morse/words.txt`, one per line, how you say it and how it's
 written:
