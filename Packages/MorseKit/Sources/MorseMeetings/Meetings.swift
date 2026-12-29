@@ -188,7 +188,9 @@ public final class Meetings {
         do {
             // Bluetooth can take seconds to open.
             let opened = try await Task.detached(priority: .userInitiated) {
-                let folder = try library.create(meeting)
+                var unfinished = meeting
+                unfinished.cutShort = true
+                let folder = try library.create(unfinished)
                 do {
                     return try MeetingRecording(folder: folder)
                 } catch {
@@ -263,6 +265,8 @@ public final class Meetings {
         guard var meeting = recording, let live else { return }
         meeting.seconds = live.seconds
         meeting.missedCall = !live.heardCall
+        // Until `stop` saves it whole: a full disk can stop that save too.
+        meeting.cutShort = true
         try? library.folder(meeting.id).save(meeting)
     }
 
