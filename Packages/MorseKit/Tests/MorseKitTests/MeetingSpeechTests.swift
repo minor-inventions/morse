@@ -16,7 +16,7 @@ import Testing
         return models
     }
 
-    @Test(arguments: [SpeechModel.clean, .verbatim]) func ultraStandsInForAModelThatIsBadAtMeetings(
+    @Test(arguments: [SpeechModel.clean, .verbatim, .tinyASR]) func ultraStandsInForAModelThatIsBadAtMeetings(
         picked: SpeechModel
     ) async throws {
         let models = await models(picked)
