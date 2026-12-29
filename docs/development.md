@@ -662,6 +662,32 @@ E2B loads, so with Morse running set `MORSE_TEXT_STORE` to another folder for `q
 `--all` also prints a local model's reply the checks turned down. `just test-corrections`
 sends the same sentences as text, without speech, to Gemma 4 E2B and Apple Intelligence, and
 prints each reply and which check would refuse it.
+For the first take in an ordinary text field, add `--inline-edits` to both
+plain and cleanup evaluations. This enables the same spoken repairs as the app.
+Leave it off to reproduce historical scoreboard runs. Terminal rules still apply.
+`--print-trials` prints a line starting with `trial ` and a JSON object with
+the prompt ID, status and final text on success. Like `--all`, it can expose
+transcripts. Keep private runs local. The scoreboard JSON never includes that text.
+
+### Offline Dictation Derby
+
+Use a checkout of [Dictation Derby](https://github.com/minor-inventions/dictation-derby)
+with Diagnostics v1. From the Morse root, point `DERBY` at that checkout.
+
+```sh
+DERBY=../dictation-derby
+mkdir -p .build
+python3 scripts/derby.py "$DERBY" --gemma > .build/derby.json
+python3 "$DERBY/diagnostics.py" .build/derby.json
+```
+
+The adapter checks the frozen v1 manifest and WAV hashes, resamples copies
+to 16 kHz, and runs the release evaluator in prose with inline edits. Omit
+`--gemma` to disable cleanup. Add `--model cohere-nano` to compare speech
+models. Missing models download on first use. Only synthetic output goes
+into this report. This tests text quality without microphone, app shortcut,
+insertion or human editing time. Keep it separate from live rankings.
+
 `just record-evals` records your own voice in one sitting of under 20 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant, 10 messy dictations
 (`just eval --mine messy`) and 23 requests, most naming an app (`just eval-assistant --mine apps`;

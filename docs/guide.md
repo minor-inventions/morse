@@ -168,6 +168,13 @@ a sentence break. Tone changes still need one. If the model can’t produce a us
 Morse keeps the full dictation. This skips terminals, private fields and Morse’s
 own assistant draft.
 
+**Speak punctuation in prose.** If Morse hears “Are you ready? Question mark”
+with the question already punctuated, it can drop the redundant cue. To split
+two short sentences, try “Thank you new paragraph see you tomorrow period”.
+Both cues matter. A lone “period” can be an ordinary word. These shortcuts
+apply to English prose, outside code, terminals, private fields and the
+assistant draft. Ambiguous phrasing can stay literal.
+
 **Correct yourself in one recording.** Say “Let’s meet on Friday. Morse, replace
 Friday with Monday” or “Let’s meet on Friday, actually make that Monday” before
 releasing the shortcut. Morse applies the correction locally before pasting.
