@@ -171,7 +171,9 @@ Morse keeps the full dictation. This skips terminals, private fields and Morse�
 own assistant draft.
 
 **Speak punctuation in prose.** If Morse hears “Are you ready? Question mark”
-with the question already punctuated, it can drop the redundant cue. To split
+with the question already punctuated, it can drop the redundant cue. Short
+questions like “Are you ready question mark?” also become “Are you ready?”
+when the speech model puts punctuation after the cue. To split
 two short sentences, try “Thank you new paragraph see you tomorrow period”.
 Both cues matter. A lone “period” can be an ordinary word. These shortcuts
 apply to English prose, outside code, terminals, private fields and the

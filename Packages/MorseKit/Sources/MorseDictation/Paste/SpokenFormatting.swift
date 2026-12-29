@@ -6,6 +6,9 @@ enum SpokenFormatting {
     static func apply(_ text: String) -> String? {
         guard text.utf8.count <= 1024 else { return nil }
         let lower = text.lowercased()
+        if lower.hasSuffix(" question mark?") {
+            return trailingQuestion(text)
+        }
         guard
             lower.hasSuffix("question mark.") || lower.hasSuffix("question mark")
                 || lower.hasSuffix("period.") || lower.hasSuffix("period")
@@ -46,5 +49,22 @@ enum SpokenFormatting {
             !["a", "the", "this", "that", "billing", "trial", "grace", "time"].contains(final)
         else { return nil }
         return CleanupGate.finished(first) + "\n\n" + CleanupGate.finished(String(second) + ".")
+    }
+
+    // Some recognizers put the punctuation after the cue. Only accept a
+    // complete short question so "Are you using question mark?" stays literal.
+    private static func trailingQuestion(_ text: String) -> String? {
+        let question = text.dropLast(" question mark?".count)
+        let words = question.lowercased().split(separator: " ", omittingEmptySubsequences: false)
+        guard words.count == 3 || (words.count == 4 && words[2] == "still"),
+            let predicate = words.last,
+            ["ready", "available", "free", "busy", "done", "finished", "working", "open", "closed", "online", "there"]
+                .contains(predicate)
+        else { return nil }
+        switch (words[0], words[1]) {
+        case ("are", "you"), ("are", "we"), ("are", "they"), ("is", "it"), ("is", "he"), ("is", "she"):
+            return CleanupGate.finished(String(question) + "?")
+        default: return nil
+        }
     }
 }
