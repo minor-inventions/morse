@@ -1,8 +1,8 @@
 import MorseTextCore
 
-/// The "um"s and stutters a model wrote word for word.
+/// The "um"s a model wrote word for word.
 public enum Hesitations {
-    /// `text` without "um"s and stutters like "the the". False starts and other repeats stay.
+    /// `text` without "um"s. False starts and repeats stay.
     /// `text` must be English: "um" is a word in German, and "er" in Dutch.
     public static func removed(from text: String) -> String {
         var result = Core.with(text) { text, size in

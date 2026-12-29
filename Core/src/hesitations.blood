@@ -1,8 +1,7 @@
 namespace morse.text
 
-/// A transcript without "um"s and stutters like "the the". False starts and other repeats stay: a
-/// rule can't tell them from what someone meant. `text` must be English: "um" is a word in
-/// German, and "er" in Dutch.
+/// A transcript without "um"s. False starts and repeats stay: a rule can't tell them from what
+/// someone meant. `text` must be English: "um" is a word in German, and "er" in Dutch.
 pub fn without_hesitations(text: str) -> str {
     let kept: Vec<str> = []
     let starts_sentence = false
@@ -19,14 +18,6 @@ pub fn without_hesitations(text: str) -> str {
         }
         kept.push(if starts_sentence { capitalized(word) } else { word.clone() })
         starts_sentence = false
-        for length in [1u64, 2] {
-            if !stutters(kept, length, is_big(word.byte(0))) { continue }
-            let tail = after_word(kept[kept.len() - 1])
-            kept.truncate(kept.len() - length)
-            // The first time keeps its capital, the second what follows it.
-            let last = kept.len() - 1
-            kept[last] = "${bare(kept[last])}${tail}"
-        }
     }
     std.text.join(kept, " ")
 }
@@ -64,27 +55,6 @@ priv fn run(letters: str, at: u64, letter: u8) -> u64 {
     end
 }
 
-/// Whether the last `length` words say the ones before them again. `big`: the last was heard with
-/// a capital.
-priv fn stutters(words: [str], length: u64, big: bool) -> bool {
-    let count = words.len()
-    if count < length * 2 { return false }
-    for i in count - length..count {
-        if ends_sentence(words[i - length]) || plain(words[i]) != plain(words[i - length]) { return false }
-    }
-    let before = words[count - length - 1]
-    // "In the The Hague office" names something.
-    if big && !is_big(before.byte(0)) { return false }
-    // Words that can't end a clause, so saying them again is a stutter. Most others can: "when I
-    // tried it, it worked", "we turn it on on Monday". So can "A" ("option A a week ago"), but not
-    // "a". Not "my": "my, my". Not "and": "again and again and again".
-    match plain(before) {
-        "the" | "an" | "our" | "their" | "your" => true,
-        "a" => before == "a",
-        _ => false,
-    }
-}
-
 priv fn split_words(text: str) -> Vec<str> {
     let marks = characters(text)
     let words: Vec<str> = []
@@ -105,19 +75,10 @@ priv fn capitalized(word: str) -> str {
     "${std.text.upper(word[..marks[1]])}${word[marks[1]..]}"
 }
 
-priv fn plain(word: str) -> str { canonical(std.text.replace(lower(bare(word)), "\u{2019}", "'")) }
-
 priv fn bare(word: str) -> str {
     let end = word.len()
     while end > 0 && is_mark(word.byte(end - 1).to_u32()) { end = end - 1 }
     word[..end].clone()
-}
-
-/// The punctuation after a word, and anything after that.
-priv fn after_word(word: str) -> str {
-    let at: u64 = 0
-    while at < word.len() && !is_mark(word.byte(at).to_u32()) { at = at + 1 }
-    word[at..].clone()
 }
 
 priv fn ends_sentence(word: str) -> bool {

@@ -1528,7 +1528,7 @@ Once it's downloaded, Morse writes meetings up with it and dictation keeps its o
 can take a few minutes longer while macOS gets it ready. If dictation uses Parakeet Ultra or Cohere Nano,
 meetings use that too.
 
-**Ums.** In English, Morse leaves “um”s and stuttered words like “the the” out of the transcript.
+**Ums.** In English, Morse leaves “um”s out of the transcript. Repeated words stay as they were said.
 
 **Languages.** Parakeet Ultra hears 25 languages in meetings, whichever mode you picked for dictation. Cohere
 Nano hears the one you picked beside it. Without either, Morse hears only English.
