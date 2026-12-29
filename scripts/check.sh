@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # check.sh [--unsigned] [--verbose] [--no-script-tests] [static] [tests] [build]: the checks a
 # change must pass.
-# With no stage named it runs all three, as `just check` does. CI runs each stage as its
-# own job, in parallel (.github/workflows/checks.yml).
+# With no stage named it runs all three, as `just check` does. CI splits static into portable checks on
+# Linux and mac-static checks on the app build runner (.github/workflows/checks.yml).
 #
 #   static  formatting, no audio in git, README links and setup, the network guard, the ADRs, the guards,
 #           MorseKit's layers, Package.resolved, and the scripts' own tests: the layer
@@ -28,8 +28,8 @@ for arg in "$@"; do
         -v | --verbose) verbose=1 ;;
         --unsigned) build_recipe=_build-unsigned-check ;;
         --no-script-tests) script_tests=0 ;;
-        static | tests | build) stages+=("$arg") ;;
-        *) echo "check: unknown option $arg (options: --unsigned, --verbose, --no-script-tests, static, tests, build)" >&2; exit 2 ;;
+        static | portable | mac-static | tests | build) stages+=("$arg") ;;
+        *) echo "check: unknown option $arg (options: --unsigned, --verbose, --no-script-tests, static, portable, mac-static, tests, build)" >&2; exit 2 ;;
     esac
 done
 ((${#stages[@]})) || stages=(static tests build)
@@ -110,36 +110,60 @@ no_audio() {
     return 1
 }
 
-if wants static; then
-    run lint ok 'warning|error' \
-        swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests Packages/MorseShared/Sources
+# Only CI's static job overlaps independent checks. A subshell has its own
+# failed array, so return its result explicitly and collect it before the summary.
+static_pids=()
+static_names=()
+independent() {
+    if [[ $ci != true ]]; then
+        run "$@"
+        return
+    fi
+    (failed=(); run "$@"; ((${#failed[@]} == 0))) &
+    static_pids+=("$!")
+    static_names+=("$1")
+}
+
+if wants static || wants portable; then
     run no-audio ok "" no_audio
     run readme ok "" python3 scripts/check_readme.py
     run network-guard ok "" scripts/network-guard.sh
     run adrs adr_summary "" scripts/adr-check.sh
+    run package-resolved ok "" scripts/resolved-guard.sh
+fi
+if wants static || wants mac-static; then
+    independent lint ok 'warning|error' \
+        swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests Packages/MorseShared/Sources
+    if ((script_tests)); then
+        independent boundaries-tests ok "" python3 scripts/test-boundaries.py
+    fi
     run guards ok "" scripts/guards.sh
     run boundaries ok "" scripts/boundaries.py
-    run package-resolved ok "" scripts/resolved-guard.sh
     if ((script_tests)); then
-        run boundaries-tests ok "" python3 scripts/test-boundaries.py
         run readme-tests ok "" python3 scripts/test_check_readme.py
         run diagnostics-tests ok "" python3 scripts/test_diagnostics.py
         run quality-tests ok "" python3 scripts/test_quality.py
+        run do-latency-tests ok "" python3 scripts/test_do_latency.py
         run hunt-tests ok "" python3 scripts/test_hunt.py
         run guardrails ok "" scripts/test-guardrails.sh
         run checks-scope ok "" scripts/test-checks-scope.sh
         run ci-mtimes ok "" scripts/test-ci-mtimes.sh
         run ci-rebuild ok "" scripts/test-ci-rebuild.sh
+        run ci-trim-packages ok "" scripts/test-ci-trim-packages.sh
+        run seed-packages ok "" scripts/test-seed-packages.sh
         run dev-launch ok "" scripts/test-dev-launch.sh
         run beta ok "" scripts/test-beta.sh
         run beta-symbols ok "" scripts/test-beta-symbols.sh
     else
-        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
+        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, do-latency-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, ci-trim-packages, seed-packages, dev-launch, beta, beta-symbols"
     fi
+    for ((i = 0; i < ${#static_pids[@]}; i++)); do
+        wait "${static_pids[i]}" || failed+=("${static_names[i]}")
+    done
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
-if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi
 if wants tests; then
+    scripts/seed-packages.sh tests >/dev/null
     # CI builds from a cache and never reads the index, so it writes none.
     index=""
     [[ $ci == true ]] && index=--disable-index-store
@@ -147,6 +171,7 @@ if wants tests; then
     rm -f "$logs/quality.xml" "$logs/quality-swift-testing.xml"
     run tests tests_summary '^✘|: error:|^error:|fatal error|Fatal error' \
         bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions --xunit-output "$1" $2' _ "$logs/quality.xml" "$index"
+    run do-coverage ok "" python3 scripts/do_coverage.py "$logs/quality.xml"
     run quality-coverage ok "" python3 scripts/quality.py --ci-results "$logs/quality.xml"
 fi
 if wants build; then

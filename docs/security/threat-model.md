@@ -51,6 +51,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs; no Mac holds them |
 | 11 | The assistant: Do it sends the screen to a model and acts | Medium | Medium | Built with the limits in section 11 |
 | 12 | Coding agents' local messages | Low | Low | Built with the limits in section 12 |
+| 13 | Meeting notes | Medium | Medium | Built with the limits in section 13 |
 
 ## 1. Accessibility and input monitoring
 
@@ -231,6 +232,15 @@ cleared with it (`TotalsFile.swift`, ADR 0090). `about-you.json` holds up to 60 
 user (`AboutYou.swift`), written owner-only, and deleted when history is cleared or turned off. A
 private chat stays in memory and never reaches a file (`RecentDictations.saved`).
 
+`workflows.json` uses the same owner-only writer. It holds up to 32 user-chosen
+names, each with the current and one earlier sequence of built-in apps and an
+optional search site. Names can disclose interests. A same-user process can
+read or replace the file, so every load validates destinations against the
+live allowlist. Loading displays the steps and requires a separate run command.
+Search terms and approvals never enter the archive. Private chat uses its own
+session. Forgetting deletes both versions. Clearing all history or disabling
+retention clears the file (`WorkflowArchive.swift`, `WorkflowLibrary.swift`).
+
 **Threats.**
 - **Readable by others for a moment.** The file was written with the default mode
   (usually 644) and only then changed to 600, so for an instant another macOS user on the
@@ -272,7 +282,12 @@ from `huggingface.co/FluidInference/...` on first use
 only on request) is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
 commit, into `~/Library/Application Support/Morse/Models`. It sends no token and
-no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). FluidAudio 0.18.4 lists the
+no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). After a dropped connection it asks
+huggingface.co again for the rest of the file, at most five times without real progress. The part
+that arrived is kept in Morse's own folder inside the user's temporary folder, never in the model's
+folder, and isn't trusted: the finished file gets the same hash check, and one that fails is deleted
+whole. Morse deletes parts older than two days or from a commit it no longer pins
+(`PartialFile.removeStale`). FluidAudio 0.18.4 lists the
 repo's files through the Hugging Face API and checks each downloaded file against the
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Morse also pins each repo to one commit and checks every file
@@ -306,6 +321,8 @@ are rechecked before display, preview and opening. Turning Photos off or detecti
 permission loss removes those rows on the next index update, even when paused.
 While active, Morse
 uses directory-level FSEvents on selected roots to refresh changed subtrees.
+Projects with changes are also rescanned whole once saves go quiet, at most hourly,
+in case macOS missed an event.
 Pausing stops the stream but keeps results searchable. Turning off Search this Mac
 also disables retrieval and hides results. Both preserve the database and selected
 locations. Deleting the search model turns off search. Missed events trigger a
@@ -360,7 +377,8 @@ still sent to Hugging Face if set.
   reopened in the same launch, that no file's change time moved, which writing to it or
   resetting its dates always does), but that app could as well change Morse itself.
 
-**What it sends.** One https request per file to Hugging Face, with the user's IP address.
+**What it sends.** One https request per file to Hugging Face, with the user's IP address, and
+another with a byte position each time a dropped file is continued.
 No dictation, no settings.
 
 ## 6. Sparkle, the feed and `morse-releases`
@@ -397,7 +415,12 @@ check.
 **How it works.** With cleanup on, a dictation that needs it is sent to the provider the
 user picked, inside `<transcript>` tags, with a system prompt that says it's not addressed
 to the model (`Packages/MorseKit/Sources/MorseDictation/Cleanup/CleanupPrompt.swift`). The request has
-no tools. The reply can only ever become text that Morse pastes with ⌘V: Morse never runs
+no tools. With OpenRouter chosen for cleanup, Morse loads the public model and endpoint lists a second into a
+recording (`DictationSession.loadListsAhead`) instead of after it, unless it has them from the last
+minute: two `GET`s with no key, text or cookie. That is before Morse knows whether the words need
+cleanup, so OpenRouter can learn roughly when a dictation of a second or more happened even if it never gets
+the text. Password fields and secure input are checked at key-down and again just before the
+request, and block it. The route is still checked when the text is sent. Other cleanup providers get nothing early. The reply can only ever become text that Morse pastes with ⌘V: Morse never runs
 it, opens it, or acts on it.
 
 **Who could inject.** Whoever's words reach the mic (someone in the room, a video playing
@@ -576,9 +599,15 @@ direct pushes, force-pushes and deletion.
 
 ## 11. The assistant
 
-**What it does.** Off until the user picks a model. By default, holding the do-it key (⌃⇧Space or the
-key they set) records a request; Morse then looks at the screen and acts on the model's steps
-(Do it, below).
+**What it does.** Off until the user picks Mac commands or a model. Holding the do-it key
+(⌃⇧Space by default) records a request. Chat works without microphone access.
+Direct opens and local file searches skip screen capture and input drivers.
+A direct named press reads Accessibility controls and verifies the front window,
+hit target and control identity again before acting. A failed match stays local.
+Local browser navigation sends only Control-Tab, Control-Shift-Tab or Command-F
+to the front process. Morse checks its browser bundle ID, process, nonsecure
+focused element and window frame again after the gate, without a screenshot.
+Approval and private-app checks apply to local commands too.
 
 **Risks.**
 - *Keys and redirects.* OpenAI, Anthropic and OpenRouter API keys reuse cleanup's Keychain items.
@@ -634,16 +663,15 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   The model can also
   reply that the user wants something done, which starts a task. Text in the conversation, such as a
   page Morse read aloud earlier, could provoke that wrongly. It can't choose the task: that is
-  always the user's latest message, and steps that could send, delete or pay still wait on the
-  countdown. A message that may be pasted (over 400 characters, or with a line break) waits for a click. A short pasted line doesn't. Diagram generation has no observer or executor. It checks the front app, secure input
+  always the user's latest message, and sends still require draft review and positive approval.
+  Deletion and payment risks still wait on the countdown. A message that may be pasted (over 400 characters, or with a line break) waits for a click. A short pasted line doesn't. Diagram generation has no observer or executor. It checks the front app, secure input
   and focused role before sending text to the chosen provider. Edits require the current
   in-memory revision and provider selection. Selection or credential changes invalidate
   that revision. The bounded JSON decoder accepts graph records and native scene data.
   Shapes and numeric controls cannot run code or load remote assets. A label never
   reaches the command parser. Export renders the scene offscreen and sanitizes the file
   name before an exclusive write. Clipboard and Desktop copies are outside retention.
-  Key down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
-  with no key, request, screen or cookie. A numbered control whose name changed since the look
+  Pressing the shortcut no longer preconnects to the planner. A numbered control whose name changed since the look
   is refused, since the gate judged it by the name it was read with. After input, the next
   look waits for the screen to settle (`Settle.swift`). In Background mode, `WindowWatch.swift`
   can watch the same foreground window briefly. The fallback checks the display. Both compare
@@ -694,9 +722,19 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   A request that is only a press and one control's whole name skips the planner
   (`NamedPress.swift`): the words are the user's, but the name is matched against untrusted
   labels, so a page can name its own control to match. The same words elsewhere in the window,
-  an incomplete read, or something else showing where the control is, send the request to the planner. The press goes through the same gate,
-  and the run ends without a second observation.
-  Each command still goes through the gate. Before every step that could commit (a
+  an incomplete read or something covering the control stops the local press. Morse
+  asks for clarification without sharing the screen. The gate rechecks the target
+  after any wait. There is no screenshot to confirm the result.
+  A recognized Send button, messaging Return or send shortcut cannot be cleared by the
+  decision model. Background mode requires one visible native Send control in Mail or
+  Messages and a complete local read of the composer. Only a fresh review ID can approve
+  that draft. After approval Morse reads the fields again, checks the original window and
+  control handles, and uses one Accessibility press. It never falls back to a click or key.
+  An Accessibility acknowledgment alone leaves delivery uncertain. The run ends even on
+  timeout or refusal. The check and the press are separate Accessibility operations, so
+  an app can still change between them. Labels and shortcut conventions cannot identify
+  every custom control. Browser drafts and Drive mode require manual sending.
+  Other commands still go through the gate. Before every step that could commit (a
   click or press on anything but a click into a text field, Return outside a search field,
   Space, Delete, a shortcut outside the everyday ones, typing outside a text field or ending
   in a return outside a search field), the safety gate (`SafetyGate.swift`)
@@ -709,7 +747,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   stops the request. In Drive mode, the user's input other than Esc (distinguished by
   `morseInputTag`) takes over. Drive's keys go only to the app worked in while it's in front, posted to its process so
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
-  through the pinned, verified Cua Driver (ADR 0091); a lost answer after input ends the run
+  through the pinned, verified Cua Driver (ADR 0094); a lost answer after input ends the run
   and the input is never resent. Morse itself puts the cursor in an app's own text and picks from a
   pop-up's menu, through Accessibility. When the driver can't tell which window takes keys, Morse
   sends them to the front app's process, or has the driver send them to the app's front window, only
@@ -722,7 +760,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   between lookup and use. It does not control the account's logging settings.
 - *Decision model*. With Settings → Assistant → Mac access → Decision model set to OpenAI or OpenRouter, a do-it step
   the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
-  acts on (role, label, app name, window title) and the screen's picture to
+  acts on (role, label, app name, window title) and any available screen picture to
   `api.openai.com/v1/decisions` or `openrouter.ai/api/v1/decisions` with the corresponding API key (the Keychain item cleanup and
   the assistant share). It goes over the same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
@@ -780,6 +818,27 @@ in `env`. Codex's `config.toml` is only read, for the hooks' trust (`AgentHookFi
 **Likelihood** low (a program already running as the user has easier targets); **impact** low
 (a wrong dot). Open: none.
 
+## 13. Meeting notes
+
+Added 2026-12-29 (ADR 0095). With the user's yes, for one call or for every call they join (off by default), Morse records the microphone and the Mac's sound for
+a whole call, and reads the meeting app's window.
+
+**What could go wrong.** A recording holds other people's words, and it's on disk until it's
+transcribed: up to a few hours, longer if transcribing fails, and until the next launch after a crash.
+It's owner-only (0600, in a 0700 folder), and so are the notes, but another program running as the user
+can read them, as it can history. The files are deleted, not overwritten. A backup may copy them.
+
+What someone says in a call reaches the local model that writes the notes. It has no tools and its
+reply is only shown and saved, so the worst a hostile speaker can do is spoil the summary. Links in
+notes open only when clicked. A participant can choose any display name, so a name in the transcript is
+what the app showed, not proof of who spoke.
+
+Reading the window skips text fields and secure fields, and presses nothing. Pictures are of that one
+window, in memory. Logs carry the platform's name and errors, never titles, names or words.
+
+**Likelihood** medium (it's a rich file for anything already on the Mac); **impact** medium. Open: no
+expiry for meetings the user forgets.
+
 ## The privacy promise, checked against the code
 
 The promise when this was written (2026-12-08): *what you say stays on your Mac; the only
@@ -793,8 +852,8 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
-| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s) | Assistant requests are transcribed locally. |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s; a meeting: Stop, the call ending or 10 quiet minutes) | Assistant requests are transcribed locally. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | With OpenRouter chosen for cleanup, its public lists load a second into a dictation, without text or key (section 7). Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

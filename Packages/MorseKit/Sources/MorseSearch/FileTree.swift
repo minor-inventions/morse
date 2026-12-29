@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 #if os(macOS)
     import AppKit
@@ -134,7 +135,36 @@ enum FileTree {
         markers.contains { FileManager.default.fileExists(atPath: url.appending(path: $0).path) }
     }
 
-    static func item(_ url: URL, _ values: URLResourceValues) -> FileItem {
+    static func used(_ url: URL) -> Double {
+        #if os(macOS)
+            if let metadata = MDItemCreateWithURL(nil, url as CFURL),
+                let last = MDItemCopyAttribute(metadata, kMDItemLastUsedDate) as? Date
+            {
+                return last.timeIntervalSince1970
+            }
+        #endif
+        return 0
+    }
+
+    /// Dates for many files, asking Spotlight about four at a time. Mostly this waits for its answers.
+    /// MDItemsCopyAttributes is faster, but crashes the app if a file is deleted at the wrong moment.
+    static func used(_ urls: [URL]) -> [Double] {
+        #if os(macOS)
+            let dates = Mutex([Double](repeating: 0, count: urls.count))
+            let workers = min(4, urls.count)
+            DispatchQueue.concurrentPerform(iterations: workers) { worker in
+                for n in stride(from: worker, to: urls.count, by: workers) {
+                    let date = autoreleasepool { used(urls[n]) }
+                    dates.withLock { $0[n] = date }
+                }
+            }
+            return dates.withLock { $0 }
+        #else
+            return urls.map { used($0) }
+        #endif
+    }
+
+    static func item(_ url: URL, _ values: URLResourceValues, used date: Double? = nil) -> FileItem {
         let kind: String
         if values.isDirectory == true {
             kind = isProject(url) ? "project" : "folder"
@@ -150,17 +180,9 @@ enum FileTree {
                 kind = ext == "pdf" ? "pdf" : textTypes.contains(ext) ? "document" : "file"
             }
         }
-        var used = 0.0
-        #if os(macOS)
-            if let metadata = MDItemCreateWithURL(nil, url as CFURL),
-                let last = MDItemCopyAttribute(metadata, kMDItemLastUsedDate) as? Date
-            {
-                used = last.timeIntervalSince1970
-            }
-        #endif
         return FileItem(
             url: url, kind: kind, modified: values.contentModificationDate?.timeIntervalSince1970 ?? 0,
-            size: values.fileSize ?? 0, used: used)
+            size: values.fileSize ?? 0, used: date ?? used(url))
     }
 
     /// Bounded text extraction. Don't run Quick Look, start other apps or follow links in documents.
@@ -191,5 +213,43 @@ enum FileTree {
             #endif
         }
         return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// The allowed items in one folder tree, parents first. Reads ahead in batches, so Spotlight
+/// can answer for several files at once.
+struct FileWalk {
+    private let root: URL
+    private let files: FileManager.DirectoryEnumerator
+    private let scope: FileScope
+    private var upcoming: URL?
+    private var batch: ArraySlice<(url: URL, values: URLResourceValues, used: Double)> = []
+
+    init(_ root: URL, _ files: FileManager.DirectoryEnumerator, _ scope: FileScope) {
+        self.root = root
+        self.files = files
+        self.scope = scope
+        upcoming = root
+    }
+
+    mutating func next() throws -> FileItem? {
+        try Task.checkCancellation()
+        if batch.isEmpty { try fill() }
+        guard let file = batch.popFirst() else { return nil }
+        return FileTree.item(file.url, file.values, used: file.used)
+    }
+
+    private mutating func fill() throws {
+        var found: [(url: URL, values: URLResourceValues)] = []
+        while found.count < 64, let url = upcoming {
+            try Task.checkCancellation()
+            if scope.allows(url), let values = FileTree.attributes(url), url == root || values.isVolume != true {
+                found.append((url, values))
+            } else if url != root && url.hasDirectoryPath {
+                files.skipDescendants()
+            }
+            upcoming = (files.nextObject() as? URL)?.standardizedFileURL
+        }
+        batch = zip(found, FileTree.used(found.map(\.url))).map { ($0.url, $0.values, $1) }[...]
     }
 }

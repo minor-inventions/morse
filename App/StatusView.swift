@@ -57,6 +57,16 @@ struct StatusView: View {
                 Hairline().padding(.vertical, 6)
             }
             AssistantSwitchRow(model: model)
+            MenuItem(model.meetings.notes.recording == nil ? "Take Meeting Notes Now" : "Stop Taking Notes") {
+                StatusMenu.dismiss()
+                model.meetings.toggle()
+            }
+            if model.meetings.notes.muted || model.meetings.notes.noting {
+                MenuItem(model.meetings.notes.noting ? "Finish Your Note" : "Add a Note While Muted") {
+                    StatusMenu.dismiss()
+                    model.meetings.note()
+                }
+            }
             MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
             MenuItem("Export Diagnostics…") {
                 model.exportDiagnostics()

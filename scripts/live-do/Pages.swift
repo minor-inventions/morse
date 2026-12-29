@@ -55,7 +55,7 @@ struct Pages {
         Scores(
             results: results, tasks: tasks, held: held,
             stopped: left.isEmpty ? nil : "\(left.count) runs never worked and aren't counted."
-        ).print(decider: "off", mode: "hidden-page", json: json)
+        ).print(decider: "off", mode: "hidden-page", input: "hidden-page", json: json)
         return left.isEmpty && results.allSatisfy(\.ok)
     }
 

@@ -97,10 +97,17 @@ is private to Savi.
   that deletes something asks first. Right-click menus and the
   menu bar popover's Assistant switch stay the system's own: a sheet that takes the keyboard
   would close the popover. The Assistant switch's row still ends in a quiet `chevron.down`.
-- **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32). Menu-like rows use
+- **Picture choices**: when a setting is about where something shows or how it looks, show each choice as a
+  small picture (`App/PositionPreview.swift`) instead of a `PaperPicker`: two to four cards in a row, a
+  title under each, a 2 pt ink edge on the current one and one note below. Draw them with the code that
+  makes the real decision.
+- **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32).
+  New marks take their size and offsets from it too; if one looks wrong, try the next step, not a number
+  in between. Menu-like rows use
   `Look.Row.inset` (10) and `Look.Row.compact` (28); rows with a subtitle
   `Look.Row.regular` (44).
 - **Corners**: `Look.Radius.xs` 3, `sm` 6, `md` 10, `lg` 14, `xl` 22, or a capsule.
+  While Morse is no deeper than the menu bar he takes Apple's own corners instead (`PillHousing.corner`).
 - **Symbols** take the font of the text beside them. Icon-only buttons get
   `Look.hitTarget` (22), `.help(…)` and an accessibility label.
 - **Motion**: enter 200 ms, exit 150, a crossfade's old face 100, shape changes 250 on the
@@ -167,12 +174,34 @@ what Morse is doing, even with the sound off.
 | Do it listens, works, speaks or ends | Its own faces: one line, the step with what Morse said, or the countdown (`pill-motion.md`). |
 | No text destination | Center up to two lines of ordinary text above a checkmark and “Copied · ⌘V to paste” for five seconds. Fit the capsule to the text up to 400 pt wide. |
 | Text lands | The mark brightens and nods once inside the capsule. |
+| A meeting starts, is recorded or is written up | What it is and its buttons, for a moment. Then only a question mark, a red ringed dot (with the time in the pill), a pulse or a check, until the pointer is over it. |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. |
+
+### Morse's dot
+
+Morse is a dash with one dot on his left. They're one character: never draw him without it
+(`App/MorseDot.swift`). The dot is always on the left and he's always on the
+right. The camera sits between them in the notch, 4 pt in the resting pill, and any words go between them
+(`MorseRow`), never after him. A cancel or dismiss button goes before the dot. In both:
+
+- At rest and ready he has his one dot. While he works it's dot, dash, dot. A voice's bars, a check or a badge
+  take its place, never sit beside it.
+- It's a true circle, `Look.dotSize` across: 8 pt, half his 16 pt head. At rest the pill draws both at three quarters: 6 and 12.
+  In the notch it sits as far
+  left of the camera as his face sits right of it, 24 pt. Draw it once:
+  copies stacked on one spot fill in its soft edge, so it looks square and won't dim.
+- Color never changes its size or place. It turns green or amber with him. White is normal and `Look.waitingDot` means a coding agent
+  waits. Red with a ring around it means a meeting is recorded. A crossed-out
+  microphone on the red means the user is muted, and a pencil means a note to themselves. Asleep, it dims with him.
+- One dot means he's at rest or ready. Dot, dash, dot means he's working, so never use it for
+  anything else.
+- Larger drawings of him scale the dot with the head. A list's bullets and the working pulse aren't his
+  dot and keep their own sizes.
 
 ### The mark becomes the meter
 
 The idle dot opens into seven bars to the left of the companion as the
-27 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
+32 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
 itself. VoiceOver hears that dictation started. Nothing plays a tone.
 
 Click anywhere on the hands-free capsule to finish. On hover, leave the companion

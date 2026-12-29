@@ -57,6 +57,7 @@ final class RecordedControls: ControlActing, Sendable {
         return selects
     }
 
+    func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool { true }
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool {
         Issue.record("Drive mode should not use the Background field check")
         return false
@@ -64,7 +65,7 @@ final class RecordedControls: ControlActing, Sendable {
 
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {
         calls.withLock { $0.append("read #\(number)") }
-        return holds
+        return holds || calls.withLock { $0.lastIndex(of: "select all #\(number)") != nil || number == 2 }
     }
 }
 
@@ -92,6 +93,8 @@ struct FakeWindows: WindowFinder {
     var windows = [CuaWindowRef(pid: 42, id: 1, bounds: CGRect(x: 0, y: 0, width: 2000, height: 1000))]
     /// Above the ordinary windows: menus, the Dock, panels.
     var above: [CuaWindowRef] = []
+    var clickThrough = false
+    func passesInput(_ window: CuaWindowRef) async -> Bool { clickThrough }
 
     func window(at point: CGPoint) -> CuaWindowRef? { windows.first { $0.bounds.contains(point) } }
     func topmost(at point: CGPoint) -> CuaWindowRef? {
@@ -239,19 +242,19 @@ func observation() -> Sight {
         let controls = RecordedControls()
         _ = try await executor(input, controls: controls).perform(.typeInto(2, "sam@example.com"), on: observation())
         _ = try await executor(input, controls: controls).perform(.typeInto(5, "Lunch"), on: observation())
-        #expect(controls.calls.withLock { $0 } == ["focus #2", "set #5 Lunch"])
+        #expect(controls.calls.withLock { $0 } == ["focus #2", "read #2", "set #5 Lunch"])
         #expect(input.calls.withLock { $0 } == ["type sam@example.com to 42"])
 
         let refusing = RecordedControls(sets: false)
         let keys = RecordedInput()
         _ = try await executor(keys, controls: refusing).perform(.typeInto(5, "Lunch"), on: observation())
-        #expect(refusing.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "read #5", "select all #5"])
+        #expect(refusing.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "read #5", "select all #5", "read #5"])
         #expect(keys.calls.withLock { $0 } == ["press cmd+a to 42", "type Lunch to 42"])
         // Selected through Accessibility, which works behind other windows, where ⌘A doesn't.
         let selecting = RecordedControls(sets: false, selects: true)
         let typed = RecordedInput()
         _ = try await executor(typed, controls: selecting).perform(.typeInto(5, "Lunch"), on: observation())
-        #expect(selecting.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "read #5", "select all #5"])
+        #expect(selecting.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "read #5", "select all #5", "read #5"])
         #expect(typed.calls.withLock { $0 } == ["type Lunch to 42"])
         // A set that landed after its check: typing the same text again would blank the field.
         let late = RecordedControls(sets: false, holds: true)

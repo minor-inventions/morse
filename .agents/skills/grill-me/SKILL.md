@@ -1,12 +1,12 @@
 ---
 name: grill-me
-description: Interview Savi until a feature idea has no ambiguity left, before anything gets written down or built. Use when he describes a feature, a change or an idea ("I want Morse to..."), or says "grill me".
+description: Interview the requester until a feature idea has no ambiguity left, before anything gets written down or built. Use when they describe a feature, a change or an idea ("I want Morse to..."), or say "grill me".
 disable-model-invocation: true
 ---
 
 # Grill me
 
-Savi describes what he wants, often by voice and loosely. Your job is to ask questions until
+The requester describes what they want, often by voice and loosely. Your job is to ask questions until
 you both agree on exactly what gets built. Don't write a spec or code during this skill.
 
 Read `VISION.md`, `docs/PLAN.md` and `SCOPE.md` (if it exists) first, so you can push back
@@ -27,13 +27,13 @@ Options: paste what we have, or throw it away.
 Recommend: paste what we have. Yes?
 ```
 
-Wait for his answers, recompute the frontier, ask the next round. A question that depends on
+Wait for their answers, recompute the frontier, ask the next round. A question that depends on
 another open question waits for a later round.
 
-## Ask him about decisions, never facts
+## Ask about decisions, never facts
 
-He's a product person. Ask about what the user sees, hears and feels, what's in and out, what
-"good" looks like. Don't ask him things you can find yourself (what the code does, which API
+Ask about what the user sees, hears and feels, what's in and out, what
+"good" looks like. Don't ask things you can find yourself (what the code does, which API
 exists, how fast something is today): look them up, or send a subagent, and keep asking the
 rest of the frontier meanwhile.
 
@@ -49,9 +49,9 @@ Say so plainly when an answer:
 - belongs to a later stage in `docs/PLAN.md`;
 - adds a setting, badge or onboarding step that could be a sensible default instead.
 
-Recommend, then let him decide. Decisions are his.
+Recommend, then let them decide. Decisions are theirs.
 
 ## Done
 
 You're done when the frontier is empty. Play back the result in under 15 lines: what it does,
-what it doesn't, how we'll know it works. Ask him to confirm. Then suggest `to-spec`.
+what it doesn't, how we'll know it works. Ask them to confirm. Then suggest `to-spec`.

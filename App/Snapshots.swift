@@ -100,6 +100,12 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 if let window = MainWindow.window { await shootAgents(window, into: folder) }
                 return log.notice("snapshots done")
             }
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_MEETINGS"] == "1" {
+                MainWindow.openSettings(with: openWindow)
+                try? await Task.sleep(for: .seconds(1))
+                if let window = MainWindow.window { await shootMeetings(window, into: folder) }
+                return log.notice("snapshots done")
+            }
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SETUP"] == "1" {
                 MainWindow.openSettings(with: openWindow)
                 try? await Task.sleep(for: .seconds(1))
@@ -138,6 +144,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-assistant-chatgpt.png"))
             model.assistant.cloud = cloud
+            model.assistant.brain = .macCommands
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("settings-assistant-mac.png"))
             model.assistant.brain = brain
 
             let main = window

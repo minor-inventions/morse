@@ -14,11 +14,14 @@ Look for Morse’s two eyes on a warm paper square in Finder. The same face appe
 the menu bar. The dot beside it changes to sound bars while Morse listens, three dots
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On a screen with a notch, the notch
-itself opens instead. Click the small face below the camera or pause there to see the shortcut
-or chat prompt. Bring the pointer near the face and its eyes follow it; after three minutes
-without input, or when the screen locks, it dozes off until you're back. In full screen the face tucks away. Pause on the camera to bring it back.
-**Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
-Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
+itself opens instead. At rest Morse stays out of sight behind the camera. Bring the pointer up
+close below it and his face slides out on the right, his dot on the left. Click him or pause there to see the
+shortcut or chat prompt. He also stays out while a coding agent waits. In full screen he
+stays tucked away. Pause on the camera to open it.
+**Settings → General → Show Morse** has a picture of each choice: Automatic, or the top or the
+bottom of every screen.
+With **Top**, a screen without a notch gets one too: bring the pointer up close below the middle of the
+menu bar and he slides out there. In full screen, pause at the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 macOS then compiles the model for your Mac's Neural Engine: up to two minutes
@@ -26,11 +29,10 @@ on an M1 Pro. It compiles it again after a macOS update, or after it clears cach
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
 
-For Mac control, click **Allow** beside Accessibility and Screen Recording. Follow the
-instructions in System Settings. Once both are allowed, choose **Try Morse**. The
-**Open Calculator** example opens Calculator locally without sending a request to a
-model. Choose **Choose a model** to connect the assistant for your own tasks. You can
-also choose **Set up later** and return from **Settings → Set up Morse**.
+Choose **Try Morse** to open Calculator without granting access. To use your own
+commands, choose **Assistant settings** and **Use Mac commands**. Accessibility
+lets Morse press controls. Screen Recording lets it see the display for visual tasks.
+You can choose **Set up later** and return from **Settings → Set up Morse**.
 
 For dictation, choose **Just set up dictation**, allow Microphone and Accessibility,
 then choose **Try Morse** and try your shortcut. While you speak, the dot in the pill
@@ -112,8 +114,9 @@ build older than your beta keeps your words, keys and permissions, but:
 frees its shortcut for other apps and keeps your shortcut, model and history. Turning
 Dictation off hides the idle pill. **Assistant → Open Chat** still works.
 
-Turn on **Assistant** to choose a model, review what Morse will send and click
-**Use for Assistant**. The switch resumes a saved model when it’s available. Click the model or gear
+Turn on **Assistant** to use Mac commands or choose a model. For a model,
+review what Morse will send and click **Use for Assistant**. The switch resumes
+Mac commands or a saved model when available. Click the model or gear
 at the top right to open **Assistant settings**.
 
 On either page, click the key below the title and press a shortcut, even while the
@@ -138,8 +141,10 @@ into, it copies the full dictation. The bottom pill shows **Copied instead** and
 for five seconds. The camera notch keeps a preview. Click a text field and press ⌘V to paste. Morse also copies
 ordinary dictation if you switch apps or it can’t verify the original app.
 In T3 Code and some other editors and terminals, Morse still tries to paste when
-focus is unclear because these apps can accept text without reporting a field. The check can’t tell
-two windows, tabs or fields in the same app process apart. If the microphone stops
+focus is unclear because these apps can accept text without reporting a field. If Accessibility reports a
+different text field when transcription finishes, Morse copies ordinary dictation instead of pasting.
+A switch between tabs or conversations can still go undetected when the app reuses
+the same field or doesn’t identify it. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
@@ -302,6 +307,10 @@ any. If it can’t read any entries, it leaves the file untouched. New entries t
 quit. To start fresh, choose **Clear all Morse history…** in History options. That choice is
 available even when a private chat hides your saved chats.
 
+If Morse can’t read the separate daily counts file, Insights uses recent dictations and
+keeps new counts in memory until you quit. Morse tries the original file again at the next
+launch. Clearing history or turning off saving still deletes it.
+
 **Polish with Claude (Beta, Development and standalone Morse Dev).** With Claude Code selected
 for Assistant and Claude.ai reported as the sign-in, hover over a dictation and
 click the wand or right-click **Polish with Claude…**. Review the original and
@@ -395,7 +404,7 @@ Claude Code.
 
 **Choose models.** Open **Settings → Dictation** for **Speech recognition** and
 **Automatic polishing**. Open **Settings → Assistant** to choose an account.
-If Assistant is already on, click **Change model or account…**. The gear on either
+If a model is selected, click **Change model or account…**. The gear on either
 feature page opens its settings. The back arrow returns to where you started.
 
 Manage connections in **Settings → Accounts & API keys**. To set several models at
@@ -408,6 +417,12 @@ A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here
 **Speech recognition**. Switching modes reuses the same download. Morse uses the mode selected
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
 If another model is in use, Morse saves the mode for the next time you use Ultra.
+
+If your connection drops while Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
+picks the file up where it stopped. If the connection stays down for about ten seconds, or
+goes silent for a minute, the download fails. **Retry**, or **Download** after you quit Morse,
+continues from what arrived. That part waits in macOS’s temporary folder. **Cancel** deletes it,
+and Morse deletes one left for two days when it next opens or downloads a model.
 
 Open the **•••** menu to delete a download or open its source on Hugging Face in your browser.
 Switch away from a model first.
@@ -472,7 +487,12 @@ In code apps it also checks the spelling and order of flags, paths and identifie
 such as `--dry-run`, `AppModel.swift` and `API_KEY`.
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
-**Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
+**Assistant starts off.** In **Settings → Assistant**, choose **Use Mac commands**
+to open apps, search folders you’ve allowed, press named controls and navigate browser tabs. No assistant
+account or model is needed. Pause with the switch on the Assistant page and use it
+again to resume. **Turn off Assistant** also pauses it and keeps your choice.
+
+**Choose an assistant model (optional).** For other tasks, pick
 your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cleanup).
 [Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
 Dictation cleanup keeps its own settings.
@@ -538,10 +558,45 @@ you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Do it
 
-By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
+Try “Open Calculator” or “Search my files for receipts” by voice or in chat.
+Opening an app and searching chosen folders work without Accessibility or
+Screen Recording. “Click Reply” needs Accessibility. Voice needs Microphone and
+a ready speech model. These commands also work when you have an assistant model
+selected. If Morse can’t identify the target, give its full name in a new command.
+
+With Safari, Google Chrome, Firefox, Microsoft Edge or Brave in front, say
+“Next tab”, “Previous tab” or “Open the find bar”. You can also say or type
+“Select the next browser tab” or “Select the previous browser tab”.
+Morse uses Accessibility to check the browser and its focus before sending
+⌃Tab, ⌃⇧Tab or ⌘F.
+In Google Chrome, “First tab” or “Select the first browser tab” sends ⌘1.
+Other browsers may bind that key differently, so Morse asks for Chrome before using it.
+If a new Chrome window hasn’t exposed its focused control yet, Morse asks Chrome
+to make it available through Accessibility and briefly rechecks the same window.
+These requests need no screenshot or assistant model. If focus changes or Morse
+can’t verify it, bring the browser to the front and try again. The Find command
+leaves the search text to you. In Chrome and Safari, Morse also checks whether
+the requested tab became selected or the Find field gained focus. It compares
+Accessibility controls locally without reading tab titles or search text. If it
+can’t confirm the result, it reports the keys it pressed and never repeats them.
+
+**With a model.** By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks and types, and leaves
-the reply for you to send. Say "and send it", or "send it" after, and Morse sends it.
+the reply open for you. Even “and send it” starts with an editable draft.
+In Background mode, when Morse can verify the whole message in Mail or Messages,
+it shows the account, recipients, subject if applicable, attachments and text in chat.
+Click **Send**, type “send it” in reply or hold the assistant shortcut and say
+“send it” while that question is open. Morse listens only during your hold.
+“yes” alone leaves the question open. **Keep Draft**, Esc, or one minute without
+approval leaves the draft unsent. If you change it, Morse checks again and leaves
+sending to you. A correction cancels the pending approval. Any new send needs
+a fresh review.
+
+Send it yourself in Drive mode, Gmail in a browser, or whenever Morse can’t
+verify a field, the destination or the Send button. This includes attachments
+and hidden recipients that the app doesn’t fully expose. If the app acknowledges
+only a button press, check whether the message went through. Morse won’t try again.
 The pill shows what Morse heard, then each step and the reply. Click the reply to
 open it in chat. Morse answers with text and visuals. Releasing the shortcut stops
 the microphone. Morse drops requests longer than 30 seconds to avoid acting on a
@@ -552,6 +607,13 @@ With Parakeet, Morse listens harder for the names of the apps on your Mac and fo
 your way here too. It leaves out Apple's apps, whose names are everyday words it already hears. The
 list is made when you press the shortcut or open the chat. If a name is still misheard, such as “open cloud” for
 Claude, your assistant's model works out which app you meant, so it gets the app names too (see Privacy).
+
+**Closed menus.** Say “Click Zoom In from the View menu” or “Click Export as PDF
+in the File menu.” Morse uses Accessibility to press the English menu item in
+the front app without opening the menu or asking the planner. View also supports
+Zoom Out, Actual Size, Show Sidebar and Hide Sidebar. Export as PDF needs an
+item ending in an ellipsis. You choose where to save. If Morse can’t verify the
+item, check the app before asking again.
 
 **Your calendar.** Ask "what's on tomorrow?" or "when am I free Thursday?" and Morse reads
 the calendars on your Mac (iCloud, and any Google or Exchange account added in System
@@ -564,7 +626,7 @@ hour long unless you say otherwise, with nobody invited, and says what it added.
 that" within 15 minutes and Morse takes it back without asking the model. Morse can also move
 an event ("move my standup to Friday at 11"); in a repeating event, only that day's moves.
 Moving one that other people are invited to, or taking the move back, tells them, so it waits
-on the same 3-second countdown as a send, which Esc stops. If the event or guest list changes
+on a 3-second countdown, which Esc stops. If the event or guest list changes
 while Morse is preparing a move, it leaves the event alone. Ask again to use the new details.
 To delete an event or invite people, Morse opens the event in Calendar for you.
 
@@ -587,34 +649,37 @@ many HDMI screens, you set on the device.
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
-pill and the chat. It clicks, types and presses nothing. The mark follows its window and goes
+pill and the chat. It clicks, types and presses nothing. Before marking a control identified
+through Accessibility, Morse checks again and skips it if it detects that the control moved,
+closed, changed its name or is covered, or you switched apps. A spot picked from the picture
+has no control to recheck. The mark follows its window and goes
 when you switch apps, a password comes up, the window changes size, or 3 seconds after the
 answer leaves the pill; Esc or a new request clears it at once.
 
 Morse points with a little hand or a fine laser. In a crowded row of buttons, his dot
 can turn into a tiny pointer. Your mouse stays put. A highlight can show a small
 control’s label in larger type. The drawings let your
-clicks through. In Drive mode a hand marks left clicks sent through the mouse and a magnet
-follows a drag. When Morse points to nearby controls in sequence, his eyes lead the
-move. With Reduce Motion, the marks fade in and the magnet appears only at the drop.
-Background actions leave your pointer alone.
+clicks through. When Morse points to nearby controls in sequence, his eyes lead the
+move. With Reduce Motion, the marks fade in.
 
-**Seeing where Morse works.** In Background mode the window Morse acts in gets a still warm
-edge, and a dark tab above it says “Morse is working here · esc esc to stop”. The rest of
-your screen is untouched. Morse’s own cursor, a small point with his face beside it, works
-inside that window next to your pointer: its eyes lead as it moves, look down while it types,
-look up while it waits for the screen, and it nods with a warm ring when it clicks. When the
-task is done it blinks once and fades. The edge follows the window and stays lit between
-steps; a window you bring in front covers it like it covers the window. Nothing is drawn on
-or near a password field. With Increase Contrast or Reduce Transparency the edge is solid
-with no glow; with Reduce Motion the cursor fades from place to place instead of moving.
+**Seeing where Morse works.** A thin silver line and a soft pixel glow follow the window
+Morse is using. Other windows keep their brightness and can cover the glow. Look for
+a small black cursor with two white eyes. The tip shows where Morse is working. Its eyes
+lead a move, look down while typing and look up while waiting. A click gets a brief ring.
+When the task finishes, the eyes blink and the cursor fades.
+
+Drive moves your pointer. Background leaves it alone and adds a tab above the window
+that says “Morse is working here · esc esc to stop”. Morse keeps the cursor away from
+password fields. Increase Contrast or Reduce Transparency removes the glow. With Reduce
+Motion the cursor fades between positions.
+
 If the window is hidden while Morse works in it, behind another window, off screen or on
 another Space, a small live picture of it opens in the bottom-right corner, with Morse’s
 cursor on it and “esc esc to stop”. It closes when the window is back in sight or the task
 ends. Drive mode doesn’t use it.
 
-**Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
-or click the pill. Both open the same floating chat. To ask
+**Typing instead.** With Assistant on, choose **Assistant → Open Chat** in Morse
+or click the pill. Both open the same floating chat without using the microphone. To ask
 about a particular window, bring it forward and click the pill or hold the Assistant
 shortcut. Morse doesn’t read its own windows. Above the
 message field you’ll see your recent requests, the steps Morse took (click to expand them)
@@ -654,7 +719,7 @@ the instructions in the field. Cancel or submit the revision to restore your pre
 These controls apply to the latest request for up to ten minutes, within the same session
 and model selection.
 
-If a task stops or fails after an identified Send countdown in Apple Mail, **Check Sent**
+If a task stops or fails after Morse tries to send in Apple Mail, **Check Sent**
 opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
 All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
 mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
@@ -666,16 +731,40 @@ Click a numeric column heading to compare values with bars when the values share
 Code and example output come from the model. Displaying a code block never runs it.
 Morse asks before opening a web link in a formatted answer.
 
+**Pause a task.** In Background mode, type **pause** in the running task’s
+message field during a saved workflow or once Morse has started planning.
+An action already underway can finish. Morse drops any pending approval,
+closes the window preview and waits. Type **what’s left?** or **status**.
+Morse answers from memory without a model call, screen read or input.
+
+- For a workflow, Morse lists the destinations macOS confirmed opening and
+  those still unconfirmed. This doesn’t verify that a page loaded. The search
+  query stays out of the summary. **Resume** continues with the next destination
+  after a fresh privacy check.
+- For an open-ended task, Morse reports the last step it could verify, if any.
+  The remaining steps are unknown. **Resume** takes a fresh look and replans.
+
+Other requests stay in the field while paused. Type **stop** to discard the task.
+When replanning after a pause, Morse checks the app, process, window number,
+title, bounds and visible editable controls. A changed field, a changed or
+unidentifiable window or an uncertain input ends the task. This check can’t
+distinguish two pages with the same title in the same window. Morse asks before
+repeating a kind of action it already took, even if the next click or edit
+might be different. A new send needs a new review. Pause works only in the
+current session. Quitting loses the paused task. Normal chat history still applies.
+
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.
 A direct command like “Open Gmail” still brings the app forward. Click the working pill to open the card. If you click away,
 Morse keeps working in the pill. Click it to reopen the card. During a countdown
 the pill shows the action button and **×**. Press Esc or click **×** to stop
 the pending action if the card is closed. With the card open, type or dictate a
-correction like “Use the 2 pm one” and press Return. Morse finishes the action already
+correction like “Use the 2 pm one” and press Return. For a direct Mac command,
+Morse stops and keeps your typed correction in the field. Press Return again
+to send it as a new request. For a planned task, Morse finishes the action already
 under way, skips the rest of that plan and looks again with your correction. Sending a
 reply during a countdown cancels the pending action. A replacement action gets the
-usual safety checks and countdown. Esc twice still stops the task, or once during a
+usual safety checks. Sending a message always requires fresh approval. Esc twice still stops the task, or once during a
 countdown. If the task has already ended, Morse keeps your draft and tells you. Send
 again to start a new request. If you erase the reply, leftover spaces or line breaks
 won’t tie your next message to that task. In Drive mode, using the mouse or keyboard still stops
@@ -938,7 +1027,12 @@ scene. PNG includes the title and explanation. GIF contains the drawing alone.
 
 **Computer tasks.** After transcription or Send, Morse can look at the display and the
 numbered controls of the app in front or the one it just opened.
-It asks the planner, which writes one command
+For “mark call the dentist as done”, Morse can press one visible unchecked
+checkbox with that exact label without asking the planner for a step. It
+rechecks the control and keeps the usual safety checks. If the label is
+ambiguous or the state is unclear, the shortcut stays out of the way.
+
+For tasks that need planning it asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
 scroll, wait, say something, point at something, ask you something, done. Each line runs as soon as it's written; a web address opens
 in a new tab, not over the page you have in front. A line Morse can't read is skipped, never
@@ -956,7 +1050,10 @@ load in a window Morse hasn't acted in yet ends with the settle too. It reads on
 those signs, never the page itself, and counts only signs that weren't there at the last look,
 so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
 looked at as it is, and the planner is told it was still loading. Each request has a budget of
-20 turns. When the planner waits for a page that's still loading, the wait ends as soon as the
+20 turns. If Morse sees the same pictures and controls twice in a row while repeating
+a short sequence of clicks, button presses, navigation keys or scrolls, it asks what to
+try instead before starting a third pass. A correction resets that check.
+When the planner waits for a page that's still loading, the wait ends as soon as the
 screen changes and holds still; the time it gives is only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
 watching before taking the next display picture. When you switch apps or the window moves
@@ -971,18 +1068,85 @@ stopped replying"), never as done, since the task may or may not have finished. 
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
 key. Beta, Development and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
 can't plan these yet. A request that only opens something ("open Gmail",
-"go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. A web search said this way opens Google
-in your browser. With a password showing, nothing opens.
+"go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. With a password showing, nothing opens.
+
+“Open the web version of GitHub” goes straight to the site in your default browser,
+even if GitHub Desktop is installed. This works for sites Morse knows by name.
+“Search the web for …” opens Google in your browser. To search a specific site, say
+“Search GitHub for SwiftUI”, “Search YouTube for jazz piano” or “Search Wikipedia for
+Ada Lovelace”. These shortcuts open the search in your default browser (English Wikipedia
+for Wikipedia). Morse doesn’t read the results or choose one. A request with another step,
+like “Search YouTube for jazz piano and play the first result” or “Google pizza and
+send Ana the link”, can go to the planner.
+
+**Teach a workflow for this session.** In a fresh Do it chat message, type
+`/workflow teach study open Notes Calendar search github`. Check the steps Morse
+shows, then type `/workflow save study`. Teaching and saving open nothing.
+Type `/workflow run study Swift concurrency` to open Notes, then Calendar, then
+a GitHub search for “Swift concurrency” in your default browser. Everything after
+the name is one search query. Supply it each time.
+
+Use a short lowercase name starting with a letter (up to 32 letters, digits or
+hyphens). Choose one or more built-in apps from Notes, Calendar, Reminders,
+Calculator, TextEdit, Maps and Mail, each once. Finish with `search github`,
+`search youtube` or `search wikipedia` (English), or omit the search and run
+with just the name. If Morse can’t verify or open an app, it stops. Earlier
+opens stay open. Press Esc twice to stop a run.
+
+Use `/workflow list`, `/workflow show study` and `/workflow remove study` to
+inspect or remove saved workflows. The review shows each app in order and
+the search URL with `{QUERY}` where your next query will go. An app-only
+workflow takes no input.
+
+To change the destination, type
+`/workflow revise study open Notes Calendar search youtube`. Compare the
+current and proposed steps, then type `/workflow save study` to replace the
+session copy. Any other workflow command discards the draft. You can still
+run the original until you save.
+
+By default, workflows last until quit. Private chat has a separate set
+that disappears when private chat ends. Workflow commands and queries stay
+out of Morse history, logs and the planner. The browser and named site receive
+the search and may keep it.
+
+**Remember a workflow across launches.** After running it successfully in a
+regular chat with history enabled, type `/workflow remember study`. Check the
+destinations, then type `/workflow confirm study`. Keep secrets out of names.
+After revising the session copy, run it successfully with a fresh query if
+it needs one. Use `remember` to compare it with the version on disk, then
+`confirm` to keep the change. A failed run leaves the remembered version
+alone. Morse keeps the previous distinct version too.
+
+Use `/workflow kept` to list remembered names and `/workflow kept study` to
+inspect both versions. After a restart, `/workflow load study` brings the
+current version into the session. `/workflow restore study` swaps versions
+and replaces the session copy. Neither runs any steps. `/workflow remove study`
+removes only the session copy. `/workflow forget study` removes both stored
+versions and the session copy.
 
 A request that only presses something by its name (“click the Archive button”, “press Reply”)
-is matched on this Mac: Morse looks once and presses it without asking the planner. It has to be
-the whole name of one button, link or other control that's in view in the front window and turned
-on. If anything else in that window has the same name, if Morse couldn't read all of it, or if
-the request says anything more, the planner decides as usual. “Press Return” and other key names go
-to the planner too. The same safety check runs first, so a Send button still counts down.
-Morse says what it pressed and doesn't look again to see what the press did.
+uses Accessibility without a screenshot. Morse checks the whole name, visibility and
+enabled state in the front window and checks the target again before pressing it.
+If the control is covered, changed, duplicated or can’t be verified, Morse asks for
+clarification. “Press Return” and multi-step instructions still need a planner.
+The same safety checks apply. Naming Send can’t replace reviewing the draft and
+positively approving it.
 
-**Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
+For a question like “Is the Alerts checkbox checked?”, Morse can answer on the Mac
+from Accessibility alone. It asks you to check if it can’t confirm one visible
+checkbox with that name and a clear state. In Background mode, a single request
+like `Set the Name field to "Ada"` can skip the planner. Morse checks for one
+visible field with that name in the front window and verifies it’s empty before
+typing. It checks the same field again afterward. If it can’t confirm the edit,
+it asks you to check. This shortcut never saves or sends the form.
+
+**Opening apps.** If you change your mind while holding the Do it shortcut, repeat
+“open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
+no, open Calculator” and only the second app opens, even with **Use Mac commands**.
+This works for common built-in Mac apps. Typed requests, dictation and answers to
+review prompts keep your original words.
+
+“Open Claude Code” opens a blank Code composer in Claude Desktop.
 “Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
 Morse prefers the installed app and uses the website if the app is missing. Say “the
 Outlook app” to rule out the website. These commands work without EmbeddingGemma 2.
@@ -994,8 +1158,8 @@ from other locations. An app kept elsewhere may need to be running for Morse to 
 
 Morse matches names first. For descriptions it uses what each app tells macOS about
 itself, such as its category and supported file types, plus extra descriptions for
-some common apps. If several apps fit, Morse asks which one you mean. Running apps
-and those macOS says you used recently appear first among close matches.
+some common apps. If several apps fit, Morse asks for the full name. Try
+“Open” followed by the exact name shown in Applications.
 
 **Find files.** Ask Morse to find a file, or go to **Settings → Assistant → Mac access**
 and turn on **Search this Mac**. Morse preselects Desktop, Documents, Downloads,
@@ -1039,6 +1203,7 @@ times, last use when available from macOS and recent files inside a project.
 Apple Vision reads words on saved screenshots locally, even without downloading
 EmbeddingGemma 2. Morse recognizes screenshots by their macOS marker, a name
 starting with Screenshot or Screen Shot, or a parent folder named Screenshots.
+File names are searchable first. The words on screenshots follow, one screenshot at a time.
 With EmbeddingGemma 2, describe what you see, like “find a picture of a red bicycle”.
 Results show small previews. Morse searches image files in your chosen folders,
 including JPEG, PNG, HEIC and WebP. Images in folders over 32 MiB or 100 megapixels
@@ -1074,17 +1239,18 @@ Expand a group to review its locations. **Clear index…** turns off search and 
 selections and indexed data. The download stays on your Mac.
 Removing a folder from search leaves its files in place.
 
-**Before it sends, deletes or pays**, Morse shows an action button in the pill or the last
-row of the chat. The button names the action and, when known, the app (for example, **Send in
+**Before deleting or paying**, Morse shows an action button in the pill or the last
+row of the chat. The button names the action and, when known, the app (for example, **Delete in
 Mail**). It fills from left to right over 3 seconds. With Reduce Motion on, it shows the
 seconds left instead. Morse also circles what it's about to press on screen.
 
 Click **×** to cancel. Esc also cancels. In Background mode, click the action button to go
 ahead early. If the button appears under your pointer in the pill or replaces a draft
 you were pointing at in chat, it ignores clicks for the first 350 ms to prevent an
-accidental send. You can still cancel immediately. In Drive mode, wait for the countdown
-to finish. Moving the mouse or clicking stops the task.
-Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
+accidental click. You can still cancel immediately. In Drive mode, wait for the countdown
+to finish. Moving the pointer interrupts the countdown. If Morse still needs
+that step after checking the screen, the countdown starts over. A click stops the task.
+Morse's own rules decide which steps count (a Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops the task. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a
@@ -1093,7 +1259,15 @@ opening a downloaded app), Morse holds its next click or key. If the prompt is s
 after about 5 seconds, or it's a password prompt already up when Morse looks at the screen,
 the task stops: answer it, then ask again. After typing, Morse checks the field that has focus when
 Accessibility can read it (never a password field): if what it typed is missing, it stops and
-looks again before its next step.
+looks again before its next step. If an app doesn't confirm a step, Morse warns the
+planner that some or all of it may have happened and asks it to check before
+repeating it. If only the focus or selection could have changed, Morse tells the
+planner that no text was entered.
+
+If a later look leads to the same typing in what appears to be the same field,
+Morse can stop and ask whether you meant to repeat it. If a typing step reports
+that some text may have landed, Morse asks you to check before trying that text
+again in the same run.
 
 In Background mode, Morse can fill several empty fields in one planner reply when
 it can already see them and knows every value. For plain text entered by field number,
@@ -1103,8 +1277,10 @@ looks again. When those verified edits are the only steps left, Morse can finish
 immediately. After a click, key press or selection the planner chose, it gets another look
 before Morse accepts a completion command, unless the planner said which words the result
 would show (such as "saved"): then Morse looks itself and finishes without asking the planner
-again when the window's title or a control newly shows them, never as part of a failure
-message ("not saved"). Otherwise the planner gets the look. Morse asks the planner to retry a reversible
+again when the title or a control shows a new, clear match such as “All changes saved.”
+“Unsaved,” “Saved searches” and pending messages don’t count. If Morse detects a different
+app or window, the page is still loading, or the match is unclear, the planner gets the look.
+Morse asks the planner to retry a reversible
 draft selection once if it clearly had no effect, and to ask for help if a retry could
 commit a change. The planner can still misread the result.
 
@@ -1112,13 +1288,28 @@ commit a change. The planner can still misread the result.
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
 without moving your pointer or taking your keyboard. Morse
 reserves Esc while it works. **Drive mode** (Settings → Assistant → Mac access)
-moves your pointer and types as you would, for apps that ignore background input; touching
-the mouse or keyboard takes over and stops it. While Drive works, a warm edge runs round the
-whole screen, other windows dim, and the pill says “Morse has the pointer · move the mouse to
-take over”. Both need Accessibility; the picture needs
+moves your pointer and types as you would, for apps that ignore background input.
+A silver edge marks the window Morse is using. **Click, drag, scroll
+or type to take over.** Your input still reaches the app. To stop without clicking
+anything, press Esc twice, or once during a countdown.
+
+If you just move the pointer during a planned task, Morse clears the edge and
+waits. When you stop moving, it checks the screen again and plans from there.
+It keeps completed steps. If it can’t verify the window or an action may have
+partly happened, it asks you to check before continuing. After pointer movement,
+Morse asks for a new request before starting a drag. Releasing a drag already
+in progress can still drop an item. A draft waiting for approval stays unsent.
+
+Both modes need Accessibility. The picture needs
 Screen Recording. If it’s missing the first time you hold the key, Morse opens System
 Settings, stops the request and reopens once it’s on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
+
+**Checking edits.** When Morse targets a field directly and types plain text, it
+checks the full value in that same field. When it presses a checkbox directly,
+it checks that the box switched from off to on or from on to off. If the app
+doesn’t show the expected change, Morse stops. Check the control before
+asking again. An app that reformats your text can also cause a stop.
 
 **Decision model.** Settings → Assistant → Mac access → **Decision model** answers the checks Morse's rules
 can't settle while it acts. Choose None, OpenAI or OpenRouter. Each uses its own saved
@@ -1141,8 +1332,8 @@ Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs a
 tool runs a hook, a command in its settings, which calls a small helper inside Morse
 (`Morse.app/Contents/Helpers/morse-notify`).
 
-While anything waits, Morse's dot turns orange: beside his face under the notch, or in the
-bottom pill on a Mac without one. When something arrives while nothing waited, he looks at the
+While anything waits, Morse's dot turns orange: beside him at the top, or in the
+bottom pill. When something arrives while nothing waited, he looks at the
 dot once and his eyes rest there; something that needs you adds one small hop of his eyes.
 Anything else that arrives only joins the list. Asleep, the dot changes quietly and he looks
 at it when you're back. Hover over him to see the list: each tool, whether it finished or needs
@@ -1261,14 +1452,74 @@ front showing a window with its folder, or you switch to that window inside the 
 that needs you stays until you answer it, and a T3 Code thread stays until you click it or send
 it a message, since T3 Code's window doesn't say which thread is open.
 
+## Meetings
+
+Morse can take notes on a Zoom, Google Meet or Microsoft Teams call. Nothing joins the call: Morse
+records your microphone and what your Mac plays. Tell people you're taking notes. In many places you
+need their agreement to record.
+
+Open **Meetings** and turn on **Offer to take notes when a call starts**. When a call starts, Morse
+asks from the notch or the pill, wherever you have him. Choose **Take notes** to record or **Not now** to leave that call alone. Recording stops when
+the call ends or when you choose **Stop**.
+
+**Without asking.** Turn on **Start without asking** and Morse starts once you've joined a call. Morse
+shows it's recording. A lobby doesn't count. When Morse can't tell whether
+you've joined, it asks as usual. After **Stop** or **Not now**, it won't start again by itself in that call. That takes Accessibility and the meeting app in English.
+
+**Any other app.** For a Slack huddle, a FaceTime call, a webinar or anything else that makes sound,
+choose **Take notes now** on the page or **Take Meeting Notes Now** in the menu bar. Morse names the
+meeting after the app, calls the other side “Them”, and stops when you choose **Stop** or after 10
+quiet minutes.
+
+**By voice.** With **Assistant** on, hold ⌃⇧Space and say "take notes on this meeting", in any app. Say
+"stop taking notes" to finish. Typing it in the chat works too. It needs no model or account.
+
+**While it records.** Morse's dot turns red, with a ring around it. His buttons show for a few seconds, then he
+shrinks back. Point at him to bring them back. If you dictate or ask for something meanwhile, a red dot
+stays on the notch or the pill. If you share your whole screen, others may see him. Share one
+window to keep it private.
+
+The first time, macOS asks to let Morse record your Mac's audio. If you don't allow it, Morse only
+hears your side and says so on the meeting. Turn it on in **System Settings → Privacy & Security →
+Screen & System Audio Recording**.
+
+After the call Morse writes a transcript, then a summary with decisions and to-dos. The summary needs
+Gemma (**Settings → Local models**) or Apple Intelligence. Without either you still get the transcript.
+Morse says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
+**Show in Finder** opens the meeting as a Markdown file.
+
+**While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
+for yourself, choose **Add a note** on the notch or the pill, speak, then choose **Done** or unmute.
+It goes under **Your notes**, out of the transcript, the summary, **Copy** and the Markdown file.
+Morse says "You're muted" the first time, and his red dot shows a crossed-out microphone for as long as
+you are, or a pencil during a note. The menu bar has the same button. To skip the button, turn on **Add a note whenever I'm
+muted** in **Meetings**: then anything you say while muted is kept there, even to someone in the
+room. While Morse does something else the dot is plain. If it's
+plain when he isn't, Morse can't tell you're muted, and what you say goes in the transcript. This needs Accessibility and the
+meeting app in English, and works in Zoom, Meet and Teams.
+
+**Names.** Your side is “You”. Morse names the others from the meeting's window, which needs
+Accessibility. Seeing who is talking in Meet, Teams and some Zoom views also needs Screen Recording.
+When it isn't clear, the transcript says “Them”: when people talk at once, share a room's
+device, or the call is minimized or behind another tab. Names need the meeting app in
+English. Opening its list of people helps.
+
+Morse transcribes everything your Mac plays during the call, music and videos included. Headphones
+keep the other side out of your microphone.
+
 ## Privacy
 
 Morse transcribes dictation and single Assistant requests on your Mac. You choose whether to send text to
-cleanup or the assistant. Morse listens during a hold or a hands-free recording. Morse never saves your voice. Outside the chat, the
+cleanup or the assistant. Morse listens during a hold or a hands-free recording. Morse never saves your voice, except
+during a meeting you take notes on (below). Outside the chat, the
 dictation key never sends text to the assistant.
 Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
 draft to your chosen assistant only when you send it.
+
+When it isn't clear what a request needs, Morse checks on your Mac first. If every possible outcome is a
+text reply, it asks your assistant's provider for that reply during the check, which takes up to three
+seconds. If you stop during the check, your words may already have been sent.
 
 To light the window a task works in, Morse reads where windows sit on screen, and while it
 types, where the caret is in the field. It reads no window contents for this, and none of it
@@ -1284,10 +1535,29 @@ or sits in that window, and never a password manager’s window or Morse’s own
 picture is left out of every screen capture, including your own screen shares and
 recordings. It uses the Screen Recording access Morse already has to see your screen.
 
+**Meetings.** With **Offer to take notes when a call starts** on, Morse checks which apps are using a
+microphone or camera, and the address of a browser's front tabs while that browser uses the microphone.
+It doesn't listen. With **Start without asking** on, it also reads the call's window to tell when you've
+joined. After you choose **Take notes**, or once you've joined with that on, it saves your microphone and
+your Mac's audio to this Mac until the transcript is written, then deletes both. If transcribing fails, the recording stays so
+you can try again, or delete the meeting. During the call it reads the names in the meeting's window
+and takes pictures of that window alone to see who is talking. Pictures stay in memory and are thrown
+away at once. Transcripts and notes are written by models on this Mac, never a provider, and nothing
+about a meeting leaves the Mac or goes into logs. Meetings stay until you delete them. **Clear all Morse
+history…** doesn't delete them.
+
 Displaying a formatted chat reply doesn’t contact the websites it links to.
 When you click a link, Morse shows the full HTTPS address. If you choose **Open**,
 Morse passes that address to your default browser, which requests the page from
 the site. Check the address for sensitive information before opening it.
+
+Typed `/workflow` commands bypass the planner and chat history. A workflow
+search passes the query to your default browser and the named site, just like
+a direct site search. The workflow itself keeps only the name, apps and optional site.
+
+Remembered workflows stay on this Mac in `workflows.json` beside history.
+Morse keeps up to 32 names until you forget them, clear history or turn off
+history. The file contains no runtime queries and is unavailable in private chat.
 
 Morse keeps one local history. Your dictations, on the Dictation page, stay for 7 days. Your
 requests and Morse's replies in the card's chat stay for 30 days, or 7 if you choose that in
@@ -1460,7 +1730,8 @@ Morse goes online for these purposes:
   policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
-  Hugging Face, checked against hashes built into Morse.
+  Hugging Face, checked against hashes built into Morse. After a dropped connection, Morse asks
+  for the rest of the file by position.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - For a text answer or a diagram, Morse checks for secure input, a password manager and the kind of
   focused field, and sends nothing if it finds a password. An app too busy to name its field doesn’t
@@ -1566,8 +1837,12 @@ Morse goes online for these purposes:
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections
   and Morse’s replies as text, without questions about drawings. When a text reply starts the task, those
-  can be from any time in the conversation it saw. Claude Code receives only the current task. Steps and screens stay out of
-  follow-ups. For a single spoken request, the first look waits for transcription
+  can be from any time in the conversation it saw. Claude Code receives only the current task.
+  Follow-ups leave out steps and screen images from earlier requests. If you ask Morse to compare
+  the current drawing with a design in an app you name, it may send up to 400 characters of the
+  drawing’s summary along with the current screen image and app details described above. Morse sends
+  the summary only to the provider and model that made the drawing, and only if the planner accepts
+  conversation context. For a single spoken request, the first look waits for transcription
   and the choice of a computer task. Typed requests wait for Send. It never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
 - When Do it presses a control you named without the planner, it sends the planner no request or
@@ -1575,16 +1850,22 @@ Morse goes online for these purposes:
 - When Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
   or screenshot to the planner. App matching uses text only and stays
   on your Mac. The index holds app descriptions and their vectors in memory and
-  doesn’t record a history of app use. With search set up or the model downloaded,
-  Morse asks for an app name locally if it can’t match a description, even when
-  search is off. Without either, unmatched descriptions go to the planner. Follow-up answers also use
-  the planner. For websites, your default browser loads the address as if you’d typed it.
-  A web search you ask Do it for opens a search site with your words in the address,
-  whatever search engine your browser uses: Google when Morse handles the request itself, or
-  the search page the planner picks otherwise (its instructions point it to Google).
+  doesn’t record a history of app use. If a direct open can’t be matched, Morse asks for an app name
+  locally. Use a new “Open …” command to specify the app. For websites, your default browser loads the address as if you’d typed it.
+  For a direct web search, your browser sends the search words in the address to Google
+  or to the site you name (GitHub, YouTube or English Wikipedia). The browser may save the
+  address in history and use your existing sign-in. Morse doesn’t read browser history or
+  credentials for these shortcuts. For planned searches, the planner chooses the search page
+  (its instructions suggest Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or screen when you load models and when preparing to use a model. It reuses public routing
-  information for up to a minute. Cleanup applies the same routing rules to OpenRouter’s
+  information for up to a minute. With OpenRouter chosen for cleanup, Morse asks for these lists
+  once a dictation has been recording for a second, unless it still has them. That
+  happens before it knows whether your words need cleanup, so OpenRouter can see your IP address and
+  roughly when you were dictating even if no text follows or you then cancel. Quick taps and dictations
+  under a second skip this early request, as do ones where Morse finds a password field or secure input, practice and
+  replies to a running task. For a dictation, other cleanup providers are contacted only when there is
+  text to clean. Cleanup applies the same routing rules to OpenRouter’s
   global, EU and US addresses under Other, and keeps the chosen address for the transcript.
   If discovery takes more than half a second,
   Cleanup keeps the original transcript and sends no words. OpenRouter forwards each request to an
@@ -1603,9 +1884,8 @@ Morse goes online for these purposes:
 - When you set up iPhone control in the local iPhone version, it downloads Apple’s developer image from GitHub (or jsDelivr) and
   keeps it. Then, and after each restart when you next use it, it asks Apple to sign the image, sending the iPhone’s chip
   identifiers. Nothing you said goes with either.
-- For single requests, once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
-  included, except OpenRouter which loads public lists as above), one empty request to that provider's address opens the connection early. It
-  carries no key, request, screen or cookie, and goes even if you then don't ask.
+- Pressing the Assistant shortcut doesn’t open a planner connection. Morse waits
+  for your words before deciding whether a planner is needed.
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
   types nothing; `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set the
@@ -1614,7 +1894,7 @@ Morse goes online for these purposes:
 - The decision model you chose (Settings → Assistant → Mac access → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,
   delete or pay, that model gets the step, what it acts on (its role and label, the app's
-  name and the window's title) and the same picture of the screen. Nothing about a password manager's or
+  name and the window's title) and the screen picture if one was taken. A direct named press has no picture. Nothing about a password manager's or
   Morse's own windows goes to it, nothing goes otherwise, and with None nothing goes at all.
   The provider key (saved under Accounts & API keys) and
   what you say never reach logs.

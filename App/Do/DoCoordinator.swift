@@ -20,6 +20,11 @@ import os
 @Observable
 final class DoCoordinator {
     let session = AgentSession()
+    @ObservationIgnored var workflows = WorkflowLibrary(
+        folder: AppDefaults.snapshotting
+            ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            : HistoryFile.standard.url.deletingLastPathComponent())
+    @ObservationIgnored var privateWorkflows = Workflows(privateChat: true)
     @ObservationIgnored weak var model: AppModel?
     /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
     /// next request.
@@ -33,10 +38,11 @@ final class DoCoordinator {
     @ObservationIgnored let mic = DoMicrophone()
     @ObservationIgnored let knownApps = KnownApps()
     @ObservationIgnored var take = PushToTalk()
+    @ObservationIgnored var answeringReview: UUID?
     @ObservationIgnored let calendar = CalendarDesk()  // Asks for access only when a request first needs it.
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
     @ObservationIgnored private var cua: CuaInput?
-    /// The request's planner and mode, settled when the key goes down.
+    /// Only set after the final words need a provider.
     @ObservationIgnored var planner: (any Planner)?
     let visuals = VisualSession(inspect: VisualReview.inspect)
     let canvas = VisualPanel()
@@ -46,8 +52,13 @@ final class DoCoordinator {
     var editableRevision: UUID? { conversation.revision }
     /// Drive mode, for the request under way.
     @ObservationIgnored var drive = false
-    /// Drive mode: the user's own input stops the task.
-    @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] in self?.session.takeOver() }
+    /// Drive yields to movement and stops on deliberate input.
+    @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] gesture in
+        switch gesture {
+        case .movement: self?.session.pointerMoved()
+        case .takeover: self?.session.takeOver()
+        }
+    }
     @ObservationIgnored var assistantTrace: VisualDiagnostics.Trace?
     @ObservationIgnored var loggedFirst = false
     /// An ending is in the chat at once, and on disk after the event that ended it.
@@ -72,7 +83,9 @@ final class DoCoordinator {
     var keyLabel = ""
 
     var shown: SharedPill.Session {
-        SharedPill.Session(session.phase, said: session.said, escapeArmed: session.escapeArmed, driving: drive)
+        SharedPill.Session(
+            session.phase, said: session.said, escapeArmed: session.escapeArmed, driving: drive,
+            pointer: session.pointer)
     }
 
     /// The request under way and its steps so far, for the chat.
@@ -101,8 +114,9 @@ final class DoCoordinator {
         session.onStep = { [weak self] step, progress in
             guard let self else { return }
             assistantTrace?.event(.control, .step)
-            request?.step(step, progress: progress, during: session.phase)
+            request?.step(step, progress: progress)
         }
+        session.onDeliveryAttempt = { [weak self] app in self?.request?.attemptedSend(in: app) }
         session.onShow = { [weak self] pointing in self?.guide.show(pointing) }
         watch()
     }
@@ -116,6 +130,7 @@ final class DoCoordinator {
             _ = session.waitingForResponse
             // Consecutive typing commands can have identical words but distinct chips.
             _ = request?.live?.steps.count
+            _ = session.pointer
             _ = session.escapeArmed
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -147,7 +162,11 @@ final class DoCoordinator {
     func escape() {
         refinement?.cancel()
         guide.clear()
-        if let drop = take.drop() { return follow(drop) }
+        if let drop = take.drop() {
+            follow(drop)
+            if session.pendingReview != nil { session.escape() }
+            return
+        }
         if session.phase.isRunning { return session.escape() }
         canvas.stopTour()
         session.dismiss()
@@ -192,6 +211,7 @@ final class DoCoordinator {
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
+        planner = nil
         resetVisuals(chatStays: true)
         if model?.assistant.cloud == .claudeCLI { choices = nil }
         follow(take.drop())
@@ -232,47 +252,70 @@ final class DoCoordinator {
     func start(
         _ task: String, released: ContinuousClock.Instant, answering: Bool = false, fromChat: Bool = false,
         resolved: RequestRoute? = nil, question: String? = nil, followsUp: Bool = false,
-        fromReply: Bool = false, handing run: UUID? = nil
+        fromReply: Bool = false, handing run: UUID? = nil, command: AssistantRequest.MacCommand? = nil,
+        workflow: Workflow.Replay? = nil
     ) {
         refinement?.cancel()
-        guard let model, let planner else { return }
-        guide.end()
-        if !answering, resolved == nil {
-            _ = startVisual(task, fromChat: fromChat, model: model, planner: planner, released: released)
-            return
+        guard let model, model.assistant.isOn else { return }
+        guide.clear()
+        if resolved == nil, workflow == nil {
+            guard answering else {
+                _ = routeInput(task, fromChat: fromChat, released: released)
+                return
+            }
+            if let refused = ready(model) {
+                _ = begin(.task, task, model: model, front: FrontApp.current())
+                return refuse(refused)
+            }
         }
         let decision = resolved
         let reviewing = decision?.route == AssistantIntent.review.rawValue
-        let sent = Self.singleRequest(
-            question ?? task, answering: answering, fromReply: fromReply, planner: planner,
-            history: model.recent.entries)
+        let sent: (text: String, local: Bool)
+        if let command {
+            sent = (task, workflow != nil || command.keepsQueryPrivate)
+        } else if let planner {
+            sent = Self.singleRequest(
+                question ?? task, answering: answering, fromReply: fromReply, planner: planner,
+                history: model.recent.entries)
+        } else {
+            _ = begin(.task, task, model: model, front: FrontApp.current())
+            return refuse(Self.needsModel)
+        }
         guard
             let current = begin(
                 .task, task, model: model, front: FrontApp.current(), isLocal: sent.local, route: decision, handing: run
             )
         else { return }
         canvas.close()
-        if let refused = computerReady(model, input: !reviewing) { return refuse(refused) }
+        if let refused = computerReady(model, input: !reviewing, command: command) { return refuse(refused) }
         if fromChat && drive { model.closeChat(); model.chatFollowsRun = true }
         let input: any InputDriver
-        if drive {
-            input = guide.input(for: session)
+        if command == .browser {
+            input = DriveInput()
+        } else if command != nil {
+            input = ControlsOnly(reachesBehind: !drive)
+        } else if drive {
+            input = presence.input(for: session)
         } else {
             let background = cua ?? CuaInput()
             cua = background
             input = background
         }
-        let decider = DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
+        let decider =
+            command?.usesSafetyDecision == false
+            ? nil : DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         let shortcuts = !answering && !reviewing
         let independent = (reviewing && !followsUp) || decision?.route == AssistantIntent.act.rawValue
         request?.note(startsTask: independent, run: current)
         let asked = independent ? question ?? task : sent.text
+        let setting = reviewing && SettingReview.matches(asked)
         let opener = model.opener()
-        let trace = liveTrace()
-        let observer = MacObserver(watchWindows: !drive)
-        beginAssistantTrace(model, fromChat: fromChat, planner: planner)
-        let calendar = appCalendar
-        let gmail = appGmail
+        let trace = workflow == nil ? liveTrace() : nil
+        let observer = MacObserver(watchWindows: !drive, identifyWindow: drive)
+        let activePlanner = command == nil ? planner : nil
+        beginAssistantTrace(model, fromChat: fromChat, planner: activePlanner)
+        let calendar = command == nil ? appCalendar : nil
+        let gmail = command == nil ? appGmail : nil
         let looksOnly = reviewing || CalendarQuestion.onlyAsks(question ?? task)
         let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
@@ -282,10 +325,12 @@ final class DoCoordinator {
                 calendar: calendar, gmail: gmail, activity: report)
             executor.answersOnly = looksOnly
             return AgentRun(
-                task: asked, said: task, planner: planner, observer: observer, executor: executor,
-                turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
+                task: setting ? SettingReview.question(asked) : asked, said: task, planner: activePlanner,
+                observer: observer, executor: setting ? SettingReview(executor) : executor,
+                turns: DoOptions.liveTurns, log: workflow == nil ? StepLog.standard : nil, released: released,
+                trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
-                apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)
+                apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup, workflow: workflow)
         }
         // A text turn that hands over is already thinking about this request, so no phase change starts the watch.
         if drive, session.phase.isRunning { takeover.watch() }
@@ -299,6 +344,13 @@ final class DoCoordinator {
         case .idle: ends = request?.isRunning == true
         case .listening, .thinking, .acting, .confirming: ends = false
         }
+        if session.pendingReview != nil {
+            model?.chatFollowsRun = true
+            if !drive { model?.openChat() }
+        } else if answeringReview != nil {
+            follow(take.drop())
+            answeringReview = nil
+        }
         followSession()
         if ends, case .drawing = request?.kind {
             if !canvas.failedEdit { canvas.editing = nil }
@@ -307,12 +359,16 @@ final class DoCoordinator {
         switch phase {
         case .idle: canvas.editing = nil
         case .finished:
-            if let offered = session.choices, let model, let newest = model.recent.entries.first {
+            if session.choices?.isEmpty == true, let model, model.chatFollowsRun {
+                model.chatOpen = true
+            } else if let offered = session.choices, !offered.isEmpty, let model,
+                let newest = model.recent.entries.first
+            {
                 // An answer button alone would send an instruction without its question.
                 offer(
                     Chat.Choices(
                         entry: newest.id, answers: offered,
-                        readOnly: model.assistant.cloud == .claudeCLI
+                        readOnly: model.assistant.connection == .claudeCLI
                             || newest.requestRoute?.route == AssistantIntent.review.rawValue), model: model)
             }
         case .stopped: canvas.stopTour()
@@ -320,7 +376,7 @@ final class DoCoordinator {
         }
         refresh()
         guide.update(phase)
-        presence.update(phase)
+        presence.update(phase, paused: session.isPaused || session.pointer == .waiting)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         logTimings(phase)
     }

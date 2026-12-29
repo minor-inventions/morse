@@ -122,17 +122,19 @@ import Testing
         let settling = FakeApp(setting: .late(2), .reply, during: .value)
         #expect(try await settling.perform(.typeInto(2, "Lunch")).get() == "set #2 to 5 characters")
         #expect(settling.posted == ["set Lunch"])
-        // Missed by the 30 reads after the set, seen by the one after the focus.
+        // Missed by the 30 reads after the set, seen by a final read without refocusing.
         let late = FakeApp(setting: .late(30), .reply, during: .value, nth: 31)
         #expect(try await late.perform(.typeInto(2, "Lunch")).get() == "set #2 to 5 characters")
-        #expect(late.posted == ["set Lunch", "focus"])
+        #expect(late.posted == ["set Lunch"])
     }
 
     @Test("Any later refusal says what had landed, and only that")
     func laterRefusals() async {
         let changed = "changed since the picture: look again"
         let held = FakeApp(setting: .ignored, renamedAt: 2)
-        await #expect(throws: StepRefusal("#2 \(changed) (\(Self.held))", inputPosted: true)) {
+        await #expect(
+            throws: StepRefusal("#2 couldn't read the result. Check the control before continuing.", inputPosted: true)
+        ) {
             try await held.perform(.typeInto(2, "Lunch")).get()
         }
         #expect(held.posted == ["set Lunch"])
@@ -145,11 +147,14 @@ import Testing
         #expect(focused.posted == ["focus"])
     }
 
-    @Test("Focus and selection after a set that may have landed don't hide that it may have")
-    func heldThroughSelection() async {
+    @Test("A possibly delivered set never falls through to selection or typing")
+    func heldThroughSelection() async throws {
         let app = FakeApp(setting: .ignored, .reply, during: .keys)
-        expect(await app.perform(.typeInto(2, "Lunch")), endedBy: .reply, landed: Self.held)
-        #expect(app.posted == ["set Lunch", "focus", "select"])
+        let refusal = try await #require(throws: StepRefusal.self) {
+            try await app.perform(.typeInto(2, "Lunch")).get()
+        }
+        #expect(refusal.inputPosted)
+        #expect(app.posted == ["set Lunch"])
     }
 
     @Test("A driver's own word on what it typed comes through as it is")
@@ -170,7 +175,7 @@ import Testing
         #expect(background.posted == ["focus"])
     }
 
-    @Test("After a set that may have landed, the run waits for the screen and tells the planner")
+    @Test("After a set that may have landed, the run waits for the screen and asks the user")
     func planner() async throws {
         let app = FakeApp(setting: .ignored, .reply, during: .value)
         let planner = ScriptedPlanner { turn in
@@ -181,10 +186,9 @@ import Testing
         }
         let run = AgentRun(task: "Subject Lunch", planner: planner, observer: app, executor: app.executor)
         let ending = try await RunReplies.$current.withValue(RunReplies()) { try await run.run { _ in } }
-        #expect(ending == .done(nil))
+        guard case .asked = ending else { Issue.record("Expected a question"); return }
         #expect(app.posted == ["set Lunch"])
         #expect(app.calls([.look, .settle]) == [.look, .settle, .look])
-        let told = try #require(planner.asked.withLock { $0.last })
-        #expect(told.text.contains(Self.held) && told.corrections == ["not yet"])
+        #expect(planner.asked.withLock { $0.count } == 1)
     }
 }

@@ -77,7 +77,7 @@ func execute(_ run: AgentRun, cleanup: @Sendable () async -> Void) async -> Mark
             }
         }
         switch ending {
-        case .done: show("done.")
+        case .done(let summary): show(SendReview.report(summary))
         case .asked(_, let choices):
             let offered = choices.count == 1 ? "1 choice" : "\(choices.count) choices"
             show(choices.isEmpty ? "asked." : "asked, offering \(offered).")
@@ -89,7 +89,7 @@ func execute(_ run: AgentRun, cleanup: @Sendable () async -> Void) async -> Mark
         }
     } catch let error as AssistantError {
         await cleanup()
-        fail("The planner failed: \(error.spoken(provider: run.planner.provider))", code: 1)
+        fail("The planner failed: \(error.spoken(provider: run.planner?.provider ?? "The planner"))", code: 1)
     } catch {
         await cleanup()
         fail("Stopped: \(error)", code: 1)
@@ -123,8 +123,28 @@ func liveExecutor(_ options: DoOptions, decisionKey: String?) -> (
     return (executor, input)
 }
 
-/// Three seconds, out loud in the terminal; Ctrl-C stops the run.
+/// Only interactive input entered after the draft is shown can approve a send.
 func countdown(_ confirmation: Confirmation) async -> Bool {
+    if let review = confirmation.review {
+        guard isatty(STDIN_FILENO) == 1, isatty(STDOUT_FILENO) == 1 else { return false }
+        for line in review.draft.summary.components(separatedBy: "\n") { show("  " + line) }
+        show("Send this draft in \(review.draft.app)? Type ‘send it’ or press Return to keep the draft.")
+        guard tcflush(STDIN_FILENO, TCIFLUSH) == 0 else { return false }
+        let deadline = ContinuousClock.now + SendReview.lifetime
+        var input = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+        while !Task.isCancelled && ContinuousClock.now < deadline {
+            let count = poll(&input, 1, 0)
+            if count < 0 { return false }
+            if count > 0 {
+                var bytes = [UInt8](repeating: 0, count: 64)
+                let size = read(STDIN_FILENO, &bytes, 64)
+                guard size > 0, bytes[size - 1] == 10 else { return false }
+                return SendReview.approves(String(decoding: bytes.prefix(size), as: UTF8.self))
+            }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return false }
+        }
+        return false
+    }
     show("  ⏳ about to act on \(confirmation.target) (flagged by \(confirmation.source)). Ctrl-C to stop.")
     for second in stride(from: 3, to: 0, by: -1) {
         show("     \(second)…")

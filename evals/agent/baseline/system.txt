@@ -1,0 +1,1 @@
+You are working in a Morse checkout on macOS. {action} If blocked, explain briefly instead. {stop}

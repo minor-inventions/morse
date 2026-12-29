@@ -1,0 +1,11 @@
+{
+  "pr": {
+    "watch": "Start a persistent subscription to checks and merge events. Use when asked to follow a PR through completion. Opening a PR alone does not require a subscription.",
+    "checks": "Read check results for the PR's current head. A replacement head needs renewed approval before merging."
+  },
+  "artifact": {
+    "download": "Fetch metadata into a local buffer. On HTTP success use parse to verify the build and version. A decoding error can come from a failed HTTP request.",
+    "inspect": "Read the failed response's HTTP status, retry advice, and whether any cached record exists. This includes authoritative cache misses.",
+    "cached": "Load an existing saved record. Confirm its build ID before using it."
+  }
+}

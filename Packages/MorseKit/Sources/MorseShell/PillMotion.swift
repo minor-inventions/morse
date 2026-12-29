@@ -28,6 +28,8 @@ extension Pill {
         case countdown
         /// The card to write a request in.
         case compose
+        /// Meeting notes: small while recording, and with its buttons.
+        case meeting
 
         /// Faces that move the same companion in place share a view between states.
         public var transitionID: Face {
@@ -62,6 +64,7 @@ extension Pill {
         case .assistant(.saying): .caption
         case .assistant(.confirming): .countdown
         case .assistant: .strip
+        case .meeting: .meeting
         }
     }
 
@@ -83,8 +86,8 @@ extension Pill {
         case morph
         /// Back to the idle mark: the mirror of `expand`.
         case contract
-        /// The pointer over the idle mark or the lock.
-        case hover
+        /// The pointer over the idle mark or the lock, and off it again.
+        case hover, unhover
         /// After a paste, the bright mark dims to idle.
         case settle
 
@@ -125,7 +128,8 @@ extension Pill {
                 case .expand: Timing(.easeOut, D.enter)
                 case .morph, .none: Timing(.drawer, D.move)
                 case .contract: Timing(.easeOut, D.exit)
-                case .hover: Timing(.easeOut, D.hover)
+                case .hover: Timing(.overshoot, D.hover)
+                case .unhover: Timing(.drawer, D.move)
                 case .settle: Timing(.ease, D.settle)
                 }
             return Motion(
@@ -149,6 +153,13 @@ public struct PillStage: Equatable, Sendable {
     public init() {}
 
     public var face: Pill.Face { pill.face(hovering: hovering) }
+
+    /// What meeting notes show, opened under the pointer.
+    public var meet: Pill.Meet? {
+        guard case .meeting(var meet) = pill else { return nil }
+        meet.opened = meet.opened || hovering
+        return meet
+    }
 
     public var showsFinish: Bool { pill == .handsFree && hovering && !startedUnderPointer }
     private var startedUnderPointer = false
@@ -177,7 +188,7 @@ public struct PillStage: Equatable, Sendable {
         if !on { startedUnderPointer = false }
         hovering = on
         landed = false
-        return .hover
+        return on ? .hover : .unhover
     }
 
     /// The moment after a paste is over: the mark dims to idle.
@@ -197,7 +208,7 @@ extension Pill {
     /// Track the hint too so a mouse start keeps the bars visible.
     var takesHover: Bool {
         switch self {
-        case .idle, .locked, .hint, .handsFree: true
+        case .idle, .locked, .hint, .handsFree, .meeting: true
         default: false
         }
     }

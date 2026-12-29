@@ -20,6 +20,23 @@ extension AgentSession {
         public let show: @Sendable (Pointing) -> Void
     }
 
+    /// An event can arrive after the next step has already asked to count down.
+    /// Record it once without replacing the countdown or waiting for another phase.
+    func completed(_ command: AgentCommand, on observation: Sight?) {
+        let preview = StepWords.describe(command, observation)
+        let full = StepWords.describe(command, observation, preview: false)
+        let progress: ChatProgress =
+            switch command {
+            case .type, .typeInto: .typing(full)
+            default: .step(full)
+            }
+        onStep?(preview, progress)
+        if isPaused { return }
+        if case .confirming = phase { return }
+        chatProgress = progress
+        phase = .acting(preview)
+    }
+
     /// Presentation only. Keep the actual last step and caption intact.
     public var displayedProgress: ChatProgress? {
         guard !escapeArmed, phase.isRunning else { return nil }
@@ -37,7 +54,7 @@ extension AgentSession {
         case thinking(String)
         /// Carrying out steps: the latest, as the user reads it ("Opening mail.google.com").
         case acting(String)
-        /// A step that could send, delete or pay, about to run unless stopped.
+        /// A draft awaiting approval or a timed step the user can stop.
         case confirming(Countdown)
         /// The planner wrote `done`, with its summary.
         case finished(String?)
@@ -56,7 +73,8 @@ extension AgentSession {
     public struct Countdown: Equatable, Sendable {
         /// What the step acts on: "Send".
         public var target: String
-        /// Whole seconds left.
+        public var review: SendReview?
+        /// Whole seconds left for a timed step. Zero for a draft review.
         public var remaining: Int
         /// Where the target is on screen (global points, top left), when known: the
         /// countdown shows there as well as in the pill.
@@ -79,6 +97,7 @@ extension AgentSession {
         /// The same countdown at the same second. Where it shows is only for drawing.
         public static func == (a: Self, b: Self) -> Bool {
             a.target == b.target && a.remaining == b.remaining && a.action == b.action && a.app == b.app
+                && a.review == b.review
         }
     }
 }

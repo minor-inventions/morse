@@ -8,10 +8,18 @@ public protocol Workspace: Sendable {
     func application(named name: String) async -> URL?
     /// The regular running apps and installed bundles on this Mac, with local search metadata.
     func installedApps() async -> [InstalledApp]
+    /// Match the name independently of which copy is running or first in Launch Services.
+    func matchingApps(_ name: String) async -> [URL]
     /// Starts the app, or brings it forward.
     func launch(_ app: URL) async throws
     /// Opens only the blank Code composer in Claude Desktop.
     func openClaudeCode(in app: URL) async throws
+}
+
+extension Workspace {
+    public func matchingApps(_ name: String) async -> [URL] {
+        await installedApps().filter { $0.matchesTarget(name) }.map(\.url)
+    }
 }
 
 /// Opens what `open` names: an app, a web page, a mail draft. Never a file or a folder: a path
@@ -43,15 +51,25 @@ public struct Opener: Sendable {
         case .app(let written):
             if let refusal = Self.refusal(written) { throw StepRefusal(refusal) }
             let name = Self.appName(written)
-            if name.lowercased() == "claude code" {
-                guard let app = await workspace.application(named: Self.claudeID) else {
-                    throw StepRefusal("Claude Desktop isn’t installed")
+            let composer = name.lowercased() == "claude code"
+            let target = composer ? Self.claudeID : name
+            guard let app = await workspace.application(named: target) else {
+                if composer { throw StepRefusal("Claude Desktop isn’t installed") }
+                throw StepRefusal("there's no app named \(name); for a website, open its address")
+            }
+            if Workflow.replaying, app.standardizedFileURL.path != "/System/Applications/\(name).app" {
+                throw StepRefusal("I couldn’t verify the built-in app")
+            }
+            if QuickCommand.opening {
+                let paths = await workspace.matchingApps(target).map { $0.standardizedFileURL.path }
+                guard Set(paths) == [app.standardizedFileURL.path] else {
+                    throw StepRefusal("I couldn’t verify a single app with that name")
                 }
+            }
+            try GatedExecutor.stillWanted()
+            if composer {
                 try await workspace.openClaudeCode(in: app)
                 return "opened Claude Code"
-            }
-            guard let app = await workspace.application(named: name) else {
-                throw StepRefusal("there's no app named \(name); for a website, open its address")
             }
             try await workspace.launch(app)
             return "opened \(app.deletingPathExtension().lastPathComponent)"
@@ -98,7 +116,14 @@ public struct MacWorkspace: Workspace {
         ].map { URL(fileURLWithPath: $0) } + [home.appending(path: "Applications")]
     }()
 
+    @MainActor private func checkLaunch() throws {
+        guard QuickCommand.opening else { return }
+        guard !MacObserver.passwordInFront() else { throw AgentError.privateScreen }
+        try GatedExecutor.stillWanted()
+    }
+
     @MainActor public func open(_ url: URL) async throws {
+        try checkLaunch()
         guard ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else {
             throw StepRefusal("only web pages and mail drafts open by address")
         }
@@ -138,6 +163,7 @@ public struct MacWorkspace: Workspace {
     }
 
     @MainActor public func openClaudeCode(in app: URL) async throws {
+        try checkLaunch()
         // Never dispatch a custom scheme through a default handler or accept parameters.
         guard Bundle(url: app)?.bundleIdentifier == Opener.claudeID else {
             throw StepRefusal("Claude Desktop isn’t installed")
@@ -151,6 +177,7 @@ public struct MacWorkspace: Workspace {
     }
 
     @MainActor public func launch(_ app: URL) async throws {
+        try checkLaunch()
         guard app.pathExtension == "app" else { throw StepRefusal("that isn't an app") }
         do {
             _ = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration())

@@ -1,8 +1,42 @@
 # The plan
 
 *Claude, as CTO, 2026-11-23. Based on reading Clicky, OpenWhispr, Hermes Agent, Firecrawl and
-mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
-marked **needs Savi** wait for a yes.*
+mattpocock/skills line by line, plus research on the dictation and assistant market. The
+decisions marked **needs Savi** are settled.*
+
+## Computer use, 2026-12-27
+
+The goal is fewer turns from a typed or spoken request to the right result.
+Follow the [work tracker](computer-use.md) and the
+[research plan for phases 7–12](research/computer-use.md). First reproduce
+the typed benchmark, then check actual tab selection before adding shortcuts.
+Keep voice regression results separate. The assistant release hold remains. Follow
+[ADR 92](adr/0092-apps-are-driven-through-their-own-interfaces-bef.md).
+[Skyfall](https://github.com/PycKamil/skyfall) suggests handling more commands
+locally. [Pomerado](https://github.com/Pomerado/pomerado) shows how one tested
+operation can serve many requests with different inputs.
+
+1. **Common commands.** Cover explicit menu paths, browser navigation and
+   corrections between two simple app opens. Test the full request with and
+   without a planner. Count planner calls and actions. A correction should
+   open only the final app. A menu item must be unique, enabled and in the
+   front app. Stop on changed focus or uncertain delivery.
+2. **Repeated work.** Start with read-only searches on sites the user names.
+   Keep destinations in reviewed code and encode the query as data. Check the
+   resulting host and query, including punctuation and non-English text.
+   Report that the search opened, without claiming to have read results.
+3. **Verify the gain.** Replay the same requests on main and the candidate on
+   the same Mac. Include a missing item, a duplicate, a mid-command stop, a
+   sign-in page and a compound request. Separate cold from warm runs. Record
+   median and p95 key release to first action and to verified outcome, planner
+   calls, wrong actions and false success reports. Keep fixtures synthetic.
+   A faster first action alone cannot establish a win.
+4. **Expand only on evidence.** Pick the next repeated task from failures in
+   that suite. Test a local recipe with typed inputs, explicit destinations and
+   a check for success. Before saving any user-defined recipe, require review,
+   a way to remove it and tests for stale targets. Never store credentials or
+   replay an uncertain write. Leave generated scripts and background learning
+   out of this rollout.
 
 ## Status, 2026-12-15
 
@@ -13,7 +47,7 @@ stands; update it in the PR that changes it.
   settled.
 - **Mac interface.** Dictation, Assistant, Dictionary, Insights and Settings share a glass window.
   Dictation and Assistant share a shortcut editor and on/off switch. Assistant has
-  model setup, thinking effort for supported models and Open Chat. Conversations
+  Mac commands without a provider, model setup, thinking effort for supported models and Open Chat. Conversations
   stay in the floating chat. Diagrams, illustrations and interactive answers appear inline and can expand or float
   independently. Single spoken requests route after transcription before any screen capture.
   Morse bundles Allo for its interface and dictations.
@@ -55,18 +89,19 @@ stands; update it in the PR that changes it.
   coding review, the Codex, Claude Code and Antigravity brains, actions in Ask (and Exa
   search), the Phonon and Fish Audio voices, Smart Turn and early questions, closers,
   echo cancelling and voice barge-in, and turn timings. Any can come back.
-- **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go: the planner (the
+- [Computer-use tracker](computer-use.md) covers active PRs, failure cases,
+  measurement and criteria for expanding Do it.
+- **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go. Direct opens, file searches and named presses can run locally. For screen tasks the planner (the
   assistant's model) sees the whole screen and the front app's numbered controls and streams
   one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
-  Driver without taking the pointer (ADR 0091); Drive mode is opt-in. A safety gate before
-  every step that could commit asks Morse's rules, then the decision model, and a send,
-  delete or payment (or, with no decision model, a step the rules can't judge) waits on a
-  3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
+  Driver without taking the pointer (ADR 0094); Drive mode is opt-in. A safety gate before
+  every step that could commit asks Morse's rules, then the decision model. A message needs
+  explicit approval of a verified draft. Deletions and payments wait on a 3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
   Apps with an interface of their own are driven through it before the screen (ADR 0092):
   `calendar find` reads every calendar on the Mac through EventKit, and a spoken calendar
   question is answered in one planner call. `calendar add` and `calendar move` change events
   ("undo that" takes the last change back on the Mac); a move that tells invitees waits on the
-  countdown. Mail drafts come next.
+  countdown. Unverifiable drafts are left for manual sending.
 - **Assistant:** hold the shortcut for one spoken request or type in chat. Replies use text, visual marks and captioned drawings.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

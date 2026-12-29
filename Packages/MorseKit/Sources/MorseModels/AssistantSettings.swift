@@ -3,7 +3,7 @@ import MorseCore
 import MorseModelCore
 import Observation
 
-/// What the user picked for the assistant in Settings: off or a cloud model.
+/// What the user picked for the assistant in Settings: off, Mac commands or a cloud model.
 /// Off out of the box.
 /// Preferences hold choices and opaque account IDs. Keys and ChatGPT credentials live in Keychain.
 @MainActor
@@ -14,6 +14,8 @@ public final class AssistantSettings {
     public enum Brain: String, CaseIterable, Sendable {
         /// No assistant: Do it is off.
         case off
+        /// Only commands Morse can complete on this Mac. Unknown to older builds, which stay off.
+        case macCommands
         /// A cloud provider, with window context only when supported.
         case cloud
     }
@@ -110,7 +112,7 @@ public final class AssistantSettings {
             ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
         // A CLI account can change outside Morse. Recheck a reviewed connection before resuming.
         let unavailable = savedCloud == .claudeCLI || stored.map { Cloud(rawValue: $0) == nil } == true
-        brain = unavailable ? .off : savedBrain
+        brain = unavailable && savedBrain != .macCommands ? .off : savedBrain
         cloud = savedCloud
         let paused = mode?.hasPrefix("paused.") == true
         let cut = mode.flatMap { AssistantSettings.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
@@ -205,6 +207,10 @@ public final class AssistantSettings {
         defaults.set("paused." + mode, forKey: Keys.brain)
     }
 
+    public var macCommandsPaused: Bool {
+        brain == .off && defaults.string(forKey: Keys.brain) == "paused.macCommands"
+    }
+
     public var pausedSelection: ModelSelection? {
         // Claude Code always needs the sign-in and destination review, even after a pause.
         guard brain == .off, cloud != .claudeCLI,
@@ -221,7 +227,7 @@ public final class AssistantSettings {
 
     private func connection(for brain: Brain) -> ProviderConnection? {
         switch brain {
-        case .off: return nil
+        case .off, .macCommands: return nil
         case .cloud:
             if cloud == .chatGPT {
                 guard let chatGPTAccount, chatGPTAccount.status == .ready else { return nil }
@@ -307,7 +313,7 @@ public final class AssistantSettings {
             return model
         }
         // Catalog-only providers need an explicit model before enabling Assistant.
-        let enabled = brain == .cloud && (!cloud.distinctMode || choice != nil)
+        let enabled = brain == .macCommands || (brain == .cloud && (!cloud.distinctMode || choice != nil))
         let activationChanged = enabled != isOn
         guard activationChanged || selection != choice else { return }
         selection = choice

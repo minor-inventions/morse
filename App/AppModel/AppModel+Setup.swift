@@ -130,6 +130,10 @@ extension AppModel {
         if Leftovers.removeAskDebug(defaults: AppDefaults.shared).removed > 0 {
             log.notice("launch: removed the old assistant's debug snapshots")
         }
+        Task.detached(priority: .utility) { [log] in
+            let removed = Leftovers.removePartialDownloads()
+            if removed > 0 { log.notice("launch: removed \(removed, privacy: .public) unfinished model downloads") }
+        }
         guard !removingLeftovers, Leftovers.due(AppDefaults.shared) else { return }
         removingLeftovers = true
         let keys = AppDefaults.providerKeys
@@ -239,11 +243,6 @@ extension AppModel {
             // Leave this main-queue task first so the cleanup can run.
             NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
         }
-    }
-
-    /// The microphone page, when it was turned off: no drag there, only the switch.
-    func openMicSettings() {
-        showPrivacyPage(.microphone) { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
     }
 
     /// A pending grant may only become visible after relaunch. Leave the switch intact.

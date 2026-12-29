@@ -1,5 +1,6 @@
 import AppKit
 import MorseAgentWaiting
+import MorseDo
 import MorseShell
 import Observation
 
@@ -30,11 +31,16 @@ extension PillPanel {
         @ObservationIgnored var dismiss: () -> Void = {}
         @ObservationIgnored var cancel: () -> Void = {}
         @ObservationIgnored var now: () -> Void = {}
+        /// A meeting's button.
+        @ObservationIgnored var meet: (Pill.MeetAction) -> Void = { _ in }
+        var recordsMeeting = false
+        /// A meeting is recorded while the pill shows something else.
+        var recordsBehind: Bool { recordsMeeting && stage.meet == nil }
         /// The pointer in the window that shows, from its bottom left, and that window's height.
         @ObservationIgnored var pointerInWindow: () -> (CGPoint, height: CGFloat) = { (.zero, 0) }
         @ObservationIgnored var replacingTyping = false
         var reduceOverride: Bool?
-        /// Morse at rest in the notch's tab: where its eyes look, and whether it's asleep. The eyes
+        /// Morse at rest beside the camera: where its eyes look, and whether it's asleep. The eyes
         /// take it from `idleEyes`, past SwiftUI, so a pointer move redraws no view; views watch
         /// only `idleSleep`, which changes when Morse falls asleep or wakes.
         @ObservationIgnored var idle = IdleMorse() {
@@ -106,6 +112,9 @@ extension PillPanel {
         var editor = Chat.Draft()
         @ObservationIgnored var revealCaret: () -> Void = {}
         var composerGrowth: CGFloat = 0
+        var sendReview: SendReview?
+        var hearingReview = false
+        @ObservationIgnored var decideSend: (UUID, Bool) -> Void = { _, _ in }
         var replyTo: UUID?
         var stopControl: Chat.Stop?
         var visualStopNotice: String?

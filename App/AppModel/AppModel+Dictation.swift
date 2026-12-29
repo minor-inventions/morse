@@ -20,7 +20,7 @@ extension AppModel: DictationHost {
     }
 
     func beginDictation() -> Chat.Draft.Recording? {
-        let destination = chatOpen ? pill.draft.recording(during: doing.session.runningID) : nil
+        let destination = chatOpen ? pill.draft.recording(during: doing.session.replyID) : nil
         if chatOpen { doing.canvas.stopTour() }
         return destination
     }
@@ -30,7 +30,7 @@ extension AppModel: DictationHost {
         if doing.visible && !chatOpen { doing.yield() }
         announceStart()
         #if DEBUG || LIVE_TEST
-            return takeLiveTestFeed()
+            return liveTestAudio.dictationSource()
         #else
             return nil
         #endif

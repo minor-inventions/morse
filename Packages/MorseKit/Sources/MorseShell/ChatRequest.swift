@@ -77,6 +77,10 @@ extension Chat {
         }
 
         public var isRunning: Bool { ending == nil }
+        /// A local search, clarification or reopened drawing supersedes the older saved result.
+        var needsOpenTarget: Bool {
+            isLocal && (kind == .task || QuickCommand.reference(IntentPrior.normalized(turn.request)) != nil)
+        }
         public var takesReplies: Bool { isRunning && kind == .task }
         public var route: VisualRoute? {
             if isRunning, case .drawing(let route) = kind { route } else { nil }
@@ -129,14 +133,15 @@ extension Chat {
             return true
         }
 
-        /// A step, and the phase it was carried out in: allowing a countdown is what may have sent mail.
-        public mutating func step(
-            _ words: String, progress: AgentSession.ChatProgress?, during phase: AgentSession.Phase
-        ) {
+        public mutating func attemptedSend(in app: String) {
             guard isRunning else { return }
-            if case .confirming(let countdown) = phase, StepWords.isGoingAhead(words), Recovery.mailSend(countdown) {
-                triedToSend = true
-            }
+            triedToSend = app == "Mail"
+            let words = StepWords.goingAhead("Send")
+            turn.record(words, progress: .step(words))
+        }
+
+        public mutating func step(_ words: String, progress: AgentSession.ChatProgress?) {
+            guard isRunning else { return }
             turn.record(words, progress: progress)
         }
 
@@ -161,7 +166,7 @@ extension Chat {
         /// a task's count here. Idle with no ending is an interruption, such as dictation starting.
         /// Once the pill has shown an ending and moves on, only an open card still holds it.
         public mutating func follow(
-            _ phase: AgentSession.Phase, detail: String? = nil, cardOpen: Bool
+            _ phase: AgentSession.Phase, detail: String? = nil, asking: Bool = false, cardOpen: Bool
         ) -> Save? {
             let ending: Ending
             switch phase {
@@ -172,7 +177,11 @@ extension Chat {
                 isInPill = false
                 return phase == .idle ? finish(.stopped("Stopped")) : nil
             case .finished(let words):
-                ending = kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish")
+                if isLocal, kind == .task, asking, let words {
+                    ending = .shown(words)
+                } else {
+                    ending = kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish")
+                }
             case .failed(let why): ending = .failed(detail ?? why)
             case .stopped(let why): ending = .stopped(why)
             }

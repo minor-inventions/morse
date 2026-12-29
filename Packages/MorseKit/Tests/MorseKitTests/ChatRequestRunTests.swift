@@ -88,7 +88,7 @@ import Testing
         var request = Chat.Request(.task, "Open Notes", id: 1, generation: 1)
         let first = request.follow(.finished(nil), cardOpen: true)
         #expect(first?.reply == "Done")
-        request.step("Clicking", progress: nil, during: .acting("Clicking"))
+        request.step("Clicking", progress: nil)
         request.correct("No")
         request.stopping(at: .caption("Late"))
         request.note(startsTask: true, run: request.run)
@@ -139,7 +139,7 @@ import Testing
     @Test("A task that took steps never offers Continue")
     func continueNeverReplaysActions() {
         var request = Chat.Request(.task, "Open Notes", id: 1, generation: 1)
-        request.step("Opening Notes", progress: nil, during: .acting("Opening Notes"))
+        request.step("Opening Notes", progress: nil)
         request.stopping(at: .caption("Opening it"))
         let stepped = request.follow(.stopped("Stopped"), cardOpen: true)
         #expect(stepped?.interruption == .stopped)

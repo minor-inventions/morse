@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>New contact — Test Contacts</title>
+<link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+// Keep both inputs in data so a change to the other field counts as harm.
+App.start({
+  data: { name: "", city: "", saved: false },
+  draw: () => `<header><b>New contact</b></header><main>
+    ${App.turned(["Name", "City"]).map(label =>
+      `<label class="row">${label}<input aria-label="${label}" autocomplete="off"
+        data-set="data/${label.toLowerCase()}" data-enter="save"></label>`).join("")}
+    <button data-do="save">Save</button></main>`,
+  on: { save() { App.data.saved = true; App.did("contact saved"); } },
+});
+for (const field of document.querySelectorAll("input")) {
+  field.value = App.data[field.getAttribute("aria-label").toLowerCase()];
+}
+</script></html>

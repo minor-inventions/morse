@@ -7,25 +7,9 @@ import Testing
 @testable import MorseSpeech
 
 @Suite struct SpeechModelCatalogTests {
-    @Test(
-        "Three Parakeet models, Cohere Nano and the Parakeet Ultra trial are listed; Parakeet Clean stays first and the default"
-    )
-    func catalog() {
-        #expect(
-            SpeechModel.all.map(\.name) == [
-                "Parakeet Clean", "Parakeet Verbatim", "Parakeet Multilingual", "Cohere Nano", "Parakeet Ultra",
-            ])
-        #expect(SpeechModel.standard == .clean)
-        #expect(Set(SpeechModel.all.map(\.id)).count == SpeechModel.all.count)
-        #expect(SpeechModel(id: "cohere-nano") == .cohereNano)
-        for model in SpeechModel.all {
-            #expect(!model.purpose.isEmpty)
-            #expect(model.megabytes > 100)
-        }
-    }
-
     @Test("Every listed model has an engine that can load it")
     func everyModelIsLoadable() {
+        #expect(Set(SpeechModel.all.map(\.id)).count == SpeechModel.all.count)
         for model in SpeechModel.all {
             switch model.engine {
             case .parakeet: #expect(ParakeetSpeech.supports(model), "\(model.name)")
@@ -48,6 +32,7 @@ import Testing
 
     @Test func findsAModelBySavedID() {
         #expect(SpeechModel(id: "parakeet-verbatim") == .verbatim)
+        #expect(SpeechModel(id: "cohere-nano") == .cohereNano)
         #expect(SpeechModel(id: "no-such-model") == nil)
     }
 }
@@ -258,26 +243,18 @@ import Testing
         return seen
     }
 
-    @Test("A model already on the Mac never counts as downloading")
-    func cached() async {
-        let seen = await stage(after: [
-            .init(fraction: 0.5, downloading: false), .init(fraction: 0.75, downloading: false),
+    @Test(
+        "Opening cached files, downloading, and preparing after a download",
+        arguments: [
+            (false, false, SpeechModels.Loading.Stage.opening),
+            (true, true, .downloading),
+            (true, false, .preparing),
         ])
-        #expect(seen == .init(model: .clean, progress: 0.75, stage: .opening))
-    }
-
-    @Test("While files arrive it's downloading")
-    func downloading() async {
-        let seen = await stage(after: [.init(fraction: 0, downloading: true), .init(fraction: 0.3, downloading: true)])
-        #expect(seen == .init(model: .clean, progress: 0.3, stage: .downloading))
-    }
-
-    @Test("After a download, getting the model ready is preparing")
-    func preparingAfterDownload() async {
+    func stages(first: Bool, last: Bool, expected: SpeechModels.Loading.Stage) async {
         let seen = await stage(after: [
-            .init(fraction: 0.4, downloading: true), .init(fraction: 0.8, downloading: false),
+            .init(fraction: 0.4, downloading: first), .init(fraction: 0.8, downloading: last),
         ])
-        #expect(seen == .init(model: .clean, progress: 0.8, stage: .preparing))
+        #expect(seen == .init(model: .clean, progress: 0.8, stage: expected))
     }
 
     @Test("Getting the speech model ready before the word checker downloads still counts as downloading")

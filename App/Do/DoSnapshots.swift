@@ -3,13 +3,15 @@
     import MorseShell
 
     extension DoCoordinator {
-        static let sendCountdown = SharedPill.Session(.confirming(.init(target: "Send", remaining: 2, app: "Gmail")))
+        static let archiveCountdown = SharedPill.Session(
+            .confirming(.init(target: "Archive", remaining: 2, app: "Gmail")))
         static let deleteCountdown = SharedPill.Session(
             .confirming(
                 .init(
                     target: "Delete all 214 conversations in the Archive folder permanently",
                     remaining: 1, app: "Mail")))
-        static let reducedCountdown = SharedPill.Session(.confirming(.init(target: "Send", remaining: 3, app: "Gmail")))
+        static let reducedCountdown = SharedPill.Session(
+            .confirming(.init(target: "Archive", remaining: 3, app: "Gmail")))
 
         /// Each state the assistant shows in the pill, for `just snapshots`, with no run behind it.
         static let snapshotSessions: [(String, SharedPill.Session)] = [
@@ -19,12 +21,8 @@
             ("acting", .init(.acting("Opening mail.google.com"))),
             ("drive", .init(.acting("Clicking Send"), driving: true)),
             ("escape", .init(.acting("Typing “on my way”"), escapeArmed: true)),
-            (
-                "saying",
-                .init(
-                    .acting("Typing “on my way”"), said: "I wrote “On my way!” to Sam. Sending in 3 seconds.")
-            ),
-            ("countdown", sendCountdown),
+            ("saying", .init(.acting("Typing “on my way”"), said: "I wrote a draft for Sam.")),
+            ("countdown", archiveCountdown),
             ("countdown-long", deleteCountdown),
             ("countdown-reduced", reducedCountdown),
             ("done", .init(.finished("Replied to Sam"))),
@@ -47,6 +45,9 @@
             model.assistant.brain = .off
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("assistant-off\(look).png"))
+            model.assistant.brain = .macCommands
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("assistant-mac\(look).png"))
         }
     }
 
@@ -87,7 +88,7 @@
                 // Follow one request from its first step through a two-line message to the saved reply.
                 let midrun = SharedPill.Session(
                     .acting("Typing “see you at 1”"),
-                    said: "I'm writing to Priya that you'll be there at 1, then I'll send it from Gmail.")
+                    said: "I'm writing to Priya that you'll be there at 1, then you can review it in Gmail.")
                 let live = Chat.Live(
                     id: recent.nextID, request: "Tell Priya I'll be there at 1",
                     steps: ["Opening mail.google.com", "Clicking", "Typing “see you at 1”"])
@@ -115,8 +116,11 @@
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     // An unchanged turn must follow both a tick and a new action at the same second.
-                    ("chat-countdown", SharedPill.shown(dictation: .idle, session: DoCoordinator.sendCountdown), true),
-                    ("chat-countdown-tick", .assistant(.confirming(label: "Send in Gmail", remaining: 1)), true),
+                    (
+                        "chat-countdown", SharedPill.shown(dictation: .idle, session: DoCoordinator.archiveCountdown),
+                        true
+                    ),
+                    ("chat-countdown-tick", .assistant(.confirming(label: "Archive in Gmail", remaining: 1)), true),
                     (
                         "chat-countdown-long",
                         SharedPill.shown(dictation: .idle, session: DoCoordinator.deleteCountdown), true
@@ -131,11 +135,11 @@
                         SharedPill.shown(dictation: .idle, session: DoCoordinator.reducedCountdown), true
                     ),
                     (
-                        "chat-countdown-tick-reduced", .assistant(.confirming(label: "Send in Gmail", remaining: 2)),
+                        "chat-countdown-tick-reduced", .assistant(.confirming(label: "Archive in Gmail", remaining: 2)),
                         true
                     ),
                     (
-                        "chat-countdown-next-reduced", .assistant(.confirming(label: "Archive in Mail", remaining: 2)),
+                        "chat-countdown-next-reduced", .assistant(.confirming(label: "Delete in Mail", remaining: 2)),
                         true
                     ),
                     ("chat-stopped", .assistant(.ended(.stopped, "Stopped before sending.")), false),
@@ -280,6 +284,7 @@
                     if composing { await SnapshotAnswers.checkWrapping(pill, look: look, save: save) }
                     closeChat()
                     doing.session.dismiss()
+                    if composing { await snapshotReview(look, save: save) }
                     try? await Task.sleep(for: .milliseconds(500))
                 }
             }
@@ -335,64 +340,6 @@
                 made.add(asked, app: app, at: now - ago, answer: reply, steps: steps)
             }
             return made
-        }
-    }
-#endif
-
-#if DEBUG
-    import Foundation
-
-    extension AppModel {
-        /// `just run MORSE_PILL_STAGE=1`: holds a pill state on the real screen, over whatever
-        /// is behind it, for live screenshots of the glass. Each distributed notification
-        /// `fyi.savi.morse.pill-stage`, object "<name>", shows one of
-        /// `DoCoordinator.snapshotSessions`' names, "chat" or "chat-midrun" (made-up
-        /// conversation), a dictation state named in `stage`, "voice" (made-up speech; "voice-firm" is the
-        /// same without the melting glass), and "off" puts back what Morse is
-        /// really doing. Debug builds only.
-        func watchPillStage() {
-            guard AppDefaults.staging else { return }
-            log.notice("pill stage: states can be shown on request")
-            DistributedNotificationCenter.default().addObserver(
-                forName: .init("fyi.savi.morse.pill-stage"), object: nil, queue: .main
-            ) { [weak self] note in
-                let name = note.object as? String ?? "off"
-                MainActor.assumeIsolated { self?.stage(name) }
-            }
-        }
-
-        private func stage(_ name: String) {
-            pill.showsChat = false
-            LitTuning.shared.stage(name)
-            pretendToTalk(name.hasPrefix("voice"))
-            if name == "off" || name.hasPrefix("voice") { return }
-            let dictation: [String: Pill] = [
-                "lock": .locked("Terminal"), "hint": .hint("⌥Space"), "download": .download(.downloading(0.42)),
-                "problem": .problem(.micWontStart), "problem-fix": .problem(.pasteNotAllowed),
-                "chat-new": .chat(.ready), "hold": .listening, "working": .working,
-            ]
-            if let shown = dictation[name] {
-                pill.showsChat = name == "chat-new"
-                _ = snapshotPill(shown, level: 0.6)
-                return
-            }
-            if name == "chat" || name == "chat-midrun" {
-                // The made-up conversation is drawn only, never put in history.
-                let running = name == "chat-midrun"
-                let history = Self.stageChat
-                let live = Chat.Live(
-                    id: history.nextID, request: "Tell Priya I'll be there at 1",
-                    steps: ["Opening mail.google.com", "Clicking"])
-                pill.dictationKey = "⌥Space"
-                pill.showsChat = true
-                pill.chat = Chat.turns(history: history.entries, live: running ? live : nil)
-                let shown =
-                    running ? SharedPill.shown(dictation: .idle, session: .init(.acting("Clicking"))) : .chat(.ready)
-                _ = snapshotPill(shown, level: 0.6)
-            } else if let session = DoCoordinator.snapshotSessions.first(where: { $0.0 == name })?.1 {
-                _ = snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)
-            }
-            log.notice("pill stage: \(name, privacy: .public)")
         }
     }
 #endif

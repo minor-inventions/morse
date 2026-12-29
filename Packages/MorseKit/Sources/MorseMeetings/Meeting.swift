@@ -1,0 +1,110 @@
+import Foundation
+
+/// A meeting Morse took notes on, kept on this Mac until the user deletes it.
+public struct Meeting: Codable, Equatable, Identifiable, Sendable {
+    public enum Stage: String, Codable, Sendable {
+        /// The recording is on disk, still to be written up. Also what a crash or a quit leaves.
+        case recorded
+        case done
+    }
+
+    public let id: UUID
+    public var title: String
+    /// `MeetingPlatform.id`, or nil when the user started it themselves.
+    public let platform: String?
+    public let started: Date
+    public var seconds: Double = 0
+    public var stage = Stage.recorded
+    public var people: [Person] = []
+    public var transcript: [Said] = []
+    /// Notes the user said to themselves while muted in the call. Kept out of the transcript, the
+    /// summary and `markdown`, which get shared.
+    public var asides: [Said]?
+    /// Markdown. Nil when no model on this Mac could write them.
+    public var notes: String?
+    /// The Mac's own sound never came through: System Audio Recording is probably off.
+    public var missedCall = false
+    /// The recording failed before the call ended, so the end is missing.
+    public var cutShort: Bool?
+    var timeline = SpeakerTimeline()
+
+    init(id: UUID = UUID(), platform: MeetingPlatform?, app: String? = nil, started: Date) {
+        self.id = id
+        self.platform = platform?.id
+        self.started = started
+        title = platform.map { "\($0.name) call" } ?? app ?? "Meeting"
+    }
+
+    /// The whole meeting as one readable file.
+    public var markdown: String {
+        var text = "# \(title)\n\n\(started.formatted(date: .long, time: .shortened))"
+        text += " · \(max(1, Int((seconds / 60).rounded()))) min"
+        if !people.isEmpty { text += "\n\n" + people.map(\.name).joined(separator: ", ") }
+        if cutShort == true { text += "\n\nThe recording was cut short, so the end is missing." }
+        if let notes { text += "\n\n" + notes }
+        text += "\n\n## Transcript\n"
+        for line in transcript { text += "\n**\(line.speaker)** (\(Self.clock(line.start))): \(line.text)\n" }
+        return text
+    }
+
+    public static func clock(_ seconds: Double) -> String {
+        let whole = Int(seconds)
+        let tail = String(format: "%02d:%02d", whole / 60 % 60, whole % 60)
+        return whole >= 3600 ? "\(whole / 3600):\(tail)" : tail
+    }
+}
+
+/// One meeting's folder: `meeting.json`, `notes.md` to read or copy, and the two recordings until
+/// they've been written up.
+struct MeetingFolder: Sendable {
+    let url: URL
+
+    var mic: URL { url.appending(path: "mic.pcm") }
+    var call: URL { url.appending(path: "call.pcm") }
+    var notes: URL { url.appending(path: "notes.md") }
+    private var record: URL { url.appending(path: "meeting.json") }
+
+    func load() -> Meeting? {
+        (try? Data(contentsOf: record)).flatMap { try? JSONDecoder().decode(Meeting.self, from: $0) }
+    }
+
+    func save(_ meeting: Meeting) throws {
+        try write(JSONEncoder().encode(meeting), to: record)
+        if meeting.stage == .done { try write(Data(meeting.markdown.utf8), to: notes) }
+    }
+
+    private func write(_ data: Data, to file: URL) throws {
+        try data.write(to: file, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
+
+    func deleteAudio() {
+        for file in [mic, call] { try? FileManager.default.removeItem(at: file) }
+    }
+}
+
+/// Every meeting, one folder each, readable by this user only.
+public struct MeetingLibrary: Sendable {
+    public let root: URL
+
+    public init(root: URL) { self.root = root }
+
+    func folder(_ id: UUID) -> MeetingFolder { MeetingFolder(url: root.appending(path: id.uuidString)) }
+
+    func create(_ meeting: Meeting) throws -> MeetingFolder {
+        let folder = folder(meeting.id)
+        try FileManager.default.createDirectory(
+            at: folder.url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try folder.save(meeting)
+        return folder
+    }
+
+    func all() -> [Meeting] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        return names.compactMap(UUID.init).compactMap { folder($0).load() }.sorted { $0.started > $1.started }
+    }
+
+    func delete(_ id: UUID) throws { try FileManager.default.removeItem(at: folder(id).url) }
+
+    public func notes(_ id: UUID) -> URL { folder(id).notes }
+}

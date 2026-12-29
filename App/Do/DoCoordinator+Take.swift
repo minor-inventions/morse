@@ -1,6 +1,7 @@
 import AppKit
 import MorseAudio
 import MorseDo
+import MorseShell
 import MorseSpeech
 import os
 
@@ -15,7 +16,13 @@ extension DoCoordinator {
         case .listen:
             log.info("key down")
             let refused = listen()
-            guard !mic.recording else { return getReady() }
+            guard !mic.recording else {
+                // On this Mac only. Without a model, no request needs it.
+                if answeringReview == nil, model?.assistant.brain == .cloud { AssistantIntent.getReady() }
+                refresh()
+                return
+            }
+            answeringReview = nil
             // Nothing to listen with, or nothing it may do: the take ends with the press, and
             // an earlier take still being transcribed goes with it.
             _ = take.drop()
@@ -27,11 +34,21 @@ extension DoCoordinator {
         case .finish(let held):
             log.notice("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
             mic.finish()
+            if answeringReview != nil { refresh() }
         case .drop:
+            answeringReview = nil
             mic.cancel()
+            refresh()
             session.cancelListening()
         case .run(let task, let released):
-            start(task, released: released)
+            if let review = answeringReview {
+                answeringReview = nil
+                if case .correction = session.answerReview(task, to: review), let run = session.runningID {
+                    _ = reply(task, to: run)
+                }
+                return refresh()
+            }
+            start(SpokenTask.correctedOpen(task), released: released)
         case .fail(let why):
             let diagnostics = model?.diagnostics
             switch why {
@@ -43,17 +60,22 @@ extension DoCoordinator {
             case .recognition: diagnostics?.signal(.assistant, .transcribe, .failed)
             }
             mic.cancel()
+            answeringReview = nil
             session.couldNotStart(why.line)
+            refresh()
         }
     }
 
     /// Turns the mic on for a new take, or says why it can't (nil and no mic: dictation or
     /// the assistant has it).
     private func listen() -> Refusal? {
-        guard let model, model.phase != .listening, model.phase != .working else { return nil }
-        clearForRequest(model)
-        // Spoken, it isn't the chat's: the chat stays down.
-        model.chatFollowsRun = false
+        guard case .held(let pressed) = take.state else { return nil }
+        guard let model, model.assistant.isOn, model.phase != .listening, model.phase != .working else { return nil }
+        answeringReview = session.pendingReview?.id
+        if answeringReview == nil {
+            clearForRequest(model)
+            model.chatFollowsRun = false
+        }
         guard let engine = model.speechModels.engine else {
             model.diagnostics.signal(.assistant, .modelLoad, .unavailable)
             return Refusal("The speech model isn't ready yet")
@@ -63,25 +85,30 @@ extension DoCoordinator {
             if model.micAccess == .notAsked { Task { await model.askForMic() } }
             return Refusal("Allow the microphone in System Settings")
         }
-        if let refused = ready(model, computer: false) { return refused }
-        var source: any AudioSource = Microphone()
+        let source: any AudioSource
         #if DEBUG || LIVE_TEST
-            if let played = model.takeLiveTestFeed() {
-                source = played
-                log.notice("live test: playing a recording")
-            } else if liveTrace() != nil {
-                // The trace keeps what was heard: only ever a recording, never someone in the room.
-                return Refusal("This test has no recording to play")
+            do {
+                if let played = try model.liveTestAudio.take() {
+                    source = played
+                    log.notice("live test: playing a recording")
+                } else {
+                    source = Microphone()
+                }
+            } catch {
+                return Refusal("This test has no playable recording")
             }
+        #else
+            source = Microphone()
         #endif
         session.listening("")
         let apps = knownApps.refresh()
-        mic.start(queue: model.audio, engine: engine, source: source, apps: { await apps.value }) { [weak self] event in
+        mic.start(pressed: pressed, queue: model.audio, engine: engine, source: source, apps: { await apps.value }) {
+            [weak self] event in
             guard let self else { return }
             switch event {
             case .partial(let text): if case .held = take.state { session.listening(text) }
             case .finished(let result):
-                if case .success(let words) = result { liveTrace()?.heard(words) }
+                if answeringReview == nil, case .success(let words) = result { liveTrace()?.heard(words) }
                 follow(take.heard(result))
             case .tooLong: follow(take.tooLong())
             }

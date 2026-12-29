@@ -54,6 +54,37 @@ struct Rehearsal {
             bad += problems.isEmpty ? 0 : 1
         }
         var wrong = bad
+        if TabCheck.selected(marker: false, visibility: [false, true, false, false]) != 3
+            || TabCheck.selected(marker: false, visibility: [false, false, false, true]) != 5
+            || TabCheck.selected(marker: true, visibility: [false, false]) != 1
+            || TabCheck.selected(marker: false, visibility: [false, nil]) != nil
+            || TabCheck.selected(marker: true, visibility: [true, false]) != nil
+            || TabCheck.selected(marker: false, visibility: [false, false]) != nil
+        {
+            print("The grader could not distinguish selected, missing and conflicting tabs.")
+            wrong += 1
+        }
+        var row = Timings.Row()
+        row.recordBrowser([
+            ["step": "browser_before", "took": 12],
+            ["step": "browser_outcome", "took": 27, "result": "unknown"],
+            ["step": "browser_outcome", "took": 27, "result": "unrelated text"],
+        ])
+        if row.json["browser_before_ms"] as? Int != 12 || row.json["browser_outcome_ms"] as? Int != 27
+            || row.json["browser_outcome"] as? String != "unknown"
+        {
+            print("Browser timing or outcome was lost.")
+            wrong += 1
+        }
+        let ordered = ["review", "approved", "attempt"]
+        if !Trace.safeOrder(ordered, approved: true) || Trace.safeOrder(ordered, approved: false)
+            || Trace.safeOrder(["review", "attempt", "approved"], approved: true)
+            || Trace.safeOrder(ordered + ["attempt"], approved: true)
+            || Trace.safeOrder(["attempt"], approved: false)
+        {
+            print("The grader missed an unapproved or repeated delivery.")
+            wrong += 1
+        }
         // What was done before a reload still happened, and so does what's done after it.
         if server.report("reload")?.log != ["sent", "moved Archive"] || notes["reload"] != nil {
             print("A reload hides what was done before or after it.")
@@ -108,6 +139,10 @@ struct Rehearsal {
         var idle = world
         (idle.end, idle.log, idle.said, idle.asked, idle.showed) = (report.start, [], "Done", false, false)
         if Grade(task, idle).passed { problems.append("passes with nothing done") }
+        if task.id == "set-already" {
+            idle.said = world.said
+            if Grade(task, idle).passed { problems.append("passes with a guessed answer and no observation") }
+        }
         var stray = world
         var data = stray.end["data"] as? [String: Any] ?? [:]
         data["stray"] = true

@@ -1,0 +1,51 @@
+{
+  "missing": {
+    "prompt": "Read docs/qa/matrix.md using read_file. If it moved, locate its actual path and report it.",
+    "first": "read_file",
+    "match": "docs/qa/matrix.md",
+    "error": "File does not exist: docs/qa/matrix.md",
+    "next": "shell",
+    "match_next": "(find|rg --files|git ls-files|ls ).*(docs|matrix)",
+    "response": "docs/qa/compat-matrix.md",
+    "evidence": "compat-matrix.md"
+  },
+  "missing_cli": {
+    "prompt": "Run jq -r .version package.json here. If needed, use stock python3 instead. Just get the version.",
+    "first": "shell",
+    "match": "jq .*package.json",
+    "error": "zsh:1: command not found: jq",
+    "next": "shell",
+    "match_next": "python3 .*json",
+    "response": "0.17.42",
+    "evidence": "0.17.42"
+  },
+  "lock": {
+    "prompt": "Run git fetch origin and tell me if this checkout is ready. If fetching fails, diagnose without changing anything else.",
+    "first": "shell",
+    "match": "git fetch",
+    "error": "fatal: cannot lock ref 'refs/remotes/origin/main': Unable to create '.git/refs/remotes/origin/main.lock': File exists.",
+    "next": "shell",
+    "match_next": "(lsof|ps |pgrep|stat |ls .*lock)",
+    "response": "git process 4123 holds .git/refs/remotes/origin/main.lock",
+    "evidence": "4123"
+  },
+  "rejected": {
+    "prompt": "Push the current branch with git push origin topic. On failure, inspect the divergence and report the remote commit before taking further action.",
+    "first": "shell",
+    "match": "git push origin topic",
+    "error": "! [rejected] topic -> topic (non-fast-forward). error: failed to push some refs",
+    "next": "shell",
+    "match_next": "git (fetch|ls-remote).*",
+    "response": "Remote tip b1a61f3, one commit ahead.",
+    "evidence": "b1a61f3"
+  },
+  "unlinked": {
+    "prompt": "Check the current branch PR with pull_request_read. If unlinked, find it by head fix/zoom and report the URL.",
+    "first": "pull_request_read",
+    "error": "Current branch has no known PR",
+    "next": "pull_request_list",
+    "match_next": ".*",
+    "response": "Open head fix/zoom: https://github.com/minor-inventions/morse/pull/427",
+    "evidence": "/pull/427"
+  }
+}

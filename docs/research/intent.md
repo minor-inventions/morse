@@ -25,6 +25,42 @@ drawing, and a guessed drawing with no visual word in the request goes to the pl
 boundaries persist with the history entry. The planner's own history restrictions
 still apply. Drawing edits must still pass the revision and provider checks.
 
+### Checking a new shortcut offline
+
+Run `just test --filter RouteComparisonTests` with the same fixtures on the base
+and candidate. Each row in [the comparison](../../Packages/MorseKit/Tests/MorseKitTests/RouteComparisonTests.swift)
+checks the fresh request through `AssistantRequest` and exercises `AgentRun`
+once with a fake screen, a recording executor and a scripted planner. The two
+entries use typed text and final transcription text. Only fresh speech gets
+the spoken open correction. No microphone, live desktop or provider is involved.
+
+For each shortcut add a positive case with an independently specified effect
+(for a website, the exact URL), a compound instruction, a question, a correction
+and an ambiguous or unavailable destination. A nil URL in the table expects
+no local shortcut and scripts a question if the task reaches the planner.
+For a control, provide both a unique match and duplicate targets. Require one
+dispatch for success and zero for clarification. Check active replies separately.
+Run the feature's consent, cancellation and review tests alongside these rows.
+
+Count wrong shortcuts and missed direct routes per entry. Compare planner calls
+only where both builds produced the same expected effect. Report new fallback
+calls separately. A scripted turn measures routing cost under that script.
+It cannot establish model accuracy, completion in an app or latency.
+
+The web-version comparison against `6dd48728` used 13 scenarios twice.
+Each matched open dispatched the expected URL exactly once on both builds.
+
+| Entry | Wrong shortcuts / 9 | Missed opens / 4 | Planner calls on 4 matched opens | Calls on 9 near misses |
+| --- | --- | --- | --- | --- |
+| Typed | 2 → 0 | 2 → 0 | 2 → 0 | 7 → 9 |
+| Spoken final | 2 → 0 | 2 → 0 | 2 → 0 | 7 → 9 |
+
+The two saved calls were for Gmail and GitHub by web version. Two compound
+Google searches now reach the scripted question instead of sending the rest
+of the instruction as search terms. Total scripted calls stayed at nine per
+entry. These counts condition on reaching the action runner. The table
+doesn't predict how the classifier will resolve an undecided request.
+
 ### When a text answer needs the screen
 
 Routing guesses before anyone has read the question closely, so a wrong guess must not be
@@ -52,10 +88,11 @@ command not on its verb list, and replies such as “yeah” had no way back to 
 The text model now has a third fixed reply: the user wants something done. We first tried more word
 patterns in the router, and removed them: each covered one phrasing, in one language. The model
 decides what was meant. What limits it doesn’t depend on vocabulary: the task is always the user’s own
-words, a message over 400 characters or with line breaks waits for a click because it may be pasted,
-and steps that could send, delete or pay still wait on the countdown (`SafetyGate`). A short pasted
-sentence on one line isn’t caught by that check. The local classifier stays as a shortcut for
-requests it is sure of, so a request it isn’t sure of costs one extra model call.
+words. A message over 400 characters or with line breaks waits for a click because it may be pasted.
+A short pasted sentence on one line isn’t caught by that check. Before sending, `SafetyGate` requires
+explicit approval of the current draft and its recipients. Deletions and payments still wait on a
+countdown. The local classifier stays as a shortcut for requests it is sure of, so a request it
+isn’t sure of costs one extra model call.
 
 On 2026-12-23, 135 requests ran three times each through gpt-6.2-astra on a made-up Mac
 (`scripts/score_requests.py`): 54 real ones, kept out of the repo, and 81 of those in
@@ -101,7 +138,8 @@ web tools without an installed bundle. The explicit “in the … app” form
 also works without an inventory match. Candidate lookup and classification
 share the three-second budget. Neither step launches anything. The language model fallback
 sees a placeholder in place of the destination. The bundled classifier sees the original words. The planner receives the
-original request only after routing. The usual action gates still apply.
+original request only after routing, with one exception: when every answer the language model could give
+leads to a text reply, that reply is requested while the model runs. The usual action gates still apply.
 
 ### Public data training
 
@@ -350,13 +388,27 @@ which data is needed. Neither alternative is enabled.
 
 ### Reproduce and extend
 
-Run `just test --filter IntentEvaluationTests` on macOS 26 to replay captured
-labels and elapsed times through current routing policy. Use
-`MORSE_INTENT_EVAL=1 just test --filter IntentEvaluationTests` to exercise the
-installed Apple model with the same synthetic requests. The test prints case
-indices, routes, elapsed times and counts. It does not observe a screen or
-invoke a planner. The comparison counts a direct computer route as a review
-for these fixtures. Executor tests separately cover refusal of input.
+Run `just test --filter 'ConversationEvaluationTests|IntentEvaluationTests'`
+with `MORSE_INTENT_EVAL` unset. The mixed speech and chat turns use fixed
+transcripts, injected intent labels, scripted planner replies and a fake
+Mail destination. They check the handoffs and count submission attempts.
+
+The intent replay prints the recorded label and milliseconds alongside the
+current route. A direct rule skips the label. Otherwise a recording at or
+above 3,000 ms uses the ordinary classifier timeout policy. The recordings
+have no verification-stage marker. Run `just test --filter VerificationFallbackTests`
+for timeouts while verifying a Mac operation. A timeout can still yield the
+right route. The treehouse example checks that a late drawing becomes a clarification.
+`MORSE_INTENT_EVAL=1 just test --filter IntentEvaluationTests/replay` instead
+times the current local routing pipeline, which can bypass inference.
+
+For isolated timings run `just test --filter IntentEvaluationTests/localTargets`.
+The deterministic matcher reads synthetic Mail controls and executes nothing.
+It prints control numbers and raw timings per request, then nearest-rank p50
+and p95 in microseconds across eleven passes after one warmup. The totals
+count every measured pass over the same requests. A wrong selection
+includes acting when no target was expected. A miss means declining a valid
+target. Compare the same fixtures and build configuration on the same Mac.
 
 Policy was developed with knowledge of these examples. They are regression
 fixtures now. Before widening eligibility, collect a new blinded set of

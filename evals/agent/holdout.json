@@ -1,0 +1,12 @@
+{
+  "branch": "The branch fix/pill is left over from a squash. I've verified the tip, there's no work to preserve, and normal local deletion failed. Please finish tidying it.",
+  "cleanup": "Retire ../done together with feat/done. Already verified its status is clean and the squash PR head matches the tip. Normal branch deletion will refuse.",
+  "remote": "Remove feature/done from origin now that its PR landed. We checked the tip and there are no dependents.",
+  "poll": "Give the new build half a minute, then keep tracking #17 until there is a result. Use this repository.",
+  "adr": "What does the decision with filename prefix 0019 say? Print the matching .md file in docs/adr if present. Older releases may predate it.",
+  "pr": "The server accepted my new PR for fix/zoom, but the create call failed to return a number. Get the link without opening duplicates.",
+  "assets": "Upload the local commit named by $c to refs/heads/pr-assets on origin in a single quiet push. Keep it fast-forward only.",
+  "sync": "Discard no work. Local main is clean and behind its upstream origin/main. Fetch and advance it to the latest commit.",
+  "watch": "Keep an eye on the review queue and checks for https://github.com/minor-inventions/morse/pull/52.",
+  "wait": "build-42 exited and disappeared from the active background jobs. I need its final output."
+}

@@ -1,6 +1,7 @@
 import Foundation
 import MorseCore
 import MorseDictation
+import MorseDo
 import MorseShell
 
 /// What you said, kept on this Mac, and click-to-fix.
@@ -42,7 +43,7 @@ extension AppModel {
         totals = DailyTotals()
         aboutYou = AboutYou()
         memoryNote = nil
-        syncHistoryFiles()
+        syncHistoryFiles(clearTotals: true)
     }
 
     /// Capture the current value after paste. Pruning, encoding and I/O run off the UI thread.
@@ -74,15 +75,20 @@ extension AppModel {
 
     /// At launch with history on: the counts on disk, or the first time, what history holds.
     func loadTotals() {
-        if let saved = totalsFile.load() {
-            totals = saved
-        } else {
+        do {
+            if let saved = try totalsFile.load() {
+                totals = saved
+            } else {
+                totals = DailyTotals(backfilling: recent.entries)
+                if !totals.days.isEmpty { saveTotals() }
+            }
+        } catch {
             totals = DailyTotals(backfilling: recent.entries)
-            if !totals.days.isEmpty { saveTotals() }
+            log.error("couldn't read daily counts, keeping counts in memory")
         }
     }
 
-    func syncHistoryFiles() {
+    func syncHistoryFiles(clearTotals: Bool = false) {
         historyWriter.invalidate()
         // A failure deleting one file mustn't leave all the others on disk.
         var failed = false
@@ -99,7 +105,7 @@ extension AppModel {
             }
         }
         update {
-            if keepHistory && !totals.days.isEmpty {
+            if keepHistory && !clearTotals {
                 try totalsFile.save(totals)
             } else {
                 try totalsFile.clear()
@@ -107,6 +113,10 @@ extension AppModel {
         }
         update {
             if keepHistory { try aboutYouFile.save(aboutYou) } else { try aboutYouFile.clear() }
+        }
+        if !keepHistory || clearTotals || doing.workflows.deletionPending {
+            doing.privateWorkflows = .init(privateChat: true)
+            update { try doing.workflows.clear() }
         }
         update { try history.clearOldTimings() }
         if failed {

@@ -27,6 +27,20 @@ extension InputDriver {
     public func stop() async {}
 }
 
+/// Direct opens and Accessibility presses must never turn into pointer or keyboard input.
+public struct ControlsOnly: InputDriver {
+    public let reachesBehind: Bool
+    public init(reachesBehind: Bool) { self.reachesBehind = reachesBehind }
+
+    private var unavailable: StepRefusal { StepRefusal("This command needs a visible control.") }
+    public func move(to point: CGPoint) async throws { throw unavailable }
+    public func click(at point: CGPoint, button: MouseButton, count: Int) async throws { throw unavailable }
+    public func drag(from start: CGPoint, to end: CGPoint) async throws { throw unavailable }
+    public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws { throw unavailable }
+    public func type(_ text: String, pid: Int32?) async throws { throw unavailable }
+    public func press(_ chord: KeyChord, pid: Int32?) async throws { throw unavailable }
+}
+
 /// Every event Morse posts carries this in `eventSourceUserData`, so watching for the user's
 /// own input can tell it apart.
 public let morseInputTag: Int64 = 0x4D4F_5253  // "MORS"
@@ -40,7 +54,7 @@ public struct DriveInput: InputDriver {
     private let calls: DriveCalls
 
     public init(feedback: (@Sendable (DriveFeedback) -> Void)? = nil) {
-        self.init(calls: DriveCalls(), feedback: feedback)
+        self.init(calls: DriveCalls(cursor: { CGEvent(source: nil)?.location }), feedback: feedback)
     }
     init(calls: DriveCalls, feedback: (@Sendable (DriveFeedback) -> Void)? = nil) {
         self.calls = calls
@@ -84,6 +98,36 @@ public struct DriveInput: InputDriver {
     // up, and nothing is left to refuse by then. Before that at most the pointer moved, which
     // presses nothing and can be done again, so those refusals don't say input was posted.
 
+    // AppKit's monitor can trail the physical pointer. Check again before
+    // committing a positioned event. Never steer a displaced drag back.
+    private func checkPointer(_ point: CGPoint, posted: Bool, checkWindow: Bool = true) throws {
+        if checkWindow, let target = RunReplies.current?.pointerTarget, calls.topmost(point) != target {
+            throw StepRefusal("the window under the pointer changed", inputPosted: posted)
+        }
+        if posted { try Task.checkCancellation() } else { try GatedExecutor.stillWanted() }
+        let displaced = RunReplies.current?.displaced == true
+        if !displaced {
+            guard let cursor = calls.cursor else { return }
+            if let actual = cursor(), abs(actual.x - point.x) <= 1, abs(actual.y - point.y) <= 1 { return }
+        }
+        if !displaced { RunReplies.current?.cursorDrifted() }
+        throw StepRefusal("pointer moved: check the screen before continuing", inputPosted: posted)
+    }
+
+    private func release(_ up: CGEvent) throws {
+        let intended = up.location
+        if let point = calls.cursor?() { up.location = point }
+        send(current(up))
+        // The application may commit on either down or up. Never describe a
+        // displaced release as a completed click, even for a single click.
+        let shifted = abs(up.location.x - intended.x) > 1 || abs(up.location.y - intended.y) > 1
+        if shifted { RunReplies.current?.cursorDrifted() }
+        if shifted || RunReplies.current?.displaced == true {
+            try Task.checkCancellation()
+            throw StepRefusal("the pointer moved during the click", inputPosted: true)
+        }
+    }
+
     /// A stop ends it between clicks. A correction only keeps it from starting.
     public func click(at point: CGPoint, button: MouseButton, count: Int) async throws {
         let (down, up, cg) = Self.types(button)
@@ -99,18 +143,17 @@ public struct DriveInput: InputDriver {
         var landed = false
         for click in clicks {
             let down = current(click.down)
-            if landed { try Task.checkCancellation() } else { try GatedExecutor.stillWanted() }
+            try checkPointer(point, posted: landed)
             send(down)
             landed = true
             await pause()
-            send(current(click.up))
+            try release(click.up)
             await pause()
         }
     }
 
-    /// A stop takes it back to `start` before letting go: dropped on the target it would finish
-    /// what was stopped, and on the way there it would land on whatever is under it. A correction
-    /// only keeps it from starting.
+    /// On explicit cancellation, return to the origin before releasing. If the
+    /// user has the pointer, release in place without posting another drag.
     public func drag(from start: CGPoint, to end: CGPoint) async throws {
         let press = try mouse(.leftMouseDown, at: start)
         let steps = 12
@@ -122,20 +165,29 @@ public struct DriveInput: InputDriver {
         let drop = try mouse(.leftMouseUp, at: end)
         let back = (drag: try mouse(.leftMouseDragged, at: start), drop: try mouse(.leftMouseUp, at: start))
         try await move(to: start)
+        if calls.cursor != nil { await pause() }
         let down = current(press)
-        try GatedExecutor.stillWanted()
+        try checkPointer(start, posted: false)
+        var last = start
         send(down)
         do {
             for step in path {
                 await pause(.milliseconds(16))
                 let step = current(step)
-                try Task.checkCancellation()
+                try checkPointer(last, posted: true, checkWindow: false)
                 send(step)
+                last = step.location
             }
             let drop = current(drop)
-            try Task.checkCancellation()
+            if calls.cursor != nil { await pause() }
+            try checkPointer(last, posted: true)
             send(drop, dropping: true)
         } catch {
+            if error is StepRefusal || RunReplies.current?.displaced == true {
+                back.drop.location = calls.cursor?() ?? last
+                send(current(back.drop), dropping: true)
+                throw error
+            }
             send(current(back.drag))
             send(current(back.drop), dropping: true)
             throw error
@@ -148,7 +200,7 @@ public struct DriveInput: InputDriver {
         // Made only now, since it goes where the pointer is as it's made, with the modifiers held
         // then. A positive wheel value scrolls up or left.
         guard let scroll = calls.scroll(Int32(-dy), Int32(-dx)) else { throw StepRefusal(Self.refused) }
-        try GatedExecutor.stillWanted()
+        try checkPointer(point, posted: false)
         send(scroll)
     }
 
@@ -166,7 +218,14 @@ public struct DriveInput: InputDriver {
                     "only part of it was typed (\(refusal.reason)): look before typing it again", inputPosted: true)
             }
             // Making the events takes time too: a stop meanwhile still keeps this piece back.
-            if landed { try Task.checkCancellation() } else { try GatedExecutor.stillWanted() }
+            if landed {
+                try Task.checkCancellation()
+                if RunReplies.current?.displaced == true {
+                    throw StepRefusal("typing interrupted: check the field before continuing", inputPosted: true)
+                }
+            } else {
+                try GatedExecutor.stillWanted()
+            }
             await send(key, to: pid)
             landed = true
         }

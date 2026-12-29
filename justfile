@@ -43,8 +43,10 @@ stable beta notes="/dev/null":
     @notes=$(cat {{quote(notes)}}) && scripts/dispatch.sh stable.yml -f beta={{quote(beta)}} -f notes="$notes"
 
 # Generate Morse.xcodeproj from project.yml
-gen:
-    scripts/seed-packages.sh
+gen: (_gen "debug")
+
+_gen destination:
+    scripts/seed-packages.sh {{destination}}
     xcodegen generate --quiet
 
 # After changing dependencies (Packages/MorseKit/Package.swift, or packages in
@@ -52,11 +54,12 @@ gen:
 resolve: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -quiet
 
+# Command-line builds use private DerivedData folders. Only IDE builds need a source index.
 # Build the app (Debug, signed with the Apple Development identity). A prepared Cua Driver
 # that isn't the pinned one is prepared again first.
 build: gen
     scripts/cua.sh refresh
-    {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
+    {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO
 
 # The unsigned check has its own build products and reuses the seeded package cache. Nothing
 # reads its index, so it writes none.
@@ -106,20 +109,25 @@ _live-test-here *args: build
     swiftc -o .build/live-test scripts/live-test/*.swift
     scripts/app-lock.sh scripts/live-test-run.sh "{{app}}" "$@"
 
+_prepare-live-do:
+    scripts/cua.sh ensure
+
 # Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
 # mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
 # it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc, and
 # `--drive` runs it in Drive mode, for this launch only. Needs installed Morse closed. Runs here, on what's on screen. Header
 # of scripts/live-do/main.swift.
-live-do request *flags: build _live-do
+live-do request *flags: _prepare-live-do build _live-do
+    scripts/cua.sh check "{{app}}"
     scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
 
 # Do it's task suite (evals/do/suite.json), live like live-do: each task `--runs N` times (3),
 # then a table of passes and each phase from key release (transcript, observe, first planner
 # byte, first line, gate, the step) as medians. `--only gmail,reply`, `--decider off|openAI`,
 # `--json <file>`. `--held-out` runs the tasks nobody tunes on, totals only. Works in Chrome windows of
-# its own; uses the planner picked in Settings.
-do-suite *flags: build _live-do
+# its own; uses the planner picked in Settings. `--typed --only tab-next,read-down` sends fixed chat requests.
+do-suite *flags: _prepare-live-do build _live-do
+    scripts/cua.sh check "{{app}}"
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
 
 # The suite's page tasks by Morse's own agent on hidden pages, six at once: nothing on screen, nobody
@@ -128,21 +136,31 @@ do-suite *flags: build _live-do
 do-suite-pages *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json --pages 6 {{flags}}
 
+# Run the named Do it regressions without a model, desktop or microphone.
+do-coverage:
+    python3 scripts/do_coverage.py
+
 # Is the suite itself right? Plays each page task's own solution in a headless Chrome and grades it:
 # solved passes, untouched fails, a stray change fails. No Morse, no model, nothing on screen.
 do-suite-check: _live-do
     .build/live-do --suite evals/do/suite.json --check
 
+# Check typed fixtures and reports without launching Morse or touching the desktop.
+do-suite-input-test:
+    mkdir -p .build
+    GLOBIGNORE=scripts/live-do/main.swift; swiftc -D DEBUG -o .build/live-do-input-test App/AppModel/LiveDoFixture.swift scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift scripts/live-do/tests/main.swift
+    .build/live-do-input-test
+
 _live-do:
     mkdir -p .build
-    swiftc -o .build/live-do scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
+    swiftc -D DEBUG -o .build/live-do App/AppModel/LiveDoFixture.swift scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
 [positional-arguments]
-live-test-release *args: gen
+live-test-release *args: (_gen "live")
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath .build/xcode-live {{xcflags}} build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
+        -derivedDataPath .build/xcode-live {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
     swiftc -o .build/live-test scripts/live-test/*.swift
     scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/{{app_name}}.app" "$@"
 
@@ -154,10 +172,10 @@ live-test-release *args: gen
 install *args:
     scripts/on-host.sh install {{args}}
 
-_install-build: gen
+_install-build: (_gen "release")
     scripts/cua.sh ensure
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath .build/xcode-release {{xcflags}} build
+        -derivedDataPath .build/xcode-release {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO
 
 _install-app app *args:
     scripts/app-lock.sh {{args}} scripts/install-app.sh "{{app}}"
@@ -178,6 +196,7 @@ brand:
 # Unit tests for MorseKit. `just test --filter <Name>` runs one suite; `--filter 'A|B'` several.
 [positional-arguments]
 test *args:
+    @if [[ ! -d Packages/MorseKit/.build/checkouts ]]; then scripts/seed-packages.sh tests; fi
     cd Packages/MorseKit && swift test {{spm}} "$@"
 
 # Prepare Cua Driver for this worktree. Install and archive do this automatically.
@@ -337,7 +356,7 @@ decide-eval *args:
 # `--cloud`: the shortlisted cloud speech providers and voices with your keys, after showing
 # the cost and asking y/n (docs/research/speech-landscape.md §7).
 speech-bench *args:
-    scripts/seed-packages.sh
+    scripts/seed-packages.sh speech
     cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
 
 # The next row for docs/quality/scoreboard.md, checked against docs/quality/budgets.json;

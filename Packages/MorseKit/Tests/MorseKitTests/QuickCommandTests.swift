@@ -3,6 +3,7 @@ import Synchronization
 import Testing
 
 @testable import MorseDo
+@testable import MorseShell
 
 @Suite struct QuickCommandTests {
     @Test("A whole request to open a site, an address or an app needs no model")
@@ -16,6 +17,45 @@ import Testing
         #expect(QuickCommand.target("open the Outlook app") == .app("Microsoft Outlook"))
     }
 
+    @Test func descriptionsOfDrawingAppsRemainAppSearches() {
+        for (request, expected) in [
+            ("open the app for drawing", "App For Drawing"),
+            ("open my app for drawing", "App For Drawing"),
+            ("open the app for animation", "App For Animation"),
+            ("open the tool for drawing", "Tool For Drawing"),
+        ] {
+            #expect(QuickCommand.reference(request) == nil)
+            guard case .description(let query, let name) = QuickCommand.parse(request) else {
+                Issue.record("Lost the app description in \(request)")
+                continue
+            }
+            #expect(query == request && name == expected)
+        }
+        #expect(QuickCommand.reference("Open the drawing") == .drawing)
+        #expect(QuickCommand.reference("Open the second drawing") == .qualified)
+        #expect(QuickCommand.reference("Open the drawing in an image viewer") == .qualified)
+        #expect(QuickCommand.reference("Open it") == .item)
+    }
+
+    @Test func referencesAreNeverAppNames() {
+        for request in [
+            "Open my drawing", "Open it up", "Open the first", "Open the chart", "Open it.", "Please open that one",
+            "Open this",
+            "Open the second one", "Open the other one",
+            "Launch that app", "Go to it", "Open it in Figma", "Open the drawing", "Open that result, please",
+        ] {
+            #expect(QuickCommand.parse(request) == nil, "\(request)")
+        }
+        #expect(QuickCommand.reference("Show me how the diagram works") == nil)
+        #expect(QuickCommand.target("Open the Visual Studio Code app") == .app("Visual Studio Code"))
+        #expect(QuickCommand.target("Open the Visual Studio Code") == .app("Visual Studio Code"))
+        #expect(QuickCommand.target("Open this.com") == .web(URL(string: "https://this.com")!))
+        #expect(QuickCommand.target("Open Things") == .app("Things"))
+        #expect(QuickCommand.target("Open Draw") == .app("Draw"))
+        #expect(QuickCommand.target("Open OneNote") == .app("Onenote"))
+        #expect(QuickCommand.target("Open It Takes Two") == .app("It Takes Two"))
+    }
+
     @Test("A web search said as one goes straight to the browser; a plain search goes to the planner")
     func searches() {
         let pizza = URL(string: "https://www.google.com/search?q=the%20best%20pizza%20in%20chicago")!
@@ -24,6 +64,49 @@ import Testing
         #expect(QuickCommand.target("search for invoices") == nil)
         let plus = URL(string: "https://www.google.com/search?q=c%2B%2B%20tutorials")!
         #expect(QuickCommand.target("google C++ tutorials") == .web(plus))
+    }
+
+    @Test func namedSearchesOpenOnceWithoutPlanning() async throws {
+        for (request, address) in [
+            ("Please search GitHub for C++ &x=1#%20", "https://github.com/search?q=C%2B%2B%20%26x%3D1%23%2520"),
+            ("SEARCH YouTube FOR Björk", "https://www.youtube.com/results?search_query=Bj%C3%B6rk"),
+            ("Search Wikipedia for AC/DC", "https://en.wikipedia.org/wiki/Special:Search?search=AC%2FDC"),
+        ] {
+            for entry in [IntentPrior.Entry.chat, .shortcut] {
+                #expect(AssistantIntent.direct(request, context: .fresh, entry: entry) == .local)
+            }
+            let planner = ScriptedPlanner(pieces: ["done\n"])
+            let observer = FixedObserver()
+            let events = Events()
+            let run = AgentRun(task: request, planner: planner, observer: observer, executor: DryRunExecutor())
+            #expect(try await run.run(events.add) == .done(nil))
+            #expect(planner.asked.withLock { $0 }.isEmpty)
+            #expect(observer.looks.withLock { $0 } == 0)
+            #expect(events.all.count == 1 && events.all[0].hasPrefix("ran open \"\(address)\""))
+        }
+    }
+
+    @Test func namedSearchRequiresOneExplicitDestinationAndQuery() {
+        for request in [
+            "search GitHub", "search GitHub for ...", "search GitHub for it", "search GitHub.com for Swift",
+            "search example.org for Swift", "search YouTube for jazz and play the first result",
+            "search YouTube for jazz, play it", "search Wikipedia for Mars THEN open Notes",
+            "search GitHub for Swift; send the link", "search GitHub for Swift\nopen Mail",
+            "search GitHub for Swift on Google", "search Wikipedia for Mars in Safari",
+        ] {
+            #expect(QuickCommand.parse(request) == nil, "\(request)")
+        }
+    }
+
+    @Test func secondStepReachesPlannerBeforeOpening() async throws {
+        let planner = ScriptedPlanner(pieces: ["done\n"])
+        let run = AgentRun(
+            task: "Search YouTube for jazz and play the first result", planner: planner,
+            observer: FixedObserver(), executor: DryRunExecutor())
+        let events = Events()
+        #expect(try await run.run(events.add) == .done(nil))
+        #expect(planner.asked.withLock { $0 }.count == 1)
+        #expect(!events.all.contains { $0.hasPrefix("ran open") })
     }
 
     @Test("A search with more to do, or a Google product named, is more than a search")

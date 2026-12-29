@@ -65,7 +65,8 @@ import Testing
     @Test(
         "It refuses a step that would change something, with no countdown",
         arguments: [
-            "press #2", "press #4", "press #5", "press #13", #"type #8 "x""#, #"type #10 "x""#, #"type "x""#,
+            "click 5 5", "press #2", "press #4", "press #5", "press #13", #"type #8 "x""#, #"type #10 "x""#,
+            #"type "x""#,
             "press cmd+x", "press cmd+c", "press cmd+r", "press f5", "press cmd+v", "press cmd+z", "press cmd+w",
             "press delete", "press cmd+return",
             "press return", "press #14", "drag 1 1 9 9", #"type #7 "leeds\tx""#, #"type #7 "leeds\nhello\n""#,
@@ -80,7 +81,7 @@ import Testing
     @Test(
         "What may only look risky waits on the countdown",
         arguments: [
-            "press #3", "press #6", "press #11", "press #15", "press #16", "press #17", "click 5 5",
+            "press #3", "press #6", "press #11", "press #15", "press #16", "press #17",
             #"choose #18 "Newest first""#,
         ])
     func countsDown(_ line: String) async throws {

@@ -10,11 +10,11 @@ import Testing
 /// its answer past the timeout. It's never sent twice, nothing is sent in its place, and the
 /// planner hears that it may have happened.
 @Suite struct UncertainAccessibilityTests {
-    private static let pressed = StepRefusal(
+    static let pressed = StepRefusal(
         "#1 never confirmed the press, so it may have happened: look before pressing it again", inputPosted: true)
     private static let held = "#2 may already hold the text: look before typing it again"
     private static let set = StepRefusal(held, inputPosted: true)
-    private static func focus(_ number: Int) -> StepRefusal {
+    static func focus(_ number: Int) -> StepRefusal {
         StepRefusal(
             "#\(number) never confirmed taking focus: look before typing", inputPosted: true, selectionOnly: true)
     }
@@ -237,16 +237,11 @@ import Testing
         }
     }
 
-    @Test("An uncertain focus or selection doesn't hide that the text may have landed before it")
+    @Test("A mismatched set stops before any focus or selection request")
     func heldBefore() async {
-        let focus = FakeApp(setting: .ignored, answers: [.focus: .cannotComplete], dropped: [.focus])
-        await expect(
-            focus, Self.lunch, throws: StepRefusal("\(Self.focus(2).reason) (\(Self.held))", inputPosted: true),
-            posted: ["set Lunch", "focus"])
-        let select = FakeApp(setting: .ignored, answers: [.select: .cannotComplete], dropped: [.select])
-        await expect(
-            select, Self.lunch, throws: StepRefusal("\(Self.selection.reason) (\(Self.held))", inputPosted: true),
-            posted: ["set Lunch", "focus", "select"])
+        let app = FakeApp(setting: .ignored)
+        let refusal = StepRefusal("#2 the value didn't match. Check the control before continuing.", inputPosted: true)
+        await expect(app, Self.lunch, throws: refusal, posted: ["set Lunch"])
     }
 
     // MARK: Time
@@ -349,32 +344,5 @@ import Testing
         let app = FakeApp(setting: .refused, silent: [.count: 1])
         #expect(try await app.perform(Self.lunch).get() == "typed 5 characters into #2")
         #expect(app.posted == ["set Lunch", "focus", "cmd+a", "type Lunch"])
-    }
-
-    @Test("An uncertain Send is pressed again only after a fresh look and another countdown")
-    func send() async throws {
-        let app = FakeApp(answers: [.press: .cannotComplete])
-        let planner = ScriptedPlanner { turn in
-            AsyncThrowingStream { output in
-                output.yield(turn.text.contains("turn 2:") ? "done\n" : "press #1\npress #1\ntype #3 \"Sam\"\n")
-                output.finish()
-            }
-        }
-        let run = AgentRun(task: "Send it", planner: planner, observer: app, executor: app.executor, turns: 3)
-        #expect(try await run.run { _ in } == .done(nil))
-        let step: [FakeApp.Call] = [.look, .countdown, .press, .settle]
-        #expect(app.calls(Set(step)) == step + step + [.look])
-        #expect(app.posted == ["press", "press"])
-        let told = planner.asked.withLock { $0.map(\.text) }
-        #expect(told.count == 3 && told[1].contains("turn 1: press #1 (refused: \(Self.pressed.reason))"))
-    }
-
-    @Test("A stop during an uncertain Send ends the run there")
-    func stoppedSend() async {
-        let app = FakeApp(answers: [.press: .cannotComplete], .stop, during: .press)
-        let planner = ScriptedPlanner(pieces: ["press #1\n", "press #1\n"])
-        let run = AgentRun(task: "Send it", planner: planner, observer: app, executor: app.executor, turns: 3)
-        await #expect(throws: CancellationError.self) { try await Task { try await run.run { _ in } }.value }
-        #expect(app.posted == ["press"] && app.calls([.look]) == [.look])
     }
 }

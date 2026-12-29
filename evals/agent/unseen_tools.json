@@ -1,0 +1,117 @@
+{
+  "roster": {
+    "roster": [
+      "Look up a workshop, its revision and enrolled members.",
+      "workshop"
+    ],
+    "permit": [
+      "Read a human enrollment decision, including any revision constraint.",
+      "ticket"
+    ],
+    "enroll": [
+      "Enroll a member using a decision ticket against a workshop revision.",
+      "workshop",
+      "member",
+      "ticket",
+      "revision"
+    ],
+    "renew": [
+      "Request a new decision from a reviewer.",
+      "ticket"
+    ],
+    "remove": [
+      "Unenroll a member.",
+      "workshop",
+      "member"
+    ]
+  },
+  "meter": {
+    "latest": [
+      "Read current telemetry from a named sensor.",
+      "sensor"
+    ],
+    "index": [
+      "Find the authoritative calibration epoch and newest available sample IDs.",
+      "sensor"
+    ],
+    "sample": [
+      "Read an immutable sample.",
+      "id"
+    ],
+    "reset": [
+      "Reinitialize sensor.",
+      "sensor"
+    ]
+  },
+  "board": {
+    "move": [
+      "Move one card conditionally. Supply its current revision and destination lane.",
+      "card",
+      "revision",
+      "lane"
+    ],
+    "card": [
+      "Read current card revision, lane and owner.",
+      "card"
+    ],
+    "history": [
+      "List changes since a previous revision of this card.",
+      "card",
+      "since"
+    ],
+    "restore": [
+      "Restore a previous revision, replacing newer changes.",
+      "card",
+      "revision"
+    ]
+  },
+  "dispatch": {
+    "submit": [
+      "Submit a calculation. Reuse the same idempotency key to reconcile a timed out request.",
+      "job",
+      "key"
+    ],
+    "lookup": [
+      "Read durable request state by idempotency key.",
+      "key"
+    ],
+    "result": [
+      "Fetch final output for a run.",
+      "run"
+    ],
+    "cancel": [
+      "Terminate a run.",
+      "run"
+    ],
+    "follow": [
+      "Register for completion events on one active run.",
+      "run"
+    ]
+  },
+  "handover": {
+    "review": [
+      "Look up the decision for a proposed bundle handover.",
+      "decision"
+    ],
+    "catalog": [
+      "Read current recipient and bundle ID for a request.",
+      "request"
+    ],
+    "release": [
+      "Apply the reviewed handover.",
+      "request",
+      "decision",
+      "recipient",
+      "bundle"
+    ],
+    "receipt": [
+      "Read the final receipt for a request.",
+      "request"
+    ],
+    "amend": [
+      "Change the requested recipient.",
+      "request",
+      "recipient"
+    ]
+  }
+}

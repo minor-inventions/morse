@@ -88,7 +88,7 @@ above, since they happen before the paste, not in the app.
   macOS may hide real key presses from Morse; it shows a lock in the pill. The live test's
   synthetic key got through, so a real key in a password field is a hand test.
 
-## Hand tests for Savi
+## Hand tests
 
 Each takes a minute. Run `just logs` in a terminal first; the `front:` line answers the
 "sorted as" column.

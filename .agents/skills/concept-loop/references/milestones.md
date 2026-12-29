@@ -7,7 +7,7 @@ through `to-spec` and `to-tickets`.
 ## V0: <name>
 **Ships:** <what a user can now do, end to end>
 **Needs first:** <open PRs it waits for, new targets, settings keys; "nothing" is best>
-**We'll know it worked:** <something Savi can check: a screenshot of a state, a timing
+**We'll know it worked:** <something the requester can check: a screenshot of a state, a timing
 from key release to paste, a count from `just eval`, a first run done without help>
 **Must not get worse:** <one guardrail: usually key release → paste time>
 

@@ -68,3 +68,31 @@ final class ReadBack: Sendable {
         return String(straight).lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 }
+
+/// Only the original handle can answer. Missing evidence is distinct from a readable mismatch.
+enum ControlEffect {
+    case confirmed, contradicted, unknown
+
+    static func verify(_ number: Int, matches: () async throws -> Bool?) async throws {
+        var outcome = ControlEffect.unknown
+        for attempt in 0..<2 {
+            try Task.checkCancellation()
+            do {
+                switch try await matches() {
+                case true?: outcome = .confirmed
+                case false?: outcome = .contradicted
+                case nil: outcome = .unknown
+                }
+            } catch is StepRefusal {
+                outcome = .unknown
+            }
+            try Task.checkCancellation()
+            if outcome == .confirmed { return }
+            if attempt == 0 {
+                try await Task.sleep(for: .milliseconds(150))  // timing-ok: delayed control update
+            }
+        }
+        let why = outcome == .unknown ? "couldn't read the result" : "the value didn't match"
+        throw StepRefusal("#\(number) \(why). Check the control before continuing.", inputPosted: true)
+    }
+}

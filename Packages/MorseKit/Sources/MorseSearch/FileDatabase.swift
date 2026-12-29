@@ -96,16 +96,39 @@ final class FileDatabase {
         try run("DELETE FROM files WHERE path=?", [path])
     }
 
-    func save(_ item: FileItem, body: String) throws {
+    /// Without a body, the text is still to be read. Its size is stored below zero, so every scan,
+    /// also by an older version, takes the file for a changed one and reads it again.
+    func save(_ item: FileItem, body: String?) throws {
         try remove(item.id)
+        let size = body == nil ? -1 - item.size : item.size
         try run(
             "INSERT INTO files(path,kind,modified,size,used) VALUES(?,?,?,?,?)",
-            [item.id, item.kind, String(item.modified), String(item.size), String(item.used)])
+            [item.id, item.kind, String(item.modified), String(size), String(item.used)])
         // Keep searchable words, without a verbatim document copy or its original word order.
-        let terms = Set(FileQuery.words(body)).sorted().joined(separator: " ")
+        let terms = Self.terms(body ?? "")
         try run(
             "INSERT INTO words(rowid,name,terms) VALUES(last_insert_rowid(),?,?)",
             [item.url.lastPathComponent, terms])
+    }
+
+    private static func terms(_ body: String) -> String {
+        Set(FileQuery.words(body)).sorted().joined(separator: " ")
+    }
+
+    /// Files whose text is still to be read.
+    func unread() throws -> [FileItem] {
+        var items: [FileItem] = []
+        try run("SELECT path,kind,modified,size,used FROM files WHERE size<0") { items.append(FileRow($0).item) }
+        return items
+    }
+
+    func saveText(_ body: String, for item: FileItem) throws {
+        try transaction {
+            try run(
+                "UPDATE words SET terms=?1 WHERE rowid=(SELECT rowid FROM files WHERE path=?2)",
+                [Self.terms(body), item.id])
+            try run("UPDATE files SET size=?1 WHERE path=?2", [String(item.size), item.id])
+        }
     }
 
     func revision() throws -> String? {
@@ -126,6 +149,10 @@ final class FileDatabase {
 
     func updateUsage(_ path: String, _ date: Double) throws {
         try run("UPDATE files SET used=? WHERE path=?", [String(date), path])
+    }
+
+    func updateModified(_ path: String, _ date: Double) throws {
+        try run("UPDATE files SET modified=? WHERE path=?", [String(date), path])
     }
 
     func saveVector(_ values: [Float], for item: FileItem) throws {
@@ -166,6 +193,37 @@ final class FileDatabase {
         return kind
     }
 
+    /// The newest date of a project's own files, leaving out projects nested inside it.
+    func latestDate(in project: URL) throws -> Double? {
+        // Binary ordering again: "/" to "0" covers exactly one folder's descendants.
+        var nested: [String] = []
+        try run(
+            "SELECT path FROM files WHERE path>=? AND path<? AND kind='project' ORDER BY path||'/'",
+            [project.path + "/", project.path + "0"]
+        ) { nested.append(String(cString: sqlite3_column_text($0, 0))) }
+        var latest: Double?
+        func include(_ start: String, _ end: String) throws {
+            try run(
+                """
+                SELECT max(max(modified,used)) FROM files
+                WHERE path>=? AND path<? AND kind NOT IN ('folder','project')
+                """, [start, end]
+            ) {
+                guard sqlite3_column_type($0, 0) != SQLITE_NULL else { return }
+                latest = max(latest ?? -.infinity, sqlite3_column_double($0, 0))
+            }
+        }
+        var start = project.path + "/"
+        for path in nested {
+            // Already skipped along with the project around it.
+            if (path + "/").utf8.lexicographicallyPrecedes(start.utf8) { continue }
+            try include(start, path + "/")
+            start = path + "0"
+        }
+        try include(start, project.path + "0")
+        return latest
+    }
+
     enum Selection {
         case all, tree(URL), photos
     }
@@ -184,18 +242,8 @@ final class FileDatabase {
             bounds = [root.path, root.path + "/", root.path + "0"]
         }
         try run(sql, bounds) {
-            visit(Self.item($0), sqlite3_column_int($0, 5) != 0)
+            visit(FileRow($0, storedSize: true).item, sqlite3_column_int($0, 5) != 0)
         }
-    }
-
-    private static func item(_ s: OpaquePointer) -> FileItem {
-        let kind = String(cString: sqlite3_column_text(s, 1))
-        let key = String(cString: sqlite3_column_text(s, 0))
-        let photo = key.hasPrefix("morse-photo:") ? URL(string: key) : nil
-        return FileItem(
-            url: photo ?? URL(fileURLWithPath: key, isDirectory: kind == "folder" || kind == "project"),
-            kind: kind, modified: sqlite3_column_double(s, 2), size: Int(sqlite3_column_int64(s, 3)),
-            used: sqlite3_column_double(s, 4))
     }
 
     private static func similarity(_ row: OpaquePointer, _ query: [Float]) -> Float? {
@@ -224,10 +272,10 @@ final class FileDatabase {
     }
 
     /// Collapse all shots and audio windows into a single best moment per file.
-    private func mediaMatches(_ query: FileQuery, vector: [Float]) throws -> [String: (FileItem, Float)] {
+    private func mediaMatches(_ query: FileQuery, vector: [Float]) throws -> [String: (FileRow, Float)] {
         let explicit = query.mediaOnly
         guard explicit || query.kind == nil || query.kind == "file" else { return [:] }
-        var found: [String: (FileItem, Float)] = [:]
+        var found: [String: (FileRow, Float)] = [:]
         try run(
             """
             SELECT files.path, kind, modified, size, used, moments.vector, track, seconds
@@ -238,7 +286,7 @@ final class FileDatabase {
                 let track = MediaMoment.Track(rawValue: String(cString: sqlite3_column_text(row, 6))),
                 score >= (explicit ? (track == .sound ? 0.40 : 0.50) : 0.60)
             else { return }
-            var item = Self.item(row)
+            var item = FileRow(row)
             guard query.accepts(item) else { return }
             let seconds = Int(sqlite3_column_int64(row, 7))
             if let prior = found[item.id],
@@ -255,7 +303,7 @@ final class FileDatabase {
     func matches(_ query: FileQuery, vector: [Float]?, scope: FileScope, photos: (any PhotoLibrary)?) throws
         -> [FileItem]
     {
-        var ranked: [String: (FileItem, Float)] = [:]
+        var ranked = FileRanking()
         let terms = query.terms
         if !terms.isEmpty {
             // Only alphanumeric tokens enter MATCH. A spoken quote or operator is never SQL.
@@ -266,11 +314,11 @@ final class FileDatabase {
                 WHERE words MATCH ?
                 """, [match]
             ) { row in
-                let item = Self.item(row)
+                let item = FileRow(row)
                 guard query.accepts(item) else { return }
-                let name = FileQuery.words(item.url.deletingPathExtension().lastPathComponent)
+                let name = FileQuery.words(item.name)
                 let exact: Float = name == terms ? 3 : terms.allSatisfy(name.contains) ? 2 : 1
-                ranked[item.id] = (item, exact + min(0.9, Float(-sqlite3_column_double(row, 5)) / 100))
+                ranked.set(item, exact + min(0.9, Float(-sqlite3_column_double(row, 5)) / 100))
             }
         }
         if terms.isEmpty || (vector != nil && !query.mediaOnly) {
@@ -281,40 +329,34 @@ final class FileDatabase {
             // Limit visual suggestions to images close to the best eligible match.
             let visual = query.kind == "image" || query.kind == "screenshot"
             let imageFloor: Float = visual ? 0.50 : 0.60
-            var images: [(FileItem, Float)] = []
+            var images: [(FileRow, Float)] = []
             try run(sql) { row in
                 var score: Float = 0
                 if let vector, !terms.isEmpty {
                     guard let similarity = Self.similarity(row, vector), similarity >= imageFloor else { return }
                     score = similarity
                 }
-                let item = Self.item(row)
-                guard query.accepts(item), ranked[item.id] == nil else { return }
+                let item = FileRow(row)
+                guard query.accepts(item), ranked.score(item.id) == nil else { return }
                 if item.isImage && !terms.isEmpty {
                     images.append((item, score))
                 } else if terms.isEmpty || score >= 0.70 {
-                    ranked[item.id] = (item, score)
+                    ranked.set(item, score)
                 }
             }
             if let best = images.lazy.map(\.1).max() {
-                for (item, score) in images where score >= best - 0.05 { ranked[item.id] = (item, score) }
+                for (item, score) in images where score >= best - 0.05 { ranked.set(item, score) }
             }
         }
         if let vector, !terms.isEmpty {
             let media = try mediaMatches(query, vector: vector)
             let best = media.values.map(\.1).max() ?? 0
-            for (id, match) in media where match.1 >= best - 0.05 || ranked[id] != nil {
-                ranked[id] = (match.0, ranked[id]?.1 ?? match.1)
+            for (id, match) in media where match.1 >= best - 0.05 || ranked.score(id) != nil {
+                ranked.set(match.0, ranked.score(id) ?? match.1)
             }
         }
-        let ordered = ranked.values.sorted {
-            if $0.1 != $1.1 { return $0.1 > $1.1 }
-            if $0.0.date != $1.0.date { return $0.0.date > $1.0.date }
-            return $0.0.id < $1.0.id
+        return ranked.best(30) { item in
+            item.isPhoto ? scope.photos == true && photos?.current(item) == true : scope.valid(item.url)
         }
-        return Array(
-            ordered.lazy.map { $0.0 }.filter { item in
-                item.isPhoto ? scope.photos == true && photos?.current(item) == true : scope.valid(item.url)
-            }.prefix(30))
     }
 }

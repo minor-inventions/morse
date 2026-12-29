@@ -34,6 +34,9 @@ struct NotchWords: View {
                         .padding(.horizontal, Look.Space.x8).frame(height: 40)
                 }
             case .copied(let text, let revision): below { copied(text, revision: revision) }
+            case .meeting(let meet) where !meet.opened: EmptyView()
+            case .meeting(let meet):
+                below { MeetRow(meet: meet, model: model).padding(.horizontal, Look.Space.x16).frame(height: 40) }
             case .assistant(let assist): below { assistant(assist) }
             case .chat(let pill):
                 NotchChat(model: model, pill: pill, turns: model.chat)
@@ -95,7 +98,7 @@ struct NotchWords: View {
                 .padding(.horizontal, Look.Space.x12).frame(height: 26)
                 .litGlass(13, .press) { Capsule().fill(.white) }
         }
-        .padding(.leading, 68).padding(.trailing, Look.Space.x24).padding(.top, Look.Space.x6)
+        .padding(.horizontal, Look.Space.x24).padding(.top, Look.Space.x6)
         .frame(height: 46)
     }
 
@@ -182,10 +185,15 @@ extension AgentsList {
 
         var body: some View {
             SwiftUI.Button(action: model.click) {
-                AgentsList(model: model, ink: Look.capsuleInk)
-                    .padding(.vertical, Look.Space.x8)
-                    .frame(width: NotchForm.agentsWidth)
-                    .contentShape(Rectangle())
+                // The list brings the notch's 24 pt sides: take half back, so the row keeps 12 pt gaps.
+                HStack(spacing: -Look.Space.x12) {
+                    MorseDot(waiting: true)
+                    AgentsList(model: model, ink: Look.capsuleInk).frame(width: NotchForm.agentsWidth)
+                    DesktopCompanion(state: .awake, reduced: model.reduceOverride, greets: true)
+                }
+                .padding(.horizontal, Look.Space.x16)
+                .padding(.vertical, Look.Space.x8)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }

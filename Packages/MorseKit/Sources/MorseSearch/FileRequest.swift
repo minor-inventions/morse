@@ -88,9 +88,20 @@ struct FileQuery {
     let kind: String?
     let dates: DateInterval?
 
+    /// An ASCII letter or digit.
+    static func isWord(_ byte: UInt8) -> Bool {
+        48...57 ~= byte || 65...90 ~= byte || 97...122 ~= byte
+    }
+
     static func words(_ text: String) -> [String] {
-        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-            .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        // Folding plain ASCII only lowercases it. Skip Foundation: ranking does this for every match.
+        if text.utf8.allSatisfy({ $0 < 128 }) {
+            return text.utf8.split { !isWord($0) }.map { String(decoding: $0, as: UTF8.self).lowercased() }
+        }
+        return text.folding(
+            options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX")
+        )
+        .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
     }
 
     init(_ text: String, now: Date = Date(), calendar: Calendar = .current) {
@@ -158,7 +169,7 @@ struct FileQuery {
 
     var mediaOnly: Bool { kind == "media" || kind == "video" || kind == "audio" }
 
-    func accepts(_ item: FileItem) -> Bool {
+    func accepts(_ item: FileRow) -> Bool {
         switch kind {
         case "file" where item.isFolder: return false
         case "folder" where !item.isFolder: return false

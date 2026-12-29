@@ -48,8 +48,13 @@ extension DictationSession {
         // Keep secure input sticky through transcription, even if it ended during cleanup.
         guard isCurrent(job) else { return }
         let trace = job.trace
-        // A card recording always stays in the draft, even if the panel lost focus.
+        // Ordinary drafts follow the recording even when the panel loses focus.
         if let recording = job.chat {
+            if job.privacy.refresh(), job.privacy.pastePID == nil {
+                job.result = .discarded
+                showResult(problem: .privatePasteStopped)
+                return
+            }
             host.writeDraft(spoken, from: recording)
             trace.finish()
             job.result = .completed
@@ -61,13 +66,11 @@ extension DictationSession {
             return
         }
         let frontApp = job.front
-        let (focus, cursor) = job.privacy.secret ? (FocusedField.Focus.unknown, nil) : FocusedField.destination()
-        let privatePaste = job.privacy.check(
+        let (focus, cursor, field) = FocusedField.destination(includeCursor: !job.privacy.secret)
+        _ = job.privacy.check(
             current: FrontApp.current(), passwordField: focus == .password, secureInput: SecureInput.isSecret(front:))
         let passwordField = job.privacy.passwordField
-        let target = PasteTarget(
-            pid: job.privacy.pastePID, secureInput: privatePaste, passwordField: passwordField,
-            focus: focus, app: frontApp)
+        let target = job.pasteTarget(focus: focus, field: field)
         let delivery = trace.measure("paste") {
             deliver(spoken, job: job, target: target, cursor: cursor, intent: intent, original: original)
         }
@@ -121,4 +124,12 @@ extension DictationSession {
             "\(seconds, format: .fixed(precision: 1))s of speech; \(trace.summary, privacy: .public)")
     }
 
+}
+
+extension DictationSession.ReleasedTake {
+    func pasteTarget(focus: FocusedField.Focus, field: FocusedField.Identity?) -> PasteTarget {
+        PasteTarget(
+            pid: privacy.pastePID, secureInput: privacy.secret, passwordField: privacy.passwordField,
+            focus: focus, app: front, fieldChanged: FocusedField.Identity.changed(from: startingField, to: field))
+    }
 }

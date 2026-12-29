@@ -139,11 +139,12 @@ extension Setup {
     }
 
     public var nextPermission: Page {
+        if mode == .computer { return .macPractice }
         switch missing {
-        case .microphone: .microphone
-        case .accessibility: .accessibility
-        case .screenRecording: .welcome
-        case nil: mode == .computer ? .macPractice : .practice
+        case .microphone: return .microphone
+        case .accessibility: return .accessibility
+        case .screenRecording: return .welcome
+        case nil: return .practice
         }
     }
 }

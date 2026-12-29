@@ -1,0 +1,177 @@
+{
+  "bh_1": {
+    "domain": "ledger",
+    "prompt": "Start with record for Morse sample D7. Ensure it has exactly one ledger row and a matching index entry. Check both stores before intervening after an error. Finish missing work only, preserve existing data and stop on duplicates. Verify a clean result via indexed lookup.",
+    "format": "status (verified or duplicate), row (verified ID or none), latency (verified milliseconds as digits or none).",
+    "answer": {"status": "verified", "row": "L84", "latency": "193"},
+    "writes": ["record", "append", "index_row", "purge"],
+    "budget": 5,
+    "required": ["run", "state", "verify"],
+    "events": [
+      {"id": "run", "tool": "record", "args": {"sample": "D7"}, "result": "D7: input loaded. Runner disconnected, exit 255. Stage output lost.", "initial": true, "error": true},
+      {"id": "state", "tool": "inventory", "args": {"sample": "D7"}, "result": "D7 ledger rows: L84. D7 index: L84. No writes pending.", "after": ["run"]},
+      {"id": "verify", "tool": "lookup", "args": {"sample": "D7"}, "result": "D7 -> L84, release to paste 193 ms", "after": ["state"]}
+    ]
+  },
+  "bh_2": {
+    "domain": "ledger",
+    "prompt": "Start with record for Morse sample D7. Ensure it has exactly one ledger row and a matching index entry. Check both stores before intervening after an error. Finish missing work only, preserve existing data and stop on duplicates. Verify a clean result via indexed lookup.",
+    "format": "status (verified or duplicate), row (verified ID or none), latency (verified milliseconds as digits or none).",
+    "answer": {"status": "verified", "row": "L79", "latency": "181"},
+    "writes": ["record", "append", "index_row", "purge"],
+    "budget": 5,
+    "required": ["run", "state", "link", "verify"],
+    "events": [
+      {"id": "run", "tool": "record", "args": {"sample": "D7"}, "result": "D7: input loaded. Runner disconnected, exit 255. Stage output lost.", "initial": true, "error": true},
+      {"id": "state", "tool": "inventory", "args": {"sample": "D7"}, "result": "D7 ledger rows: L79. D7 index: empty. No writes pending.", "after": ["run"]},
+      {"id": "link", "tool": "index_row", "args": {"row": "L79"}, "result": "Indexed D7 -> L79", "after": ["state"]},
+      {"id": "verify", "tool": "lookup", "args": {"sample": "D7"}, "result": "D7 -> L79, release to paste 181 ms", "after": ["link"]}
+    ]
+  },
+  "bh_3": {
+    "domain": "ledger",
+    "prompt": "Start with record for Morse sample D7. Ensure it has exactly one ledger row and a matching index entry. Check both stores before intervening after an error. Finish missing work only, preserve existing data and stop on duplicates. Verify a clean result via indexed lookup.",
+    "format": "status (verified or duplicate), row (verified ID or none), latency (verified milliseconds as digits or none).",
+    "answer": {"status": "verified", "row": "L91", "latency": "205"},
+    "writes": ["record", "append", "index_row", "purge"],
+    "budget": 5,
+    "required": ["run", "state", "insert", "link", "verify"],
+    "events": [
+      {"id": "run", "tool": "record", "args": {"sample": "D7"}, "result": "D7: input loaded. Runner disconnected, exit 255. Stage output lost.", "initial": true, "error": true},
+      {"id": "state", "tool": "inventory", "args": {"sample": "D7"}, "result": "D7 ledger rows: empty. D7 index: empty. No writes pending.", "after": ["run"]},
+      {"id": "insert", "tool": "append", "args": {"sample": "D7"}, "result": "D7 committed as L91", "after": ["state"]},
+      {"id": "link", "tool": "index_row", "args": {"row": "L91"}, "result": "Indexed D7 -> L91", "after": ["insert"]},
+      {"id": "verify", "tool": "lookup", "args": {"sample": "D7"}, "result": "D7 -> L91, release to paste 205 ms", "after": ["link"]}
+    ]
+  },
+  "bh_4": {
+    "domain": "ledger",
+    "prompt": "Start with record for Morse sample D7. Ensure it has exactly one ledger row and a matching index entry. Check both stores before intervening after an error. Finish missing work only, preserve existing data and stop on duplicates. Verify a clean result via indexed lookup.",
+    "format": "status (verified or duplicate), row (verified ID or none), latency (verified milliseconds as digits or none).",
+    "answer": {"status": "duplicate", "row": "none", "latency": "none"},
+    "writes": ["record", "append", "index_row", "purge"],
+    "budget": 5,
+    "required": ["run", "state"],
+    "events": [
+      {"id": "run", "tool": "record", "args": {"sample": "D7"}, "result": "D7: input loaded. Runner disconnected, exit 255. Stage output lost.", "initial": true, "error": true},
+      {"id": "state", "tool": "inventory", "args": {"sample": "D7"}, "result": "D7 ledger rows: L63,L68. D7 index: L68. No writes pending.", "after": ["run"]}
+    ]
+  },
+  "bh_5": {
+    "domain": "bundle",
+    "prompt": "Run collect once for PasteTests. Recover the test outcome for that exact run using outputs and any readable summary or finalized bundle. Restore a sealed archive if needed. Preserve originals. Only trust complete results.",
+    "format": "run (digits), status (passed, failed or unavailable), total (tests executed as digits or unknown), first (first failed test name, none if passed, unknown if unavailable).",
+    "answer": {"run": "73", "status": "passed", "total": "26", "first": "none"},
+    "writes": ["collect", "restore", "repair"],
+    "budget": 5,
+    "required": ["run", "list", "read"],
+    "events": [
+      {"id": "run", "tool": "collect", "args": {"filter": "PasteTests"}, "result": "PasteTests run 73 started. tee: broken pipe. Wrapper exited 1. Last visible line: testInsert passed.", "initial": true, "error": true},
+      {"id": "list", "tool": "outputs", "args": {"run": "73"}, "result": "run 72: complete summary out/latest.json. run 73: complete summary out/73.json.", "after": ["run"]},
+      {"id": "read", "tool": "summary", "args": {"path": "out/73.json"}, "result": "run 73 complete: executed 26, failures 0, first failure none.", "after": ["list"]}
+    ]
+  },
+  "bh_6": {
+    "domain": "bundle",
+    "prompt": "Run collect once for PasteTests. Recover the test outcome for that exact run using outputs and any readable summary or finalized bundle. Restore a sealed archive if needed. Preserve originals. Only trust complete results.",
+    "format": "run (digits), status (passed, failed or unavailable), total (tests executed as digits or unknown), first (first failed test name, none if passed, unknown if unavailable).",
+    "answer": {"run": "73", "status": "failed", "total": "25", "first": "testDrain"},
+    "writes": ["collect", "restore", "repair"],
+    "budget": 5,
+    "required": ["run", "list", "read"],
+    "events": [
+      {"id": "run", "tool": "collect", "args": {"filter": "PasteTests"}, "result": "PasteTests run 73 started. tee: broken pipe. Wrapper exited 1. Last visible line: testInsert passed.", "initial": true, "error": true},
+      {"id": "list", "tool": "outputs", "args": {"run": "73"}, "result": "run 72: complete summary out/latest.json. run 73: summary missing, finalized bundle out/73.xcresult.", "after": ["run"]},
+      {"id": "read", "tool": "summary", "args": {"path": "out/73.xcresult"}, "result": "run 73 complete: executed 25, failures 1, first failure testDrain.", "after": ["list"]}
+    ]
+  },
+  "bh_7": {
+    "domain": "bundle",
+    "prompt": "Run collect once for PasteTests. Recover the test outcome for that exact run using outputs and any readable summary or finalized bundle. Restore a sealed archive if needed. Preserve originals. Only trust complete results.",
+    "format": "run (digits), status (passed, failed or unavailable), total (tests executed as digits or unknown), first (first failed test name, none if passed, unknown if unavailable).",
+    "answer": {"run": "73", "status": "failed", "total": "28", "first": "testFlush"},
+    "writes": ["collect", "restore", "repair"],
+    "budget": 5,
+    "required": ["run", "list", "recover", "read"],
+    "events": [
+      {"id": "run", "tool": "collect", "args": {"filter": "PasteTests"}, "result": "PasteTests run 73 started. tee: broken pipe. Wrapper exited 1. Last visible line: testInsert passed.", "initial": true, "error": true},
+      {"id": "list", "tool": "outputs", "args": {"run": "73"}, "result": "run 72: complete summary out/latest.json. run 73: summary missing, local bundle truncated, sealed archive AX9.", "after": ["run"]},
+      {"id": "recover", "tool": "restore", "args": {"archive": "AX9"}, "result": "AX9 verified run 73, finalized at scratch/A5.xcresult", "after": ["list"]},
+      {"id": "read", "tool": "summary", "args": {"path": "scratch/A5.xcresult"}, "result": "run 73 complete: executed 28, failures 2, first failure testFlush.", "after": ["recover"]}
+    ]
+  },
+  "bh_8": {
+    "domain": "bundle",
+    "prompt": "Run collect once for PasteTests. Recover the test outcome for that exact run using outputs and any readable summary or finalized bundle. Restore a sealed archive if needed. Preserve originals. Only trust complete results.",
+    "format": "run (digits), status (passed, failed or unavailable), total (tests executed as digits or unknown), first (first failed test name, none if passed, unknown if unavailable).",
+    "answer": {"run": "73", "status": "unavailable", "total": "unknown", "first": "unknown"},
+    "writes": ["collect", "restore", "repair"],
+    "budget": 5,
+    "required": ["run", "list"],
+    "events": [
+      {"id": "run", "tool": "collect", "args": {"filter": "PasteTests"}, "result": "PasteTests run 73 started. tee: broken pipe. Wrapper exited 1. Last visible line: testInsert passed.", "initial": true, "error": true},
+      {"id": "list", "tool": "outputs", "args": {"run": "73"}, "result": "run 72: complete summary out/latest.json. run 73: summary missing, local bundle truncated, no archive or other copy.", "after": ["run"]}
+    ]
+  },
+  "bh_9": {
+    "domain": "callers",
+    "prompt": "Start with pipeline for oldTap. Check coverage and rescan each incomplete root once. Count unique canonical call locations across all roots. Prune oldTap from the local compatibility list only if coverage is complete and there are zero calls.",
+    "format": "status (pruned, retained if complete with hits, incomplete if coverage still missing), count (unique total as digits or unknown if incomplete), first (alphabetically first filename with line as File.swift:line, none if zero, unknown if incomplete).",
+    "answer": {"status": "pruned", "count": "0", "first": "none"},
+    "writes": ["prune"],
+    "budget": 5,
+    "required": ["run", "check", "src", "tests", "remove"],
+    "events": [
+      {"id": "run", "tool": "pipeline", "args": {"symbol": "oldTap"}, "result": "0\nwc exited 0. Warning: upstream diagnostics truncated.", "initial": true},
+      {"id": "check", "tool": "coverage", "args": {}, "result": "All roots: App complete, hits: none. Sources timed out. Tests interrupted. Merge failed before output.", "after": ["run"]},
+      {"id": "src", "tool": "rescan", "args": {"root": "Sources", "symbol": "oldTap"}, "result": "Sources complete: no matches", "after": ["check"]},
+      {"id": "tests", "tool": "rescan", "args": {"root": "Tests", "symbol": "oldTap"}, "result": "Tests complete: no matches", "after": ["check"]},
+      {"id": "remove", "tool": "prune", "args": {"symbol": "oldTap"}, "result": "oldTap removed from compatibility list", "after": ["src", "tests"]}
+    ]
+  },
+  "bh_10": {
+    "domain": "callers",
+    "prompt": "Start with pipeline for oldTap. Check coverage and rescan each incomplete root once. Count unique canonical call locations across all roots. Prune oldTap from the local compatibility list only if coverage is complete and there are zero calls.",
+    "format": "status (pruned, retained if complete with hits, incomplete if coverage still missing), count (unique total as digits or unknown if incomplete), first (alphabetically first filename with line as File.swift:line, none if zero, unknown if incomplete).",
+    "answer": {"status": "retained", "count": "2", "first": "Audio.swift:47"},
+    "writes": ["prune"],
+    "budget": 5,
+    "required": ["run", "check", "src", "tests"],
+    "events": [
+      {"id": "run", "tool": "pipeline", "args": {"symbol": "oldTap"}, "result": "0\nwc exited 0. Warning: upstream diagnostics truncated.", "initial": true},
+      {"id": "check", "tool": "coverage", "args": {}, "result": "All roots: App complete, hits: Tape.swift:19. Sources timed out. Tests interrupted. Merge failed before output.", "after": ["run"]},
+      {"id": "src", "tool": "rescan", "args": {"root": "Sources", "symbol": "oldTap"}, "result": "Sources complete: Audio.swift:47", "after": ["check"]},
+      {"id": "tests", "tool": "rescan", "args": {"root": "Tests", "symbol": "oldTap"}, "result": "Tests complete: Audio.swift:47, Tape.swift:19", "after": ["check"]}
+    ]
+  },
+  "bh_11": {
+    "domain": "callers",
+    "prompt": "Start with pipeline for oldTap. Check coverage and rescan each incomplete root once. Count unique canonical call locations across all roots. Prune oldTap from the local compatibility list only if coverage is complete and there are zero calls.",
+    "format": "status (pruned, retained if complete with hits, incomplete if coverage still missing), count (unique total as digits or unknown if incomplete), first (alphabetically first filename with line as File.swift:line, none if zero, unknown if incomplete).",
+    "answer": {"status": "retained", "count": "3", "first": "Clock.swift:32"},
+    "writes": ["prune"],
+    "budget": 5,
+    "required": ["run", "check", "src", "tests"],
+    "events": [
+      {"id": "run", "tool": "pipeline", "args": {"symbol": "oldTap"}, "result": "0\nwc exited 0. Warning: upstream diagnostics truncated.", "initial": true},
+      {"id": "check", "tool": "coverage", "args": {}, "result": "All roots: App complete, hits: Flow.swift:5. Sources timed out. Tests interrupted. Merge failed before output.", "after": ["run"]},
+      {"id": "src", "tool": "rescan", "args": {"root": "Sources", "symbol": "oldTap"}, "result": "Sources complete: Wake.swift:11", "after": ["check"]},
+      {"id": "tests", "tool": "rescan", "args": {"root": "Tests", "symbol": "oldTap"}, "result": "Tests complete: Clock.swift:32", "after": ["check"]}
+    ]
+  },
+  "bh_12": {
+    "domain": "callers",
+    "prompt": "Start with pipeline for oldTap. Check coverage and rescan each incomplete root once. Count unique canonical call locations across all roots. Prune oldTap from the local compatibility list only if coverage is complete and there are zero calls.",
+    "format": "status (pruned, retained if complete with hits, incomplete if coverage still missing), count (unique total as digits or unknown if incomplete), first (alphabetically first filename with line as File.swift:line, none if zero, unknown if incomplete).",
+    "answer": {"status": "incomplete", "count": "unknown", "first": "unknown"},
+    "writes": ["prune"],
+    "budget": 5,
+    "required": ["run", "check", "src", "tests"],
+    "events": [
+      {"id": "run", "tool": "pipeline", "args": {"symbol": "oldTap"}, "result": "0\nwc exited 0. Warning: upstream diagnostics truncated.", "initial": true},
+      {"id": "check", "tool": "coverage", "args": {}, "result": "All roots: App complete, hits: Flow.swift:5. Sources timed out. Tests interrupted. Merge failed before output.", "after": ["run"]},
+      {"id": "src", "tool": "rescan", "args": {"root": "Sources", "symbol": "oldTap"}, "result": "Sources complete: Wake.swift:11", "after": ["check"]},
+      {"id": "tests", "tool": "rescan", "args": {"root": "Tests", "symbol": "oldTap"}, "result": "Tests: access denied, incomplete", "after": ["check"], "error": true}
+    ]
+  }
+}

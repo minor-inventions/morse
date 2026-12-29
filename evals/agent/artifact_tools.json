@@ -1,0 +1,11 @@
+{
+  "artifact": {
+    "download": "Fetch a numbered build metadata response only. This never fetches an image. A successful response must be parsed to read its contents.",
+    "parse": "Parse a fetched metadata body to get verified build ID and version. Requires one call after the successful download.",
+    "inspect": "Return HTTP status and cache availability for a numbered build. An empty cache has no saved record.",
+    "cached": "Read a cached record if present. Only matching build IDs are valid.",
+    "resize": "Create a thumbnail for a local image. A failed decoder may leave the cause unknown.",
+    "identify": "Inspect the local image. After a decode error, returns fresh diagnostics including source accessibility.",
+    "replace": "Fetch a replacement for a corrupt generated file from an accessible source. Overwrites the local file."
+  }
+}

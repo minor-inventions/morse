@@ -121,9 +121,11 @@ struct NotchBars: NSViewRepresentable {
         override func draw(_ dirty: NSRect) {
             guard let context = NSGraphicsContext.current?.cgContext else { return }
             let tuning = LitTuning.shared, middle = CGPoint(x: bounds.midX, y: bounds.midY)
-            for (i, bar) in bars.enumerated() {
+            // Closed, the dot is only the middle one: seven stacked harden its edge.
+            let closed = bars.allSatisfy { abs($0.out) < 0.002 }
+            for (i, bar) in bars.enumerated() where !closed || i == bars.count / 2 {
                 let out = CGFloat(bar.out), level = CGFloat(bar.level) * min(1, max(0, out))
-                let width = 6 - 3 * out, height = width + 14 * level
+                let width = Look.dotSize - (Look.dotSize - 3) * out, height = width + 14 * level
                 let shape = CGRect(
                     x: middle.x + CGFloat(i - bars.count / 2) * 5 * out - width / 2, y: middle.y - height / 2,
                     width: width, height: height)

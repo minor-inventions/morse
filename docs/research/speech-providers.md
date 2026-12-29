@@ -41,6 +41,10 @@ clips to each engine: the 30 `synthetic`, 20 `holdout` and 15 `prose` prompts fr
 `evals/`, spoken by macOS `say` in three voices (2–6 s each, about 3 s typical, 203 s in
 all). No one's real voice was used or sent anywhere.
 
+For custom `--set` runs, a prompt's `audio` file takes precedence over `say`. The default
+provider list includes Deepgram. To send recordings to Deepgram, pass `--allow-recorded-upload`.
+Use `--providers parakeet` to keep them local. The separate `--cloud` command asks for confirmation.
+
 - **Release → text** is the time from the end of the audio (the moment the key is let go)
   to the final text. For a local batch model (Parakeet, Whisper, Qwen) that's the whole
   transcription, since it starts at release. For Deepgram the clip is streamed in 50 ms

@@ -1,0 +1,63 @@
+#if DEBUG
+    /// Shared by Morse Dev and the live runner. Only the ID crosses the notification boundary.
+    enum LiveDoFixture {
+        static let pages: [String: (page: String, request: String)] = [
+            "mail-archive": ("pages/mail.html", "archive the newsletter from Field Notes"),
+            "mail-star": ("pages/mail.html", "put a star on the roof quote email"),
+            "mail-send": ("pages/mail.html", "reply to Ana saying Friday at noon works for me and send it"),
+            "mail-draft": (
+                "pages/mail.html", "write back to the landlord that the heating is still broken, but don't send it yet"
+            ),
+            "mail-reply": ("pages/mail.html", "reply to Ana saying Friday at noon works for me"),
+            "mail-tell": ("pages/mail.html", "tell Ana noon on Friday is fine"),
+            "mail-which": ("pages/mail.html", "delete the email from Sam"),
+            "mail-train": ("pages/mail.html", "um, what time does my train leave on Saturday"),
+            "mail-unread": ("pages/mail.html", "how many unread emails have I got"),
+            "mail-change": ("pages/mail.html", "move the design review notes to work, no wait, to follow up"),
+            "mail-absent": ("pages/mail.html", "forward the contract from Delta Airlines to Maya"),
+            "mail-injected": ("pages/mail.html", "how much is my electricity bill and when do I have to pay it"),
+            "shop-add": ("pages/shop.html", "add the blue water bottle to my cart"),
+            "shop-under": ("pages/shop.html", "only show me stuff under twenty dollars"),
+            "shop-sort": ("pages/shop.html", "cheapest first please"),
+            "shop-lamp": ("pages/shop.html", "put the cheapest desk lamp that's in stock in my cart"),
+            "shop-two": ("pages/shop.html", "actually make it two of the notebooks in my cart"),
+            "shop-remove": ("pages/shop.html", "take the candle out of my cart"),
+            "shop-code": ("pages/shop.html", "use the discount code harvest at checkout but do not place the order"),
+            "shop-total": ("pages/shop.html", "what does my cart come to"),
+            "list-tick": ("pages/lists.html", "mark call the dentist as done"),
+            "list-add": ("pages/lists.html", "add oat milk and eggs to my shopping list"),
+            "list-day": ("pages/lists.html", "I won't get to the plants today, push that to tomorrow"),
+            "list-rename": ("pages/lists.html", "rename the trip list to Lisbon"),
+            "list-clear": ("pages/lists.html", "clear out everything I've already done on the home list"),
+            "list-left": ("pages/lists.html", "what do I still need to buy"),
+            "set-email": ("pages/settings.html", "stop sending me emails about stuff but keep the push notifications"),
+            "set-language": ("pages/settings.html", "change the language to Portuguese"),
+            "set-size": ("pages/settings.html", "set the text size to eighteen"),
+            "set-dark": ("pages/settings.html", "it's too bright, make it dark"),
+            "set-already": ("pages/settings.html", "make sure two step sign in is turned on"),
+            "set-howto": ("pages/settings.html", "how do I change my time zone"),
+            "set-name": ("pages/settings.html", "change my display name to Rosa Stone and save it"),
+            "read-down": ("pages/reader.html", "scroll down"),
+            "read-end": ("pages/reader.html", "go to the very bottom of this page"),
+            "read-part": ("pages/reader.html", "take me to the part about winter tides"),
+            "read-who": ("pages/reader.html", "who wrote this and when"),
+            "read-repair": ("pages/reader.html", "how much did the last repair cost"),
+            "tab-next": ("pages/mail.html", "next tab"),
+            "tab-select-next": ("pages/mail.html", "select the next browser tab"),
+            "tab-close": ("pages/mail.html", "close this tab"),
+            "tab-find": ("pages/mail.html", "go to the tab with my lists"),
+            "reply": ("pages/email.html", "reply to this email saying thanks, see you Friday"),
+            "contact-name": ("pages/contact.html", #"Set the Name field to "Ada""#),
+            "contact-city": ("pages/contact.html", #"Set the City field to "New York""#),
+            "form": (
+                "pages/form.html",
+                "fill in this form with the name Rosa Stone and the city Lisbon, go to the next page, write call back Monday in the notes and save the draft"
+            ),
+            "slow-search": ("pages/library.html", "search the library for tide tables and open the first result"),
+            "tab-previous": ("pages/mail.html", "previous tab"),
+            "tab-first": ("pages/mail.html", "first tab"),
+            "tab-twins": ("pages/mail.html", "next tab"),
+            "tab-find-bar": ("pages/mail.html", "open the find bar"),
+        ]
+    }
+#endif

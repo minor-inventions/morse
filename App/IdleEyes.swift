@@ -2,19 +2,19 @@ import AppKit
 import MorseShell
 import SwiftUI
 
-/// The idle Morse's eyes in the notch's tab, on two Core Animation layers over the face, which
+/// The idle Morse's eyes beside the camera, on two Core Animation layers over the face, which
 /// then draws without its own. Pointer moves come straight from `PillPanel` through `Feed` and
 /// redraw no SwiftUI view. A display link steps `IdleMorse.Eyes` once a frame only while
 /// something moves (the eyes catching up, a blink, the waking pop, closing or opening, the one
 /// glance at the orange dot while a coding agent waits) and stops
 /// when it's done, so a still or far pointer costs nothing.
 ///
-/// The eyes are black where `MorseFace` cuts holes: the tab behind him is black too. Each is a
+/// The eyes are black where `MorseFace` cuts holes: what's behind him is black too. Each is a
 /// black capsule inside a clipping layer framed on its open part, so late at night the clip's
 /// top edge is a flat lid, all with frames and no paths.
 struct IdleEyes: NSViewRepresentable {
     let feed: Feed
-    /// The head in the tab, while the eyes are drawn here. nil: `MorseFace` draws its own.
+    /// The head at rest, while the eyes are drawn here. nil: `MorseFace` draws its own.
     let head: IdleMorse.Head?
 
     func makeNSView(context: Context) -> Eyes { Eyes() }
@@ -87,7 +87,7 @@ struct IdleEyes: NSViewRepresentable {
             if window == nil { stop() }
         }
 
-        /// The tab shows (or doesn't): start from where the idle Morse is, with nothing in flight.
+        /// He shows at rest (or doesn't): start from where the idle Morse is, with nothing in flight.
         fileprivate func show(_ head: IdleMorse.Head?, _ idle: IdleMorse) {
             let head = idle.reduceMotion ? nil : head
             guard head != self.head else { return follow(idle) }
@@ -98,7 +98,7 @@ struct IdleEyes: NSViewRepresentable {
             late = idle.lateNight
             forgetGlances(idle)
             if let head {
-                // A glance owed from while the tab was away (a take, full screen) plays now, from
+                // A glance owed from while he was away (a take, full screen) plays now, from
                 // where the eyes were; one already played just rests on the dot.
                 let owed = idle.agents.owesGlance(after: played, asleep: asleep, reduceMotion: false)
                 target = IdleMorse.Eyes(owed ? idle.lookBeforeGlance : idle.look, in: head)
@@ -132,7 +132,7 @@ struct IdleEyes: NSViewRepresentable {
                 return
             }
             nextGaze = nil
-            // Reduce Motion and leaving the tab come through `show`, with SwiftUI's update.
+            // Reduce Motion and leaving rest come through `show`, with SwiftUI's update.
             forgetGlances(idle)
             guard let head, !idle.reduceMotion else { return }
             let now = CACurrentMediaTime()

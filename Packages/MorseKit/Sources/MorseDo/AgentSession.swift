@@ -4,22 +4,22 @@ import MorseModels
 import Observation
 
 /// One spoken request carried out on the Mac, as the app shows it: the run's steps, the
-/// countdown before a step that could send, delete or pay, and the ways to stop it (Esc
+/// draft review, countdown for other risky steps and the ways to stop it (Esc
 /// twice, Esc once during a countdown, or the user's own input). The app draws `phase`;
 /// anything else that shows the session (Guide mode, the chat) reads the same phases.
 @MainActor
 @Observable
 public final class AgentSession {
-    public private(set) var phase: Phase = .idle {
+    public internal(set) var phase: Phase = .idle {
         didSet { if phase != oldValue { onChange?(phase) } }
     }
     /// The planner's latest `say`, shown under the step.
-    public private(set) var said: String?
-    public private(set) var chatProgress: ChatProgress?
+    public internal(set) var said: String?
+    public internal(set) var chatProgress: ChatProgress?
     @ObservationIgnored private var waitNotice: Task<Void, Never>?
     public private(set) var waitingForResponse = false
 
-    private func clearWait() {
+    func clearWait() {
         waitNotice?.cancel()
         waitNotice = nil
         waitingForResponse = false
@@ -38,6 +38,7 @@ public final class AgentSession {
     /// What the last failure means in full, when `.failed`'s one line for the pill leaves
     /// some out: for the chat.
     public private(set) var failureDetail: String?
+    public var onDeliveryAttempt: ((String) -> Void)?
     public var onChange: ((Phase) -> Void)?
     /// Completed steps for the chat, even when a countdown owns the visible phase.
     public var onStep: ((String, ChatProgress) -> Void)?
@@ -51,18 +52,26 @@ public final class AgentSession {
     /// How long the ending stays up before the session goes idle.
     public static let linger: Duration = .seconds(3)
 
-    private let clock: any Sleeper
+    let clock: any Sleeper
     private let responseClock: any Sleeper
     private var work: Task<Void, Never>?
     private var ending: Task<Void, Never>?
+    @ObservationIgnored var quiet: Task<Void, Never>?
+    @ObservationIgnored var quietUntil = ContinuousClock.now
+    public enum Pointer: Sendable { case waiting, checking }
+    public internal(set) var pointer: Pointer?
     private var disarm: Task<Void, Never>?
     /// The countdown's current second, and whether the action button cut it short.
-    private var tick: Task<Void, any Error>?
+    var tick: Task<Void, any Error>?
     private var hurried = false
+    @ObservationIgnored var reviewWait: ReviewWait?
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
-    private var replies: RunReplies?
+    var replies: RunReplies?
+    var pause: RunPause?
+    public var isPaused: Bool { pause != nil }
+    var acceptsCorrections = false
 
     /// Bind the draft to the run it was started in, including while dictation finishes.
     public var runningID: UUID? { phase.isRunning && stoppingID == nil ? current : nil }
@@ -84,19 +93,6 @@ public final class AgentSession {
             stoppingID = nil
             end(.stopped("Stopped"))
         }
-        return true
-    }
-
-    /// False if the task finished or was replaced. Keep the draft in that case.
-    public func reply(_ text: String, to id: UUID) -> Bool {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, runningID == id, let replies else { return false }
-        guard replies.submit(text) else { return false }
-        tick?.cancel()
-        clearWait()
-        chatProgress = nil
-        said = nil
-        phase = .thinking(text)
         return true
     }
 
@@ -152,7 +148,10 @@ public final class AgentSession {
         ending?.cancel()
         let id = UUID()
         current = id
-        let replies = RunReplies()
+        let replies = RunReplies { [weak self] in
+            guard self?.runningID == id else { return }
+            self?.pointerMoved()
+        }
         self.replies = replies
         said = nil
         choices = nil
@@ -166,6 +165,8 @@ public final class AgentSession {
             say: { [weak self] text in Task { @MainActor in self?.heard(text, run: id) } },
             show: { [weak self] pointing in Task { @MainActor in self?.shown(pointing, run: id) } })
         let run = make(hooks)
+        acceptsCorrections = run.planner != nil && run.workflow == nil
+        if let workflow = run.workflow { replies.beginWorkflow(workflow) }
         let (events, sink) = AsyncStream<AgentRun.Event>.makeStream()
         work = Task { [weak self] in
             let reader = Task { @MainActor [weak self] in
@@ -174,6 +175,7 @@ public final class AgentSession {
                     guard let self, current == id else { continue }
                     switch event {
                     case .requested:
+                        guard !isPaused else { continue }
                         clearWait()
                         waitNotice = Task { [weak self, responseClock] in
                             try? await responseClock.sleep(for: .seconds(3))
@@ -181,9 +183,11 @@ public final class AgentSession {
                             self.waitingForResponse = true
                         }
                     case .firstText, .replyEnded: clearWait()
-                    case .observed(let seen, _, _, _): observation = seen
+                    case .observed(let seen, _, _, _):
+                        observation = seen
+                        if pointer == .checking, replies.displaced == false { pointer = nil }
                     case .ran(.say(let words), _, _, _):
-                        if !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
+                        if !isPaused, !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
                     case .ran(let command, _, _, _):
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
                         if case .done = command { continue }
@@ -206,22 +210,6 @@ public final class AgentSession {
             await reader.value
             self?.finish(result, run: id)
         }
-    }
-
-    /// An event can arrive after the next step has already asked to count down.
-    /// Record it once without replacing the countdown or waiting for another phase.
-    func completed(_ command: AgentCommand, on observation: Sight?) {
-        let preview = StepWords.describe(command, observation)
-        let full = StepWords.describe(command, observation, preview: false)
-        let progress: ChatProgress =
-            switch command {
-            case .type, .typeInto: .typing(full)
-            default: .step(full)
-            }
-        onStep?(preview, progress)
-        if case .confirming = phase { return }
-        chatProgress = progress
-        phase = .acting(preview)
     }
 
     /// The take ended without a task to run (nothing heard, no planner set up): say why, in
@@ -256,12 +244,6 @@ public final class AgentSession {
         }
     }
 
-    /// The user clicked or typed while Morse was acting: they have the Mac back.
-    public func takeOver() {
-        guard phase.isRunning else { return }
-        stop("You took over")
-    }
-
     /// Stops the run (and any countdown) and shows why.
     public func stop(_ why: String = "Stopped") {
         guard runningID != nil else { return }
@@ -287,8 +269,12 @@ public final class AgentSession {
     }
 
     private func stopRun() {
+        quiet?.cancel()
+        pointer = nil
+        pause = nil
         stoppingID = nil
         current = UUID()
+        if let app = replies?.stop() { onDeliveryAttempt?(app) }
         replies = nil
         clearWait()
         chatProgress = nil
@@ -296,25 +282,27 @@ public final class AgentSession {
         work = nil
         tick?.cancel()
         tick = nil
+        reviewWait?.timer.cancel()
+        reviewWait = nil
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
     }
 
     private func heard(_ text: String, run: UUID) {
-        guard current == run else { return }
+        guard current == run, !isPaused else { return }
         said = text
     }
 
     /// A mark from a run that's been stopped or replaced is never drawn.
     private func shown(_ pointing: Pointing, run: UUID) {
-        guard current == run, phase.isRunning else { return }
+        guard current == run, phase.isRunning, !isPaused else { return }
         onShow?(pointing)
     }
 
     /// Clicking the action button runs the step at once.
     public func goNow() {
-        guard case .confirming = phase else { return }
+        guard case .confirming = phase, pendingReview == nil else { return }
         hurried = true
         tick?.cancel()
     }
@@ -322,6 +310,10 @@ public final class AgentSession {
     /// The countdown: `countdown` seconds, one tick a second, unless the user acts sooner.
     /// False when stopped meanwhile.
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
+        if let review = confirmation.review {
+            guard current == run, phase.isRunning, replies?.pending != true else { return false }
+            return await requestApproval(review, for: confirmation, clock: clock)
+        }
         hurried = false
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
             guard current == run, phase.isRunning, replies?.pending != true else { return false }
@@ -356,6 +348,10 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        quiet?.cancel()
+        pointer = nil
+        pause = nil
+        if let app = replies?.attempted { onDeliveryAttempt?(app) }
         replies = nil
         if case .failure(let error) = result { failure = Self.kind(error) }
         // The pill gets one short line; the chat, the whole of it.

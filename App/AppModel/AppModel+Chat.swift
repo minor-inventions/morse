@@ -1,3 +1,4 @@
+import Foundation
 import MorseDo
 import MorseShell
 
@@ -52,6 +53,7 @@ extension AppModel {
         chatOpen = true
         if doing.showsEnding { doing.dismissEnding() }
         doing.knownApps.refresh()
+        AssistantIntent.getReady()
         showPill()
     }
 
@@ -83,17 +85,55 @@ extension AppModel {
         showPill()
     }
 
+    func decideSend(_ id: UUID, sending: Bool) {
+        guard doing.session.pendingReview?.id == id else { return }
+        if !sending { return doing.session.escape() }
+        guard doing.takesRequests, pill.draft.text.isEmpty else { return }
+        doing.session.approve(id)
+    }
+
     /// The draft remembers which task was running when the user started replying.
     /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
-        guard chatOpen, doing.takesRequests, doing.session.stoppingID == nil else { return }
+        guard assistant.isOn, chatOpen, doing.takesRequests, doing.session.stoppingID == nil else { return }
+        // Reserve malformed commands too, even in a correction, review or revision field.
+        if Workflows.reserved(text) {
+            guard AppDefaults.launch.acceptsInput, !answering, pill.model.revisionDraft == nil,
+                pill.draft.destination == .newRequest, !doing.session.phase.isRunning
+            else { return pill.tooLate() }
+            pill.clearDraft()
+            doing.session.dismiss()
+            doing.refinement?.cancel()
+            doing.canvas.stopTour()
+            doing.planner = nil
+            let result =
+                recent.isPrivate
+                ? doing.privateWorkflows.handle(text) : doing.workflows.handle(text, keepHistory: keepHistory)
+            switch result {
+            case .message(let words):
+                if let run = doing.begin(.task, "Workflow", model: self, isLocal: true) {
+                    doing.end(.shown(words), run: run)
+                }
+            case .run(let replay):
+                doing.drive = AppDefaults.shared.bool(forKey: DoCoordinator.driveKey)
+                chatFollowsRun = true
+                doing.start("Run workflow", released: .now, fromChat: true, command: .open, workflow: replay)
+            }
+            return showPill()
+        }
         if let edit = pill.model.revisionDraft {
             recover(edit.recovery, revised: text)
             return
         }
         switch pill.draft.destination {
         case .reply(let id):
-            guard doing.reply(text, to: id) else { return pill.tooLate() }
+            switch doing.session.answerReview(text, to: id) {
+            case .handled: break
+            case .correction:
+                guard let run = doing.session.runningID, doing.reply(text, to: run) else { return pill.tooLate() }
+            case .stale:
+                guard doing.reply(text, to: id) else { return pill.tooLate() }
+            }
             pill.clearDraft()
         case .newRequest:
             guard !doing.session.phase.isRunning else { return pill.tooLate() }

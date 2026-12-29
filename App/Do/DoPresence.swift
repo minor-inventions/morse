@@ -1,9 +1,10 @@
+import AppKit
 import MorseContext
 import MorseDo
 import MorseOverlay
 
 /// Where a computer task works, on screen (`WorkOverlay`): the lit window and companion
-/// cursor in Background mode, the takeover edge in Drive, and the countdown's ring at what
+/// cursor in either mode, and the countdown's ring at what
 /// it's about to act on (`CountdownRing`). Each step's activity arrives from
 /// the executor without holding it up; the caret and a focused password field are read here,
 /// off the main thread, before the cursor is drawn. A hidden window's live peek is captured
@@ -17,6 +18,31 @@ final class DoPresence {
         }
         return overlay
     }()
+    private var paused = false
+    private var cleared = ContinuousClock.now
+    private var finish: (() -> Void)?
+    private var dragging: Task<Void, Never>? {
+        willSet { dragging?.cancel() }
+    }
+
+    func input(for session: AgentSession) -> DriveInput {
+        let (stream, sink) = AsyncStream<DriveFeedback>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        dragging = Task { [weak self, weak session] in
+            guard let session else { return }
+            await DriveFeedback.listen(stream, session: session) { [weak self] sample in
+                guard let self, !paused else { return }
+                guard let sample else { return overlay.clear() }
+                guard sample.posted > cleared,
+                    sample.kind == .drop || !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                else { return }
+                overlay.followDrag(at: sample.point)
+            }
+        }
+        return DriveInput { sample in
+            if sample.kind != .tap { sink.yield(sample) }
+        }
+    }
+
     private let ring = CountdownRing()
     private var listening: Task<Void, Never>? {
         willSet { listening?.cancel() }
@@ -25,31 +51,49 @@ final class DoPresence {
     /// For one run: what the executor calls with each step, in order, newest kept.
     /// The first step on screen starts the overlay, whatever the pill showed before it.
     func reporter(drive: Bool) -> @Sendable (Activity) -> Void {
-        let (stream, sink) = AsyncStream<Activity>.makeStream(bufferingPolicy: .bufferingNewest(2))
+        let (stream, sink) = AsyncStream<(ContinuousClock.Instant, Activity)>.makeStream(
+            bufferingPolicy: .bufferingNewest(2))
+        overlay.clear()
+        finish = { sink.finish() }
         listening = Task { [weak self] in
-            for await activity in stream {
+            for await (posted, activity) in stream {
                 guard !Task.isCancelled else { return }
+                guard let self, !paused, posted > cleared else { continue }
                 let step = await Self.step(activity)
-                guard !Task.isCancelled, let overlay = self?.overlay else { return }
+                guard !Task.isCancelled else { return }
+                guard !paused, posted > cleared, posted.duration(to: .now) < .milliseconds(500) else { continue }
                 overlay.begin(drive ? .drive : .background)
                 overlay.act(step)
             }
+            // A quick task can finish while its final focus check is in flight.
+            // Drain successful runs only. A cancellation never resurrects a mark.
+            if !Task.isCancelled { self?.overlay.end(.done) }
         }
-        return { sink.yield($0) }
+        return { sink.yield((.now, $0)) }
     }
 
-    func update(_ phase: AgentSession.Phase) {
+    func update(_ phase: AgentSession.Phase, paused: Bool) {
+        self.paused = paused
+        if paused {
+            cleared = .now
+            overlay.clear()
+        }
         ring.show(phase)
         switch phase {
         case .thinking, .acting: break
         case .confirming: overlay.waiting()
         case .finished:
-            listening = nil
-            overlay.end(.done)
+            dragging = nil
+            finish?()
+            finish = nil
         case .failed, .stopped:
+            finish = nil
+            dragging = nil
             listening = nil
             overlay.end(.stopped)
         case .idle, .listening:
+            finish = nil
+            dragging = nil
             listening = nil
             overlay.clear()
         }

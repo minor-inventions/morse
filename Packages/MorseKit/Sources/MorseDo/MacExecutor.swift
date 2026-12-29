@@ -11,6 +11,7 @@ import MorseDecide
 /// While macOS shows a prompt of its own, it sends nothing, and one that stays ends the run.
 public struct MacExecutor: CommandExecutor {
     public let input: any InputDriver
+    var browserObserver: any Observer = MacObserver()
     public let opener: Opener
     public let controls: any ControlActing
     public let windows: any WindowFinder
@@ -72,11 +73,43 @@ public struct MacExecutor: CommandExecutor {
             && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    public func emptyField(_ number: Int, on observation: Sight) async throws -> Bool {
+        try await controls.holds(number, "", in: observation)
+    }
+
     public func shows(_ number: Int, on observation: Sight) async throws -> Bool {
         guard let control = observation.control(number) else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
         guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else { return false }
-        return try await controls.isOnTop(number, in: observation)
+        if DirectEdit.observer != nil {
+            guard window.bounds == observation.windowFrame, try await controls.isOnTop(number, in: observation)
+            else { return false }
+            // Morse draws a click-through overlay during a run. Only accept our
+            // own verified pass-through panel after the system-wide AX hit test.
+            guard let top = windows.topmost(at: middle) else { return false }
+            if top != window {
+                guard top.pid == getpid(), await windows.passesInput(top) else { return false }
+            }
+            return await front() == window.pid && windows.window(at: middle) == window
+                && windows.topmost(at: middle) == top
+        }
+        guard case .local(let request, let observer) = NamedPress.pressing else {
+            return try await controls.isOnTop(number, in: observation)
+        }
+        try await observer.check()
+        guard await front() == window.pid, windows.topmost(at: middle) == window,
+            window.bounds == observation.windowFrame, let original = observation.handles?.element(number),
+            try await controls.isOnTop(number, in: observation)
+        else { return false }
+        // A new composer or Send control can change the gate's decision about the same button.
+        let fresh = try await observer.observeControls()
+        guard fresh.pid == window.pid, fresh.windowFrame == observation.windowFrame,
+            fresh.app == observation.app, fresh.window == observation.window,
+            fresh.controls == observation.controls, NamedPress.control(request, on: fresh) == control,
+            let current = fresh.handles?.element(number), CFEqual(original, current)
+        else { return false }
+        try await observer.check()
+        return await front() == window.pid && windows.topmost(at: middle) == window
     }
 
     public func prepare(_ observation: Sight) async {
@@ -85,7 +118,27 @@ public struct MacExecutor: CommandExecutor {
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         if command.acts { try await checkPrompt() }
-        if let shown = Activity.of(command, on: observation) { activity(shown) }
+        if let menu = observation.menuCommand, case .pressControl(let number) = command {
+            guard observation.controls.last?.number == number, let pid = observation.pid,
+                pid != getpid(), await front() == pid, await targets.focus(pid: pid)?.role != kAXSecureTextFieldSubrole
+            else { throw StepRefusal("The front window changed.") }
+            return try menu.press(pid: pid, sight: observation, prompted: prompted)
+        }
+        let shown = Activity.of(command, on: observation)
+        // Never announce a click that fails validation. Drag samples follow the
+        // real pointer from its starting point instead of jumping to the drop.
+        if var step = shown, step.kind != .click {
+            if !input.reachesBehind, case .drag(let from, _) = command {
+                step.point = try Self.point(from, observation)
+            }
+            activity(step)
+        }
+        let result = try await execute(command, on: observation)
+        if let shown, shown.kind == .click { activity(shown) }
+        return result
+    }
+
+    private func execute(_ command: AgentCommand, on observation: Sight) async throws -> String {
         switch command {
         case .move(let pixel):
             let point = try place(pixel, observation)
@@ -112,10 +165,31 @@ public struct MacExecutor: CommandExecutor {
             try await input.type(text, pid: try await keys(observation))
             return "typed \(text.count) characters"
         case .press(let chord):
-            try await input.press(chord, pid: try await keys(observation))
+            let pid = try await keys(observation)
+            if let target = observation.browser {
+                let fresh = try await browserObserver.observeBrowser()
+                guard fresh.browser == target, fresh.pid == pid else {
+                    throw StepRefusal("the browser or its focus changed")
+                }
+                try GatedExecutor.stillWanted()
+            }
+            try await input.press(chord, pid: pid)
             return "pressed \(chord.written)"
         case .pressControl(let number):
             let control = try Self.control(number, observation)
+            if control.role == "checkbox" {
+                guard !control.secure, let value = control.value, ["0", "1"].contains(value),
+                    try controls.checkbox(number, in: observation) == (value == "1")
+                else { throw StepRefusal("Check the checkbox state before pressing it.") }
+                // A click could hit a different control. Require the original AX action.
+                guard try await controls.press(number, in: observation) else {
+                    throw StepRefusal("This checkbox doesn't support a direct press.")
+                }
+                try await ControlEffect.verify(number) {
+                    try controls.checkbox(number, in: observation).map { $0 == (value == "0") }
+                }
+                return "pressed #\(number)"
+            }
             if try await controls.press(number, in: observation) {
                 // Its menu isn't on the planner's list: closed again, with its options told instead.
                 if input.reachesBehind, AccessibilityControls.opensMenu(control),
@@ -127,6 +201,7 @@ public struct MacExecutor: CommandExecutor {
                 }
                 return "pressed #\(number)"
             }
+            guard !NamedPress.local else { throw StepRefusal("That control doesn’t support a press") }
             // Some controls (many web links) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
             // The gate judged this control, so the click may land on no other.
@@ -162,6 +237,14 @@ public struct MacExecutor: CommandExecutor {
             return "said it"
         case .show(let mark):
             let pointing = try Pointing.find(mark, on: observation)
+            if case .control(let number) = mark.target {
+                // The planner may have taken seconds. covered also rechecks the original
+                // Accessibility handle, its frame and its label before the hit test.
+                guard let pid = observation.pid, try await !controls.covered(number, in: observation),
+                    await front() == pid
+                else { throw StepRefusal("the control is no longer in front: look again") }
+                try GatedExecutor.stillWanted()
+            }
             show(pointing)
             if case .control(let number) = mark.target { return "\(pointing.effect) #\(number)" }
             return "\(pointing.effect) a spot"
@@ -241,6 +324,10 @@ public struct MacExecutor: CommandExecutor {
 }
 
 extension GatedExecutor {
+    public func emptyField(_ number: Int, on observation: Sight) async throws -> Bool {
+        try await inner.emptyField(number, on: observation)
+    }
+
     public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool {
         inner.verifies(command, on: observation)
     }

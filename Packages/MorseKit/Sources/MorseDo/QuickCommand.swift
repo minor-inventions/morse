@@ -32,17 +32,79 @@ public enum QuickCommand: Sendable {
         }
     }
 
-    public static func parse(_ request: String) -> QuickCommand? {
+    private static func normalized(_ request: String) -> String {
         var text = request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         while let last = text.last, ".!?,".contains(last) { text.removeLast() }
         for polite in ["please ", "can you ", "could you "] where text.hasPrefix(polite) {
             text.removeFirst(polite.count)
         }
         if text.hasSuffix(" please") { text.removeLast(" please".count) }
-        if let query = search(text) { return .direct(query) }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ",")))
+    }
+
+    /// A reference needs the conversation. It must also stay out of the app
+    /// shortcut when the agent parses the request again without history.
+    public enum Reference: Sendable { case item, drawing, qualified }
+
+    public static func namesDrawing(_ text: String) -> Bool {
+        text.contains(Patterns.drawingName) || text.contains(Patterns.youDrew)
+    }
+
+    private static func openTarget(_ text: String) -> String? {
         guard let verb = openers.first(where: { text.hasPrefix($0 + " ") }) else { return nil }
-        var name = String(text.dropFirst(verb.count + 1)).trimmingCharacters(in: .whitespaces)
+        return text.dropFirst(verb.count + 1).trimmingCharacters(in: .whitespaces)
+    }
+
+    public static func reference(_ request: String) -> Reference? {
+        openTarget(normalized(request)).flatMap(referenceTo)
+    }
+
+    private static func appName(_ target: String) -> String {
+        var name = target
         for article in ["the ", "my "] where name.hasPrefix(article) { name.removeFirst(article.count) }
+        return name
+    }
+
+    private static func referenceTo(_ target: String) -> Reference? {
+        if target.contains(Patterns.item) { return .item }
+        if let name = target.prefixMatch(of: Patterns.drawingName),
+            !AppSearch.isDescription(appName(String(name.output)))
+        {
+            let tail = target[name.range.upperBound...]
+            if tail.isEmpty || tail.contains(Patterns.again) {
+                let words = name.output.split(separator: " ")
+                return words.count == 2 && ["my", "your", "the", "this", "that"].contains(words[0])
+                    ? .drawing : .qualified
+            }
+            if tail.contains(Patterns.joined) { return .qualified }
+        }
+        if target.contains(Patterns.whatYouDrew) { return .drawing }
+        if target.contains(Patterns.qualified) {
+            return .qualified
+        }
+        return nil
+    }
+
+    public static func parse(_ request: String) -> QuickCommand? {
+        // Match the command separately so normalization never changes the search terms.
+        let raw = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let match = raw.prefixMatch(of: Patterns.siteSearch),
+            let template = searchTemplates[match.1.lowercased()]
+        {
+            // Never reinterpret a rejected site search as a Google search by its suffix.
+            return siteSearch(template: template, terms: raw[match.range.upperBound...])
+        }
+        let text = normalized(request)
+        if let query = search(text) { return .direct(query) }
+        // An explicit web version must never resolve to an installed app or a guessed domain.
+        let web = "open the web version of "
+        if text.hasPrefix(web) {
+            let name = String(text.dropFirst(web.count))
+            guard let site = sites[name], let url = URL(string: site) else { return nil }
+            return .direct(.web(url))
+        }
+        guard let target = openTarget(text), referenceTo(target) == nil else { return nil }
+        var name = appName(target)
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }
         let browser = [" in the browser", " in my browser", " in browser", " on the web", " website"]
             .first(where: { name.hasSuffix($0) })
@@ -104,6 +166,26 @@ public enum QuickCommand: Sendable {
         "chatgpt": "https://chatgpt.com", "outlook": "https://outlook.live.com",
     ]
 
+    static let searchTemplates = [
+        "github": "https://github.com/search?q=",
+        "youtube": "https://www.youtube.com/results?search_query=",
+        "wikipedia": "https://en.wikipedia.org/wiki/Special:Search?search=",
+    ]
+
+    private static func siteSearch(template: String, terms: Substring) -> QuickCommand? {
+        guard terms.lowercased().hasPrefix(" for ") else { return nil }
+        let query = terms.dropFirst(" for ".count).trimmingCharacters(in: .whitespaces)
+        let text = query.lowercased()
+        guard query.contains(where: { $0.isLetter || $0.isNumber }),
+            query.rangeOfCharacter(from: .controlCharacters) == nil,
+            !text.contains(Patterns.moreSteps), !text.contains(Patterns.destination),
+            referenceTo(normalized(query)) == nil,
+            let encoded = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+            let url = URL(string: template + encoded)
+        else { return nil }
+        return .direct(.web(url))
+    }
+
     /// "google photos …" is Google Photos, not a search for photos.
     static let googleProducts: Set<String> = [
         "drive", "docs", "sheets", "slides", "forms", "photos", "keep", "meet", "calendar", "maps", "mail", "chat",
@@ -136,7 +218,8 @@ public enum QuickCommand: Sendable {
             }
         }
         guard let query = query?.trimmingCharacters(in: .whitespaces), !query.isEmpty,
-            !query.contains(","), !query.contains(" then ")
+            query.rangeOfCharacter(from: .controlCharacters) == nil,
+            !query.contains(Patterns.searchContinuation), !query.contains(Patterns.secondAction)
         else { return nil }
         // A plus in the query is a plus ("c++"), not a space.
         var allowed = CharacterSet.urlQueryAllowed
@@ -144,4 +227,30 @@ public enum QuickCommand: Sendable {
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
         return URL(string: "https://www.google.com/search?q=" + encoded).map { .web($0) }
     }
+}
+
+/// Swift compiles a pattern written inline again on every call, which costs far more than matching it.
+/// Kept here it compiles once. A `Regex` never changes, so threads can share it.
+private enum Patterns {
+    nonisolated(unsafe) static let siteSearch =
+        /(?i)^(?:please )?(?:(?:can|could) you )?search (\w+)\b/
+    // Keep literal conjunctions like “rock and roll” in ordinary Google queries.
+    nonisolated(unsafe) static let searchContinuation =
+        /[,;]|&&|\|\||\b(?:then|afterwards|followed by|next step)\b/
+    nonisolated(unsafe) static let secondAction =
+        /(?:[.!?]|\band)\s+(?:also\s+)?(?:send|email|text|open|click|book|buy|delete|paste|write|share|play|find|show|tell|read|summarize)\b/
+    nonisolated(unsafe) static let moreSteps =
+        /[,;]|&&|&\s|\|\||[.!?]\s|\b(?:and|then|afterwards|also|followed by|next step)\b/
+    nonisolated(unsafe) static let destination =
+        /\b(?:in (?:chrome|safari|firefox|(?:my |the )?browser)|on (?:google|github|youtube|wikipedia|the web)|online)\b/
+
+    nonisolated(unsafe) static let drawingName =
+        /\b(?:the|that|this|my|your|earlier|previous|last) (?:[\w-]+ ){0,3}(?:drawing|diagram|illustration|animation|chart|graph|visual|flowchart)\b/
+    nonisolated(unsafe) static let youDrew = /\byou (?:just )?drew\b/
+    nonisolated(unsafe) static let item = /^(?:it|this|that|this one|that one)(?: now| again| up)?$/
+    nonisolated(unsafe) static let again = /^ (?:now|again|you (?:just )?drew)$/
+    nonisolated(unsafe) static let joined = /^ (?:in|on|with|using|and|then|of)\b/
+    nonisolated(unsafe) static let whatYouDrew = /^(?:what|the one) you (?:just )?drew$/
+    nonisolated(unsafe) static let qualified =
+        /^(?:it (?:in|on|with|using) |(?:this|that|these|those|them)(?: (?:one|app|result|link|in|on|with|using)\b|$)|(?:the )?(?:first|second|third|last|other|previous|next)(?: (?:one|result|link|file|app)\b|$)|the (?:result|link|one|app)$)/
 }

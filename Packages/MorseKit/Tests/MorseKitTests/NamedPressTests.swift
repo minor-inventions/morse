@@ -34,27 +34,31 @@ import Testing
         ("link", "Sign up"), ("button", "Sign up"), ("tab", "Notes — Draft"),
     ])
 
+    static let targets: [(String, Int)] = [
+        ("Click Reply.", 1), ("click reply all", 2), ("please hit the reply button", 1), ("Tap on send", 4),
+        ("Can you click pricing, please?", 9), ("click the pricing link", 9), ("press move to", 6),
+        ("click main.swift", 10), ("click the main swift tab", 10), ("click archive", 11), ("click wi-fi", 14),
+        ("click don't save", 15), ("press the delete button", 3), ("click delete", 3), ("click on", 16),
+        ("click 5", 17), ("click terms and conditions", 18),
+    ]
+
     @Test(
         "A press word and the whole name of one control finds it",
-        arguments: [
-            ("Click Reply.", 1), ("click reply all", 2), ("please hit the reply button", 1), ("Tap on send", 4),
-            ("Can you click pricing, please?", 9), ("click the pricing link", 9), ("press move to", 6),
-            ("click main.swift", 10), ("click the main swift tab", 10), ("click archive", 11), ("click wi-fi", 14),
-            ("click don't save", 15), ("press the delete button", 3), ("click delete", 3), ("click on", 16),
-            ("click 5", 17), ("click terms and conditions", 18),
-        ])
+        arguments: NamedPressTests.targets)
     func finds(request: String, number: Int) {
         #expect(NamedPress.control(request, on: Self.mail)?.number == number, "\(request)")
     }
 
+    static let abstentions: [String] = [
+        "click remove", "click search", "click print", "click repl", "click new", "press delete", "press 5",
+        "press return", "click reply and say thanks", "reply", "how do I click reply", "don't click reply",
+        "click", "click the", "click a", "press option", "click on hold", "click the sign up button", "click notes",
+        "click the reply link", "click sort by", "open pricing", "click it", "", "click reply twice",
+    ]
+
     @Test(
         "Anything less certain is the planner's",
-        arguments: [
-            "click remove", "click search", "click print", "click repl", "click new", "press delete", "press 5",
-            "press return", "click reply and say thanks", "reply", "how do I click reply", "don't click reply",
-            "click", "click the", "click a", "press option", "click on hold", "click the sign up button", "click notes",
-            "click the reply link", "click sort by", "open pricing", "click it", "", "click reply twice",
-        ])
+        arguments: NamedPressTests.abstentions)
     func leaves(request: String) {
         #expect(NamedPress.control(request, on: Self.mail) == nil, "\(request)")
     }
@@ -181,6 +185,55 @@ import Testing
         func focus(pid: Int32) async -> ScreenReader.Hit? { nil }
     }
 
+    @Test("A named compound label must be unique")
+    func saveAndClose() {
+        let button = ("button", "Save and Close")
+        for request in [
+            "Click ‘Save and Close’", "Click the Save and Close button", "Click the Save and Close button, please.",
+        ] {
+            #expect(NamedPress.control(request, on: Self.sight([button])) != nil)
+            #expect(NamedPress.control(request, on: Self.sight([button, button])) == nil)
+        }
+    }
+
+    @Test("Local presses need positive evidence twice and never fall through to a planner or driver")
+    func macCommands() async throws {
+        final class Controls: Observer {
+            let captures = Mutex(0)
+            func observe() async throws -> Sight {
+                captures.withLock { $0 += 1 }
+                return NamedPressTests.mail
+            }
+            func observeControls() async throws -> Sight {
+                var sight = NamedPressTests.mail
+                sight.picture = nil
+                return sight
+            }
+        }
+        for (task, hands, expected) in [
+            ("Click Reply", Hands(), [AgentCommand.pressControl(1)]),
+            ("Click Remove", Hands(), []), ("Click Reply", Hands(covered: true), []),
+            ("Click Reply", Hands(shownOnce: true), []), ("Click Reply", Hands(refuses: true), []),
+            ("Click Send", Hands(), []),
+        ] {
+            let observer = Controls()
+            let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
+            let executor = GatedExecutor(hands, gate: gate) { _ in
+                Issue.record("Unexpected confirmation")
+                return false
+            }
+            let run = AgentRun(task: task, planner: nil, observer: observer, executor: executor)
+            let ending = try await run.run { _ in }
+            if task == "Click Send" {
+                #expect(ending == .done(SendResult.manual.summary))
+            } else if expected.isEmpty {
+                guard case .asked = ending else { Issue.record("No clarification"); continue }
+            }
+            #expect(hands.ran.withLock { $0 } == expected)
+            #expect(observer.captures.withLock { $0 } == 0)
+        }
+    }
+
     @Test("It is pressed after one look, and the planner is never asked")
     func presses() async throws {
         let (hands, planner) = (Hands(), ScriptedPlanner(pieces: ["done\n"]))
@@ -194,27 +247,62 @@ import Testing
         #expect(planner.asked.withLock { $0.isEmpty } && observer.looks.withLock { $0 } == 1)
     }
 
-    @Test("Send still waits on the countdown, and stopping it presses nothing")
-    func gated() async throws {
-        for goes in [true, false] {
-            let hands = Hands()
-            let asked = Mutex<[String]>([])
-            let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
-            let executor = GatedExecutor(hands, gate: gate) { confirmation in
-                asked.withLock { $0.append(confirmation.target) }
-                return goes
-            }
-            let run = AgentRun(
-                task: "click send", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(Self.mail),
-                executor: executor)
-            if goes {
-                #expect(try await run.run { _ in } == .done("Pressed “Send”."))
-            } else {
-                await #expect(throws: AgentError.stopped) { try await run.run { _ in } }
-            }
-            #expect(asked.withLock { $0 } == ["Send"])
-            #expect(hands.ran.withLock { $0.count } == (goes ? 1 : 0))
+    @Test("Marking one unchecked item done skips planning and presses once")
+    func markDone() async throws {
+        var sight = Self.sight([])
+        let box = AppControl(
+            number: 1, role: "checkbox", label: "Call the dentist", value: "0",
+            frame: CGRect(x: 10, y: 10, width: 80, height: 18), secure: false)
+        sight.controls = [box]
+        let (hands, planner) = (Hands(), ScriptedPlanner(pieces: ["done\n"]))
+        let task = "Mark call the dentist as done."
+        let run = AgentRun(task: task, planner: planner, observer: FixedObserver(sight), executor: hands)
+        #expect(try await run.run { _ in } == .done("Pressed “Call the dentist”."))
+        #expect(hands.ran.withLock { $0 } == [.pressControl(1)])
+        #expect(planner.asked.withLock { $0.isEmpty })
+        #expect(!NamedPress.requested(task))
+        for other in [
+            "mark dentist as done", "mark call the dentist as done and save", "mark call the dentist as done?",
+        ] {
+            #expect(NamedPress.control(other, on: sight) == nil)
         }
+        sight.words = [.init("Call the dentist", frame: CGRect(x: 100, y: 10, width: 120, height: 18))]
+        #expect(NamedPress.control(task, on: sight) == nil)
+        sight.words = []
+        sight.controls.append(box)
+        #expect(NamedPress.control(task, on: sight) == nil)
+        for value in ["1", "2", nil] {
+            sight.controls = [
+                AppControl(number: 1, role: "checkbox", label: box.label, value: value, frame: box.frame, secure: false)
+            ]
+            #expect(NamedPress.control(task, on: sight) == nil)
+        }
+    }
+
+    @Test("Only unreadable checkbox states warn the planner about an impossible press")
+    func checkboxHint() {
+        for value in ["0", "1", "2", "", nil] {
+            let box = AppControl(number: 8, role: "checkbox", label: "Item", value: value, frame: .zero)
+            let unavailable = value != "0" && value != "1"
+            #expect(PlannerPrompt.describe(box, nil).contains("press #8 will fail") == unavailable)
+        }
+        let button = AppControl(number: 8, role: "button", label: "Item", value: nil, frame: .zero)
+        #expect(!PlannerPrompt.describe(button, nil).contains("will fail"))
+    }
+
+    @Test("Naming Send without a verifiable draft never presses the button")
+    func gated() async throws {
+        let hands = Hands()
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
+        let executor = GatedExecutor(hands, gate: gate) { _ in
+            Issue.record("Unexpected confirmation")
+            return true
+        }
+        let run = AgentRun(
+            task: "click send", planner: ScriptedPlanner(pieces: ["done\n"]),
+            observer: FixedObserver(Self.mail), executor: executor)
+        #expect(try await run.run { _ in } == .done(SendResult.manual.summary))
+        #expect(hands.ran.withLock { $0.isEmpty })
     }
 
     @Test("A dialog that comes up over it during the countdown stops the press")
@@ -227,9 +315,9 @@ import Testing
         }
         let planner = ScriptedPlanner(pieces: ["done \"Asked\"\n"])
         let run = AgentRun(
-            task: "click send", planner: planner, observer: FixedObserver(Self.mail), executor: executor)
+            task: "click delete", planner: planner, observer: FixedObserver(Self.mail), executor: executor)
         #expect(try await run.run { _ in } == .done("Asked"))
-        #expect(!hands.ran.withLock { $0.contains(.pressControl(4)) })
+        #expect(!hands.ran.withLock { $0.contains(.pressControl(3)) })
         #expect(planner.asked.withLock { $0.count } == 1)
     }
 

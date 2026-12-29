@@ -6,7 +6,7 @@
 
     extension AppModel {
         /// `just snapshots .build/waiting --here MORSE_SNAPSHOT_WAITING=1`: a coding agent waiting,
-        /// in the notch's tab and on the bottom pill (docs/design/pill-motion.md, "Something's
+        /// beside the camera and on the bottom pill (docs/design/pill-motion.md, "Something's
         /// waiting"). `waiting-film-*` and `pill-waiting-film-*` are frames of the glance and pop.
         func snapshotWaiting(_ save: (NSWindow, String) -> Void) async {
             defer {
@@ -80,7 +80,7 @@
                 screen: 1,
                 rect: CGRect(x: screen.frame.midX - 92, y: screen.frame.maxY - 32, width: 184, height: 32),
                 camera: true)
-            let tab = camera.presented(fullScreen: false, desktop: false)
+            let tab = camera.presented(fullScreen: false)
             /// What `PillPanel.showAgents` does, on this panel's own model.
             func show(_ list: Waiting, arrived: Waiting.Arrival?) {
                 model.agents = list.rows

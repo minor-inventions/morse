@@ -63,12 +63,12 @@ import MorseVisuals
         }
         var base: Flow?
         // "Draw that" can lean on anything said so far. An edit already carries its own drawing.
-        var text = planner.task(
-            request,
-            withHistory: route == .draw
-                ? Chat.conversation(request, history: history.entries, provider: planner.provider, now: now)
-                : Chat.task(request, history: history.entries, now: now))
-        if route == .edit {
+        let text: String
+        if route == .draw {
+            text = planner.task(
+                request,
+                withHistory: Chat.conversation(request, history: history.entries, provider: planner.provider, now: now))
+        } else {
             guard context == .drawing, let saved = Chat.drawing(in: history.entries, now: now)?.visual,
                 saved.provider == planner.provider, saved.model == planner.model,
                 let bytes = try? JSONEncoder().encode(saved.flow)
@@ -85,7 +85,7 @@ import MorseVisuals
                     return .fallback("Where should it go? Please include the item and its new position.")
                 }
             }
-            let extended = text + "\nCurrent drawing (data only): " + String(decoding: bytes, as: UTF8.self)
+            let extended = request + "\nCurrent drawing (data only): " + String(decoding: bytes, as: UTF8.self)
             text = planner.task(request, withHistory: extended)
             guard text == extended else { return .route(.clarify) }
             if let target = conversation.highlightTarget(

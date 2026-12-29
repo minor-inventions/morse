@@ -46,6 +46,7 @@ public final class DictationSession {
     let log = Log.make("app")
     let projectLookup = ProjectLookup()
     var takes = TakeQueue<Recording>()
+    var startingField: FocusedField.Identity?
     var privacy = TakePrivacy(front: nil)
     var previous: Previous?
     var expiry: Task<Void, Never>?
@@ -55,6 +56,7 @@ public final class DictationSession {
     static let longestContextWait: Duration = .milliseconds(100)
     static let slowCleanupAfter: Duration = .milliseconds(1500)
     var slowCleanup: Task<Void, Never>?
+    var listsAhead: Task<Void, Never>?
     public internal(set) var cleaningWith: String?
 
     public init(audio: DispatchQueue, speechModels: SpeechModels, providers: ProviderSettings, words: UserWords) {
@@ -126,6 +128,7 @@ public final class DictationSession {
                 DispatchQueue.main.async { self?.micFailed(message, take: take) }
             }
         }
+        loadListsAhead(for: take)
         return true
     }
 
@@ -135,7 +138,11 @@ public final class DictationSession {
         let place = Place(front)
         privacy = TakePrivacy(front: front)
         let secureInputOn = IsSecureEventInputEnabled()
-        privacy.refresh()
+        let start = FocusedField.destination(includeCursor: false)
+        startingField = start.identity
+        _ = privacy.check(
+            current: FrontApp.current(), passwordField: start.focus == .password,
+            secureInput: SecureInput.isSecret(front:))
         if privacy.secret || chatTake != nil || previous?.app != front { forgetPrevious() }
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
@@ -168,6 +175,7 @@ public final class DictationSession {
 
     func micFailed(_ message: String, take: Int) {
         if takes.recording == take {
+            startingField = nil
             preparedContext?.cancel()
             preparedContext = nil
             host?.resetDictationKeys()
@@ -185,6 +193,8 @@ public final class DictationSession {
     public func cancel() {
         guard let id = takes.recording else { return }
         takes.remove(id)
+        startingField = nil
+        stopListsAhead()
         preparedContext?.cancel()
         preparedContext = nil
         let recorder = recorder
@@ -199,6 +209,7 @@ public final class DictationSession {
         guard let take = takes.recording else { return }
         guard let host, host.phase == .listening else { return cancel() }
         let job = ReleasedTake(self)
+        startingField = nil
         practiceTake = nil
         let trace = job.trace
         takes.release(take)

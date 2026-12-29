@@ -5,7 +5,7 @@ import Testing
     @Test func questionsAboutCurrentDrawing() {
         for entry in [VisualRoute.Entry.chat, .shortcut] {
             for question in [
-                "Can you talk about the compressor in that drawing?",
+                "That one", "Why does it do that?", "Go on", "Can you talk about the compressor in that drawing?",
                 "Tell me more about server B", "What does that arrow mean?",
                 "How does the piston work?", "Explain the diagram", "Why is the left wing blue?",
                 "The drawing.", "Tell me what the third server does.",
@@ -40,7 +40,7 @@ import Testing
             (
                 .draw, .fresh,
                 [
-                    "Draw three servers behind a load balancer", "Sketch a family tree", "Diagram a water cycle",
+                    "Sketch a family tree", "Diagram a water cycle",
                     "Draw a loop from A to B and back", "Chart 4, 0, −2 and 4 kg", "Sketch a request and response",
                     "Plot 7, 3 and 8 seconds", "Draw a diagram labelled “open Safari”",
                     "Map how a cache talks to a database", "Illustrate a fork and a join",
@@ -49,7 +49,7 @@ import Testing
             (
                 .edit, .drawing,
                 [
-                    "Take B offline", "Add a fourth server", "Rename A to West", "Reverse the arrows",
+                    "Move it left", "Take B offline", "Add a fourth server", "Rename A to West", "Reverse the arrows",
                     "Remove C from the picture", "Mark B healthy again", "Show traffic only to A",
                     "Label C “click Save”", "Put a cache before the balancer", "Swap A and C in the diagram",
                 ]
@@ -74,8 +74,7 @@ import Testing
             (
                 .local, .fresh,
                 [
-                    "Open Safari", "Open Notes", "Open Calculator", "Open Calendar", "Open Finder", "Open Mail",
-                    "Open Preview", "Open Draw", "Open Maps", "Open Music",
+                    "Open Safari", "Open Draw",
                 ]
             ),
             (

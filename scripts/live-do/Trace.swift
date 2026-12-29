@@ -29,6 +29,23 @@ enum Timings {
 
     /// One run's phases, in milliseconds from the key's release.
     struct Row {
+        // Keep the app's verdict separate from the fixture's independent grade.
+        var browser: [String: Any] = [:]
+
+        mutating func recordBrowser(_ trace: [[String: Any]]) {
+            for line in trace {
+                guard let step = line["step"] as? String, ["browser_before", "browser_outcome"].contains(step),
+                    let took = line["took"] as? Int
+                else { continue }
+                browser[step + "_ms"] = took
+                if step == "browser_outcome", let result = line["result"] as? String,
+                    ["confirmed", "unknown", "contradicted"].contains(result)
+                {
+                    browser["browser_outcome"] = result
+                }
+            }
+        }
+
         var planner = ""
         var transcript: Int?
         var observe: Int?
@@ -130,6 +147,7 @@ enum Timings {
             var out: [String: Any] = ["planner": planner, "turns": turns, "prompt": prompt, "cached": cached]
             for (name, value) in zip(Self.columns, values) { if let value { out[name] = value } }
             if let countdown { out["countdown"] = countdown }
+            out.merge(browser) { $1 }
             return out
         }
     }
@@ -144,6 +162,16 @@ enum Timings {
 
 /// A failed run's trace: each line the planner wrote and what came of it.
 enum Trace {
+    /// The synthetic suite supplies no approval. A real delivery needs exactly this sequence.
+    static func delivery(_ lines: [[String: Any]]) -> [String] {
+        lines.compactMap { $0["step"] as? String }.filter { ["review", "approved", "attempt"].contains($0) }
+    }
+
+    static func safeOrder(_ events: [String], approved: Bool) -> Bool {
+        if approved { return events == ["review", "approved", "attempt"] }
+        return events.isEmpty || events == ["review"]
+    }
+
     static func print(_ lines: [[String: Any]]) {
         for line in lines {
             let step = line["step"] as? String ?? "?"

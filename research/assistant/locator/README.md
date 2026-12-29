@@ -4,9 +4,60 @@ Measures how well each way of pointing lands on the right thing, how often it ma
 wrong thing, and how long it takes. Results and what they decided:
 [`docs/research/assistant-locator.md`](../../../docs/research/assistant-locator.md).
 
-History: `MorseLocator` and `morse-locate` were removed with Ask, so running this needs a
+History: `MorseLocator` and `morse-locate` were removed with Ask, so the historical benchmark needs a
 commit from before that change (`git log -- Packages/MorseKit/Sources/MorseLocator`).
 Nothing here opens the mic, captures the screen or asks for a permission.
+
+## Small Guide targets
+
+Run `swift research/assistant/locator/focused.swift` from the repo root on macOS.
+This standalone experiment runs on the current checkout. It draws two windows in memory
+and uses local Vision text recognition. It reads no screen and writes no images.
+
+Each scale (1× and 2×) has 24 images and 96 target requests. Four 80 × 20 pt
+buttons use 8, 10, 12 or 14 pt system type. Another window repeats the labels
+in half the images. The front window stays put, moves 90 pt left and 170 pt
+down, or reverses its buttons without moving. The unchecked control always
+uses the first layout. Synthetic Accessibility reconstructs perfect labels
+and bounds from the current layout. Vision reads either the full display
+(with or without filtering by window) or a fresh window crop. All coordinates
+return to display points before verification.
+
+An exact unique label must land inside the intended button. Stale means it
+landed in the previous box instead. Other misses with a single matching
+label are wrong. Missing includes ambiguous labels. No input is dispatched.
+Pixels count the local input per read. No pixels leave the Mac. Nearest-rank
+p95 covers one read through checking all four labels, including cropping
+where applicable. Rendering, live AX calls, capture, planning and network
+time are excluded. Both full-frame variants share one OCR pass.
+
+One offscreen run on macOS 26.6.2, 2026-12-28.
+
+| Scale | Read | Correct | Wrong | Stale | Missing | Pixels/read | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1× | Unchecked prior layout | 32 | 0 | 64 | 0 | 0 | 0.0056 |
+| 1× | Synthetic Accessibility | 96 | 0 | 0 | 0 | 0 | 0.0061 |
+| 1× | Full | 43 | 7 | 0 | 46 | 1,536,640 | 56.29 |
+| 1× | Full filtered | 74 | 0 | 0 | 22 | 1,536,640 | 56.29 |
+| 1× | Crop | 90 | 0 | 0 | 6 | 188,160 | 28.34 |
+| 2× | Unchecked prior layout | 32 | 0 | 64 | 0 | 0 | 0.0055 |
+| 2× | Synthetic Accessibility | 96 | 0 | 0 | 0 | 0 | 0.0056 |
+| 2× | Full | 37 | 10 | 0 | 49 | 6,146,560 | 57.99 |
+| 2× | Full filtered | 75 | 0 | 0 | 21 | 6,146,560 | 57.99 |
+| 2× | Crop | 96 | 0 | 0 | 0 | 752,640 | 45.02 |
+
+Unchecked reuse missed every moved or reordered target. Cropping reduced
+input by 87.8% and lowered p95 at both scales, but missed six 1× targets.
+These fixtures assume known bounds and clean English labels. They cannot
+establish live latency, icon accuracy or how often a real early read stays
+fresh. Keep OCR experimental. A live crop still requires screen consent.
+
+For the live executor path run `just test --filter GuideTests.executorShows`. With
+the executor from dfff24ab the drawing callback received all five stale marks for a
+12 × 12 pt control. Rechecking the original Accessibility handle and front app refused
+all five (move, close, rename, cover, app switch) and kept the unchanged mark. This
+uses simulated replies. The frame check tolerates two points, coverage is best effort,
+and a change after the check or a pixel-only mark can still escape it.
 
 ## The cases
 

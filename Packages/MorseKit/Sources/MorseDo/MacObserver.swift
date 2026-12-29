@@ -17,8 +17,10 @@ public struct MacObserver: Observer {
     }
 
     let watchWindows: Bool
+    private let identifyWindow: Bool
 
-    public init(target: String? = nil, watchWindows: Bool = false) {
+    public init(target: String? = nil, watchWindows: Bool = false, identifyWindow: Bool = false) {
+        self.identifyWindow = identifyWindow
         self.watchWindows = watchWindows
         self.target = target
     }
@@ -50,10 +52,52 @@ public struct MacObserver: Observer {
         _ = try await privacyCheck(opened.app.withLock { $0 } ?? target)
     }
 
-    public func observe() async throws -> Sight {
+    /// Browser keys need only the identity and focus, never page contents or a screenshot.
+    public func observeBrowser() async throws -> Sight {
+        let (front, app) = try await privacyCheck(target)
+        guard let app, let pid = app.pid, front == app, let id = app.bundleID,
+            BrowserShortcut.browsers.contains(id),
+            let focus = try await browserFocus(app, pid: pid),
+            !focus.secure, let frame = focus.window, !frame.isEmpty, ScreenReader.windowFrame(pid: pid) == frame,
+            try await privacyCheck(target).front == app
+        else { return Sight(app: nil) }
+        var sight = Sight(app: app.name, pid: pid, windowFrame: frame)
+        sight.browser = .init(app: app, focus: focus)
+        return sight
+    }
+
+    /// A fresh Chrome tab can expose its window before its focused element. Ask
+    /// Chrome for Accessibility once and wait only for observation, never retry a key.
+    private func browserFocus(_ app: FrontApp, pid: Int32) async throws -> ScreenReader.Focus? {
+        if let focus = ScreenReader.focusNow(pid: pid) { return focus }
+        guard app.bundleID == "com.google.Chrome", let window = ScreenReader.focusedWindow(pid: pid) else {
+            return nil
+        }
+        let chrome = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(chrome, 0.1)
+        _ = ScreenReader.string(chrome, kAXRoleAttribute)
+        ScreenReader.describeFully(window)
+        AXUIElementSetAttributeValue(chrome, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(600))
+        repeat {
+            try await Task.sleep(for: .milliseconds(50))
+            guard try await privacyCheck(target).front == app,
+                let current = ScreenReader.focusedWindow(pid: pid), CFEqual(window, current)
+            else { return nil }
+            if let focus = ScreenReader.focusNow(pid: pid) { return focus }
+        } while ContinuousClock.now < deadline
+        return nil
+    }
+
+    public func observeControls() async throws -> Sight { try await observe(capture: false) }
+
+    public func observe() async throws -> Sight { try await observe(capture: true) }
+
+    private func observe(capture: Bool) async throws -> Sight {
         // Nothing is read or captured while a password is being typed or a password manager
         // is in front: the whole display would show it. Checked again right before and after
         // the capture, since focus can move while the controls are read.
+        try Task.checkCancellation()
         var target = opened.app.withLock { $0 } ?? self.target
         var (_, app) = try await privacyCheck(target)
         if app == nil, target != self.target {
@@ -82,9 +126,17 @@ public struct MacObserver: Observer {
             gaps.append("no Accessibility, so no controls")
         }
         try Task.checkCancellation()
-        _ = try await privacyCheck(target)
+        let checked = try await privacyCheck(target)
+        try Self.requireTarget(app, after: checked)
+        try Task.checkCancellation()
+        if !capture {
+            return Sight(
+                app: app?.name, pid: app?.pid, window: window, windowFrame: windowFrame,
+                front: Self.elsewhere(app: app, front: checked.front),
+                controls: look.controls, words: look.words, partial: look.partial, gaps: gaps, handles: handles)
+        }
         var candidate: CuaWindowRef?
-        if watchWindows, let pid = app?.pid, let windowFrame {
+        if watchWindows || identifyWindow, let pid = app?.pid, let windowFrame {
             candidate = WindowWatch.focused(pid: pid, frame: windowFrame)
         }
         // Read beside the capture, so it adds nothing to the look.
@@ -93,7 +145,10 @@ public struct MacObserver: Observer {
         let frame = await ScreenFrame.capture(showing: windowFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
         let signs = await page
         try Task.checkCancellation()
-        let (front, _) = try await privacyCheck(target)
+        let final = try await privacyCheck(target)
+        try Self.requireTarget(app, after: final)
+        try Task.checkCancellation()
+        let front = final.front
         if frame == nil { gaps.append(ScreenFrame.isAllowed ? "the screen capture failed" : "no Screen Recording") }
         var sight = Sight(
             app: app?.name, pid: app?.pid, window: window, windowFrame: windowFrame,
@@ -104,12 +159,19 @@ public struct MacObserver: Observer {
             controls: look.controls, words: look.words, partial: look.partial, gaps: gaps,
             handles: look.controls.isEmpty ? nil : handles)
         sight.page = signs
-        if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
+        sight.resumeWindow = candidate
+        if watchWindows, let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
             candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
         {
             sight.settleWindow = candidate
         }
         return sight
+    }
+
+    /// Never pair one process's controls with another process's frame. A named
+    /// background target can stay put while the foreground process changes.
+    static func requireTarget(_ original: FrontApp?, after check: (front: FrontApp?, app: FrontApp?)) throws {
+        guard original?.pid == check.app?.pid else { throw AgentError.stopped }
     }
 
     /// Where keys and typing go when it isn't `app`, the controls' owner, as last seen: the
@@ -123,7 +185,10 @@ public struct MacObserver: Observer {
 
     /// The app in front and the target, now; throws when either shows a password.
     private func privacyCheck(_ target: String?) async throws -> (front: FrontApp?, app: FrontApp?) {
-        let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
+        let (front, app) = await MainActor.run {
+            let front = FrontApp.current()
+            return (front, target == nil ? front : Self.app(target))
+        }
         // The target is checked apart only when it isn't the app in front.
         let apart = app != nil && (app?.pid == nil || app?.pid != front?.pid)
         if Self.isPrivate(front) || (apart && Self.isPrivate(app)) {

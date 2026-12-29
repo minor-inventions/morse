@@ -21,7 +21,7 @@ nonisolated struct NotchForm: Equatable, Sendable {
     var melt: CGFloat = 0
 
     /// Room each side of the housing for the bars and the face.
-    static let side: CGFloat = 56
+    static let side = PillHousing.side
     static let cardWidth: CGFloat = 414
     /// Between the camera and what's written below it.
     static let gap: CGFloat = 2
@@ -38,22 +38,27 @@ nonisolated struct NotchForm: Equatable, Sendable {
         /// A line or two under the camera, on black, with glass below them.
         func words(_ width: CGFloat, _ height: CGFloat) -> NotchForm {
             NotchForm(
-                width: width, height: top + height + 34, corner: 31, solid: top + height, floor: LitLens.floor,
+                width: width, height: top + height + 34, corner: Look.Radius.xl, solid: top + height,
+                floor: LitLens.floor,
                 bend: LitLens.bend, shoulder: 10)
         }
         switch face {
         case .resting:
-            let height = housing.camera ? top + housing.idleDepth : 0
+            // No deeper than the menu bar, so it covers nothing below it.
+            let height = housing.out ? top : housing.camera ? housing.cutout : 0
             self.init(
-                width: housing.rect.width, height: height, corner: housing.idleDepth > 0 ? 16 : 9, solid: height,
-                floor: 1, bend: 1, shoulder: 0)
+                width: housing.out ? strip : housing.rect.width, height: height,
+                corner: housing.corner,
+                solid: height, floor: 1, bend: 1, shoulder: height > 0 ? housing.shoulder : 0)
         case .locked(_, explains: false):
-            // As deep as the camera: it stays up while the app holds the keyboard.
+            // As deep as the menu bar: it stays up while the app holds the keyboard.
             self.init(
-                width: housing.rect.width + 60, height: top, corner: 11, solid: top, floor: 1, bend: 1, shoulder: 6)
+                width: housing.rect.width + 60, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
+                shoulder: housing.shoulder)
         case .listening, .handsFree, .pasted, .assistant(.listening("")):
             self.init(
-                width: strip, height: top + 30, corner: 27, solid: top - 1, floor: LitLens.floor, bend: LitLens.bend,
+                width: strip, height: top + 30, corner: Look.Radius.xl, solid: top - 1, floor: LitLens.floor,
+                bend: LitLens.bend,
                 shoulder: 9)
             melt = LensProfile.tunes ? 1 : 0
         case .working, .cleaning:
@@ -66,10 +71,16 @@ nonisolated struct NotchForm: Equatable, Sendable {
         case .locked, .assistant(.saying): self = words(max(strip, 380), 38)
         case .problem(let problem): self = words(problem.fix == nil ? 380 : Self.cardWidth, 38)
         case .assistant(.confirming): self = words(Self.cardWidth, 40)
+        case .meeting(let meet) where !meet.opened:
+            // It may be there for the whole call, so it covers nothing below the menu bar.
+            self.init(
+                width: strip, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
+                shoulder: housing.shoulder)
+        case .meeting: self = words(Self.cardWidth, 40)
         case .copied:
             self.init(
-                width: Self.cardWidth, height: top + 90, corner: 36, solid: top + 32, floor: LitLens.floor,
-                bend: LitLens.bend, shoulder: 13)
+                width: Self.cardWidth, height: top + 90, corner: Look.Radius.xl, solid: top + 32,
+                floor: LitLens.floor, bend: LitLens.bend, shoulder: 13)
         case .chat(let pill):
             // Black behind every word. The glass rises behind the field, which is solid, or starts below
             // the last row while a run has none.

@@ -149,32 +149,29 @@ private func lookup(
     }
 }
 
-// Share the repository scan without blocking a worker for each editor.
-@Suite(.serialized) struct EditorDictationTests {
-    /// One scan of the repo for all three editors: the cache is shared.
-    static let words: ProjectWords = {
-        var scanner = ProjectScanner()
-        scanner.timeLimit = .seconds(5)  // the whole repo, even on a busy Mac
-        return ProjectWords(scanner: scanner, freshFor: .seconds(600))
-    }()
-
+struct EditorDictationTests {
     @Test(
-        "With this repo open in Cursor, VS Code or Xcode, \"open app modal dot switch\" is AppModel.swift",
+        "An editor finds names in a sibling folder of the project",
         arguments: [cursor, vsCode, xcode])
     func appModelInEditor(_ editor: FrontApp) async throws {
-        let open = EditorWindow(
-            document: morseRepository.appendingPathComponent("Packages/MorseKit/Sources/MorseCore/WordList.swift"),
-            title: "WordList.swift — morse")
-        let lookup = ProjectLookup(table: noProcesses, words: Self.words, window: { _ in open })
+        // ProjectLookup deliberately ignores repositories outside the user's home directory.
+        let root = file(".morse-editor-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for folder in [".git", "App", "Sources"] {
+            try FileManager.default.createDirectory(
+                at: root.appending(path: folder), withIntermediateDirectories: false)
+        }
+        try Data().write(to: root.appending(path: "App/AppModel.swift"))
+        let document = root.appending(path: "Sources/WordList.swift")
+        try Data().write(to: document)
+        let open = EditorWindow(document: document, title: "WordList.swift — morse")
+        let lookup = ProjectLookup(table: noProcesses, window: { _ in open })
         let context = await Context.lookUp(editor, with: lookup)
         #expect(context.place == .codeEditor)
-        #expect(context.words.entries.contains { $0.written == "AppModel.swift" })
-        #expect(
-            try await written("open app modal dot switch", names: context.words, in: context.place)
-                == "open AppModel.swift")
-        #expect(
-            try await written("open app model dot swift", names: context.words, in: context.place)
-                == "open AppModel.swift")
+        for phrase in ["open app modal dot switch", "open app model dot swift"] {
+            #expect(try await written(phrase, names: context.words, in: context.place) == "open AppModel.swift")
+        }
     }
 
     @Test("Before: an editor with no project gets no AppModel.swift from \"app modal dot switch\"")

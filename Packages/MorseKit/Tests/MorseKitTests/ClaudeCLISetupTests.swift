@@ -3,7 +3,7 @@ import Testing
 
 @testable import MorseModels
 
-@MainActor @Suite struct ClaudeCLISetupTests {
+@MainActor @Suite(.serialized) struct ClaudeCLISetupTests {
     @Test(
         "Resume only the exact reviewed Claude.ai destination",
         arguments: ["same", "changed", "paused", "stable", "model"])

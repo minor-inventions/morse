@@ -35,10 +35,12 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Morse writes notes on calls when you ask it to. It hears what your Mac plays, transcribes it on this Mac and deletes the audio.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Morse reads your calendars to answer what you ask about them, and adds and moves events when you ask. Event details go only to the assistant model you chose.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Morse transcribes dictation and spoken Assistant requests on this Mac.</string>
+	<string>Morse transcribes dictation, spoken Assistant requests and meetings you take notes on, on this Mac.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Morse searches photos, screenshots, videos and their audio on this Mac. It never edits your library or uploads media for indexing.</string>
 	<key>SUAutomaticallyUpdate</key>

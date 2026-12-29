@@ -31,6 +31,16 @@ import Testing
         #expect(turn.reply == "I couldn’t finish that drawing. Try again.")
     }
 
+    @Test("An ambiguous local app or file stays in the open card and out of history")
+    func localQuestion() {
+        let desk = RequestDesk()
+        desk.begin(.task, "Open PDF Expert", isLocal: true)
+        let question = "Which app or file should I open?"
+        desk.session.preview(.finished(question), choices: [])
+        #expect(desk.history.entries.isEmpty)
+        #expect(Chat.turns(history: [], unsaved: desk.request?.unsaved).first?.reply == question)
+    }
+
     @Test("A question refused before it ran shows the full reason")
     func refusedBeforeItRan() {
         var request = Chat.Request(.text, "Why is the sky blue?", id: 1, generation: 1)
@@ -131,9 +141,8 @@ import Testing
         #expect(desk.request?.unsaved == nil)
 
         var request = Chat.Request(.task, "Open Notes", id: 1, generation: 1)
-        request.step("Opening Notes", progress: nil, during: .acting("Opening Notes"))
-        let delete = AgentSession.Countdown(target: "Delete", remaining: 1, app: "Mail")
-        request.step(StepWords.goingAhead("Delete"), progress: nil, during: .confirming(delete))
+        request.step("Opening Notes", progress: nil)
+        request.step(StepWords.goingAhead("Delete"), progress: nil)
         let saved = request.follow(.failed("Failed"), detail: "Morse couldn't finish it.", cardOpen: true)
         #expect(saved?.recovery == nil)
         #expect(saved?.reply == "Morse couldn't finish it.")

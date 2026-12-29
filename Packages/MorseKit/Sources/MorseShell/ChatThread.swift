@@ -1,4 +1,5 @@
 import Foundation
+import MorseDo
 import MorseModels
 import MorseVisuals
 
@@ -65,12 +66,10 @@ extension Chat {
     /// The request plainly names a drawing Morse made, not a chart in some app.
     static func namesDrawing(_ request: String) -> Bool {
         let text = IntentPrior.normalized(request)
-        guard IntentPrior.surface(request) == nil, !text.contains(/\b(?:in|on|from) (?:my|this|the current)\b/) else {
+        guard IntentPrior.surface(request) == nil, !text.contains(Patterns.place) else {
             return false
         }
-        return text.contains(
-            /\b(?:the|that|this|your|earlier|previous|last) (?:[\w-]+ ){0,3}(?:drawing|diagram|illustration|animation|chart|graph|visual|flowchart)\b/
-        ) || text.contains(/\byou (?:just )?drew\b/)
+        return QuickCommand.namesDrawing(text)
     }
 
     /// The request after the conversation it belongs to, as text. A drawing's parts go only to the
@@ -131,4 +130,10 @@ extension Flow {
         if let values = scene.values { notes.append("Values in order: " + values.description) }
         return notes
     }
+}
+
+/// Swift compiles a pattern written inline again on every call, which costs far more than matching it.
+/// Kept here it compiles once. A `Regex` never changes, so threads can share it.
+private enum Patterns {
+    nonisolated(unsafe) static let place = /\b(?:in|on|from) (?:my|this|the current)\b/
 }

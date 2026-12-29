@@ -47,6 +47,11 @@ public protocol WindowFinder: Sendable {
     /// input lands.
     func topmost(at point: CGPoint) -> CuaWindowRef?
     func front(of pid: Int32) -> CuaWindowRef?
+    func passesInput(_ window: CuaWindowRef) async -> Bool
+}
+
+extension WindowFinder {
+    public func passesInput(_ window: CuaWindowRef) async -> Bool { false }
 }
 
 /// The window server's list, front to back: the first ordinary window (not a menu, the Dock
@@ -57,6 +62,13 @@ public protocol WindowFinder: Sendable {
 /// passes clicks through).
 public struct MacWindows: WindowFinder {
     public init() {}
+
+    public func passesInput(_ window: CuaWindowRef) async -> Bool {
+        guard window.pid == getpid() else { return false }
+        return await MainActor.run {
+            NSApp?.window(withWindowNumber: window.id)?.ignoresMouseEvents == true
+        }
+    }
 
     public func window(at point: CGPoint) -> CuaWindowRef? {
         Self.window(at: point, in: Self.list, ours: getpid(), isPrivate: Self.isPrivate)

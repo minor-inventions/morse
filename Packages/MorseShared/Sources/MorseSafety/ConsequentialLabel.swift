@@ -8,10 +8,13 @@ public enum ConsequentialLabel {
     public static func matches(_ name: String, skippingTopics: Bool = false) -> Bool {
         let label = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
         let parts = label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-        if ["sign out", "sign in", "log out", "log in", "check out", "opt in", "opt out", "empty trash"]
-            .contains(where: normalize(label).contains)
-        {
-            return true
+        for pair in zip(parts, parts.dropFirst()) {
+            switch pair {
+            case ("sign", "out"), ("sign", "in"), ("log", "out"), ("log", "in"),
+                ("check", "out"), ("opt", "in"), ("opt", "out"), ("empty", "trash"):
+                return true
+            default: continue
+            }
         }
         return parts.contains { word in
             let found = sensitive.contains(word) ? word : word.hasSuffix("s") ? word.dropLast() : word

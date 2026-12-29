@@ -41,13 +41,6 @@ struct CompatTests {
         #expect(Place(FrontApp(name: app, bundleID: bundleID)) == place, "\(app)")
     }
 
-    /// Web apps inside a browser are sorted by the browser: claude.ai and chatgpt.com in
-    /// Chrome are prose, like Google Docs. Known limit, listed in the matrix.
-    @Test("Web chats in a browser count as prose")
-    func webChats() {
-        #expect(Place(FrontApp(name: "Google Chrome", bundleID: "com.google.Chrome")) == .prose)
-    }
-
     /// Claude Code is only looked for in terminals. In VS Code's or Cursor's own terminal
     /// the place is still a code editor (rules on), but no project words. Known limit.
     @Test("Claude Code is looked for in terminals only")

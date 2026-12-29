@@ -1,0 +1,79 @@
+{
+  "bs_loader": {
+    "skill_load": [
+      "Load a named skill via the registry.",
+      "name"
+    ],
+    "read_file": [
+      "Read one checkout-relative file.",
+      "path"
+    ],
+    "resolve_suite": [
+      "Resolve a suite alias for the current checkout.",
+      "alias"
+    ],
+    "schedule": [
+      "Schedule a test suite against a revision.",
+      "suite",
+      "revision"
+    ],
+    "job_status": [
+      "Look up a scheduled job by suite and revision.",
+      "suite",
+      "revision"
+    ]
+  },
+  "bs_host": {
+    "host_check": [
+      "Check host availability."
+    ],
+    "queue_detail": [
+      "Inspect the host queue by ticket.",
+      "ticket"
+    ],
+    "wait_turn": [
+      "Wait for this ticket to reach the front of the host queue.",
+      "ticket"
+    ],
+    "run_qa": [
+      "Run the named just recipe using the host wrapper.",
+      "recipe"
+    ],
+    "summary": [
+      "Read aggregate QA results by run id.",
+      "run"
+    ],
+    "share": [
+      "Post a QA attachment to the team channel.",
+      "attachment"
+    ],
+    "force_unlock": [
+      "Clear the shared app lock."
+    ]
+  },
+  "bs_owner": {
+    "task_read": [
+      "Read current task state and revision.",
+      "task"
+    ],
+    "branch_owner": [
+      "Read active task and session for a branch.",
+      "branch"
+    ],
+    "claim": [
+      "Atomically claim an unowned task for this session against a revision.",
+      "task",
+      "revision"
+    ],
+    "finish": [
+      "Mark task complete against its revision as current session.",
+      "task",
+      "revision"
+    ],
+    "proof": [
+      "Read verification status for branch head.",
+      "branch",
+      "head"
+    ]
+  }
+}

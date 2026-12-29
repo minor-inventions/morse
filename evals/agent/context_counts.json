@@ -1,0 +1,23 @@
+{
+  "events": 78,
+  "markers": {
+    "no_specific_marker": 68,
+    "error_line": 3,
+    "signal_status": 2,
+    "swift_diagnostic": 4,
+    "test_pass_line": 1
+  },
+  "command_features_overlapping": {
+    "semicolon": 69,
+    "and_operator": 45,
+    "stderr_discard": 25,
+    "final_ls_with_stderr_discard": 12
+  },
+  "strongest_relation_next_four": {
+    "similar_non_error": 4,
+    "unrelated": 46,
+    "shared_basename_non_error": 23,
+    "similar_error": 1,
+    "shared_basename_error": 4
+  }
+}

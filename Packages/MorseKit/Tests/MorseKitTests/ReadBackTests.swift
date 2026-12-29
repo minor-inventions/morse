@@ -17,7 +17,7 @@ private final class Field: TargetReader, Sendable {
 
     func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
     func focus(pid: Int32) async -> ScreenReader.Hit? {
-        ScreenReader.Hit(role: "AXTextField", label: "Message", window: "Chat", pid: pid)
+        ScreenReader.Hit(role: "AXTextField", label: "Title", window: "Document", pid: pid)
     }
     func text(pid: Int32) async -> String? {
         reads.withLock { $0 += 1 }
@@ -41,7 +41,7 @@ private final class Steps: CommandExecutor, Sendable {
     }
 }
 
-private let chat = Sight(app: "Chat", pid: 7)
+private let chat = Sight(app: "TextEdit", pid: 7)
 private let tab = AgentCommand.press(KeyChord([], "tab"))
 
 /// The steps through a gate that lets everything go, each on its own: a refused one doesn't stop

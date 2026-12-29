@@ -84,8 +84,8 @@ public struct OpenAIDecisions: Decider {
         }
     }
 
-    /// The row read as its kind of answer. Only the shape is checked here (numbers, strings, no
-    /// repeated option or level); `DecisionAnswer.fits` checks every range and option.
+    /// The row read as its kind of answer. Check the shape and score distribution here.
+    /// `DecisionAnswer.fits` checks every range and option.
     static func value(_ question: DecisionQuestion, _ row: [String: Any]) -> DecisionAnswer.Value {
         let type = row["type"] as? String
         if type == "refusal" { return .refused }
@@ -121,6 +121,12 @@ public struct OpenAIDecisions: Decider {
                     let p = number(item["probability"])
                 else { return .unanswered(.malformed) }
                 probabilities[index] = p
+            }
+            // Missing levels must never look like zero risk. Allow rounding as on OpenRouter.
+            if present(row["probabilities"]) {
+                guard seen.count == question.levels.count, abs(probabilities.reduce(0, +) - 1) < 0.001 else {
+                    return .unanswered(.malformed)
+                }
             }
             return .score(score, probabilities: probabilities, confidence: confidence)
         }

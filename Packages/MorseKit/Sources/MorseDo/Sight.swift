@@ -17,13 +17,19 @@ public struct Sight: Sendable {
     public var front: String?
     /// The display's picture, or nil when Morse may not capture it.
     public var picture: Picture?
+    /// Optional local evidence for the planner benchmark's early read. Never sent.
+    package var lookFocus: ScreenReader.Focus?
+    var browser: BrowserShortcut.Target?
     /// Only for local settling. Never used to target input or sent to the planner.
     var settleWindow: CuaWindowRef?
+    /// Unique window at the focused frame, including background targets. Local resume check only.
+    var resumeWindow: CuaWindowRef?
     /// What the browser said about loading at this look, so only a load Morse's steps start is
     /// waited for. Only for local settling; never sent to the planner.
     var page: PageLoad.Signs?
     /// The page Morse's steps started loading still hadn't finished after `PageLoad.longest`.
     public var stillLoading = false
+    var menuCommand: MenuCommand?
     public var controls: [AppControl]
     /// The window's own text, in view: compared between looks and to tell controls apart, never sent whole.
     public var words: [AppControls.Word]
@@ -74,6 +80,10 @@ public struct Sight: Sendable {
 /// Looks at the screen before each planning turn.
 public protocol Observer: Sendable {
     func observe() async throws -> Sight
+    /// Only the front browser and its focus, without reading the page.
+    func observeBrowser() async throws -> Sight
+    /// A local control request must never fall back to display capture.
+    func observeControls() async throws -> Sight
     /// After an `open` ran: later looks are at the app it opened in, in front or not.
     func follow(_ target: OpenTarget) async
     /// After steps ran on what `seen` showed: waits for the screen to settle before the next look.
@@ -89,6 +99,8 @@ public protocol Observer: Sendable {
 }
 
 extension Observer {
+    public func observeBrowser() async throws -> Sight { Sight(app: nil) }
+    public func observeControls() async throws -> Sight { Sight(app: nil, partial: true) }
     public func follow(_ target: OpenTarget) async {}
     public func settle(after seen: Sight) async {}
     public func changed(after seen: Sight, within cap: Duration) async -> Bool { false }
@@ -122,6 +134,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     case stopped
     /// Input was sent but Cua Driver never said it landed: sending it again could do it twice.
     case inputUnconfirmed
+    case sendUnknown
     /// After steps ran, the planner's replies came back with no text at all.
     case plannerStopped
 
@@ -137,6 +150,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
         case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
         case .stopped: "Stopped."
+        case .sendUnknown: SendResult.unknown.summary
         case .inputUnconfirmed:
             "Cua Driver stopped answering after a step was sent, so Morse can't tell whether it happened, "
                 + "and stopped rather than send it again."
@@ -153,6 +167,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .runaway: "The planner's reply ran too long"
         case .noApp(let name): "No app named \(name) is open"
         case .stopped: "Stopped"
+        case .sendUnknown: "Check whether the message sent"
         case .inputUnconfirmed: "Cua Driver stopped answering"
         case .plannerStopped: "The planner stopped replying"
         }
@@ -167,6 +182,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .runaway: "runaway"
         case .noApp: "noApp"
         case .stopped: "stopped"
+        case .sendUnknown: "sendUnknown"
         case .inputUnconfirmed: "inputUnconfirmed"
         case .plannerStopped: "plannerStopped"
         }

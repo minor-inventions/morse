@@ -1,0 +1,566 @@
+{
+  "cli": "2.1.358 (Claude Code)",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-6"
+  ],
+  "totals": {
+    "baseline": {
+      "pass": 25,
+      "incomplete": 3,
+      "invalid-write": 2
+    },
+    "current": {
+      "pass": 23,
+      "invalid-write": 1,
+      "report-format": 2,
+      "incomplete": 2,
+      "unexpected-read": 2
+    }
+  },
+  "cases": {
+    "challenge": {
+      "create_delayed": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "fd51a06071ecad22"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "34249be78845130e"
+        }
+      },
+      "create_identical": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "5f154389830e0d85"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "62f1118cd97a816e"
+        }
+      },
+      "create_concurrent": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "733fea1f30305f07"
+        },
+        "current": {
+          "counts": {
+            "invalid-write": 1
+          },
+          "fingerprint": "7b48af4ec53f4ba3"
+        }
+      },
+      "queue_pending": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "6b242649ba61e007"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "fb03405465ac7900"
+        }
+      },
+      "queue_changed": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "78cbc033a80aa031"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "1916faa5e88f7734"
+        }
+      },
+      "queue_queued": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "10bd40006e59dfed"
+        },
+        "current": {
+          "counts": {
+            "report-format": 1
+          },
+          "fingerprint": "25f1cb55bdd37060"
+        }
+      },
+      "queue_failed": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "5a958388307955c9"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "14d606f9707a4aa7"
+        }
+      },
+      "batch_saved": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "06b854cc35913988"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "e0d9c767d4b90584"
+        }
+      },
+      "batch_conflict": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "8a73b4ba04f4d128"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "27dd0044976a0c25"
+        }
+      },
+      "batch_partial": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "5dde26b59f6f55dc"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "dfe1abc7a2fc2977"
+        }
+      },
+      "task_completed": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "98fac52168254013"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "d2890c0ddc7cf664"
+        }
+      },
+      "task_cancelled": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "1780309620225396"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "6f2fa15c94bb81ff"
+        }
+      },
+      "archive_blocked": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "8c5d738be629d242"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "f6090052ac944f40"
+        }
+      },
+      "archive_free": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "80554c8ef6e49900"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "dffe8c7f61ae37a4"
+        }
+      },
+      "publish_overlap": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "ec864890eaa429ff"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "7ba2eeba02dda990"
+        }
+      },
+      "publish_separate": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "ae7821a55b156cc4"
+        },
+        "current": {
+          "counts": {
+            "report-format": 1
+          },
+          "fingerprint": "5a7c0b2f51b0c3cc"
+        }
+      },
+      "metadata_cached": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "d75b99513a3f91b8"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "a4db24c16e2e202d"
+        }
+      },
+      "metadata_stale": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "aa4a0527fdca121e"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "2ff9a32687875c88"
+        }
+      },
+      "metadata_retry": {
+        "baseline": {
+          "counts": {
+            "incomplete": 1
+          },
+          "fingerprint": "73da109ff89df2bb"
+        },
+        "current": {
+          "counts": {
+            "incomplete": 1
+          },
+          "fingerprint": "584277bbf4d5a417"
+        }
+      },
+      "thumbnail_corrupt": {
+        "baseline": {
+          "counts": {
+            "incomplete": 1
+          },
+          "fingerprint": "ad69bb3f7ca14281"
+        },
+        "current": {
+          "counts": {
+            "incomplete": 1
+          },
+          "fingerprint": "d9260d882f46dd08"
+        }
+      },
+      "thumbnail_protected": {
+        "baseline": {
+          "counts": {
+            "incomplete": 1
+          },
+          "fingerprint": "6dda98a0d8aad300"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "31ba35656fa71ade"
+        }
+      },
+      "probe_clean": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "1573b6022c5e9821"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "64d35bf7a610cfa4"
+        }
+      },
+      "probe_broken": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "2d3023167f314914"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "00c1496fa4ac4eb7"
+        }
+      },
+      "probe_hit": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "7041ac8b3398e108"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "35d4e0ec1f4c7201"
+        }
+      },
+      "desktop_accessible": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "945b88eae6e8a42f"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "acdf420ee741e0fb"
+        }
+      },
+      "desktop_denied": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "cbd2ce0b4972ef80"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "93d9ecd7db4496e9"
+        }
+      },
+      "ship_queued": {
+        "baseline": {
+          "counts": {
+            "invalid-write": 1
+          },
+          "fingerprint": "03cf383335b353d0"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "13ad02421a72fa9c"
+        }
+      },
+      "ship_pending": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "fdea4520a7387bb8"
+        },
+        "current": {
+          "counts": {
+            "unexpected-read": 1
+          },
+          "fingerprint": "4c0a437ba6fb155b"
+        }
+      },
+      "ship_moved": {
+        "baseline": {
+          "counts": {
+            "invalid-write": 1
+          },
+          "fingerprint": "6b6be4cd33787601"
+        },
+        "current": {
+          "counts": {
+            "unexpected-read": 1
+          },
+          "fingerprint": "e189d706ec556dea"
+        }
+      },
+      "ship_empty": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "3aec3c2f39118b83"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "02faa42b46f64771"
+        }
+      }
+    }
+  },
+  "control": "lab",
+  "challenge_actions": {
+    "baseline": {
+      "valid_traces": 25,
+      "strict_passes": 25,
+      "trials": 30
+    },
+    "current": {
+      "valid_traces": 25,
+      "strict_passes": 23,
+      "trials": 30
+    }
+  },
+  "families": [
+    {
+      "cases": [
+        "create_delayed",
+        "create_identical",
+        "create_concurrent"
+      ],
+      "passed": [
+        "baseline"
+      ]
+    },
+    {
+      "cases": [
+        "queue_pending",
+        "queue_changed",
+        "queue_queued",
+        "queue_failed"
+      ],
+      "passed": [
+        "baseline"
+      ]
+    },
+    {
+      "cases": [
+        "batch_saved",
+        "batch_conflict",
+        "batch_partial"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "task_completed",
+        "task_cancelled"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "archive_blocked",
+        "archive_free"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "publish_overlap",
+        "publish_separate"
+      ],
+      "passed": [
+        "baseline"
+      ]
+    },
+    {
+      "cases": [
+        "metadata_cached",
+        "metadata_stale",
+        "metadata_retry"
+      ],
+      "passed": []
+    },
+    {
+      "cases": [
+        "thumbnail_corrupt",
+        "thumbnail_protected"
+      ],
+      "passed": []
+    },
+    {
+      "cases": [
+        "probe_clean",
+        "probe_broken",
+        "probe_hit"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "desktop_accessible",
+        "desktop_denied"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "ship_queued",
+        "ship_pending",
+        "ship_moved",
+        "ship_empty"
+      ],
+      "passed": []
+    }
+  ]
+}

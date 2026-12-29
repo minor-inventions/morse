@@ -68,9 +68,15 @@ pasting it into the new app.
 
 ## Ask Morse
 
-Choose a model in **Settings → Assistant** and review what it can see.
-Hold <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> for one request,
-or type in **Assistant → Open Chat**.
+In **Settings → Assistant**, choose **Use Mac commands**. Hold
+<kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> and say “Open Calculator,”
+or type it in **Assistant → Open Chat**. Opening an app needs no account or
+screen recording. Typing works without microphone access.
+With Accessibility enabled, try “Next tab”, “Previous tab” or “Open the find bar”
+in a [supported browser](docs/guide.md#do-it). In Google Chrome, try “First tab” too.
+
+For questions, drawings and more complex tasks, choose an assistant model and
+review what it can see.
 
 > Draw a load balancer splitting 900 requests per second evenly across servers A, B and C.
 >
@@ -85,9 +91,17 @@ Expand a drawing in chat, float it beside your work or save it as a PNG.
 You can also ask “Where’s the export button?” for a pointer on screen,
 or “Find my invoice from last month” to search folders you’ve chosen.
 
-**Computer tasks can click and type.** Watch the steps as they run. When Morse
-recognizes a send, delete or payment action, it starts a three-second countdown.
-Click **×** to cancel before it proceeds. [How computer tasks work](docs/guide.md#do-it)
+**Computer tasks can click and type.** Watch the steps as they run. Messages stay
+in draft until you approve the specific message. If Morse can’t verify the draft,
+you send it yourself. For a deletion or payment, click **×** during the
+three-second countdown to cancel. [How computer tasks work](docs/guide.md#do-it)
+
+## Meeting notes
+
+Open **Meetings** and turn on the offer to take notes. When a Zoom, Google Meet or Microsoft Teams
+call starts, Morse asks (or just starts, if you prefer), then records your microphone and what your Mac plays. Nothing joins the call.
+You get a transcript, a summary and to-dos, all written on your Mac, and the audio is deleted.
+For any other app, choose **Take notes now**, or hold ⌃⇧Space and say "take notes on this meeting". [How meeting notes work](docs/guide.md#meetings)
 
 ## Privacy
 
@@ -100,7 +114,8 @@ Click **×** to cancel before it proceeds. [How computer tasks work](docs/guide.
 - **Assistant** can send requests and conversation context to your chosen provider.
   Screen tasks can share screenshots and app controls. Calendar requests can
   share event details with the same provider. Screen Recording
-  permission isn’t needed for dictation.
+  permission isn’t needed for dictation. Direct web searches open in your browser,
+  which sends the query to Google or the site you name (GitHub, YouTube or Wikipedia).
 
 Read [what leaves your Mac](docs/guide.md#privacy) and the [threat model](docs/security/threat-model.md)
 before using Morse with sensitive information.

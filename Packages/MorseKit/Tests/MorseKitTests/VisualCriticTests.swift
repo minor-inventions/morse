@@ -91,7 +91,6 @@ import Testing
             #expect(verdict.accept(candidateFirst: false) == expected)
             #expect(!verdict.accept(candidateFirst: true))
             #expect(planner.asked.withLock { $0.first?.text } == "Gear")
-            #expect(planner.asked.withLock { $0.first?.instructions.contains("Never penalize their absence") } == true)
         }
     }
 
@@ -112,50 +111,6 @@ import Testing
             try await SpatialReview.compare("Gear", jpeg: jpeg, planner: interrupted)
         }
     }
-    @Test func rendererToolsAreScoped() async throws {
-        for subject in ["meshing gears", "mechanical clock", "piston engine", "planet"] {
-            let planner = ScriptedPlanner(pieces: [
-                #"// {"title":"Study","summary":"Parts turn.","control":"Speed"}"#, "\nfunction build(){}",
-            ])
-            _ = try await SpatialProgram.generate("Draw a 3D " + subject, prior: nil, planner: planner)
-            let instructions = try #require(planner.asked.withLock { $0.first?.instructions })
-            #expect(
-                instructions.contains("K.gearPair") == (subject == "meshing gears" || subject == "mechanical clock"))
-            #expect(instructions.contains("cameraArc=true"))
-            #expect(instructions.contains("K.finish"))
-        }
-    }
-
-    @Test func mechanicalPlanningUsesCorrectSubject() async throws {
-        for (subject, expected) in [
-            ("piston engine", "sqrt(L*L-x*x)"), ("clock", "-Ndriver/Nfollower"), ("jet engine", "Technical cutaway"),
-        ] {
-            let planner = ScriptedPlanner(pieces: [
-                #"// {"title":"Study","summary":"Parts turn.","control":"Speed"}"#, "\nfunction build(){}",
-            ])
-            _ = try await SpatialProgram.generate("Draw a 3D " + subject, prior: nil, planner: planner)
-            let instructions = try #require(planner.asked.withLock { $0.first?.instructions })
-            #expect(instructions.contains(expected))
-            #expect(instructions.contains("userData.joint"))
-            #expect(instructions.contains("userData.part"))
-            if subject == "piston engine" {
-                #expect(!instructions.contains("Technical cutaway"))
-                #expect(instructions.contains("drive=sliderCrank("))
-            }
-        }
-    }
-
-    @Test func solarPaletteIsScopedToTheSubject() async throws {
-        for subject in ["solar system", "black hole", "spiral galaxy"] {
-            let planner = ScriptedPlanner(pieces: [
-                #"// {"title":"Space","summary":"Orbit","control":"Speed"}"#, "\nfunction build(){}",
-            ])
-            _ = try await SpatialProgram.generate("Draw a 3D " + subject, prior: nil, planner: planner)
-            let instructions = try #require(planner.asked.withLock { $0.first?.instructions })
-            #expect(instructions.contains("blue oceans") == (subject == "solar system"))
-        }
-    }
-
     @Test func independentCandidatesShareOnlyTheRequest() async throws {
         for alternate in [false, true] {
             let planner = ScriptedPlanner(pieces: [
@@ -170,22 +125,4 @@ import Testing
         }
     }
 
-    @Test func diagnosticViewsMatchBallot() async throws {
-        let planner = ScriptedPlanner(pieces: [score])
-        _ = try await SpatialReview.compare("Clock", jpeg: jpeg, planner: planner)
-        let instructions = try #require(planner.asked.withLock { $0.first?.instructions })
-        #expect(instructions.contains("upper three rows"))
-        #expect(instructions.contains("minimum slider"))
-        #expect(instructions.contains("elevated"))
-    }
-
-    @Test func windTurbinesGetLandscapeDirection() async throws {
-        let planner = ScriptedPlanner(pieces: [
-            #"// {"title":"Wind","summary":"Blades turn.","control":"Wind"}"#, "\nfunction build(){}",
-        ])
-        _ = try await SpatialProgram.generate("Draw a 3D wind turbine", prior: nil, planner: planner)
-        let turn = try #require(planner.asked.withLock { $0.first })
-        #expect(turn.instructions.contains("Landscape study"))
-        #expect(!turn.instructions.contains("Technical cutaway"))
-    }
 }

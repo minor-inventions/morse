@@ -16,6 +16,11 @@ extension Look {
     /// The idle face's dot while a coding agent waits for you (docs/design/pill-motion.md,
     /// "Something's waiting").
     static let waitingDot = morseOrange
+    /// His dot while a meeting is recorded. The pill and the notch are dark in either appearance.
+    static let recordingDot = Color(red: 1, green: 0.27, blue: 0.23)
+    /// Morse's own dot, about half his head's height, in the notch and the bottom pill, whatever its
+    /// color (docs/design/system.md, "Morse's dot").
+    static let dotSize = Space.x8
 
     /// The New Year party hat on Morse's head (`PartyHat`): Morse's orange and a pale band.
     enum Hat {
@@ -48,4 +53,9 @@ extension Look {
             .system(size: size, weight: weight, design: .rounded)
         }
     }
+}
+
+extension Look.Radius {
+    /// The notch opened under the camera.
+    static let xl: CGFloat = 22
 }

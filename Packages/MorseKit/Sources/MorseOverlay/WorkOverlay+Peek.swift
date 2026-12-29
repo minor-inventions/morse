@@ -266,7 +266,8 @@ extension WorkOverlay {
         guard step.kind == .click, let point = step.point else { return }
         let arrive = reduced ? 0 : from.map { CompanionPlan.travel(from: $0, to: next.0.tip) } ?? 0
         if !reduced { peek.cursor.nod(after: arrive) }
-        let spot = PeekArea.local(CGRect(origin: point, size: .zero), in: reference).origin
+        let spot =
+            step.control == nil ? PeekArea.local(CGRect(origin: point, size: .zero), in: reference).origin : next.0.tip
         CompanionCursor.ripple(
             at: spot, on: peek.cursorHost, style: style, scale: peek.display.scale, reduced: reduced, after: arrive)
     }

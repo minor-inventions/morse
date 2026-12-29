@@ -10,10 +10,40 @@ import Testing
         let label: String
         var isInstalled: Bool { true }
         func prewarm() async {}
-        func generate(instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void)
+        func generate(
+            instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
+        )
             async throws
         {
-            receive(label)
+            try receive(label)
+        }
+    }
+
+    @Test func explicitDestinationsBeforeClassification() async {
+        for entry in [IntentPrior.Entry.chat, .shortcut] {
+            for context in [AssistantIntent.Context.fresh, .drawing] {
+                let lesson = "Teach me how a car engine works"
+                #expect(AssistantIntent.direct(lesson, context: context, entry: entry) == .draw)
+                #expect(AssistantIntent.startsContentTurn(lesson))
+                let figma = "Draw a diagram in Figma"
+                #expect(VisualRoute.choose(figma, context: context.visual, entry: entry) == .act)
+                let app = await AssistantIntent.route(
+                    figma, context: context, entry: entry, specialist: nil, engine: Fake(label: "createInApp"))
+                #expect(app == .act)
+                let declined = await AssistantIntent.route(
+                    figma, context: context, entry: entry, specialist: nil, engine: Fake(label: "createPicture"))
+                #expect(declined == .clarify)
+            }
+            let comparison = await AssistantIntent.route(
+                "Compare this to the design in Figma", context: .drawing, entry: entry,
+                specialist: nil, engine: Fake(label: "inspectComputer"))
+            #expect(comparison == .review)
+            let missing = await AssistantIntent.route(
+                "Compare this to the design in Figma.", context: .drawing, entry: entry,
+                specialist: nil, engine: Fake(label: "invalid"))
+            #expect(missing == .clarify)
+            #expect(AssistantIntent.direct("Make the diagram bigger", context: .drawing, entry: entry) == .edit)
+            #expect(AssistantIntent.direct("Open it", context: .fresh, entry: entry) == .clarify)
         }
     }
 

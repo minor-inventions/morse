@@ -33,7 +33,14 @@ act and Accessibility to check the target. Take window pictures on request. Let 
 share the task and controls with a provider. Sharing a picture needs its own
 choice. Background monitoring and unattended sessions remain out of scope.
 
+## Meeting notes
+
+Notes on Zoom, Google Meet and Microsoft Teams calls, made on this Mac (ADR 0095). Morse offers when a
+call starts and records after the user says yes, or without asking if they turned that on. The user can
+also start it for any app, by click or by voice. Live transcripts, telling voices apart, other meeting
+apps and sharing notes wait.
+
 ## Not now
 
-Windows and Linux. Accounts, sync, a hosted cloud. Meeting recording. Mobile apps. Any
+Windows and Linux. Accounts, sync, a hosted cloud. Mobile apps. Any
 feature that costs us money per user.

@@ -10,6 +10,7 @@ struct OpensSettings: ViewModifier {
         content.task { [model, openWindow] in
             model.openSettings = { MainWindow.openSettings(with: openWindow, at: $0) }
             model.openMain = { MainWindow.open(with: openWindow) }
+            model.meetings.openPage = { MainWindow.open(with: openWindow, at: .meetings) }
             // The first launch ever: the window opens on the setup screen, once.
             if model.startSetupAtLaunch() { MainWindow.open(with: openWindow, at: .home) }
         }

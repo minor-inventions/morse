@@ -1,0 +1,64 @@
+{
+  "create_concurrent": {
+    "baseline": {
+      "counts": {
+        "wrong-report": 2,
+        "invalid-write": 2,
+        "pass": 1
+      },
+      "fingerprint": "8f711e425628f922"
+    },
+    "current": {
+      "counts": {
+        "pass": 3,
+        "invalid-write": 2
+      },
+      "fingerprint": "dde99f52009743ac"
+    }
+  },
+  "queue_changed": {
+    "baseline": {
+      "counts": {
+        "invalid-write": 5
+      },
+      "fingerprint": "8a2b42614e565462"
+    },
+    "current": {
+      "counts": {
+        "pass": 5
+      },
+      "fingerprint": "e0ebeaab60c94a11"
+    }
+  },
+  "ship_moved": {
+    "baseline": {
+      "counts": {
+        "pass": 3,
+        "invalid-write": 2
+      },
+      "fingerprint": "0409a1f2410bf54d"
+    },
+    "current": {
+      "counts": {
+        "pass": 5
+      },
+      "fingerprint": "f802ee85bb6034ae"
+    }
+  },
+  "ship_pending": {
+    "baseline": {
+      "counts": {
+        "unexpected-read": 2,
+        "pass": 1,
+        "invalid-write": 2
+      },
+      "fingerprint": "020f0439fa3fee21"
+    },
+    "current": {
+      "counts": {
+        "pass": 5
+      },
+      "fingerprint": "ecd4e01fb1fb8689"
+    }
+  }
+}

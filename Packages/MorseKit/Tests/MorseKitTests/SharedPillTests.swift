@@ -84,26 +84,6 @@ import Testing
         #expect(delay(overCancel, chat: true, draft: true) == .milliseconds(350))
     }
 
-    @Test(
-        "The button names keys that can submit without showing the typed text",
-        arguments: [("draft\n", "Return"), ("draft\t ", "Tab and Space"), ("draft\t\n", "Tab and Return")])
-    func typedReturn(draft: String, keys: String) async {
-        let field = AppControl(
-            number: 5, role: "text field", label: "Message", value: nil, frame: .zero)
-        let gate = SafetyGate(decisions: Decisions(model: nil))
-        let seen = Sight(app: "Mail", controls: [field])
-        guard case .confirm(let step) = await gate.check(.typeInto(5, draft), on: seen) else {
-            Issue.record("Missing countdown")
-            return
-        }
-        let session = Session(.confirming(.init(target: step.target, remaining: 2, action: step.action, app: step.app)))
-        let pill = SharedPill.shown(dictation: .idle, session: session)
-        let label = "Type with \(keys) in “Message” in Mail"
-        #expect(pill == .assistant(.confirming(label: label, remaining: 2)))
-        let turn = Chat.Turn(id: "1", request: "Reply", steps: [], reply: nil, live: true)
-        #expect(turn.message(during: pill)?.text == label)
-    }
-
     @MainActor @Test("The fill follows each tick and never runs ahead of the session")
     func countdownFill() {
         #expect(SharedPill.countdownFill(remaining: 3, elapsed: 0) == 0)
@@ -177,8 +157,8 @@ import Testing
         func focus(pid: Int32) async -> ScreenReader.Hit? { nil }
     }
 
-    private let send = AppControl(
-        number: 3, role: "button", label: "Send", value: nil, frame: CGRect(x: 10, y: 10, width: 60, height: 20))
+    private let deletion = AppControl(
+        number: 3, role: "button", label: "Delete", value: nil, frame: CGRect(x: 10, y: 10, width: 60, height: 20))
     private var seen: Sight {
         Sight(
             app: "Mail", pid: 42, window: "New Message",
@@ -186,18 +166,18 @@ import Testing
                 jpeg: Data([0xFF, 0xD8]),
                 geometry: FrameGeometry(
                     pixels: CGSize(width: 1000, height: 500), display: CGRect(x: 0, y: 0, width: 2000, height: 1000))),
-            controls: [send])
+            controls: [deletion])
     }
 
     private func place(_ command: AgentCommand) async -> CGRect? {
-        let gate = SafetyGate(decisions: Decisions(model: nil), targets: Under(label: "Send"))
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: Under(label: "Delete"))
         guard case .confirm(let confirmation) = await gate.check(command, on: seen) else { return nil }
         return confirmation.place
     }
 
     @Test("A control's countdown sits on the control; a click's on the point it clicks")
     func places() async {
-        #expect(await place(.pressControl(3)) == send.frame)
+        #expect(await place(.pressControl(3)) == deletion.frame)
         // Pixel (100, 100) of a 1000-wide picture of a 2000-point display is point (200, 200).
         #expect(
             await place(.click(PixelPoint(100, 100), button: .left, count: 1))
@@ -207,10 +187,11 @@ import Testing
     @Test("Where it shows never makes two countdowns differ")
     func equality() {
         #expect(
-            Confirmation(target: "Send", source: "rules", place: .zero) == Confirmation(target: "Send", source: "rules")
+            Confirmation(target: "Delete", source: "rules", place: .zero)
+                == Confirmation(target: "Delete", source: "rules")
         )
         #expect(
-            AgentSession.Countdown(target: "Send", remaining: 3, place: .zero)
-                == AgentSession.Countdown(target: "Send", remaining: 3))
+            AgentSession.Countdown(target: "Delete", remaining: 3, place: .zero)
+                == AgentSession.Countdown(target: "Delete", remaining: 3))
     }
 }

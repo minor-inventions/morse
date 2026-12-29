@@ -1,6 +1,6 @@
 ---
 name: qa
-description: Release QA for Morse - re-run the app compatibility matrix (docs/qa/compat-matrix.md) against the build about to ship, the automated rows with just live-test --app and the hand tests with Savi, and report what changed. Use before a release (the release skill points here), after a change to pasting, places, the key or password handling, or when someone says "QA", "test across apps" or "compat check".
+description: Release QA for Morse - re-run the app compatibility matrix (docs/qa/compat-matrix.md) against the build about to ship, the automated rows with just live-test --app and the hand tests with the requester, and report what changed. Use before a release (the release skill points here), after a change to pasting, places, the key or password handling, or when someone says "QA", "test across apps" or "compat check".
 disable-model-invocation: true
 ---
 
@@ -8,6 +8,12 @@ disable-model-invocation: true
 
 The matrix in `docs/qa/compat-matrix.md` is the checklist. This skill is the order to run
 it in and what to report. Run on the commit being released.
+
+For a single hand-test request (Terminal, IDEs, Messages or Claude), give the person the
+relevant manual steps. Skip unrelated automated suites. Never drive those apps.
+If the check host drops out, the command can fall back here. Verify this Mac is free too
+before allowing that fallback. On a busy desktop, keep to offline checks and say which
+live checks are still pending.
 
 ## 1. Automated (an agent, a free Mac)
 
@@ -42,7 +48,7 @@ command, reach a real person, or land in the agent's own box). Those are hand te
 
 ## 2. Hand tests (a person at the Mac)
 
-Send Savi the "Hand tests for Savi" list from the matrix, numbered, through the
+Send the requester the "Hand tests" list from the matrix, numbered, through the
 coordinator. Ask for one line back per test: worked, or what happened. Skip a test whose
 area hasn't changed since the last release and say which you skipped.
 Set `last` to the previous version without its `v` prefix.
@@ -60,4 +66,4 @@ git diff -M "v${last}..HEAD" --stat -- App/ \
   (diagnose it before fixing), and a ❌ with its number.
 - For a release: one line per app group (browsers, Apple apps, terminals, editors, chat
   apps) in the release report: pass, or the issue numbers holding it back. A new ❌ in
-  paste or password handling stops the release until Savi decides.
+  paste or password handling stops the release until the requester decides.

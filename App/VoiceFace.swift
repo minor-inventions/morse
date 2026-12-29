@@ -23,14 +23,26 @@ struct DesktopCompanion: View {
     /// A coding agent waits (docs/design/pill-motion.md, "Something's waiting"). Only the
     /// sleeping mark shows it: the orange dot, and the eyes open once onto it until it clears.
     var agents = IdleMorse.Agents()
+    /// The pill just opened under the pointer.
+    var greets = false
+    @Environment(\.solidAssistantControls) private var solid
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// One more for each "needs you" glance: the eyes pop once as they open.
     @SwiftUI.State private var pops = 0
 
     private typealias Tuning = IdleMorse.Tuning
-    private let fade = IdleMorse.Tuning.Waiting.fade
 
     private var waiting: Bool { state == .asleep && agents.waiting }
+    /// Nothing to notice: small and faint. Not under his party hat, which needs the room.
+    private var small: Bool { state == .asleep && !waiting && SpecialDays.shared.today != .newYear }
+    private var height: CGFloat { small ? 12 : 16 }
+    private var expression: CompanionExpression {
+        switch state {
+        case .processing: .thinking
+        case .inserted: .landed
+        case .asleep, .awake: .rest
+        }
+    }
     /// Reduce Motion: the dot only, the eyes stay shut.
     private var looking: Bool { waiting && !(reduced ?? reduceMotion) }
 
@@ -47,12 +59,19 @@ struct DesktopCompanion: View {
     }
 
     var body: some View {
-        HStack(spacing: Look.Space.x8) {
+        HStack(spacing: Look.Space.x4) {
+            // His dot, or what it has become. With words, `MorseRow` puts it on their other side.
+            switch state {
+            case .asleep: MorseDot(waiting: waiting, size: height / 2).opacity(small && !solid ? 0.6 : 1)
+            case .inserted: Image(systemName: "checkmark").font(Look.bodyMedium)
+            case .awake, .processing: EmptyView()
+            }
             KeyframeAnimator(initialValue: CGFloat(1), trigger: pops) { pop in
-                MorseFace(
-                    height: 15, expression: state == .processing ? .thinking : .rest,
-                    pose: pose(pop), reduceOverride: reduced
-                )
+                Hello(greets: greets, reduced: reduced ?? reduceMotion) { beat in
+                    MorseFace(
+                        height: height, expression: expression, pose: pose(pop).widened(beat.eyes),
+                        reduceOverride: reduced)
+                }
             } keyframes: { _ in
                 // The waking pop, once, as the eyes finish opening.
                 KeyframeTrack {
@@ -65,23 +84,11 @@ struct DesktopCompanion: View {
                 reduced ?? reduceMotion ? nil : .easeInOut(duration: looking ? Tuning.opening : Tuning.closing),
                 value: looking
             )
-            .modifier(LitMorse(height: 15))
+            .modifier(LitMorse(height: height))
+            .opacity(small && !solid ? 0.6 : 1)
             // Only the idle mark: the other states have a check or words right beside him.
             .dressed(state == .asleep)
-            .overlay {
-                if waiting {
-                    Circle().fill(Look.waitingDot)
-                        .frame(width: 15 * Tuning.Waiting.dot, height: 15 * Tuning.Waiting.dot)
-                        .offset(x: -15 * Tuning.Waiting.dotOffset)
-                        .transition(.opacity.animation(reduced ?? reduceMotion ? nil : .easeOut(duration: fade)))
-                }
-            }
-            if state == .inserted {
-                Image(systemName: "checkmark").font(Look.bodyMedium)
-            }
         }
-        // Room for the dot on his left inside the small capsule: the two sit a little right of centre.
-        .offset(x: waiting ? Tuning.Waiting.pillShift : 0)
         .animation(reduced ?? reduceMotion ? nil : .easeInOut(duration: Tuning.opening), value: waiting)
         .frame(width: size.width, height: size.height)
         .litInk(else: Look.capsuleInk)
@@ -99,9 +106,9 @@ struct DesktopCompanion: View {
 
     private var size: CGSize {
         switch state {
-        case .asleep: Look.Voice.resting
+        case .asleep: small ? Look.Voice.resting : Look.Voice.notice
         case .inserted: CGSize(width: 76, height: 35)
-        case .awake, .processing: CGSize(width: 21, height: 15)
+        case .awake, .processing: CGSize(width: 22, height: 16)
         }
     }
 }

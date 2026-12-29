@@ -23,10 +23,13 @@ runs on (MLX).
 just run
 ```
 
-The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
-and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build, and one that changes only the app, its packages and docs skips
-the scripts' own tests (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
+GitHub runs the portable repository checks on Linux and requests two Macs for code changes.
+One runs unit tests. The other runs formatting, the Mac guards and applicable script tests
+while restoring the unsigned app build cache, then builds the app. Changes confined to docs, research, Tools
+or iPhone skip both Mac builds, script fixtures and cache warming. Selected release, automation
+and live test scripts still run the script fixtures but skip both Mac builds on PRs.
+App and package changes alone skip script fixtures. Static guards always run and the merge
+queue runs everything (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
 marking ready or pushing enables auto-merge (`.github/workflows/auto-merge.yml`). Keep unfinished
 work in draft. Forks and Dependabot need a maintainer to enable auto-merge. Required checks
 must pass and all review threads must be resolved, including Greptile findings. Standalone
@@ -67,6 +70,12 @@ with every file's time set by its git history so unchanged code isn't rebuilt
 `project.yml` builds all of our own code again, which `scripts/guards.sh` keeps named
 `Morse*` or `morse-*`; a change to the third-party packages or the products we use of them
 (`scripts/package-pins.sh`) builds everything again, keeping only the package downloads.
+To shrink transfers, the warmer keeps only the checked-out release of FluidAudio and
+mlx-audio-swift in their Git stores. A different package key fetches fresh copies of
+those two if their history was trimmed (`scripts/ci-trim-packages.sh`).
+
+The test and build jobs install Metal while restoring the cache. If the download fails,
+CI tries it once more before compiling. A failed retry stops the job.
 
 The test and build job summaries report which object files survived the build. **Warm** means
 CI reused both package and Morse objects. **Our code only** means only package objects
@@ -90,7 +99,9 @@ a key listener or a pill. To use Dev’s shortcuts again, start it with Morse cl
 Opening Morse still quits Dev. Snapshots and films draw the pill and key labels with
 input and the mic off, including the hands-free example. The live runners
 (`live-test`, `live-test-release`, `live-do`, `do-suite`) need exclusive shortcuts
-and stop if Morse is running on the test Mac.
+and stop if Morse is running on the test Mac. Each listen requires a fresh recording.
+If it never arrives or cannot be read, the take fails. Only `live-test` and
+`live-test-release` with `--speakers` use the real microphone.
 
 To revisit first launch in a standalone Debug build without resetting the first-run flag,
 use `just run --here MORSE_SHOW_SETUP=1`. It uses real permissions and connections.
@@ -520,8 +531,12 @@ milliseconds, never text.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the
   live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and
-  the safety gate before it (ADR 0091). `AgentSession` is one request in the app, and `PushToTalk` the key's take before it. `just do --dry-run --text "…"`
-  runs it from a terminal, `--live`/`--drive` carry it out.
+  the safety gate before it (ADR 0094). `AgentSession` is one request in the app, and `PushToTalk` the key's take before it. `just do --dry-run --text "…"`
+  runs it from a terminal, `--live`/`--drive` carry it out. In Background mode a verified
+  draft needs a new “send it” on an interactive terminal. A pipe, EOF or timeout cannot approve it.
+  `just test --filter 'AgentSessionTests|SendReviewTests'` uses fake destinations. The
+  synthetic suite gives no approval and checks the editable draft and delivery trace.
+  Only a review followed by approval can precede a single attempt.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
   from Accessibility first, then the decision model if the user picks one (OpenAI or OpenRouter).
@@ -822,6 +837,18 @@ milliseconds to first picture and verified result, extra reads and input millise
 (zero when Cua combines input and capture). A `sampled` source means Cua fell back to
 snapshots.
 
+On a fresh checkout, `just live-do` and `just do-suite` download the pinned Cua Driver
+and notices before building and verify the embedded helper before taking the keyboard.
+Each signed-out browser task gets a fresh temporary Chrome profile so restored tabs from
+one test cannot affect another. Leave other browser windows closed for the run.
+A browser shortcut that needs a focus check or whose delivery is uncertain leaves a
+`browser_blocked` marker in the temporary test trace. A finished session with that
+marker fails the shortcut check. The tab task also checks the selected tab itself.
+For Chrome and Safari, `browser_before` times the extra Accessibility read before
+dispatch. After dispatch, `browser_outcome` records `confirmed`, `contradicted` or
+`unknown`. Its `took` includes the wait for the browser and any second read, in ms.
+Neither entry includes control identities or labels.
+
 `just do-suite` is Do it's task suite (`evals/do/suite.json`): each request is said to Morse
 Dev with `say` in place of the mic, three runs each in three voices, on the real screen with
 the planner picked in Settings. Most tasks work in made-up apps (`evals/do/pages/`) that the runner
@@ -841,6 +868,21 @@ lists), as Settings would. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
 write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
 leaves out the planner's words.
+
+For repeatable chat input, run
+`just do-suite --typed --only mail-which,list-tick,set-name,read-down,tab-next --runs 2 --json /tmp/typed.json`.
+Use Google Chrome as the default browser and close existing windows as for voice.
+The runner checks every selected task against the fixed IDs, pages and phrases compiled into
+Morse Dev (`App/AppModel/LiveDoFixture.swift`). Only ordinary page tasks are supported.
+Unknown or changed requests, personal accounts, held-out tasks and Mac tasks stop the run.
+Run `just do-suite-input-test` to check the list and reports without touching the desktop.
+
+The Debug app takes a fixture ID while the suite's Chrome is frontmost and history is off.
+It submits the fixed words to the new-request chat handler, skipping keyboard entry, the chat UI,
+the mic and transcription. The real desktop actions and grading still run. Voice remains the
+default. The report and JSON `input` field distinguish `typed` from `voice`. Typed timings start at
+chat submission and the transcript column marks routing. Compare builds within each mode,
+since chat and voice also route requests differently.
 
 - **Tune on the tasks it runs, never on the held-out ones.** `just do-suite --held-out` runs tasks in apps no other
   task uses and prints totals only. If the first number rises and this one doesn't, the change fits

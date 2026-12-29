@@ -10,7 +10,7 @@ struct DecisionRulesTests {
             "Sign out", "Change account", "Remove member", "Publish", "Upgrade plan", "Enable billing",
             "Turn off security", "Two-factor authentication", "In-app purchases", "Auto-renew subscription",
             "Recurring payments", "Saved passwords", "Passkeys", "Two-step verification", "2FA", "Log in",
-            "Check out", "Pay £20", "Ｓｅｎｄ",
+            "Check out", "Pay £20", "Ｓｅｎｄ", "Sign-in", "Please LOG‑OUT now", "Opt / in", "Signins",
         ])
     func consequential(_ label: String) {
         #expect(RiskRules.level(ControlFacts(role: "AXButton", label: label)) == DecisionQuestion.riskHigh)
@@ -18,7 +18,10 @@ struct DecisionRulesTests {
 
     @Test(
         "Everyday labels are left to the model",
-        arguments: ["Border", "Save", "Open", "Format", "Bold", "New Message", "Reply", "Search", "Sender name"])
+        arguments: [
+            "Border", "Save", "Open", "Format", "Bold", "New Message", "Reply", "Search", "Sender name",
+            "Design interface", "Sign invoice", "Catalog index", "Sign me in",
+        ])
     func everyday(_ label: String) {
         #expect(RiskRules.level(ControlFacts(role: "AXButton", label: label)) == nil)
     }

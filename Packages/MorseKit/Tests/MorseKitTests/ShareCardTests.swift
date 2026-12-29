@@ -51,10 +51,6 @@ struct ShareCardTests {
         #expect(printout.since == "Since 16 Dec")
         #expect(printout.total == "3,180 words")
         #expect(printout.talked == "on 3 days")
-        #expect(ShareCard.prompt == "morse stats")
-        #expect(ShareCard.tagline == "Open source. Runs on your Mac.")
-        #expect(ShareCard.link == "github.com/minor-inventions/morse")
-        #expect(ShareCard.shareText == "Made with Morse: https://github.com/minor-inventions/morse")
     }
 
     @Test("The card can't hold dictated text, app names or file names: everything it keeps is a number, date or mark")

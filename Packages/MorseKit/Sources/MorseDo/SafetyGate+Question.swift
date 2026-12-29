@@ -12,11 +12,10 @@ extension SafetyGate {
     /// `.go` leaves the step to a task's own rules.
     func question(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
         switch command {
-        case .click(let pixel, _, _), .double(let pixel):
-            guard let point = observation.geometry?.point(pixel), let hit = await targets.hit(at: point),
-                !Self.editable(hit)
-            else { return .go }
-            return Self.pressing(hit.role, Self.label(hit) ?? "", at: Self.spot(point), observation)
+        case .click, .double:
+            guard let reach = await reach(command, on: observation), let place = reach.place else { return .go }
+            if Self.delivery(command, reach: reach, on: observation) { return Self.refusal }
+            return Self.pressing(reach.facts.role, reach.judged ? reach.name : "", at: place, observation)
         case .pressControl(let number):
             guard let control = observation.control(number) else { return .go }
             if control.secure { return Self.refusal }
@@ -27,7 +26,8 @@ extension SafetyGate {
             guard let control = observation.control(number) else { return .go }
             let opener = Self.naming(role: AppControls.role(named: control.role), label: control.label ?? "")
             let picked = Self.naming(role: kAXMenuItemRole, label: option)
-            guard AccessibilityControls.opensMenu(control), opener != .change, picked != .change,
+            guard !Self.sends(option), !Self.sends(control.label ?? ""),
+                AccessibilityControls.opensMenu(control), opener != .change, picked != .change,
                 !Self.states.contains(option.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
             else {
                 return Self.refusal
@@ -68,7 +68,8 @@ extension SafetyGate {
     private static func pressing(_ role: String, _ label: String, at place: CGRect, _ observation: Sight)
         -> GateVerdict
     {
-        switch naming(role: role, label: label) {
+        if sends(label) { return refusal }
+        return switch naming(role: role, label: label) {
         case .change: refusal
         case .unclear: .confirm(.init(target: label, source: "rules", place: place, app: observation.app ?? ""))
         case .place: .go
