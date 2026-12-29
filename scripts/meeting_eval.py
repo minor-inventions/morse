@@ -293,7 +293,9 @@ def score_case(case: dict, result: dict) -> dict:
         heard = [line for line in transcript if (line["speaker"] == "You") == is_mine]
         if said:
             sides[side] = compare(said, heard, words)
-            sides[side].setdefault(0, {})["ums"] = sum(len(FILLERS.findall(line["text"])) for line in heard)
+            # "Um" is a word in German.
+            if case["language"] == "en":
+                sides[side].setdefault(0, {})["ums"] = sum(len(FILLERS.findall(line["text"])) for line in heard)
         else:
             sides[side] = {0: {"invented": sum(len(words(line["text"])) for line in heard)}}
     return sides
@@ -386,7 +388,7 @@ def show(report: list[dict]) -> None:
                 f"| {label(entry['run'])} | **{rate(all_):.1f}** | {you_rate} | {rate(them):.1f} "
                 f"| {percent(all_['wrong'], n)} | {percent(all_['missed'], n)} | {percent(all_['invented'], n)} "
                 f"| {percent(all_['key_right'], all_['key'])} | {percent(all_['short_right'], all_['short'])} "
-                f"| {percent(all_['ums'], n)} "
+                f"| {percent(all_['ums'], n) if 'ums' in all_ else '–'} "
                 f"| {percent(them['named'], heard)} | {percent(them['misnamed'], heard)} "
                 f"| {worst[0]:.1f} | {hour:.0f} s |"
             )
