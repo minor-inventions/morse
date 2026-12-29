@@ -13,8 +13,9 @@ public final class Meetings {
         didSet {
             guard watching != oldValue else { return }
             defaults.set(watching, forKey: Self.watchingKey)
-            watching ? watcher?.start() : watcher?.stop()
             if !watching { offer = nil }
+            // A recording still needs to know when its call ends.
+            if watching { watcher?.start() } else if recording == nil, !starting { watcher?.stop() }
         }
     }
     static let watchingKey = "meetingsWatch"
@@ -67,7 +68,10 @@ public final class Meetings {
 
     /// Writes up what a quit or a crash left. Call once a speech model is ready.
     public func resume() {
-        for meeting in all where meeting.stage == .recorded && meeting.id != recording?.id { write(meeting.id) }
+        for meeting in all {
+            // A quit between saving the transcript and deleting the audio.
+            if meeting.stage == .done { library.folder(meeting.id).deleteAudio() } else { write(meeting.id) }
+        }
     }
 
     func handle(_ event: CallEvent) {
@@ -155,9 +159,11 @@ public final class Meetings {
     }
 
     /// So a crash loses the end of a call, not its names.
-    private func saveProgress() {
+    /// Also call it when the app quits.
+    public func saveProgress() {
         guard var meeting = recording, let live else { return }
         meeting.seconds = live.seconds
+        meeting.missedCall = !live.heardCall
         try? library.folder(meeting.id).save(meeting)
     }
 
@@ -171,8 +177,9 @@ public final class Meetings {
         looks?.cancel()
         looks = nil
         meeting.seconds = live.seconds
-        live.stop()
         meeting.missedCall = !live.heardCall
+        // Closing a microphone takes a while: never on the main thread.
+        let closing = Task.detached(priority: .userInitiated) { live.stop() }
         self.live = nil
         recording = nil
         recordedCall = nil
@@ -183,14 +190,15 @@ public final class Meetings {
             log.error("couldn't save a meeting: \(error.localizedDescription, privacy: .public)")
         }
         all.insert(meeting, at: 0)
-        write(meeting.id)
+        write(meeting.id, after: closing)
     }
 
     /// Writes meetings up one at a time, in order.
-    private func write(_ id: Meeting.ID) {
+    private func write(_ id: Meeting.ID, after closing: Task<Void, Never>? = nil) {
         let before = queue
         queue = Task { [weak self] in
             await before?.value
+            await closing?.value
             await self?.writeUp(id)
         }
     }
@@ -213,6 +221,8 @@ public final class Meetings {
             folder.deleteAudio()
             replace(meeting)
         } catch {
+            // Deleted while it was being written up.
+            guard all.contains(where: { $0.id == id }) else { return }
             log.error("couldn't write up a meeting: \(error.localizedDescription, privacy: .public)")
             problem = "Morse couldn’t transcribe a meeting. The recording is still here, so you can try again."
             return

@@ -10,7 +10,9 @@ extension AppModel {
             let trace = diagnostics?.begin(model: model.id, feature: .speechModel, initial: .modelLoad)
             return { result in
                 switch result {
-                case .ready: trace?.finish(.committed)
+                case .ready:
+                    trace?.finish(.committed)
+                    self?.meetings.ready()
                 case .cancelled: trace?.finish(.stopped)
                 case .failed, .mismatch:
                     trace?.event(.modelLoad, result == .mismatch ? .mismatch : .failed)

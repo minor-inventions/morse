@@ -11,6 +11,7 @@ import SwiftUI
 final class MeetingDesk {
     let notes: Meetings
     private var panel: NSPanel?
+    private var following = false
 
     struct NoSpeechModel: LocalizedError {
         var errorDescription: String? { "No speech model is loaded." }
@@ -30,13 +31,15 @@ final class MeetingDesk {
             engine: { providers.meetingEngine })
     }
 
-    /// The speech model is loaded: look out for calls, and finish what a quit left.
+    /// A speech model loaded, at launch or later: look out for calls, and finish what a quit left.
     func ready() {
         guard AppDefaults.launch.acceptsInput, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" else {
             return
         }
         notes.start()
         notes.resume()
+        guard !following else { return }
+        following = true
         followPanel()
     }
 
@@ -81,7 +84,7 @@ final class MeetingDesk {
     }
 }
 
-/// "Zoom call. Take notes?", then how long it's been and a way to stop.
+/// "Zoom call", "Take notes?", then how long it's been and a way to stop.
 struct MeetingPanelView: View {
     let notes: Meetings
 

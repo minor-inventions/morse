@@ -342,7 +342,6 @@ final class AppModel {
                 "ready to dictate: \(sinceLaunch, privacy: .public) after launch, model opened in \(loading.duration(to: .now).milliseconds) ms"
             )
             checkKeyAccess()
-            meetings.ready()
             if !AppDefaults.snapshotting { warmCleanup() }
             // Snapshot and live-test runs leave the Mac's models as they found them.
             if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {
