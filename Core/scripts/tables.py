@@ -8,6 +8,15 @@ import sys
 import unicodedata as u
 from pathlib import Path
 
+# Other versions of Python know other characters, which would look like a change here.
+UNICODE = "16.0.0"
+if u.unidata_version != UNICODE:
+    note = f"needs a Python with Unicode {UNICODE} (3.14), and this one has {u.unidata_version}"
+    if "--check" not in sys.argv:
+        sys.exit(f"tables: {note}")
+    print(f"tables: not checked: {note}")
+    sys.exit(0)
+
 ALL = [c for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF]
 # Other_Grapheme_Extend outside Mn and Me, which `unicodedata` can't tell us (PropList.txt).
 EXTEND = {

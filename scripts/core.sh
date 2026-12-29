@@ -73,8 +73,11 @@ build)
     xcodebuild -create-xcframework -library "$made/libmorse_core.a" -headers "$made/include" \
         -output "$made/MorseTextCore.xcframework" >/dev/null
     echo "$stamp" >"$made/MorseTextCore.xcframework/.source"
-    rm -rf "$out"
-    mv "$made/MorseTextCore.xcframework" "$out"
+    # A build running beside this one may put its copy there first. `mv` would then nest this one
+    # inside it; a rename fails instead, and the other copy will do if it's from the same source.
+    [[ ! -e $out ]] || mv "$out" "$made/old" 2>/dev/null || true
+    perl -e 'rename($ARGV[0], $ARGV[1]) or exit 1' "$made/MorseTextCore.xcframework" "$out" ||
+        [[ $(cat "$out/.source" 2>/dev/null) == "$stamp" ]]
     echo "core: built $out"
     ;;
 test)

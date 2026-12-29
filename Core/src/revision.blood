@@ -34,7 +34,10 @@ pub fn revise(text: str, changes: [Change], edits: [Edit]) -> Revised {
         for change in changes { if change.guarded && touches(splice, change.at) { blocked = true } }
         if !blocked { kept.push(move splice) }
     }
-    kept.sort_by({ (a: Splice, b: Splice) -> std.Ordering => a.start.cmp(b.start) })
+    // By end too: something inserted where a replacement starts goes before it.
+    kept.sort_by({ (a: Splice, b: Splice) -> std.Ordering =>
+        if a.start != b.start { a.start.cmp(b.start) } else { a.end.cmp(b.end) }
+    })
 
     let i = kept.len()
     while i > 0 {
