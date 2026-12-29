@@ -102,6 +102,8 @@ struct NotchView: View {
         case .resting: out
         case .offer, .locked, .hint, .handsFree, .assistant(.ended): true
         case .assistant(.working), .assistant(.saying): model.replyTo != nil
+        // At rest a click does what it does without a meeting.
+        case .meeting(let meet): !meet.opened
         default: false
         }
     }
@@ -109,6 +111,7 @@ struct NotchView: View {
     private func controls(_ face: NotchFace) -> Bool {
         switch face {
         case .problem, .chat, .assistant(.confirming): true
+        case .meeting(let meet): meet.opened
         default: false
         }
     }
@@ -134,6 +137,7 @@ struct NotchView: View {
         case .assistant(.saying(let step, let words)): "\(step). Morse says: \(words)"
         case .assistant(.ended(_, let text)): text
         case .assistant(.confirming), .chat: "Morse"
+        case .meeting(let meet): meet.words
         }
     }
 }
@@ -203,6 +207,7 @@ private struct NotchCompanion: View {
     private var happy: Bool {
         switch face {
         case .pasted, .assistant(.ended(.done, _)): true
+        case .meeting(let meet): if case .ready = meet.state { true } else { false }
         default: false
         }
     }
@@ -211,6 +216,7 @@ private struct NotchCompanion: View {
         switch face {
         case .listening, .handsFree, .assistant(.listening), .chat(.chat(.listening)): .listening
         case .working, .cleaning, .assistant(.working), .chat(.chat(.working)): .thinking
+        case .meeting(let meet): meet.state.expression
         case .pasted, .assistant(.ended(.done, _)): .landed
         case .copied: .speaking
         case .assistant(.saying): .thinking
@@ -227,7 +233,7 @@ private struct NotchCompanion: View {
 /// Morse's dot: he's the dash beside it. Live levels while listening and a pulse while working.
 private struct NotchMark: View {
     enum Shape: Equatable {
-        case dot, bars, dots
+        case dot, bars, dots, recording
         case badge(PillBadge.Kind)
 
         init(_ face: NotchFace, progress: Pill?) {
@@ -241,6 +247,14 @@ private struct NotchMark: View {
             case .chat(.chat(.working)): self = .dots
             case .chat(let pill):
                 if case .assistant(let assist) = progress ?? pill { self = Shape(assist) } else { self = .dot }
+            case .meeting(let meet):
+                switch meet.state {
+                case .offer: self = .dot
+                case .starting, .writing: self = .dots
+                case .recording: self = .recording
+                case .ready: self = .badge(.done)
+                case .failed: self = .badge(.problem)
+                }
             case .resting, .offer, .hint, .download, .pasted, .copied: self = .dot
             }
         }
@@ -276,8 +290,9 @@ private struct NotchMark: View {
     var body: some View {
         ZStack {
             dots.litInk(shape == .dot ? .still : .alive, else: Look.capsuleInk)
-                .opacity(badge == nil && !waiting ? 1 : 0)
+                .opacity(badge == nil && !waiting && shape != .recording ? 1 : 0)
             Circle().fill(Look.waitingDot).frame(width: Look.dotSize, height: Look.dotSize).opacity(waiting ? 1 : 0)
+            RecordingDot().opacity(shape == .recording ? 1 : 0)
             if let badge {
                 PillBadge(badge: badge).transition(.scale(scale: 0.5).combined(with: .opacity))
             }

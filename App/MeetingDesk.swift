@@ -6,12 +6,14 @@ import MorseShell
 import MorseSpeech
 import SwiftUI
 
-/// Meeting notes in the app: the notes themselves, and the panel that offers to take them.
+/// Meeting notes in the app: the notes themselves, and what the pill or the notch says about them.
 @MainActor
 final class MeetingDesk {
     let notes: Meetings
-    private var panel: NSPanel?
-    private var following = false
+    private weak var model: AppModel?
+    /// The latest state, open for a moment after it changes.
+    private(set) var shown: Pill.Meet?
+    private var closing: Task<Void, Never>?
     /// Shows the Meetings page. Only a view can open a window, so `OpensSettings` sets it.
     var openPage: () -> Void = {}
 
@@ -40,9 +42,6 @@ final class MeetingDesk {
         }
         notes.start()
         notes.resume()
-        guard !following else { return }
-        following = true
-        followPanel()
     }
 
     func toggle() {
@@ -50,113 +49,54 @@ final class MeetingDesk {
         Task { await notes.record() }
     }
 
-    private func openNotice() {
-        notes.shown = notes.notice?.meeting
+    /// The pill or the notch shows meeting notes from now on.
+    func show(in model: AppModel) {
+        self.model = model
+        model.pill.model.meet = { [weak self] in self?.act($0) }
+        if AppDefaults.launch.acceptsInput { follow() }
+    }
+
+    private func act(_ action: Pill.MeetAction) {
+        switch action {
+        case .take: Task { await notes.record() }
+        case .decline: notes.dismissOffer()
+        case .stop: notes.stop()
+        case .addNote: notes.startNote()
+        case .endNote: notes.endNote()
+        case .dismiss: dismiss()
+        case .open:
+            notes.shown = notes.notice?.meeting
+            dismiss()
+            openPage()
+        }
+    }
+
+    private func dismiss() {
         notes.dismissNotice()
-        openPage()
+        notes.dismissProblem()
     }
 
-    private func followPanel() {
+    private func follow() {
         withObservationTracking {
-            showPanel(notes.offer != nil || notes.recording != nil || notes.starting || notes.notice != nil)
+            update(Pill.Meet.State(notes))
         } onChange: { [weak self] in
-            Task { @MainActor in self?.followPanel() }
+            Task { @MainActor in self?.follow() }
         }
     }
 
-    private func showPanel(_ shown: Bool) {
-        guard shown else {
-            panel?.orderOut(nil)
-            return
-        }
-        let panel = panel ?? makePanel()
-        self.panel = panel
-        guard !panel.isVisible, let screen = NSScreen.main else { return }
-        let area = screen.visibleFrame
-        panel.setFrameTopLeftPoint(
-            CGPoint(x: area.maxX - panel.frame.width - Look.Space.x16, y: area.maxY - Look.Space.x12))
-        panel.orderFrontRegardless()
-    }
-
-    func makePanel() -> NSPanel {
-        let panel = PlaceWindow(size: .zero)
-        let host = NSHostingView(rootView: MeetingPanelView(notes: notes) { [weak self] in self?.openNotice() })
-        host.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
-        panel.contentView = host
-        panel.setContentSize(host.fittingSize)
-        panel.ignoresMouseEvents = false
-        panel.isMovableByWindowBackground = true
-        // Out of older captures. From macOS 15 a shared whole screen can still show it.
-        panel.sharingType = .none
-        return panel
-    }
-}
-
-/// "Zoom call", "Take notes?", then how long it's been and a way to stop, then the notes.
-struct MeetingPanelView: View {
-    let notes: Meetings
-    let open: () -> Void
-
-    var body: some View {
-        HStack(spacing: Look.Space.x12) {
-            if let meeting = notes.recording {
-                Circle().fill(Look.recording).frame(width: Look.Space.x8, height: Look.Space.x8)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Look.Space.x2) {
-                    Text(notes.noting ? "Say your note" : notes.muted ? "You’re muted" : "Taking notes").font(
-                        Look.bodyStrong
-                    )
-                    .lineLimit(1)
-                    Text(meeting.started, style: .timer).font(Look.callout, tabular: true).foregroundStyle(Look.quiet)
-                }
-                Spacer(minLength: Look.Space.x12)
-                if notes.noting {
-                    Button("Done") { notes.endNote() }.morseButton(primary: true)
-                } else {
-                    if notes.muted { Button("Add a note") { notes.startNote() }.morseButton() }
-                    Button("Stop") { notes.stop() }.morseButton(primary: true)
-                }
-            } else if notes.offer == nil, !notes.starting, let notice = notes.notice {
-                VStack(alignment: .leading, spacing: Look.Space.x2) {
-                    Text(Self.words(notice.state)).font(Look.bodyStrong)
-                    if let title = notes.all.first(where: { $0.id == notice.meeting })?.title {
-                        Text(title).font(Look.callout).foregroundStyle(Look.quiet)
-                    }
-                }
-                .lineLimit(1)
-                Spacer(minLength: Look.Space.x12)
-                Button("Dismiss") { notes.dismissNotice() }.morseButton()
-                if notice.state != .writing { Button("Open", action: open).morseButton(primary: true) }
-            } else {
-                VStack(alignment: .leading, spacing: Look.Space.x2) {
-                    Text(offer).font(Look.bodyStrong)
-                    Text(notes.starting ? "Starting…" : "Take notes?").font(Look.callout).foregroundStyle(Look.quiet)
-                }
-                .lineLimit(1)
-                Spacer(minLength: Look.Space.x12)
-                Button("Not now") { notes.dismissOffer() }.morseButton()
-                Button("Take notes") { Task { await notes.record() } }.morseButton(primary: true)
+    private func update(_ state: Pill.Meet.State?) {
+        guard state != shown?.state else { return }
+        closing?.cancel()
+        shown = state.map { Pill.Meet($0, opened: true) }
+        if let shown {
+            closing = Task { [weak self] in
+                try? await Task.sleep(for: shown.opensFor)
+                guard let self, !Task.isCancelled else { return }
+                self.shown?.opened = false
+                model?.showPill()
             }
         }
-        .disabled(notes.starting)
-        .font(Look.body)
-        .foregroundStyle(Look.ink)
-        .padding(Look.Space.x12)
-        .frame(width: 380)
-        .background(Look.sheet, in: .rect(cornerRadius: Look.Radius.md))
-        .overlay { RoundedRectangle(cornerRadius: Look.Radius.md).strokeBorder(Look.rule) }
-    }
-
-    private static func words(_ state: Meetings.Notice.State) -> String {
-        switch state {
-        case .writing: "Writing your notes…"
-        case .ready: "Notes ready"
-        case .failed: "Couldn’t write your notes"
-        }
-    }
-
-    private var offer: String {
-        let platform = notes.offer.flatMap { MeetingPlatform.named($0.platform) }
-        return platform.map { "\($0.name) call" } ?? "Meeting notes"
+        // Not in here: what the pill reads isn't what's being followed.
+        Task { [weak self] in self?.model?.showPill() }
     }
 }

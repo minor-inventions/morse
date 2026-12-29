@@ -65,6 +65,10 @@ only the ⌘V hint. A failed transcription shows the configured shortcut. Permis
 and model problems include a settings action under the explanation. The notch
 retains its compact inline controls.
 
+Meeting notes take the place of Morse at rest (`App/MeetFace.swift`). A call can last hours, so each change opens
+for 6 seconds, or 30 when there's something to answer, then shrinks: in the notch to his strip beside the
+camera, at the bottom to a 30 pt pill. The pointer opens it again. Small, it has no light.
+
 At rest the bottom pill is 32 × 16 pt, with most of the screen showing through its glass and he and his dot at 60%.
 While a coding agent waits he's 46 × 25 pt and at full strength, and the dot turns orange.
 

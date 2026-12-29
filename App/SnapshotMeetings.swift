@@ -1,10 +1,11 @@
 #if DEBUG
     import AppKit
     import MorseMeetings
+    import MorseShell
     import SwiftUI
 
     extension SnapshotDriver {
-        /// The Meetings page and the panel, with made-up meetings (`MORSE_SNAPSHOT_MEETINGS=1`).
+        /// The Meetings page, and what the pill and the notch say about them, with made-up meetings (`MORSE_SNAPSHOT_MEETINGS=1`).
         func shootMeetings(_ window: NSWindow, into folder: URL) async {
             let notes = model.meetings.notes
             let people = [Person(name: "Alex Kim", isMe: true), Person(name: "Priya Shah"), Person(name: "Sam Lee")]
@@ -59,32 +60,45 @@
                     page.close()
                 }
                 notes.shown = nil
-                for (label, recording, muted, noting) in [
-                    ("offer", false, false, false), ("recording", true, false, false), ("muted", true, true, false),
-                    ("noting", true, true, true),
-                ] {
-                    notes.showForSnapshot(
-                        offer: Call(platform: "teams", bundleID: "com.microsoft.teams2"), recording: recording,
-                        muted: muted, noting: noting)
-                    await shootPanel("\(label)\(name)", folder)
-                }
-                let states: [(String, Meetings.Notice.State)] = [
-                    ("writing", .writing), ("ready", .ready), ("failed", .failed),
-                ]
-                for (label, state) in states {
-                    notes.showForSnapshot([launch], notice: state)
-                    await shootPanel("\(label)\(name)", folder)
-                }
+                await shootMeets(name, folder)
             }
             Look.snapshotLook(contrast: false, dark: nil)
+            model.snapshotPillDone()
         }
 
-        private func shootPanel(_ name: String, _ folder: URL) async {
-            let panel = model.meetings.makePanel()
-            panel.sharingType = .readOnly
-            panel.orderFrontRegardless()
-            await shot(panel, "meetings-panel-\(name)", folder)
-            panel.close()
+        /// Each thing meeting notes say, in the bottom pill and in the notch, open and small.
+        private func shootMeets(_ look: String, _ folder: URL) async {
+            guard let screen = NSScreen.main else { return }
+            let since = Date.now.addingTimeInterval(-724)
+            let states: [(String, Pill.Meet.State)] = [
+                ("offer", .offer("Microsoft Teams call")), ("recording", .recording(since: since, .heard)),
+                ("muted", .recording(since: since, .muted)), ("noting", .recording(since: since, .note)),
+                ("writing", .writing), ("ready", .ready("Friday launch plan")),
+                ("failed", .failed("Couldn’t write your notes", opens: true)),
+                (
+                    "problem",
+                    .failed(
+                        "Morse stopped taking notes because it couldn’t save the recording. Check your free disk space.",
+                        opens: false)
+                ),
+            ]
+            let housing = PillHousing(
+                screen: 1,
+                rect: CGRect(x: screen.frame.midX - 92, y: screen.frame.maxY - 32, width: 184, height: 32), camera: true
+            ).presented(fullScreen: false)
+            let top = PillPanel.Model()
+            top.atTop = true
+            let notch = NotchPanel(model: top, onPointer: {})
+            defer { notch.hide(now: true) }
+            for (label, state) in states {
+                for opened in [true, false] {
+                    let pill = Pill.meeting(Pill.Meet(state, opened: opened)), name = label + (opened ? "" : "-small")
+                    await shot(model.snapshotPill(pill, level: 0), "meetings-pill-\(name)\(look)", folder)
+                    _ = top.stage.show(pill, landed: false)
+                    notch.place(housing)
+                    await shot(notch.window, "meetings-notch-\(name)\(look)", folder)
+                }
+            }
         }
 
         private func shot(_ window: NSWindow, _ name: String, _ folder: URL) async {

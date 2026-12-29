@@ -1458,12 +1458,12 @@ Morse can take notes on a Zoom, Google Meet or Microsoft Teams call. Nothing joi
 records your microphone and what your Mac plays. Tell people you're taking notes. In many places you
 need their agreement to record.
 
-Open **Meetings** and turn on **Offer to take notes when a call starts**. When a call starts, a small
-panel asks. Choose **Take notes** to record or **Not now** to leave that call alone. Recording stops when
+Open **Meetings** and turn on **Offer to take notes when a call starts**. When a call starts, Morse
+asks from the notch or the pill, wherever you have him. Choose **Take notes** to record or **Not now** to leave that call alone. Recording stops when
 the call ends or when you choose **Stop**.
 
-**Without asking.** Turn on **Start without asking** and Morse starts once you've joined a call. The panel
-shows it's recording, with **Stop** beside it. A lobby doesn't count. When Morse can't tell whether
+**Without asking.** Turn on **Start without asking** and Morse starts once you've joined a call. Morse
+shows it's recording. A lobby doesn't count. When Morse can't tell whether
 you've joined, it asks as usual. After **Stop** or **Not now**, it won't start again by itself in that call. That takes Accessibility and the meeting app in English.
 
 **Any other app.** For a Slack huddle, a FaceTime call, a webinar or anything else that makes sound,
@@ -1474,7 +1474,9 @@ quiet minutes.
 **By voice.** With **Assistant** on, hold ⌃⇧Space and say "take notes on this meeting", in any app. Say
 "stop taking notes" to finish. Typing it in the chat works too. It needs no model or account.
 
-If you share your whole screen, others may see the panel. Share one window to keep it private.
+**While it records.** Morse's dot turns red, with a ring around it. His buttons show for a few seconds, then he
+shrinks back. Point at him to bring them back. If you share your whole screen, others may see him. Share one
+window to keep it private.
 
 The first time, macOS asks to let Morse record your Mac's audio. If you don't allow it, Morse only
 hears your side and says so on the meeting. Turn it on in **System Settings → Privacy & Security →
@@ -1482,16 +1484,16 @@ Screen & System Audio Recording**.
 
 After the call Morse writes a transcript, then a summary with decisions and to-dos. The summary needs
 Gemma (**Settings → Local models**) or Apple Intelligence. Without either you still get the transcript.
-The panel says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
+Morse says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
 **Show in Finder** opens the meeting as a Markdown file.
 
 **While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
-for yourself, choose **Add a note** on the panel, speak, then choose **Done** or unmute. It goes
-under **Your notes**, out of the transcript, the summary, **Copy** and the Markdown file. The panel
-says "You're muted" when Morse sees it. To skip the button, turn on **Add a note whenever I'm
+for yourself, choose **Add a note** on the notch or the pill, speak, then choose **Done** or unmute.
+It goes under **Your notes**, out of the transcript, the summary, **Copy** and the Markdown file.
+Morse says "You're muted" when Morse sees it. To skip the button, turn on **Add a note whenever I'm
 muted** in **Meetings**: then anything you say while muted is kept there, even to someone in the
-room. If the panel doesn't notice, what you say goes in the transcript. This needs Accessibility and
-the meeting app in English, and works in Zoom, Meet and Teams.
+room. If he doesn't notice, what you say goes in the transcript. This needs Accessibility and the
+meeting app in English, and works in Zoom, Meet and Teams.
 
 **Names.** Your side is “You”. Morse names the others from the meeting's window, which needs
 Accessibility. Seeing who is talking in Meet, Teams and some Zoom views also needs Screen Recording.

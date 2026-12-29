@@ -31,6 +31,8 @@ extension PillPanel {
         @ObservationIgnored var dismiss: () -> Void = {}
         @ObservationIgnored var cancel: () -> Void = {}
         @ObservationIgnored var now: () -> Void = {}
+        /// A meeting's button.
+        @ObservationIgnored var meet: (Pill.MeetAction) -> Void = { _ in }
         /// The pointer in the window that shows, from its bottom left, and that window's height.
         @ObservationIgnored var pointerInWindow: () -> (CGPoint, height: CGFloat) = { (.zero, 0) }
         @ObservationIgnored var replacingTyping = false

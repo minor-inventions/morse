@@ -266,8 +266,8 @@ private struct PillFace: View {
                     AssistFace(assist: assist, model: model)
                 }
             }
-        case .compose:
-            if case .chat(let compose) = pill { ComposeFace(compose: compose, model: model) }
+        case .compose: if case .chat(let compose) = pill { ComposeFace(compose: compose, model: model) }
+        case .meeting: if case .meeting(let shown) = pill { MeetFace(meet: model.stage.meet ?? shown, model: model) }
         }
     }
 

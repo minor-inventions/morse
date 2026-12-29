@@ -65,6 +65,12 @@ nonisolated struct NotchForm: Equatable, Sendable {
         case .locked, .assistant(.saying): self = words(max(strip, 380), 38)
         case .problem(let problem): self = words(problem.fix == nil ? 380 : Self.cardWidth, 38)
         case .assistant(.confirming): self = words(Self.cardWidth, 40)
+        case .meeting(let meet) where !meet.opened:
+            // It may be there for the whole call, so it covers nothing below the menu bar.
+            self.init(
+                width: strip, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
+                shoulder: housing.shoulder)
+        case .meeting: self = words(Self.cardWidth, 40)
         case .copied:
             self.init(
                 width: Self.cardWidth, height: top + 90, corner: Look.Radius.xl, solid: top + 32,

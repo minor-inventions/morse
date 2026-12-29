@@ -12,12 +12,13 @@ extension AppModel {
         guard AppDefaults.launch.showsPill else { return }
         // An idle click always means Dictation. Do not give it another meaning
         // when only Assistant is on. The assistant's session shows in the same pill (`SharedPill`).
-        pill.suspended = !doing.visible && !chatOpen && !dictationEnabled && phase == .idle
+        let meeting = meetings.shown
+        pill.suspended = !doing.visible && !chatOpen && !dictationEnabled && phase == .idle && meeting == nil
         if blockedBy != nil || chatOpen || doing.visible { clearCopyPreview() }
         pill.model.sendReview = doing.session.pendingReview
         pill.model.hearingReview = doing.answeringReview != nil && doing.mic.recording
         pill.hiddenFromCaptures =
-            (copyPreview != nil || (doing.visible && doing.drive) || pill.model.sendReview != nil)
+            (copyPreview != nil || meeting != nil || (doing.visible && doing.drive) || pill.model.sendReview != nil)
             && !AppDefaults.snapshotting
         let dictationKey = activeKeys.tapKey?.label ?? ""
         pill.key = dictationKey
@@ -31,7 +32,8 @@ extension AppModel {
         }
         let dictationPill = Pill(
             phase, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
-            blockedBy: blockedBy, cleaningWith: dictation.cleaningWith, copied: copyPreview, revision: copiedRevision)
+            blockedBy: blockedBy, cleaningWith: dictation.cleaningWith, copied: copyPreview, revision: copiedRevision,
+            meeting: meeting)
         // A request sent from the card keeps the chat up while it runs and ends.
         if chatFollowsRun, !doing.visible { chatFollowsRun = false }
         pill.showsChat = chatOpen || chatFollowsRun || pill.model.sendReview != nil

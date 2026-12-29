@@ -295,6 +295,7 @@ final class AppModel {
         pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
         pill.model.decideSend = { [weak self] id, sending in self?.decideSend(id, sending: sending) }
         pill.onNow = { [weak self] in self?.doing.goNow() }
+        meetings.show(in: self)
         if AppDefaults.launch.acceptsInput { watchSecureInput() }
         watchDownload()
         #if DEBUG || LIVE_TEST

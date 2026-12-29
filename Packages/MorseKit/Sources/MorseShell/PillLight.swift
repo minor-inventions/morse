@@ -17,6 +17,18 @@ public struct PillMood: Equatable, Sendable {
         case .working, .cleaning, .assistant(.working), .assistant(.saying), .chat(.chat(.working)),
             .chat(.assistant(.working)), .chat(.assistant(.saying)):
             working = 1
+        case .meeting(let meet):
+            // Small, it may be there for hours: no light.
+            guard meet.opened else {
+                awake = 0
+                break
+            }
+            switch meet.state {
+            case .starting, .writing: working = 1
+            case .ready: finished = 1
+            case .failed: trouble = 1
+            case .offer, .recording: break
+            }
         case .assistant(.ended(.done, _)), .chat(.assistant(.ended(.done, _))): finished = 1
         case .problem, .chat(.problem), .assistant(.ended(.failed, _)), .chat(.assistant(.ended(.failed, _))):
             trouble = 1

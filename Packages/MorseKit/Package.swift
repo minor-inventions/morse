@@ -100,8 +100,8 @@ let package = Package(
         .target(
             name: "MorseShell",
             dependencies: [
-                "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseModels", "MorseSpeech",
-                "MorseVisuals", "MorseSearch",
+                "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseMeetings", "MorseModels",
+                "MorseSpeech", "MorseVisuals", "MorseSearch",
             ],
             resources: [
                 .copy("Resources/MorseIntent.mlpackage"), .copy("Resources/intent-schema.json"),

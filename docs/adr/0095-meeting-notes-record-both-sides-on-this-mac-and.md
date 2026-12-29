@@ -1,5 +1,5 @@
 ---
-code: [Packages/MorseKit/Sources/MorseMeetings, Packages/MorseKit/Sources/MorseAudio/SystemAudio.swift, App/MeetingDesk.swift, App/MeetingsPage.swift]
+code: [Packages/MorseKit/Sources/MorseMeetings, Packages/MorseKit/Sources/MorseAudio/SystemAudio.swift, App/MeetingDesk.swift, App/MeetFace.swift, App/MeetingsPage.swift]
 ---
 
 # 95. Meeting notes record both sides on this Mac and keep only the text
@@ -13,7 +13,7 @@ clear stays "Them", since a wrong one is worse than none.
 
 Recording starts when the user says yes to that call, or once they've joined one if they turned on
 starting without asking (off by default). A lobby has the same address and uses the microphone, so that
-waits for the call's own Leave button, and asks when it can't read one. The panel always shows a recording. Noticing a call reads which apps are
+waits for the call's own Leave button, and asks when it can't read one. Morse's red dot always shows a recording. Noticing a call reads which apps are
 using a microphone, never the audio, and it's off until the user turns it on. The recording goes to
 disk, so a crash doesn't lose an hour, and is deleted once the transcript is saved. The transcript
 and notes are written by models on this Mac only, whatever provider the assistant uses, because the
@@ -24,7 +24,7 @@ Morse's microphone keeps running when the user mutes the call, so it reads the a
 they say while muted is never transcribed, unless they press a button to add a note for themselves, or
 turned on doing that at every mute (off by default): a word to someone in the room isn't a note. Those notes stay out of the transcript, the summary and
 anything copied or exported, since the call never heard them. When the mute button can't be read, speech
-counts as said in the call, and the panel doesn't claim otherwise.
+counts as said in the call, and the pill doesn't claim otherwise.
 
 A meeting app is one `MeetingPlatform` value: its apps, its web addresses, its ring's colour and how to
 read its people and mute button.

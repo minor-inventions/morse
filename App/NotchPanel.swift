@@ -36,7 +36,7 @@ final class NotchPanel {
         place(
             housing.presented(
                 fullScreen: options.contains(.fullScreen) || options.contains(.hideMenuBar),
-                out: near || model.waiting))
+                out: near || model.waiting || model.stage.meet != nil))
     }
 
     /// At rest there's something to show only while he's out.

@@ -46,7 +46,7 @@ public final class Meetings {
     public var shown: Meeting.ID?
     /// Newest first.
     public private(set) var all: [Meeting] = []
-    /// The last thing that went wrong, for the page and the panel.
+    /// The last thing that went wrong, for the page and the pill.
     public private(set) var problem: String?
 
     public let library: MeetingLibrary
@@ -385,16 +385,6 @@ public final class Meetings {
 
     #if DEBUG
         /// Made-up meetings, for snapshots.
-        public func showForSnapshot(
-            _ meetings: [Meeting] = [], offer: Call? = nil, recording: Bool = false, muted: Bool = false,
-            noting: Bool = false, notice: Notice.State? = nil
-        ) {
-            all = meetings
-            self.offer = offer
-            self.muted = muted
-            self.noting = noting
-            self.notice = notice.flatMap { state in meetings.first.map { Notice(meeting: $0.id, state: state) } }
-            self.recording = recording ? Meeting(platform: .zoom, started: .now.addingTimeInterval(-724)) : nil
-        }
+        public func showForSnapshot(_ meetings: [Meeting] = []) { all = meetings }
     #endif
 }
