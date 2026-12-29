@@ -8,7 +8,7 @@ drawing against a list of the defaults.
 
 ## 1. One reference, written down
 
-- Savi names **one primary reference**: an app whose feel we want (today: Granola). Write
+- The requester names **one primary reference**: an app whose feel we want (today: Granola). Write
   down 4 to 6 traits we're taking from it, in concrete terms ("serif only for the one
   display line, regular weight", not "elegant").
 - Other apps may lend **one or two details each**, named ("from Wispr Flow: generous
@@ -46,7 +46,7 @@ Write `tokens.md` in the working folder. Every frame uses only these values.
 
 ## 3. The defaults list
 
-Each line is a default and what to do instead. A frame showing one gets fixed before Savi
+Each line is a default and what to do instead. A frame showing one gets fixed before the requester
 sees it.
 
 | Default | Instead |
@@ -81,7 +81,7 @@ sees it.
 - Native where it counts: the system window, sidebar, controls and menus. The brand lives
   in content: the display line, the accent's job, the mark, the empty state.
 
-## 5. Critique before Savi sees it
+## 5. Critique before the requester sees it
 
 1. Render every frame and screenshot it (the browser pane, or the snapshot driver for
    the real app).
@@ -90,7 +90,7 @@ sees it.
    not in the token plan, and each element whose meaning it can't name in one word.
 3. Fix, re-render, and repeat until the report is empty or the remaining items have a
    reason written next to them.
-4. Show Savi the frames with one line per screen on what makes it Morse's, not anyone's.
+4. Show the requester the frames with one line per screen on what makes it Morse's, not anyone's.
 
 ## Sources
 
