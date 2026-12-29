@@ -20,7 +20,7 @@ pub fn without_hesitations(text: str) -> str {
         kept.push(if starts_sentence { capitalized(word) } else { word.clone() })
         starts_sentence = false
         for length in [1u64, 2] {
-            if !stutters(kept, length) { continue }
+            if !stutters(kept, length, is_big(word.byte(0))) { continue }
             let tail = after_word(kept[kept.len() - 1])
             kept.truncate(kept.len() - length)
             // The first time keeps its capital, the second what follows it.
@@ -64,17 +64,17 @@ priv fn run(letters: str, at: u64, letter: u8) -> u64 {
     end
 }
 
-/// Whether the last `length` words say the ones before them again.
-priv fn stutters(words: [str], length: u64) -> bool {
+/// Whether the last `length` words say the ones before them again. `big`: the last was heard with
+/// a capital.
+priv fn stutters(words: [str], length: u64, big: bool) -> bool {
     let count = words.len()
     if count < length * 2 { return false }
     for i in count - length..count {
         if ends_sentence(words[i - length]) || plain(words[i]) != plain(words[i - length]) { return false }
     }
     let before = words[count - length - 1]
-    let again = words[count - 1]
     // "In the The Hague office" names something.
-    if is_big(again.byte(0)) && !is_big(before.byte(0)) { return false }
+    if big && !is_big(before.byte(0)) { return false }
     // Words that can't end a clause, so saying them again is a stutter. Most others can: "when I
     // tried it, it worked", "we turn it on on Monday". So can "A" ("option A a week ago"), but not
     // "a". Not "my": "my, my". Not "and": "again and again and again".
