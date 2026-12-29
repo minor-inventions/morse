@@ -688,6 +688,24 @@ models. Missing models download on first use. Only synthetic output goes
 into this report. This tests text quality without microphone, app shortcut,
 insertion or human editing time. Keep it separate from live rankings.
 
+**Names and quantities.** The separate `detail-v1` set pairs similar names
+and counts in two synthetic voices. Run from the Morse root with the same
+Derby checkout variable as above.
+
+```sh
+python3 scripts/derby.py "$DERBY" --protocol detail-v1 > .build/plain.json
+python3 scripts/derby.py "$DERBY" --protocol detail-v1 --roster > .build/roster.json
+python3 "$DERBY/details.py" .build/plain.json
+python3 "$DERBY/details.py" .build/roster.json
+```
+
+The roster is an assisted condition. Every clip gets the same nine synthetic
+dictionary entries, including all six names and three distractors. The runner
+never reads your personal dictionary. Inspect the pairs where only one name
+was right, and check whether a distractor replaced the other name. Review
+changed context separately. A correct number with a different noun can still
+be a bad dictation. Neither condition is an independent human holdout.
+
 `just record-evals` records your own voice in one sitting of under 20 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant, 10 messy dictations
 (`just eval --mine messy`) and 23 requests, most naming an app (`just eval-assistant --mine apps`;
