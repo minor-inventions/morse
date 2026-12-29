@@ -10,7 +10,8 @@ let services = [
     // App identity, logs, clocks, audio samples, motion timing and edit distance.
     "MorseCore",
     "MorseAudio",  // The mic, recording and playing audio.
-    "MorseSpeech",  // Speech engines, transcript formatting, vocabulary and shared local models.
+    "MorseText",  // Transcript edits, spelling and formatting without a model runtime.
+    "MorseSpeech",  // Speech engines and shared local models.
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
     "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
@@ -22,11 +23,11 @@ let services = [
 ]
 // Features use shared services, never another feature or the shell.
 let features = [
-    "dictation": ["MorseDictation"],
+    "dictation": ["MorseDictation", "MorseMacPaste"],
     "assistant": ["MorseDo", "MorseDecide"],
     "meetings": ["MorseMeetings"],
 ]
-// The app owns take privacy, presentation, history and settings. It connects both features.
+// The app owns take privacy, presentation, history and settings. It connects features.
 let shell = ["MorseShell"]
 // Tools and tests may use anything. MorseBenchmarks runs only in Debug Morse Dev.
 let tools = [
@@ -68,11 +69,12 @@ let package = Package(
     ],
     targets: [
         .target(name: "MorseCore"),
+        .target(name: "MorseText"),
         .target(name: "MorseAudio", dependencies: ["MorseCore"]),
         .target(
             name: "MorseSpeech",
             dependencies: [
-                "MorseCore", "MorseModels", modelCore,
+                "MorseCore", "MorseText", "MorseModels", modelCore,
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXVLM", package: "mlx-swift-lm"),
@@ -92,16 +94,17 @@ let package = Package(
             dependencies: ["MorseCore", "MorseContext", modelCore, chatGPT]),
         .target(
             name: "MorseDictation",
-            dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseContext", "MorseModels"],
+            dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseText", "MorseContext", "MorseModels"],
             resources: [.copy("Resources/starter-words.txt")]),
+        .target(name: "MorseMacPaste", dependencies: ["MorseCore", "MorseDictation"]),
         // Notes on calls: noticing one, recording both sides, who said what, the write-up.
         .target(name: "MorseMeetings", dependencies: ["MorseAudio", "MorseContext", "MorseCore", "MorseModels"]),
-        // Presentation, history and app settings. Only the shell connects both features.
+        // Presentation, history and app settings. Only the shell connects features.
         .target(
             name: "MorseShell",
             dependencies: [
                 "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseMeetings", "MorseModels",
-                "MorseSpeech", "MorseVisuals", "MorseSearch",
+                "MorseSpeech", "MorseText", "MorseMacPaste", "MorseVisuals", "MorseSearch",
             ],
             resources: [
                 .copy("Resources/MorseIntent.mlpackage"), .copy("Resources/intent-schema.json"),
@@ -129,7 +132,8 @@ let package = Package(
         .executableTarget(
             name: "morse-eval",
             dependencies: [
-                "MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseDictation", "MorseDo", "MorseEval",
+                "MorseCore", "MorseSpeech", "MorseText", "MorseContext", "MorseModels", "MorseDictation", "MorseDo",
+                "MorseEval",
                 "MorseShell",
             ]),
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),

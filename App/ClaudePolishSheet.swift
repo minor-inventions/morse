@@ -1,4 +1,5 @@
 import MorseDictation
+import MorseMacPaste
 import MorseModels
 import MorseShell
 import MorseSpeech

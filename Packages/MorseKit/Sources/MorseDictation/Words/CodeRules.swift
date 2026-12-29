@@ -1,5 +1,5 @@
 import Foundation
-import MorseSpeech
+import MorseText
 
 extension TextRules {
     public static let nearMiss = "code-near-miss"

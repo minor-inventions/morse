@@ -240,8 +240,8 @@ struct HistoryFileTests {
     @Test("Lives in Application Support, which iCloud doesn't sync")
     func place() {
         // Morse's folder, or Morse Dev's once it has run on this Mac (`AppIdentity`).
-        let path = HistoryFile.standard.url.path
-        #expect(path.hasSuffix("/Library/Application Support/\(AppIdentity.current.name)/history.json"))
+        let path = AppIdentity.current.folder.path
+        #expect(path.hasSuffix("/Library/Application Support/\(AppIdentity.current.name)"))
         #expect(!path.contains("Mobile Documents"))
     }
 

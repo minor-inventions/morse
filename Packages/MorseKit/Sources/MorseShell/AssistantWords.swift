@@ -1,6 +1,7 @@
 import MorseDictation
 import MorseDo
 import MorseSpeech
+import MorseText
 
 /// The words the assistant listens harder for: the names of the apps on this Mac and the
 /// user's own words. Here they only steer the speech model on the Mac.

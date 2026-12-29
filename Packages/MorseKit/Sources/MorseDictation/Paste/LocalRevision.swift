@@ -1,7 +1,7 @@
 import Foundation
 import MorseCore
 import MorseModels
-import MorseSpeech
+import MorseText
 import Synchronization
 
 extension CleanupSettings {

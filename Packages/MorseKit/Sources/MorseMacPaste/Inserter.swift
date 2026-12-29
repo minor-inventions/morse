@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import MorseCore
+import MorseDictation
 
 /// Puts text into the app in front: copy, press ⌘V. The dictation stays on the
 /// clipboard after, so ⌘V pastes it again anywhere, except a password, which never stays

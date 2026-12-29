@@ -1,4 +1,5 @@
 import MorseDictation
+import MorseMacPaste
 import MorseShell
 import SwiftUI
 
@@ -140,11 +141,11 @@ struct HomeView: View {
                     "Morse recovered the entries it could read. Only those entries will be kept when history is saved.")
             }
         }
-        .onChange(of: model.historyUpdateFailures, initial: true) { _, failures in
+        .onChange(of: model.history.updateFailures, initial: true) { _, failures in
             showingHistoryFailure = failures > 0
         }
         .alert("Morse couldn’t update local history", isPresented: $showingHistoryFailure) {
-            Button("Retry") { model.syncHistoryFiles() }
+            Button("Retry") { model.history.retry() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Recent changes may be missing or old entries may still be on this Mac.")

@@ -1,5 +1,6 @@
 import Foundation
 import MorseDictation
+import MorseText
 import Testing
 
 @testable import MorseDo

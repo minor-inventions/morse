@@ -1,5 +1,4 @@
 import Foundation
-import FoundationModels
 
 /// The text model on this Mac that cleanup runs on.
 public protocol LocalTextEngine: Sendable {
@@ -40,11 +39,6 @@ public enum LocalTextModel: String, CaseIterable, Sendable {
         case .apple: "Apple Intelligence"
         case .downloaded: "Gemma 4 E2B"
         }
-    }
-
-    public static var appleAvailable: Bool {
-        guard #available(macOS 26, *) else { return false }
-        return SystemLanguageModel.default.availability == .available
     }
 }
 

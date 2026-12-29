@@ -15,13 +15,13 @@ struct MemorySettings: View {
                 PaperPicker(
                     title: "Keep chats",
                     rows: [.choice(id: "30", name: "30 days"), .choice(id: "7", name: "7 days")],
-                    current: model.keepsChatsForAWeek ? "7" : "30", edge: .trailing
+                    current: model.history.keepsChatsForAWeek ? "7" : "30", edge: .trailing
                 ) { pick in
-                    if case .choice(let id) = pick { model.keepsChatsForAWeek = id == "7" }
+                    if case .choice(let id) = pick { model.history.keepsChatsForAWeek = id == "7" }
                 } label: { open in
                     PaperTrigger(open: open) {
                         HStack(spacing: Look.Space.x6) {
-                            Text(model.keepsChatsForAWeek ? "7 days" : "30 days").font(Look.bodyMedium)
+                            Text(model.history.keepsChatsForAWeek ? "7 days" : "30 days").font(Look.bodyMedium)
                             Image(systemName: "chevron.down").font(Look.caption)
                         }
                     }

@@ -20,11 +20,6 @@ import os
 @Observable
 final class DoCoordinator {
     let session = AgentSession()
-    @ObservationIgnored var workflows = WorkflowLibrary(
-        folder: AppDefaults.snapshotting
-            ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            : HistoryFile.standard.url.deletingLastPathComponent())
-    @ObservationIgnored var privateWorkflows = Workflows(privateChat: true)
     @ObservationIgnored weak var model: AppModel?
     /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
     /// next request.
@@ -61,8 +56,6 @@ final class DoCoordinator {
     }
     @ObservationIgnored var assistantTrace: VisualDiagnostics.Trace?
     @ObservationIgnored var loggedFirst = false
-    /// An ending is in the chat at once, and on disk after the event that ended it.
-    @ObservationIgnored let historyWrite = LateWrite()
     @ObservationIgnored let log = Log.make("do")
     /// Set once Morse has asked macOS for Screen Recording, so it never asks again.
     static let askedScreenKey = "doAskedScreenRecording"
@@ -224,7 +217,6 @@ final class DoCoordinator {
         follow(take.drop())
         canvas.stopTour()
         session.dismiss()
-        historyWrite.flush()
         await model?.assistant.stopClaudeCode()
         await cua?.stop()
     }

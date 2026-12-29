@@ -1,5 +1,5 @@
 import MorseCore
-import MorseSpeech
+import MorseText
 import Testing
 
 @testable import MorseDictation

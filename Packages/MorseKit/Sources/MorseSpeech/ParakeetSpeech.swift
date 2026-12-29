@@ -1,6 +1,7 @@
 @preconcurrency import FluidAudio
 import Foundation
 import MorseCore
+import MorseText
 
 /// Parakeet on the Neural Engine, through FluidAudio. The default is
 /// Bark 3.0 Clean: English, and it drops "um", false starts and repeats.

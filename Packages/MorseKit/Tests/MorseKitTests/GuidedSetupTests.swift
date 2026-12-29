@@ -3,6 +3,7 @@ import MorseShell
 import Testing
 
 @testable import MorseDictation
+@testable import MorseMacPaste
 
 @Suite struct GuidedSetupTests {
     @Test func calculatorPracticeNeedsNoGrants() {

@@ -79,9 +79,8 @@ extension AppModel {
     func clearChat() {
         doing.resetVisuals()
         diagnostics.clear()
-        recent.removeAssistant()
+        history.clearChat()
         memoryNote = nil
-        if keepHistory && !recent.isPrivate { syncHistoryFiles() }
         showPill()
     }
 
@@ -106,9 +105,7 @@ extension AppModel {
             doing.refinement?.cancel()
             doing.canvas.stopTour()
             doing.planner = nil
-            let result =
-                recent.isPrivate
-                ? doing.privateWorkflows.handle(text) : doing.workflows.handle(text, keepHistory: keepHistory)
+            let result = history.workflow(text)
             switch result {
             case .message(let words):
                 if let run = doing.begin(.task, "Workflow", model: self, isLocal: true) {

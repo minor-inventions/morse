@@ -1,8 +1,8 @@
 import Foundation
+import MorseText
 import Testing
 
 @testable import MorseShell
-@testable import MorseSpeech
 
 @Suite("The Insights page's readout")
 struct InsightsPageTests {

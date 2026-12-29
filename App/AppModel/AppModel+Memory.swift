@@ -5,22 +5,6 @@ import MorseShell
 /// and private chats that leave nothing.
 extension AppModel {
     static let rememberKey = "rememberAboutYou"
-    static let chatAgeKey = "chatHistoryDays"
-
-    /// 30 days unless the user chose dictation's week.
-    static var savedChatAge: TimeInterval {
-        AppDefaults.shared.integer(forKey: chatAgeKey) == 7
-            ? RecentDictations.maxAge : RecentDictations.chatAgeDefault
-    }
-
-    var keepsChatsForAWeek: Bool {
-        get { recent.chatAge == RecentDictations.maxAge }
-        set {
-            AppDefaults.shared.set(newValue ? 7 : 30, forKey: Self.chatAgeKey)
-            recent.chatAge = Self.savedChatAge
-            if keepHistory { saveHistory() }
-        }
-    }
 
     /// One history switch covers this too: with history off, nothing new is remembered.
     var remembers: Bool { keepHistory && rememberAboutYou }
@@ -32,45 +16,36 @@ extension AppModel {
 
     /// After the answer is in the chat. The settings may have changed while it was written.
     func remember(_ change: AboutYou.Change, recalled: Int, entry: Int) {
-        let done = remembers && !recent.isPrivate ? aboutYou.apply(change) : .init()
+        let done = remembers && !recent.isPrivate ? history.aboutYou.apply(change) : .init()
         guard !done.isEmpty || recalled > 0 else { return }
-        if !done.isEmpty { saveAboutYou() }
+        if !done.isEmpty { history.saveMemory() }
         memoryNote = Chat.MemoryNote(entry: entry, change: done, recalled: recalled)
     }
 
     func undoMemory(_ note: Chat.MemoryNote) {
         guard memoryNote == note, !note.undone, !note.change.isEmpty else { return }
-        aboutYou.undo(note.change)
-        saveAboutYou()
+        history.aboutYou.undo(note.change)
+        history.saveMemory()
         memoryNote?.undone = true
         showPill()
     }
 
     func editMemory(_ id: UUID, to text: String) {
-        aboutYou.edit(id, to: text)
+        history.aboutYou.edit(id, to: text)
         memoryNote = nil
-        saveAboutYou()
+        history.saveMemory()
     }
 
     func addMemory(_ text: String) -> Bool {
-        let done = aboutYou.apply(.init(added: [.init(text: text)]))
-        if !done.isEmpty { saveAboutYou() }
+        let done = history.aboutYou.apply(.init(added: [.init(text: text)]))
+        if !done.isEmpty { history.saveMemory() }
         return !done.isEmpty
     }
 
     func forgetEverything() {
-        aboutYou = AboutYou()
+        history.aboutYou = AboutYou()
         memoryNote = nil
-        saveAboutYou()
-    }
-
-    func saveAboutYou() {
-        do {
-            if keepHistory { try aboutYouFile.save(aboutYou) } else { try aboutYouFile.clear() }
-        } catch {
-            historyUpdateFailures += 1
-            log.error("couldn't save memory: \(error.localizedDescription, privacy: .public)")
-        }
+        history.saveMemory()
     }
 
     func togglePrivateChat() {
@@ -79,14 +54,8 @@ extension AppModel {
         doing.choices = nil
         memoryNote = nil
         pill.clearDraft()
-        if recent.isPrivate {
-            doing.privateWorkflows = .init(privateChat: true)
-            recent.endPrivateChat()
-        } else {
-            privateSince = .now
-            recent.startPrivateChat()
-        }
-        if keepHistory { saveHistory() }
+        if !recent.isPrivate { privateSince = .now }
+        history.togglePrivateChat()
         showPill()
     }
 

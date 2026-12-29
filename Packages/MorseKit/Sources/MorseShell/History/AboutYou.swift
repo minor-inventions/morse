@@ -159,9 +159,6 @@ public struct AboutYouFile: Sendable {
 
     public init(url: URL) { self.url = url }
 
-    public static let standard = AboutYouFile(
-        url: HistoryFile.standard.url.deletingLastPathComponent().appendingPathComponent("about-you.json"))
-
     public func load() -> AboutYou {
         (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(AboutYou.self, from: $0) } ?? AboutYou()
     }
