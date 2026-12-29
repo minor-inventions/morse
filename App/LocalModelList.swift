@@ -44,8 +44,8 @@ struct LocalModelList: View {
                 .padding(.bottom, Look.Space.x6)
             Hairline()
             ForEach(options, id: \.asset) { option in
-                let modes = option.asset == .speech(.ultra) && model.ready(option.asset) ? model.speechModels : nil
-                ModelLine(title: option.title, detail: detail(option), modes: modes) {
+                let picker = SpeechOptionPicker(model: model, asset: option.asset)
+                ModelLine(title: option.title, detail: detail(option), picker: picker) {
                     controls(option)
                 }
             }
@@ -81,7 +81,6 @@ struct LocalModelList: View {
             if library.hasDownload(asset) { menu(option) }
         } else {
             HStack(spacing: Look.Space.x12) {
-                if asset == .speech(.cohereNano) { SpokenLanguagePicker(models: model.speechModels) }
                 if option == .search && model.localFiles.enabled {
                     SearchIndexControl(index: library.appIndex)
                 } else if option == .search {
@@ -277,11 +276,11 @@ struct DownloadControl: View {
 struct ModelLine<Controls: View>: View {
     let title: String
     let detail: String
-    var modes: SpeechModels?
+    var picker: SpeechOptionPicker?
     @ViewBuilder let controls: Controls
 
     var body: some View {
-        UltraModeRow(models: modes) { picker in
+        SpeechOptionRow(picker: picker) { picker in
             HStack(spacing: Look.Space.x12) {
                 VStack(alignment: .leading, spacing: Look.Space.x4) {
                     Text(title).font(Look.rowTitle).textSelection(.enabled)
@@ -307,14 +306,13 @@ extension SpeechModels {
     }
 }
 
-/// Keep the mode next to the row actions. At narrow widths give it its own trailing line.
-struct UltraModeRow<Row: View>: View {
-    let models: SpeechModels?
-    @ViewBuilder let row: (UltraModePicker?) -> Row
+/// Keep the picker next to the row actions. At narrow widths give it its own trailing line.
+struct SpeechOptionRow<Row: View>: View {
+    let picker: SpeechOptionPicker?
+    @ViewBuilder let row: (SpeechOptionPicker?) -> Row
 
     var body: some View {
-        if let models {
-            let picker = UltraModePicker(models: models)
+        if let picker {
             ViewThatFits(in: .horizontal) {
                 row(picker)
                 VStack(alignment: .trailing, spacing: 0) {
@@ -324,6 +322,28 @@ struct UltraModeRow<Row: View>: View {
             }
         } else {
             row(nil)
+        }
+    }
+}
+
+/// Parakeet Ultra's mode or Cohere Nano's language, once the model is downloaded.
+struct SpeechOptionPicker: View {
+    private let models: SpeechModels
+    private let asset: LocalAsset
+
+    init?(model: AppModel, asset: LocalAsset?) {
+        guard let asset, asset == .speech(.ultra) || asset == .speech(.cohereNano), model.ready(asset) else {
+            return nil
+        }
+        models = model.speechModels
+        self.asset = asset
+    }
+
+    var body: some View {
+        if asset == .speech(.ultra) {
+            UltraModePicker(models: models)
+        } else {
+            SpokenLanguagePicker(models: models)
         }
     }
 }
