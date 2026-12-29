@@ -102,8 +102,10 @@ import Testing
         store.recent.add("Expired", app: "", at: old)
         store.recent.add("Keep", app: "", at: old + 3600)
         try file.save(store.recent, now: old + 3600)
-        let limit = ContinuousClock.now + .seconds(2)
-        while store.recent.entries.count == 2, ContinuousClock.now < limit { await Task.yield() }
+        let deadline = try #require(store.recent.nextExpiry)
+        try #require(deadline <= Date.now)
+        let expiry = try #require(store.expiry)
+        await expiry.value
         #expect(store.recent.entries.map(\.text) == ["Keep"])
         #expect(await store.flush())
         #expect(file.load(now: old + 3600).entries.map(\.text) == ["Keep"])

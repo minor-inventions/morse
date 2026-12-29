@@ -16,7 +16,7 @@ public final class HistoryStore {
     @ObservationIgnored private var totalsFile: TotalsFile.Session
     @ObservationIgnored private var workflows: WorkflowLibrary
     @ObservationIgnored private var privateWorkflows = Workflows(privateChat: true)
-    @ObservationIgnored private var expiry: Task<Void, Never>?
+    @ObservationIgnored private(set) var expiry: Task<Void, Never>?
     @ObservationIgnored public var onExpiry: (() -> Void)?
     public private(set) var updateFailures = 0
     public var recent = RecentDictations() {
