@@ -131,16 +131,16 @@ struct ModelProgress: View {
         switch loading.stage {
         case .downloading:
             ProgressView(value: min(1, loading.progress)) {
-                Text("Downloading \(loading.model.downloadModel.name): \(Int(loading.progress * 100))%")
+                Text("Downloading \(loading.model.name): \(Int(loading.progress * 100))%")
                     .font(Look.body, tabular: true)
             }
         case .preparing:
             ProgressView(value: min(1, loading.progress)) {
-                Text("Preparing \(loading.model.downloadModel.name)…")
+                Text("Preparing \(loading.model.name)…")
             }
         case .opening:
             ProgressView {
-                Text("Loading \(loading.model.downloadModel.name)…")
+                Text("Loading \(loading.model.name)…")
             }
             .progressViewStyle(.linear)
         }

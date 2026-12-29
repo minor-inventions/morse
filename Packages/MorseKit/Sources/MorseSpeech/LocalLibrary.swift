@@ -9,7 +9,7 @@ public enum LocalAsset: Hashable, Sendable {
     case speech(SpeechModel), text(LocalTextModel), appSearch
 
     public static var all: [LocalAsset] {
-        SpeechModel.all.filter { $0 == $0.downloadModel }.map(Self.speech)
+        SpeechModel.all.map(Self.speech)
             + LocalTextModel.allCases.map(Self.text) + [.appSearch]
     }
 
@@ -31,11 +31,10 @@ public enum LocalAsset: Hashable, Sendable {
 
     var pins: [(PinnedModel, URL)] {
         switch self {
-        case .speech(.tinyASR): return [Self.own(.tinyASR)]
-        case .speech(.cohereNano): return [Self.own(.cohereNano)]
         case .speech(let model):
-            guard let pin = ParakeetSpeech.pinning(model)?.pinned else { return [] }
-            return [(pin, Leftovers.models.appending(path: pin.folder))]
+            // FluidAudio keeps its models in its own folder.
+            guard model.engine == .parakeet else { return [Self.own(model.pinned)] }
+            return [(model.pinned, Leftovers.models.appending(path: model.pinned.folder))]
         case .text(.downloaded): return [Self.own(TextWeights.standard.pinned)]
         case .text(.apple): return []
         case .appSearch: return [Self.own(.embeddingGemma)]
@@ -62,14 +61,7 @@ public enum LocalAsset: Hashable, Sendable {
 
     func fetch(text: DownloadedText, progress: @escaping @Sendable (Double) -> Void) async throws {
         switch self {
-        case .speech(let model):
-            if model == .tinyASR {
-                _ = try await TinySpeech.download(store: CohereSpeech.store) { progress($0.fraction) }
-            } else if model == .cohereNano {
-                _ = try await CohereSpeech.download(store: CohereSpeech.store) { progress($0.fraction) }
-            } else {
-                try await ParakeetSpeech.download(model) { progress($0.fraction) }
-            }
+        case .speech(let model): try await SpeechEngines.download(model) { progress($0.fraction) }
         case .text(.downloaded): try await text.download(progress: progress)
         case .text(.apple): throw CleanupError.localUnavailable
         case .appSearch: try await AppEmbeddings.download(progress: progress)
@@ -81,7 +73,7 @@ public enum LocalAsset: Hashable, Sendable {
 extension ProviderChoice {
     public var asset: LocalAsset? {
         switch self {
-        case .speech(let model): return .speech(model.downloadModel)
+        case .speech(let model): return .speech(model)
         case .localCleanup(let model): return .text(model)
         default: return nil
         }

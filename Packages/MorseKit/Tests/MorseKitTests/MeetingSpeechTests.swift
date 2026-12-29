@@ -21,11 +21,11 @@ import Testing
     ) async throws {
         let models = await models(picked)
         let engine = try await models.forMeeting(ultraReady: true) { FixedSpeech(name: "meeting " + $0.id, text: "") }
-        #expect(engine.name == "meeting parakeet-multilingual")
+        #expect(engine.name == "meeting parakeet-ultra")
         #expect(models.active == picked, "dictation keeps its own")
     }
 
-    @Test(arguments: [SpeechModel.cohereNano, .ultra, .multilingual]) func aGoodDictationModelIsNotLoadedTwice(
+    @Test(arguments: [SpeechModel.cohereNano, .ultra]) func aGoodDictationModelIsNotLoadedTwice(
         picked: SpeechModel
     ) async throws {
         let engine = try await models(picked).forMeeting(ultraReady: true) { _ in

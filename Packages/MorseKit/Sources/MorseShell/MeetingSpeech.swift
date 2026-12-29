@@ -1,12 +1,6 @@
 import MorseCore
 import MorseSpeech
 
-extension SpeechModel {
-    /// Keeps up with people talking over each other. Parakeet Clean loses whole sentences then
-    /// (`just meeting-eval`).
-    public var handlesMeetings: Bool { self == .cohereNano || ultraMode != nil }
-}
-
 extension SpeechModels {
     struct NothingLoaded: Error {}
 
@@ -22,7 +16,7 @@ extension SpeechModels {
     ) async throws -> any SpeechToText {
         if active?.handlesMeetings != true, ultraReady {
             do {
-                return try await load(.multilingual)
+                return try await load(.ultra)
             } catch {
                 Log.make("meetings").error(
                     "Parakeet Ultra didn't load: \(error.localizedDescription, privacy: .public)")

@@ -282,7 +282,7 @@ public final class DictationSession {
                 job.result = .unavailable
                 return showResult(problem: .modelFailed)
             }
-            job.speechID = speechModels.active?.id ?? "other"
+            job.speechID = speechModels.activeID ?? "other"
             let secret = job.privacy.refresh(field: false)
             let samples = recording.samples
             let pipeline = pipeline(speech: speech, job: job)

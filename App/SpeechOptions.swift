@@ -24,21 +24,20 @@ struct SpeechOptionRow<Row: View>: View {
 /// Parakeet Ultra's mode or Cohere Nano's language, once the model is downloaded.
 struct SpeechOptionPicker: View {
     private let models: SpeechModels
-    private let asset: LocalAsset
+    private let option: SpeechModel.Option
 
     init?(model: AppModel, asset: LocalAsset?) {
-        guard let asset, asset == .speech(.ultra) || asset == .speech(.cohereNano), model.ready(asset) else {
+        guard let asset, case .speech(let speech) = asset, let option = speech.option, model.ready(asset) else {
             return nil
         }
         models = model.speechModels
-        self.asset = asset
+        self.option = option
     }
 
     var body: some View {
-        if asset == .speech(.ultra) {
-            UltraModePicker(models: models)
-        } else {
-            SpokenLanguagePicker(models: models)
+        switch option {
+        case .mode: UltraModePicker(models: models)
+        case .language: SpokenLanguagePicker(models: models)
         }
     }
 }
