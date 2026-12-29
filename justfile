@@ -347,7 +347,7 @@ eval *args: _core
 # Score meeting write-ups on real recorded meetings and four other languages: words wrong, missed and
 # invented, key terms, short replies, who said it, echo, noise, speed, memory and how long a dictation
 # waits meanwhile. Needs uv. Downloads about 3.5 GB of public recordings once, outside the repo.
-meeting-eval:
+meeting-eval: _core
     #!/usr/bin/env bash
     set -euo pipefail
     cache="$HOME/Library/Caches/morse-meeting-eval"
