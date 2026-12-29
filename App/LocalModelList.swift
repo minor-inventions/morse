@@ -59,7 +59,10 @@ struct LocalModelList: View {
         case .cleanup(.apple): return "Built into macOS"
         case .speech(.clean): return asset.size + " · Skips fillers and repeats"
         case .speech(.verbatim): return asset.size + " · Keeps fillers and repeats"
-        case .speech(.cohereNano): return asset.size + " · Fast speech and code terms"
+        case .speech(.cohereNano):
+            let language = model.speechModels.cohereLanguage
+            let description = language == .english ? "Fast speech and code terms" : "Listens for \(language.name)"
+            return asset.size + " · " + description
         case .speech(.multilingual), .speech(.ultra):
             let description = model.ready(asset) ? model.speechModels.modeDetail : "English and Multilingual modes"
             return asset.size + " · " + description
@@ -78,6 +81,7 @@ struct LocalModelList: View {
             if library.hasDownload(asset) { menu(option) }
         } else {
             HStack(spacing: Look.Space.x12) {
+                if asset == .speech(.cohereNano) { SpokenLanguagePicker(models: model.speechModels) }
                 if option == .search && model.localFiles.enabled {
                     SearchIndexControl(index: library.appIndex)
                 } else if option == .search {
@@ -321,6 +325,18 @@ struct UltraModeRow<Row: View>: View {
         } else {
             row(nil)
         }
+    }
+}
+
+struct SpokenLanguagePicker: View {
+    @Bindable var models: SpeechModels
+
+    var body: some View {
+        Picker("Cohere Nano language", selection: $models.cohereLanguage) {
+            ForEach(SpokenLanguage.allCases) { Text($0.name).tag($0) }
+        }
+        .pickerStyle(.menu).labelsHidden().fixedSize()
+        .disabled(AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
     }
 }
 

@@ -124,6 +124,9 @@ struct ModelPicker: View {
                         }.buttonStyle(.plain)
                     }
                     picker
+                    if choice.asset == .speech(.cohereNano), missing == nil {
+                        SpokenLanguagePicker(models: model.speechModels)
+                    }
                     if isLoading(choice) {
                         ProgressView().controlSize(.small).accessibilityLabel("Preparing " + title)
                     } else if let missing {

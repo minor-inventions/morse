@@ -66,12 +66,18 @@ public final class SpeechModels {
 
     /// What dictation transcribes with right now. Nil until the first model loads.
     public var engine: (any SpeechToText)? {
-        guard let loaded, let mode = active?.ultraMode else { return loaded }
-        return UltraSpeech(base: loaded, mode: mode)
+        guard let loaded else { return nil }
+        if let mode = active?.ultraMode { return UltraSpeech(base: loaded, mode: mode) }
+        return (loaded as? any PicksLanguage)?.speaking(cohereLanguage.rawValue) ?? loaded
     }
     private var loaded: (any SpeechToText)?
     private static let modeKey = "parakeetUltraMode"
     public private(set) var ultraMode: UltraMode
+    /// What Cohere Nano listens for, in dictation and meetings.
+    public var cohereLanguage: SpokenLanguage {
+        didSet { defaults.set(cohereLanguage.rawValue, forKey: Self.languageKey) }
+    }
+    private static let languageKey = "cohereNanoLanguage"
     /// The model `engine` runs.
     public private(set) var active: SpeechModel?
     /// What the user picked. Saved, so it survives a restart.
@@ -105,6 +111,7 @@ public final class SpeechModels {
         self.loader = loader
         let saved = defaults.string(forKey: Self.key).flatMap(SpeechModel.init(id:)) ?? .standard
         chosen = saved
+        cohereLanguage = defaults.string(forKey: Self.languageKey).flatMap(SpokenLanguage.init(rawValue:)) ?? .english
         ultraMode =
             saved.ultraMode ?? defaults.string(forKey: Self.modeKey).flatMap(UltraMode.init(rawValue:)) ?? .english
     }

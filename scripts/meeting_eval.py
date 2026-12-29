@@ -17,7 +17,9 @@ import argparse
 import csv
 import hashlib
 import io
+import itertools
 import json
+import re
 import shutil
 import subprocess
 import tarfile
@@ -169,10 +171,14 @@ def prepare_language(cache: Path, out: Path, code: str, name: str) -> None:
             # Each sentence was read by up to three people.
             if row is None or row[0] in heard:
                 continue
-            heard.add(row[0])
             samples, rate = soundfile.read(io.BytesIO(tar.extractfile(member).read()), dtype="float32")
             assert rate == RATE
-            samples = samples * (0.06 / (loudness(samples) or 1))
+            level = loudness(samples)
+            # Some clips are close to silent, which tests the recording, not Morse.
+            if level == 0:
+                continue
+            samples = samples * (0.06 / level)
+            heard.add(row[0])
             said.append({"start": at, "end": at + len(samples) / RATE, "speaker": "Ana", "text": row[3]})
             gap = np.zeros(int(random.uniform(0.8, 2.0) * RATE), np.float32)
             pieces += [samples, gap]
@@ -187,7 +193,7 @@ def run_all(tool: Path, cases: Path, results: Path) -> None:
     results.mkdir(parents=True, exist_ok=True)
     names = sorted(folder.name for folder in cases.iterdir() if folder.is_dir())
     english = [name for name in names if not name.startswith("language-")]
-    plan = [(model, None, english, ["--dictation"]) for model in ("parakeet-clean", "cohere-nano", "parakeet-ultra")]
+    plan = [(model, None, english, ["--dictation"]) for model in ("parakeet-clean", "cohere-nano", "parakeet-ultra", "parakeet-verbatim")]
     for code in LANGUAGES:
         case = [f"language-{code}"]
         # Parakeet Ultra has no Japanese.
@@ -218,6 +224,9 @@ class Words:
         words = list(text.replace(" ", "")) if self.language == "ja" else text.split()
         # Clean models drop "the the" on purpose.
         return [word for index, word in enumerate(words) if index == 0 or word != words[index - 1]]
+
+
+FILLERS = re.compile(r"\b(?:u+m+|u+h+|e+r+m*|h+m+|m+-?h*m+)\b", re.IGNORECASE)
 
 
 def is_key(word: str, language: str) -> bool:
@@ -284,6 +293,7 @@ def score_case(case: dict, result: dict) -> dict:
         heard = [line for line in transcript if (line["speaker"] == "You") == is_mine]
         if said:
             sides[side] = compare(said, heard, words)
+            sides[side].setdefault(0, {})["ums"] = sum(len(FILLERS.findall(line["text"])) for line in heard)
         else:
             sides[side] = {0: {"invented": sum(len(words(line["text"])) for line in heard)}}
     return sides
@@ -360,8 +370,8 @@ def show(report: list[dict]) -> None:
             for entry in entries:
                 print(f"| {label(entry['run'])} | {total(entry['groups'][group].values())['invented']} |")
             continue
-        print("| Model | Errors % | You | Them | Wrong | Missed | Invented | Key terms right | Short replies kept | Right name | Wrong name | Worst call | 1 h takes |")
-        print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        print("| Model | Errors % | You | Them | Wrong | Missed | Invented | Key terms right | Short replies kept | Ums per 100 words | Right name | Wrong name | Worst call | 1 h takes |")
+        print("|" + "---|" * 14)
         for entry in entries:
             minutes = entry["groups"][group]
             all_, you, them = (
@@ -376,14 +386,15 @@ def show(report: list[dict]) -> None:
                 f"| {label(entry['run'])} | **{rate(all_):.1f}** | {you_rate} | {rate(them):.1f} "
                 f"| {percent(all_['wrong'], n)} | {percent(all_['missed'], n)} | {percent(all_['invented'], n)} "
                 f"| {percent(all_['key_right'], all_['key'])} | {percent(all_['short_right'], all_['short'])} "
+                f"| {percent(all_['ums'], n)} "
                 f"| {percent(them['named'], heard)} | {percent(them['misnamed'], heard)} "
                 f"| {worst[0]:.1f} | {hour:.0f} s |"
             )
-        for entry in entries[1:]:
-            gap, low, high = difference(entries[0]["groups"][group], entry["groups"][group])
+        for base, entry in itertools.combinations(entries, 2):
+            gap, low, high = difference(base["groups"][group], entry["groups"][group])
             sure = "clear" if low * high > 0 else "could be chance"
             print(
-                f"\n{label(entry['run'])} against {label(entries[0]['run'])}: error rate {-gap:+.1f} points "
+                f"\n{label(entry['run'])} against {label(base['run'])}: error rate {-gap:+.1f} points "
                 f"(95% range {-high:+.1f} to {-low:+.1f}, {sure})"
             )
     print("\n## The Mac\n\n| Model | Opens in | Peak memory | Dictation alone, median / p95 | During a write-up, median / p95 |\n|---|---|---|---|---|")

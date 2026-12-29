@@ -71,7 +71,9 @@ Contrast in macOS gives you a solid background.
 
 **Settings → Dictation → Speech recognition** also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
-this Mac like Parakeet. Parakeet Ultra has two modes in one download (about 630 MB).
+this Mac like Parakeet. It listens for English unless you pick one of 13 other languages beside it: Arabic,
+Chinese, Dutch, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish or
+Vietnamese. Parakeet Ultra has two modes in one download (about 630 MB).
 **English** applies English formatting rules for numbers and code. **Multilingual** supports
 25 languages including English and keeps digits as transcribed. If you previously picked
 Parakeet Multilingual, Morse keeps that selection as Ultra’s Multilingual mode.
@@ -1503,6 +1505,10 @@ Accessibility. Seeing who is talking in Meet, Teams and some Zoom views also nee
 When it isn't clear, the transcript says “Them”: when people talk at once, share a room's
 device, or the call is minimized or behind another tab. Names need the meeting app in
 English. Opening its list of people helps.
+
+**Languages.** Meetings use the speech model you picked for dictation. Parakeet Clean hears only English.
+For a call in another language, pick Parakeet Ultra’s **Multilingual** mode or Cohere Nano and its language
+before the call ends.
 
 Morse transcribes everything your Mac plays during the call, music and videos included. Headphones
 keep the other side out of your microphone.

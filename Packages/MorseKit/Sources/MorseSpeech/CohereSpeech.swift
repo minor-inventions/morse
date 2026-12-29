@@ -4,13 +4,14 @@ import MLXAudioSTT
 import MorseCore
 import MorseModels
 
-/// Cohere Transcribe 2 Nano on the GPU, through MLX (mlx-audio-swift). English, in its
+/// Cohere Transcribe 2 Nano on the GPU, through MLX (mlx-audio-swift). English unless told
+/// otherwise (`speaking`), in its
 /// "clean" mode, which drops "um"s and repeated words as Parakeet Clean does.
 ///
 /// It hears code words and fast speech better than Parakeet, but can't be steered toward
 /// a word list: the list still writes words the user's way after it. It also writes in its
 /// own style (numbers as digits, "PyTest"); `style` turns that into Morse's.
-public actor CohereSpeech: SpeechToText {
+public actor CohereSpeech: PicksLanguage {
     public nonisolated let name: String
     private let model: CohereTranscribe2Model
     private static let log = Log.make("speech")
@@ -20,6 +21,7 @@ public actor CohereSpeech: SpeechToText {
     static func parameters(_ language: String = "en") -> STTGenerateParameters {
         STTGenerateParameters(maxTokens: 1024, temperature: 0, verbose: false, language: language)
     }
+    static var languages: [String] { CohereTranscribe2Model.languages }
     static let options = CohereTranscribe2Options(transcriptMode: .clean)
 
     private init(name: String, model: sending CohereTranscribe2Model) {
