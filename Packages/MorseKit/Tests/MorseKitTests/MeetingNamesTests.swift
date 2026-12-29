@@ -106,6 +106,43 @@ struct MeetingNamesTests {
         #expect(view?.people.map(\.name) == ["Alex", "Priya"])
     }
 
+    @Test(arguments: [
+        ("zoom", "Window|Zoom\n  Button|Leave|leave\n  Button|LABEL|audio", "Unmute my audio", "Mute my audio"),
+        (
+            "meet", "WebArea||https://meet.google.com/abc-defg-hij\n  Button|Leave call\n  Button|LABEL",
+            "Turn on microphone (⌘ + d)", "Turn off microphone"
+        ),
+        (
+            "teams",
+            "WebArea||https://teams.live.com/v2/\n  Toolbar|Meeting controls\n    Button|LABEL\n  Button|Leave",
+            "Unmute mic", "Mute mic"
+        ),
+    ]) func theMuteButtonSaysWhetherTheCallHearsYou(app: String, window: String, muted: String, open: String) {
+        func read(_ label: String) -> Bool? {
+            MeetingPlatform.named(app)?.read(Self.tree(window.replacingOccurrences(of: "LABEL", with: label)))?.muted
+        }
+        #expect(read(muted) == true)
+        #expect(read(open) == false)
+        #expect(read("Something else") == nil)
+    }
+
+    @Test func zoomsOwnTileSaysMutedWhenTheToolbarHides() {
+        func read(_ state: String) -> Bool? {
+            MeetingPlatform.zoom.read(
+                Self.tree(
+                    """
+                    Window|Zoom Meeting
+                      Group|Sam Lee, Computer audio unmuted
+                      Group|Alex Kim, Computer audio \(state)
+                      Outline|Participants list
+                        Row|
+                          StaticText|Alex Kim (Host, me)
+                    """))?.muted
+        }
+        #expect(read("muted") == true)
+        #expect(read("unmuted") == false)
+    }
+
     @Test func namesKeepTheirOwnBrackets() {
         #expect(PersonName("Alex (Sam) (Guest)").name == "Alex (Sam)")
         #expect(PersonName("Alex (Acme)").name == "Alex (Acme)")

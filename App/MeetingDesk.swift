@@ -94,7 +94,8 @@ struct MeetingPanelView: View {
                 Circle().fill(Look.recording).frame(width: Look.Space.x8, height: Look.Space.x8)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Look.Space.x2) {
-                    Text("Taking notes").font(Look.bodyStrong)
+                    Text(notes.muted ? "Muted. Speak to add your own note" : "Taking notes").font(Look.bodyStrong)
+                        .lineLimit(1)
                     Text(meeting.started, style: .timer).font(Look.callout, tabular: true).foregroundStyle(Look.quiet)
                 }
                 Spacer(minLength: Look.Space.x12)

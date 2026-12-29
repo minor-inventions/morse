@@ -24,7 +24,10 @@
                     - Ship on Friday
                     ## To-dos
                     - Sam: tell sales by Thursday noon
-                    """)
+                    """,
+                asides: [
+                    Said(start: 13, end: 17, speaker: "You", text: "Ask Sam for the numbers from the last launch.")
+                ])
             let oneSided = Meetings.sample(
                 "Zoom call", platform: "zoom", people: [],
                 transcript: [Said(start: 2, end: 5, speaker: "You", text: "Can you hear me?")], notes: nil,
@@ -47,9 +50,12 @@
                     await shot(page, "meetings-\(label)\(name)", folder)
                     page.close()
                 }
-                for (label, recording) in [("offer", false), ("recording", true)] {
+                for (label, recording, muted) in [
+                    ("offer", false, false), ("recording", true, false), ("muted", true, true),
+                ] {
                     notes.showForSnapshot(
-                        offer: Call(platform: "teams", bundleID: "com.microsoft.teams2"), recording: recording)
+                        offer: Call(platform: "teams", bundleID: "com.microsoft.teams2"), recording: recording,
+                        muted: muted)
                     let panel = model.meetings.makePanel()
                     panel.sharingType = .readOnly
                     panel.orderFrontRegardless()

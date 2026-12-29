@@ -17,6 +17,9 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     public var stage = Stage.recorded
     public var people: [Person] = []
     public var transcript: [Said] = []
+    /// What the user said while muted in the call: notes to themselves. Kept out of the transcript, the
+    /// summary and `markdown`, which get shared.
+    public var asides: [Said]?
     /// Markdown. Nil when no model on this Mac could write them.
     public var notes: String?
     /// The Mac's own sound never came through: System Audio Recording is probably off.

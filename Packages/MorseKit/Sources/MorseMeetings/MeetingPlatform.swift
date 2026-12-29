@@ -67,6 +67,8 @@ struct CallView: Equatable, Sendable {
     var speaking: [String] = []
     /// Where each name is drawn, for finding the ring around it.
     var labels: [Label] = []
+    /// Whether the user is muted, by the app's own microphone button. Nil when it can't be told.
+    var muted: Bool?
 
     struct Label: Equatable, Sendable {
         let name: String
@@ -108,6 +110,16 @@ extension MeetingPlatform {
                 if tile.active { view.speaking.append(name) }
                 if let frame = tile.frame { view.labels.append(.init(name: name, frame: frame)) }
             }
+            view.readMute(in: tree.nodes.filter { $0.identifier == "audio" }, muted: "unmute", open: "mute")
+            // The toolbar hides, and the user's own tile still says it.
+            if view.muted == nil, let me = view.people.first(where: \.isMe),
+                let mine = tree.nodes.flatMap(\.labels).first(where: {
+                    PersonName(String($0.prefix { $0 != "," })).name == me.name
+                        && $0.localizedCaseInsensitiveContains("computer audio")
+                })
+            {
+                view.muted = mine.localizedCaseInsensitiveContains("computer audio muted")
+            }
             return view
         })
 
@@ -141,6 +153,7 @@ extension MeetingPlatform {
                 }
             }
             view.findLabels(in: inside)
+            view.readMute(in: inside, muted: "turn on microphone", open: "turn off microphone")
             return view
         })
 
@@ -164,6 +177,7 @@ extension MeetingPlatform {
                 }
             }
             view.findLabels(in: inside)
+            view.readMute(in: inside, muted: "unmute mic", open: "mute mic")
             return view
         })
 }
@@ -206,6 +220,14 @@ extension CallView {
             if me { people[index] = Person(name: read.name, isMe: true) }
         } else {
             people.append(Person(name: read.name, isMe: me))
+        }
+    }
+
+    /// The button says what pressing it would do, sometimes with a shortcut after it.
+    mutating func readMute(in nodes: [InterfaceNode], muted: String, open: String) {
+        for label in nodes.lazy.filter({ $0.role == "AXButton" }).flatMap(\.labels).map({ $0.lowercased() }) {
+            if label.hasPrefix(muted) { return self.muted = true }
+            if label.hasPrefix(open) { return self.muted = false }
         }
     }
 

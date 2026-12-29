@@ -162,6 +162,26 @@ private struct MeetingDetail: View {
             }
         }
         if let text = meeting.notes { NotesText(text: text) }
+        if let asides = meeting.asides, !asides.isEmpty {
+            Hairline()
+            HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
+                Text("Your notes").font(Look.section).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button("Copy your notes") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(asides.map(\.text).joined(separator: "\n"), forType: .string)
+                }.morseButton()
+            }
+            Text("What you said while muted. It isn’t in the summary, the transcript or the file.")
+                .font(Look.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(asides.enumerated()), id: \.offset) { _, line in
+                HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {
+                    Text(Meeting.clock(line.start)).font(Look.callout, tabular: true).foregroundStyle(Look.quiet)
+                    Text(line.text).font(Look.reading).lineSpacing(Look.readingLeading).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
         if !meeting.transcript.isEmpty {
             Hairline()
             Text("Transcript").font(Look.section).accessibilityAddTraits(.isHeader)

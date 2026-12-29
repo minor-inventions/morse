@@ -27,9 +27,18 @@ enum MeetingTranscript {
             line.speaker = who.speaker(from: line.start, to: line.end) ?? them
             return line
         }
-        let mine = mic.filter { !isEcho($0, of: call) }
+        let mine = mic.filter { !who.muted(from: $0.start, to: $0.end) && !isEcho($0, of: call) }
+        return joined(named + mine)
+    }
+
+    /// What the user said while the call couldn't hear them.
+    static func asides(mic: [Said], call: [Said], who: SpeakerTimeline) -> [Said] {
+        joined(mic.filter { who.muted(from: $0.start, to: $0.end) && !isEcho($0, of: call, evenShort: true) })
+    }
+
+    private static func joined(_ all: [Said]) -> [Said] {
         var lines: [Said] = []
-        for line in (named + mine).sorted(by: { $0.start < $1.start }) where !line.text.isEmpty {
+        for line in all.sorted(by: { $0.start < $1.start }) where !line.text.isEmpty {
             if let last = lines.last, last.speaker == line.speaker, line.start - last.end < 2,
                 line.end - last.start < 60
             {
@@ -43,7 +52,7 @@ enum MeetingTranscript {
         return lines
     }
 
-    static func isEcho(_ line: Said, of call: [Said]) -> Bool {
+    static func isEcho(_ line: Said, of call: [Said], evenShort: Bool = false) -> Bool {
         let words = words(line.text)
         guard !words.isEmpty else { return true }
         var heard: [String: Int] = [:]
@@ -51,7 +60,7 @@ enum MeetingTranscript {
             for word in self.words(other.text) { heard[word, default: 0] += 1 }
         }
         // "Yeah" is on both sides of every call. Too short to tell, so it stays.
-        guard words.count >= 3 else { return false }
+        guard words.count >= 3 || evenShort else { return false }
         var shared = 0
         for word in words where heard[word, default: 0] > 0 {
             heard[word]! -= 1

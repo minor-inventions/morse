@@ -5,10 +5,13 @@ struct MeetingWriter: Sendable {
     typealias Transcribe = @Sendable ([Float]) async throws -> String
     let transcribe: Transcribe
 
-    func transcript(of folder: MeetingFolder, who: SpeakerTimeline) async throws -> [Said] {
+    func transcript(of folder: MeetingFolder, who: SpeakerTimeline) async throws -> (said: [Said], asides: [Said]) {
         let call = try await lines(in: folder.call, speaker: MeetingTranscript.them)
         let mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you)
-        return MeetingTranscript.merge(mic: mic, call: call, who: who)
+        return (
+            MeetingTranscript.merge(mic: mic, call: call, who: who),
+            MeetingTranscript.asides(mic: mic, call: call, who: who)
+        )
     }
 
     func lines(in file: URL, speaker: String) async throws -> [Said] {

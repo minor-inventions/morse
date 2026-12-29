@@ -1455,9 +1455,8 @@ it a message, since T3 Code's window doesn't say which thread is open.
 ## Meetings
 
 Morse can take notes on a Zoom, Google Meet or Microsoft Teams call. Nothing joins the call: Morse
-records your microphone and what your Mac plays. Muting yourself in the call doesn't mute your
-notes: Morse still hears your microphone. Tell people you're taking notes. In many places you need
-their agreement to record.
+records your microphone and what your Mac plays. Tell people you're taking notes. In many places you
+need their agreement to record.
 
 Open **Meetings** and turn on **Offer to take notes when a call starts**. When a call starts, a small
 panel asks. Choose **Take notes** to record or **Not now** to leave that call alone. Recording stops when
@@ -1477,6 +1476,12 @@ Screen & System Audio Recording**.
 After the call Morse writes a transcript, then a summary with decisions and to-dos. The summary needs
 Gemma (**Settings → Local models**) or Apple Intelligence. Without either you still get the transcript.
 **Show in Finder** opens the meeting as a Markdown file.
+
+**Your own notes.** Mute yourself in the call and speak. Morse still hears you and keeps what you say
+under **Your notes**, out of the transcript, the summary, **Copy** and the Markdown file. That includes
+anything you say to someone in the room. The panel says when Morse sees you're muted. If it doesn't,
+what you say goes in the transcript. This needs Accessibility and the meeting app in English, and
+works in Zoom, Meet and Teams.
 
 **Names.** Your side is “You”. Morse names the others from the meeting's window, which needs
 Accessibility. Seeing who is talking in Meet, Teams and some Zoom views also needs Screen Recording.

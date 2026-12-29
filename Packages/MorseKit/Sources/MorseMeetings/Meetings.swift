@@ -24,6 +24,8 @@ public final class Meetings {
     public private(set) var offer: Call?
     /// The meeting being recorded, and when it began.
     public private(set) var recording: Meeting?
+    /// The user is muted in the call being recorded: what they say now is a note to themselves.
+    public private(set) var muted = false
     /// The meeting being written up.
     public private(set) var writing: Meeting.ID?
     /// Newest first.
@@ -145,7 +147,10 @@ public final class Meetings {
                     let time = live.seconds
                     // Reading another app can be slow: never on the main thread.
                     let look = await Task.detached(priority: .utility) { await window.look() }.value
-                    if let look, !Task.isCancelled {
+                    guard !Task.isCancelled else { return }
+                    let muted = look?.view.muted == true
+                    if self?.muted != muted { self?.muted = muted }
+                    if let look {
                         self?.recording?.timeline.add(look.view, speaking: look.speaking, at: time)
                     }
                 }
@@ -176,6 +181,7 @@ public final class Meetings {
         guard var meeting = recording, let live else { return }
         looks?.cancel()
         looks = nil
+        muted = false
         meeting.seconds = live.seconds
         meeting.missedCall = !live.heardCall
         // Closing a microphone takes a while: never on the main thread.
@@ -212,10 +218,12 @@ public final class Meetings {
             let writer = MeetingWriter(transcribe: transcribe)
             let who = meeting.timeline
             meeting.people = who.people
-            meeting.transcript = try await Task.detached(priority: .utility) {
+            let written = try await Task.detached(priority: .utility) {
                 try await writer.transcript(of: folder, who: who)
             }.value
             guard all.contains(where: { $0.id == id }) else { return }
+            meeting.transcript = written.said
+            meeting.asides = written.asides
             meeting.stage = .done
             try folder.save(meeting)
             folder.deleteAudio()
@@ -272,15 +280,18 @@ public final class Meetings {
 
     #if DEBUG
         /// Made-up meetings, for snapshots.
-        public func showForSnapshot(_ meetings: [Meeting] = [], offer: Call? = nil, recording: Bool = false) {
+        public func showForSnapshot(
+            _ meetings: [Meeting] = [], offer: Call? = nil, recording: Bool = false, muted: Bool = false
+        ) {
             all = meetings
             self.offer = offer
+            self.muted = muted
             self.recording = recording ? Meeting(platform: .zoom, started: .now.addingTimeInterval(-724)) : nil
         }
 
         public static func sample(
             _ title: String, platform: String, people: [Person], transcript: [Said], notes: String?,
-            missedCall: Bool = false
+            asides: [Said]? = nil, missedCall: Bool = false
         ) -> Meeting {
             var meeting = Meeting(platform: .named(platform), started: .now.addingTimeInterval(-7_200))
             meeting.title = title
@@ -289,6 +300,7 @@ public final class Meetings {
             meeting.people = people
             meeting.transcript = transcript
             meeting.notes = notes
+            meeting.asides = asides
             meeting.missedCall = missedCall
             return meeting
         }

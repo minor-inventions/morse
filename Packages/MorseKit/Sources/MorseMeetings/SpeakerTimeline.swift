@@ -5,6 +5,7 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
     struct Look: Codable, Equatable, Sendable {
         let time: Double
         let names: [String]
+        var muted: Bool?
     }
 
     private(set) var people: [Person] = []
@@ -24,7 +25,19 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
             }
         }
         let me = Set(people.filter(\.isMe).map(\.name))
-        looks.append(Look(time: time, names: speaking.filter { !me.contains($0) }))
+        looks.append(Look(time: time, names: speaking.filter { !me.contains($0) }, muted: view.muted))
+    }
+
+    /// Whether the call couldn't hear the user between `start` and `end`. False when it isn't clear.
+    func muted(from start: Double, to end: Double) -> Bool {
+        let known = looks.filter { $0.muted != nil }
+        var near = known.filter { $0.time >= start - Self.delay && $0.time <= end + Self.delay }
+        // A word or two can fall between looks.
+        if near.isEmpty {
+            func distance(_ look: Look) -> Double { max(start - look.time, look.time - end) }
+            near = known.min { distance($0) < distance($1) }.map { distance($0) <= 3 ? [$0] : [] } ?? []
+        }
+        return near.count { $0.muted == true } * 2 > near.count
     }
 
     /// Who said something the Mac played between `start` and `end`. Nil when it isn't clear.

@@ -50,6 +50,41 @@ struct MeetingTranscriptTests {
             ])
     }
 
+    func muting(_ looks: [(Double, Bool?)]) -> SpeakerTimeline {
+        var timeline = SpeakerTimeline()
+        for (time, muted) in looks {
+            timeline.add(CallView(people: [me, priya], muted: muted), speaking: [], at: time)
+        }
+        return timeline
+    }
+
+    @Test func whatYouSayWhileMutedIsYourOwnNote() {
+        let who = muting([(0, false), (3, false), (10, true), (11, true), (12, true), (20, false), (21, false)])
+        let call = [said(9, 13, "Okay so the budget is next")]
+        let mic = [
+            said(1, 3, "Hello everyone", "You"), said(10, 12, "Ask Sam about last year", "You"),
+            // The call through the speakers isn't a note, however short.
+            said(12, 12.4, "Okay", "You"), said(20, 21, "I agree with that", "You"),
+        ]
+        #expect(
+            MeetingTranscript.merge(mic: mic, call: call, who: who).filter { $0.speaker == "You" }.map(\.text)
+                == ["Hello everyone", "I agree with that"])
+        #expect(MeetingTranscript.asides(mic: mic, call: call, who: who).map(\.text) == ["Ask Sam about last year"])
+    }
+
+    @Test func speechCountsAsSaidWhenMutingIsntClear() {
+        #expect(!muting([(1, nil), (2, nil)]).muted(from: 1, to: 2))
+        #expect(!muting([(1, true)]).muted(from: 30, to: 32))
+        #expect(!muting([(10, true), (11, false)]).muted(from: 10.4, to: 11))
+        #expect(muting([(10, true)]).muted(from: 11, to: 11.3))
+    }
+
+    @Test func yourOwnNotesStayOutOfTheSharedFile() {
+        var meeting = Meeting(platform: .zoom, started: .now)
+        meeting.asides = [said(1, 2, "Ask for a discount", "You")]
+        #expect(!meeting.markdown.contains("discount"))
+    }
+
     @Test func theCallHeardThroughTheMicIsDropped() {
         let call = [said(0, 3, "Let's ship the new build on Friday")]
         #expect(MeetingTranscript.isEcho(said(0.2, 3.1, "let's ship the new bill on Friday", "You"), of: call))
