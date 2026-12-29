@@ -131,6 +131,66 @@ static float lit_dither(float2 position) {
     return half4(half3(saturate(rgb + grain)), half(saturate(glow + grain)));
 }
 
+/// How much light is left at a height: all of it at the bottom, none by the camera.
+static float lit_climb(float y, float height, float taper) {
+    return mix(1.0, smoothstep(0.15, 0.95, y / max(1.0, height)), taper);
+}
+
+/// The pixels under melting glass, the light with them, and the dark that shows both over a light page. A dot's red,
+/// green and blue are the same dot, pulled apart by how loud it was when the sound there left the glass.
+/// `strength`: how much light a voice brings out. `dim`: how much the page darkens under the dots, in the glass.
+/// `veil`: and just past its edge. `taper`: how much it all thins out going up the sides, as `MeltingEdge` does to the glass.
+/// `rest`: how bright they are in a pause.
+/// `tune`: the split, the ripple, how far out they get, and the dark behind each. `heard`: the voice, newest first,
+/// every 25 ms.
+[[stitchable]] half4 lit_pixels(float2 position, half4 color, float2 room, float2 size, float rise, float corner, float solid,
+                               float voice, float4 mood, float lit, float scale, float4 tune, float taper, float strength, float dim, float veil, float rest, device const float *heard, int count) {
+    mood = saturate(mood);
+    voice = saturate(voice);
+    float2 p = float2(position.x - room.x * 0.5, position.y);
+    float2 here = lit_behind(p, size, rise, corner, solid, voice, mood);
+    float d = here.y, inside = 1 - smoothstep(-0.5, 0.5, d);
+
+    // A sound is as far out as it is old: 130 points a second.
+    float age = clamp(max(d + 30, 0.0) / 130 / 0.025, 0.0, float(count - 1));
+    int i = int(age);
+    float loud = mix(heard[i], heard[min(i + 1, count - 1)], age - i);
+    float2 way = normalize((p - float2(0, solid * 0.5)) * float2(1, 1.5) + 0.001);
+
+    // On the screen's own pixels, so every still dot is the same square.
+    float cell = max(2.0, round(3 * scale)) / scale;
+    // As in a lens, color shows at the edge: in the glass the dots stay nearly white. And only a loud sound has much.
+    float split = tune.x * mix(0.25, 1.0, smoothstep(-9.0, 1.0, d)) * mix(0.5, 1.0, loud);
+    float3 dots = 0;
+    float dark = 0;
+    for (int c = 0; c < 3; c++) {
+        float k = float(c) - 1;
+        float2 q = position - way * loud * (tune.y - split * k)
+            - float2(0, 1) * loud * tune.y * 0.7 * sin(p.x * 0.09);
+        float2 middle = (floor(q / cell) + 0.5) * cell, off = abs(q - middle);
+        float2 m = float2(middle.x - room.x * 0.5, middle.y), e = lit_out(m, size, rise, corner);
+        float out = max(length(max(e, 0.0)) + min(max(e.x, e.y), 0.0) - corner, 0.0);
+        // Resting dots stay in the glass, faint and even. A voice brings them out of it, smaller the further they get.
+        float power = rest * exp(-out / 4) + strength * (0.25 * voice + 0.85 * loud)
+            * exp(-out / max(tune.z * mix(0.55, 1.1, loud) * mix(0.35, 1.0, lit_climb(m.y, size.y, taper)), 1.0));
+        power *= smoothstep(4.0, 26.0, m.y) * lit_climb(m.y, size.y, taper);
+        float half_ = 0.95 * sqrt(saturate(power * 1.4)), far = max(off.x, off.y);
+        dots[c] = (1 - smoothstep(half_ - 0.2, half_ + 0.2, far)) * saturate(power * 2.2) * 0.92;
+        dark = max(dark, (1 - smoothstep(half_ + 0.2, half_ + 0.6, far)) * saturate(power * 2.6));
+    }
+
+    // The room it's drawn in has edges. The light mustn't.
+    float edges = smoothstep(0.0, 24.0, min(room.y - position.y, room.x * 0.5 - abs(p.x))) * lit;
+    float climb = lit_climb(p.y, size.y, taper), heat = 1.17 * here.x * climb;
+    float3 rgb = lit_light(heat * 1.5, 0.45, mood) * (1 - exp(-1.9 * heat)) * 0.8;
+    rgb = max(rgb, dots * lit_light(1, 0.45, mood)) * edges;
+    float glow = max(rgb.r, max(rgb.g, rgb.b));
+    float shade = (0.06 + 0.22 * voice) * exp(-max(d, 0.0) / 17) * smoothstep(0.0, 14.0, p.y) * climb * (1 - inside);
+    float cover = (1 - (1 - shade) * (1 - tune.w * dark) * (1 - max(dim * (1 - smoothstep(-5.0, 3.0, d)), veil * climb * exp(-pow(max(d, 0.0) / 8, 2))))) * edges;
+    float grain = lit_dither(position) * smoothstep(0.0, 0.02, heat) * edges;
+    return half4(half3(saturate(rgb + grain)), half(saturate(glow + cover * (1 - glow) + grain)));
+}
+
 /// A small notch: nearly solid at the top, melting into clear glass at the bottom, with the same soft light in
 /// it. `there`: how much light has reached a point.
 static float4 lit_glass(float2 p, float2 size, float power, float there, float4 mood) {

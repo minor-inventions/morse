@@ -34,6 +34,23 @@ enum LensProfile {
     }
 }
 
+extension LensProfile {
+    /// Whether the glass can be tuned to bend what's under it without blurring it. Untuned, it blurs small
+    /// pixels into gray.
+    static let tunes = ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 27
+
+    /// Glass whose edge fades out. `melt` 0 is `notch`; at 1 the bend reaches `reach` points in, so enough of it is left
+    /// once the edge has faded. It adds no blur, or the pixels under it would smear.
+    static func melting(_ melt: CGFloat, bend: CGFloat, reach: CGFloat) -> [String: NSNumber] {
+        var profile = notch(bend: bend)
+        guard melt > 0.01 else { return profile }
+        let band = max(1, bend.rounded())
+        profile["inputInnerRefractionHeight"] = NSNumber(value: (band + (reach - band) * melt).rounded())
+        profile["inputInnerRefractionAmount"] = NSNumber(value: -(1.35 * band + (reach - 1.35 * band) * melt).rounded())
+        return profile
+    }
+}
+
 @available(macOS 26, *)
 private struct LensBackdrop: NSViewRepresentable {
     let radius: CGFloat

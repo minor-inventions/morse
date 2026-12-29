@@ -49,10 +49,13 @@ struct LitLens: View {
 
     let corner: CGFloat
     let bend: CGFloat
+    var melt: CGFloat = 0
+    /// How far in melting glass bends what's under it.
+    var reach: CGFloat = 34
 
     var body: some View {
         if #available(macOS 26, *) {
-            ChatLens(radius: corner, profile: LensProfile.notch(bend: bend))
+            ChatLens(radius: corner, profile: LensProfile.melting(melt, bend: bend, reach: reach))
                 .environment(\.appearsActive, true)
         } else {
             RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.thinMaterial)

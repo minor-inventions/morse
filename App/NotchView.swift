@@ -323,36 +323,14 @@ private struct NotchMark: View {
             if shape == .dots {
                 WorkingDots()
             } else {
-                ZStack {
-                    ForEach(levels.indices, id: \.self) { index in
-                        let place = index - levels.count / 2
-                        let width: CGFloat = shape == .bars ? 3 : Look.dotSize
+                NotchBars(
+                    levels: levels.indices.map { index in
                         // The newest sound is in the middle and moves out to both ends, as in the chat.
-                        let level = levels[levels.count - 1 - abs(place)] * [1, 0.86, 0.62, 0.38][min(3, abs(place))]
-                        Color.clear.frame(width: shape == .bars ? 7 : width, height: 20)
-                            .overlay {
-                                MeterBar(
-                                    width: width, resting: width, range: shape == .bars ? 14 : 0, level: level
-                                )
-                                .animation(
-                                    shape == .bars && !reduceMotion ? .linear(duration: 0.09) : nil, value: level)
-                            }
-                            .geometryGroup()
-                            .offset(x: shape == .bars ? CGFloat(place) * 5 : 0)
-                            // The dot is only the middle one: seven stacked harden its edge and undo dimming.
-                            .opacity(shape == .dot && place != 0 ? 0 : 1)
-                            .animation(opening(abs(place)), value: shape)
-                    }
-                }
+                        let away = abs(index - levels.count / 2)
+                        return levels[levels.count - 1 - away] * [1, 0.86, 0.62, 0.38][min(3, away)]
+                    }, open: shape == .bars, ink: lit == nil ? Look.capsuleInk : .white,
+                    splits: lit != nil && !reduceMotion && LensProfile.tunes, still: reduceMotion)
             }
         }
-    }
-
-    /// The dot is clear of the camera before it opens, and it opens from the middle.
-    private func opening(_ distance: Int) -> Animation? {
-        guard !reduceMotion else { return nil }
-        return shape == .bars
-            ? .spring(duration: 0.34, bounce: 0.30).delay(0.10 + Double(distance) * 0.014)
-            : .spring(duration: 0.26, bounce: 0.16)
     }
 }
