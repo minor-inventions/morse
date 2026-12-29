@@ -49,7 +49,9 @@ struct Utterances: Sendable {
 
     private mutating func finish(at end: Int) -> Piece? {
         defer { start = nil }
-        return start.map { piece(from: $0, to: min(levels.count, end + margin)) }
+        // Only quiet since a cut in the middle of talking.
+        guard let start, end > start else { return nil }
+        return piece(from: start, to: min(levels.count, end + margin))
     }
 
     private func piece(from first: Int, to end: Int) -> Piece {

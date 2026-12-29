@@ -91,4 +91,15 @@ struct MeetingTranscriptTests {
         let lines = try await MeetingWriter { "\($0.count / 1_600) frames" }.lines(in: file, speaker: "Them")
         #expect(lines == [said(1.8, 3.2, "14 frames")])
     }
+
+    @Test func aPauseThatStartsAtTheLongestPieceEndsCleanly() {
+        var cutter = Utterances()
+        // Someone talks for nearly 24 seconds, then trails off just before the cut.
+        let levels = Array(repeating: Float(0.1), count: 234) + (1...10).map { 0.005 / Float($0) }
+        var pieces = levels.compactMap { cutter.add($0) }
+        if let last = cutter.end() { pieces.append(last) }
+        #expect(pieces.count == 1)
+        #expect(pieces.first?.range.lowerBound == 0)
+        #expect(pieces.allSatisfy { !$0.range.isEmpty })
+    }
 }
