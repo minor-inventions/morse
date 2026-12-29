@@ -21,6 +21,9 @@ esac
 if [[ $(uname -s) == Darwin ]]; then cache="$HOME/Library/Caches/morse"; else cache="${XDG_CACHE_HOME:-$HOME/.cache}/morse"; fi
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
+scratch=()
+trap 'rm -rf ${scratch[@]+"${scratch[@]}"}' EXIT
+
 # Sets `blood` to the pinned compiler, downloading it if this machine doesn't have it.
 find_blood() {
     local installed="$HOME/.blood/toolchains/v$version" own="$cache/blood-$version-$platform" temp
@@ -32,7 +35,7 @@ find_blood() {
     if [[ ! -x $own/blood ]]; then
         mkdir -p "$cache"
         temp=$(mktemp -d "$cache/.blood.XXXXXXXX")
-        trap 'rm -rf "$temp"' EXIT
+        scratch+=("$temp")
         echo "core: downloading Blood $version"
         curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o "$temp/blood.tar.gz" \
             "https://github.com/anomalyco/blood/releases/download/v$version/blood-$version-$platform.tar.gz"
@@ -60,7 +63,7 @@ build)
     find_blood
     mkdir -p .build Packages/MorseKit/Binaries
     made=$(mktemp -d "$PWD/.build/core.XXXXXXXX")
-    trap 'rm -rf "$made" ${temp:+"$temp"}' EXIT
+    scratch+=("$made")
     # In a folder of its own: Xcode puts every package's headers in one place.
     headers="$made/include/MorseTextCore"
     mkdir -p "$headers"
