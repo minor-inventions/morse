@@ -1464,7 +1464,7 @@ the call ends or when you choose **Stop**.
 
 **Without asking.** Turn on **Start without asking** and Morse starts once you've joined a call. The panel
 shows it's recording, with **Stop** beside it. A lobby doesn't count. When Morse can't tell whether
-you've joined, it asks as usual. That takes Accessibility and the meeting app in English.
+you've joined, it asks as usual. After **Stop** or **Not now**, it won't start again by itself in that call. That takes Accessibility and the meeting app in English.
 
 **Any other app.** For a Slack huddle, a FaceTime call, a webinar or anything else that makes sound,
 choose **Take notes now** on the page or **Take Meeting Notes Now** in the menu bar. Morse names the

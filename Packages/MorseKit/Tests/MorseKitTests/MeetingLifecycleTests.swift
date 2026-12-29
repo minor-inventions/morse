@@ -100,6 +100,21 @@ struct MeetingLifecycleTests {
         #expect(!joined)
     }
 
+    @Test func aCallTheUserSaidNoToOnlyAsksWhenItComesBack() {
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let call = Call(platform: "zoom", bundleID: "us.zoom.xos")
+        notes.watching = true
+        notes.handle(.started(call))
+        #expect(!notes.wasDeclined(call))
+        notes.dismissOffer()
+        notes.handle(.ended(call))
+        #expect(notes.wasDeclined(call))
+        #expect(!notes.wasDeclined(Call(platform: "meet", bundleID: "com.google.Chrome")))
+        #expect(!notes.wasDeclined(call, now: .now + 601), "a later meeting starts by itself again")
+        notes.handle(.started(call))
+        #expect(notes.offer == call)
+    }
+
     @Test func tellingMorseToStopIsLeftOut() async throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let folder = try saved(.recorded).folder

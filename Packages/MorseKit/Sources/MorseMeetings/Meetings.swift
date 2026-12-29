@@ -58,6 +58,8 @@ public final class Meetings {
     public private(set) var starting = false
     @ObservationIgnored private var live: MeetingRecording?
     @ObservationIgnored private var recordedCall: Call?
+    /// The last call the user said no to or stopped, and when, or when it ended.
+    @ObservationIgnored private var declined: (call: Call, at: Date)?
     @ObservationIgnored private var looks: Task<Void, Never>?
     @ObservationIgnored private var queue: Task<Void, Never>?
     private let log = Log.make("meetings")
@@ -107,9 +109,10 @@ public final class Meetings {
             offer = call
             // The last call's title has no place in this one, where the screen may be shared.
             notice = nil
-            if automatic { Task { if await joins(call) { await record() } } }
+            if automatic, !wasDeclined(call) { Task { if await joins(call) { await record() } } }
         case .ended(let call):
             if offer == call { offer = nil }
+            if declined?.call == call { declined?.at = .now }
             if recordedCall == call {
                 recordedCall = nil
                 stop()
@@ -133,7 +136,17 @@ public final class Meetings {
         return false
     }
 
-    public func dismissOffer() { offer = nil }
+    public func dismissOffer() {
+        if let offer { declined = (offer, .now) }
+        offer = nil
+    }
+
+    /// A call that goes quiet and comes back looks new. After a no, Morse asks again rather than starting.
+    func wasDeclined(_ call: Call, now: Date = .now) -> Bool {
+        guard let declined, declined.call == call else { return false }
+        return now.timeIntervalSince(declined.at) < 600
+    }
+
     public func dismissProblem() { problem = nil }
     public func dismissNotice() { notice = nil }
 
@@ -161,6 +174,7 @@ public final class Meetings {
         defer { starting = false }
         let offered = offer
         offer = nil
+        declined = nil
         problem = nil
         notice = nil
         let found = offered == nil ? await Task.detached { CallWatcher.now() }.value : (offered, nil)
@@ -260,6 +274,8 @@ public final class Meetings {
     public func stop() {
         endNote()
         guard var meeting = recording, let live else { return }
+        // Still going, so the user is the one who stopped it.
+        if let recordedCall { declined = (recordedCall, .now) }
         looks?.cancel()
         looks = nil
         muted = false
@@ -379,22 +395,6 @@ public final class Meetings {
             self.noting = noting
             self.notice = notice.flatMap { state in meetings.first.map { Notice(meeting: $0.id, state: state) } }
             self.recording = recording ? Meeting(platform: .zoom, started: .now.addingTimeInterval(-724)) : nil
-        }
-
-        public static func sample(
-            _ title: String, platform: String, people: [Person], transcript: [Said], notes: String?,
-            asides: [Said]? = nil, missedCall: Bool = false
-        ) -> Meeting {
-            var meeting = Meeting(platform: .named(platform), started: .now.addingTimeInterval(-7_200))
-            meeting.title = title
-            meeting.seconds = 1_860
-            meeting.stage = .done
-            meeting.people = people
-            meeting.transcript = transcript
-            meeting.notes = notes
-            meeting.asides = asides
-            meeting.missedCall = missedCall
-            return meeting
         }
     #endif
 }
