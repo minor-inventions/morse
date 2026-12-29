@@ -694,6 +694,41 @@ models. Missing models download on first use. Only synthetic output goes
 into this report. This tests text quality without microphone, app shortcut,
 insertion or human editing time. Keep it separate from live rankings.
 
+**Names and quantities.** The separate `detail-v1` set pairs similar names
+and counts in two synthetic voices. Run from the Morse root with the same
+Derby checkout variable as above.
+
+```sh
+python3 scripts/derby.py "$DERBY" --protocol detail-v1 > .build/plain.json
+python3 scripts/derby.py "$DERBY" --protocol detail-v1 --roster > .build/roster.json
+python3 "$DERBY/details.py" .build/plain.json
+python3 "$DERBY/details.py" .build/roster.json
+```
+
+The roster is an assisted condition. Every clip gets the same nine synthetic
+dictionary entries, including all six names and three distractors. The runner
+never reads your personal dictionary. Inspect the pairs where only one name
+was right, and check whether a distractor replaced the other name. Review
+changed context separately. A correct number with a different noun can still
+be a bad dictation. Neither condition is an independent human holdout.
+
+To isolate a wrong name, repeat the roster run with `--roster --no-boost`.
+This keeps the text replacements while turning off acoustic rescoring.
+`--no-vocabulary` removes both the starter dictionary and rescoring. These
+conditions are labeled separately in the report. For a number error on
+Parakeet Ultra, compare the English and multilingual modes of the same
+weights without cleanup or vocabulary. Multilingual skips English number
+formatting. Identical substitutions in both outputs point upstream of that
+formatting step. The pipeline still runs, so this is not raw model output.
+
+```sh
+for model in parakeet-ultra parakeet-multilingual; do
+  python3 scripts/derby.py "$DERBY" --protocol detail-v1 --no-vocabulary \
+    --model "$model" > ".build/$model.json"
+  python3 "$DERBY/details.py" ".build/$model.json"
+done
+```
+
 `just meeting-eval` has each speech model write up the same calls through Morse's own meeting code:
 ten minutes from each of twelve recorded AMI meetings, one person on the mic and the rest on the call,
 four of them again through speakers and in noise, then a call where nobody speaks and read sentences
