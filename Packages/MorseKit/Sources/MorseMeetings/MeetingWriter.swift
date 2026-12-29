@@ -1,9 +1,10 @@
 import Foundation
+import MorseText
+import NaturalLanguage
 
 /// Turns a finished recording into a transcript, one piece at a time so an hour never sits in memory.
 struct MeetingWriter: Sendable {
-    typealias Transcribe = @Sendable ([Float]) async throws -> String
-    let transcribe: Transcribe
+    let transcribe: Meetings.Transcribe
 
     func transcript(of folder: MeetingFolder, who: SpeakerTimeline) async throws -> (said: [Said], asides: [Said]) {
         let call = try await lines(in: folder.call, speaker: MeetingTranscript.them)
@@ -15,9 +16,41 @@ struct MeetingWriter: Sendable {
         // Telling Morse to stop isn't part of the meeting.
         if let last = mic.last, MeetingOrder(last.text, recording: true) == .stop { mic.removeLast() }
         return (
-            MeetingTranscript.merge(mic: mic, call: call, who: who),
-            MeetingTranscript.asides(mic: mic, call: call, who: who)
+            Self.tidied(MeetingTranscript.merge(mic: mic, call: call, who: who)),
+            Self.tidied(MeetingTranscript.asides(mic: mic, call: call, who: who))
         )
+    }
+
+    /// Without "um"s, where people speak English.
+    static func tidied(_ said: [Said]) -> [Said] {
+        let overall = language(of: said.map(\.text).joined(separator: " "))
+        return said.compactMap { line in
+            let text = Hesitations.removed(from: line.text)
+            guard text != line.text else { return line }
+            // A few words are little to tell a language by, so they go with the rest, unless they're clearly
+            // another: "Treffen wir uns um acht?" in an English meeting. Judged without the "um", which
+            // is itself a word elsewhere.
+            let long = line.text.split(separator: " ").count >= 8
+            let english =
+                long
+                ? (language(of: line.text) ?? overall) == .english
+                : overall == .english && !isClearlyForeign(text)
+            guard english else { return line }
+            var line = line
+            line.text = text
+            return text.isEmpty ? nil : line
+        }
+    }
+
+    private static func isClearlyForeign(_ text: String) -> Bool {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        guard let best = recognizer.languageHypotheses(withMaximum: 1).first else { return false }
+        return best.key != .english && best.value >= 0.8
+    }
+
+    private static func language(of text: String) -> NLLanguage? {
+        NLLanguageRecognizer.dominantLanguage(for: String(text.prefix(5_000)))
     }
 
     func lines(

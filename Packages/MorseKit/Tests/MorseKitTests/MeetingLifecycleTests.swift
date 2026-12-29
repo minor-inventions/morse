@@ -3,6 +3,7 @@ import Testing
 import os
 
 @testable import MorseMeetings
+@testable import MorseModels
 
 /// What happens to a recording after a quit, and when the user deletes it early.
 @MainActor
@@ -39,6 +40,23 @@ struct MeetingLifecycleTests {
         #expect(notes.all.first?.transcript.map(\.text) == ["Hello there"])
         #expect(folder.load()?.stage == .done)
         #expect(!FileManager.default.fileExists(atPath: folder.call.path))
+    }
+
+    @Test func theSpeechModelIsLetGoOnceTheTranscriptIsWritten() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        final class Model: Sendable {}
+        weak var held: Model?
+        let meeting = try saved(.recorded).meeting
+        let notes = Meetings(
+            library: library, defaults: defaults,
+            transcriber: {
+                let model = Model()
+                held = model
+                return { _ in withExtendedLifetime(model) { "Hello there" } }
+            }, engine: { nil })
+        await notes.writeUp(meeting.id)
+        #expect(notes.all.first?.transcript.count == 1)
+        #expect(held == nil)
     }
 
     @Test(arguments: [true, false]) func theNoticeSaysHowTheNotesCameOut(works: Bool) async throws {
@@ -179,5 +197,15 @@ struct MeetingLifecycleTests {
         #expect(meeting.transcript.map(\.text) == ["Hello"])
         #expect(meeting.asides == nil)
         #expect(meeting.timeline.place(from: 0, to: 2) == .call)
+    }
+}
+
+extension Meetings {
+    /// The same `transcribe` for every meeting.
+    convenience init(
+        library: MeetingLibrary, defaults: UserDefaults, transcribe: @escaping Transcribe,
+        engine: @escaping @MainActor () -> (any LocalTextEngine)?
+    ) {
+        self.init(library: library, defaults: defaults, transcriber: { transcribe }, engine: engine)
     }
 }

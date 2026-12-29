@@ -38,6 +38,26 @@ struct MeetingTranscriptTests {
         #expect(timeline([me, priya, sam], [(1, ["Alex"])]).speaker(from: 1, to: 2) == nil)
     }
 
+    @Test func umsGoAndALineOfOnlyThemGoesWithThem() {
+        let lines = MeetingWriter.tidied([
+            said(0, 3, "So um we should ship it on Friday I think."), said(4, 5, "Um."), said(6, 7, "Uh-huh.", "You"),
+        ])
+        #expect(lines == [said(0, 3, "So we should ship it on Friday I think."), said(6, 7, "Uh-huh.", "You")])
+    }
+
+    @Test func onlyEnglishLosesItsUms() {
+        let german = said(0, 3, "Wir treffen uns um acht Uhr, um den Plan noch einmal zu besprechen.")
+        let english = said(4, 7, "So um we should meet at eight to um go over the plan again.")
+        #expect(
+            MeetingWriter.tidied([german, english]).map(\.text)
+                == [german.text, "So we should meet at eight to go over the plan again."])
+        // Too short to tell alone, so it goes with the rest.
+        #expect(MeetingWriter.tidied([german, german, said(8, 9, "Um acht.")]).last?.text == "Um acht.")
+        // Short, but clearly German.
+        let short = said(8, 9, "Treffen wir uns um acht?")
+        #expect(MeetingWriter.tidied([english, english, short]).last?.text == short.text)
+    }
+
     @Test func bothSidesComeTogetherInOrder() {
         let lines = MeetingTranscript.merge(
             mic: [said(4, 5, "Sounds good to me", "You")],

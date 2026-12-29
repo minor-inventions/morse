@@ -51,7 +51,9 @@ public final class Meetings {
 
     public let library: MeetingLibrary
     private let defaults: UserDefaults
-    private let transcribe: MeetingWriter.Transcribe
+    /// Turns a piece of audio into text.
+    public typealias Transcribe = @Sendable ([Float]) async throws -> String
+    private let transcriber: @MainActor () async throws -> Transcribe
     private let engine: @MainActor () -> (any LocalTextEngine)?
     @ObservationIgnored private var watcher: CallWatcher?
     /// The sound is opening.
@@ -70,15 +72,16 @@ public final class Meetings {
         public var state = State.writing
     }
 
-    /// `transcribe` turns a piece of audio into text; it throws while no speech model is ready.
+    /// `transcriber` is asked once for each meeting, and what it gives is let go when the transcript is
+    /// written. It throws while no speech model is ready.
     public init(
         library: MeetingLibrary, defaults: UserDefaults,
-        transcribe: @escaping @Sendable ([Float]) async throws -> String,
+        transcriber: @escaping @MainActor () async throws -> Transcribe,
         engine: @escaping @MainActor () -> (any LocalTextEngine)?
     ) {
         self.library = library
         self.defaults = defaults
-        self.transcribe = transcribe
+        self.transcriber = transcriber
         self.engine = engine
         watching = defaults.bool(forKey: Self.watchingKey)
         automatic = defaults.bool(forKey: Self.automaticKey)
@@ -324,7 +327,7 @@ public final class Meetings {
         defer { writing = nil }
         let folder = library.folder(id)
         do {
-            let writer = MeetingWriter(transcribe: transcribe)
+            let writer = MeetingWriter(transcribe: try await transcriber())
             let who = meeting.timeline
             meeting.people = who.people
             let written = try await Task.detached(priority: .utility) {

@@ -49,7 +49,7 @@ struct MainView: View {
                     timedPage.wrappedValue = .settings
                 }
             case .settings: SettingsView(model: model, updates: updates)
-            case .meetings: MeetingsPage(notes: model.meetings.notes)
+            case .meetings: MeetingsPage(model: model, notes: model.meetings.notes)
             case .insights: InsightsView(model: model)
             case .words:
                 GeometryReader { space in

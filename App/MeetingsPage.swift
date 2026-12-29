@@ -1,9 +1,11 @@
 import MorseMeetings
 import MorseShell
+import MorseSpeech
 import SwiftUI
 
 /// Meeting notes: turning them on, taking them, and reading them back.
 struct MeetingsPage: View {
+    let model: AppModel
     let notes: Meetings
     @State private var deleting: Meeting?
 
@@ -49,6 +51,11 @@ struct MeetingsPage: View {
                             )
                             .font(Look.callout).foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)
+                            if !(model.speechModels.active ?? model.speechModels.chosen).handlesMeetings,
+                                !model.ready(.speech(.ultra))
+                            {
+                                betterModel
+                            }
                             Hairline()
                             list
                         }
@@ -81,6 +88,25 @@ struct MeetingsPage: View {
             Button("Stop") { notes.stop() }.morseButton(primary: true)
         } else {
             Button("Take notes now") { Task { await notes.record() } }.morseButton().disabled(notes.starting)
+        }
+    }
+
+    /// Parakeet Ultra, for someone whose dictation model isn't good at meetings.
+    private var betterModel: some View {
+        let ultra = LocalAsset.speech(.ultra)
+        return HStack(spacing: Look.Space.x12) {
+            VStack(alignment: .leading, spacing: Look.Space.x4) {
+                Text("Better meeting transcripts").font(Look.rowTitle)
+                Text(
+                    model.library.failure == ultra
+                        ? model.detail(for: ultra)
+                        : "Parakeet Ultra catches more when people talk over each other, in 25 languages. \(ultra.size). Dictation keeps its own model."
+                )
+                .font(Look.callout).foregroundStyle(Look.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            DownloadControl(model: model, asset: ultra)
         }
     }
 

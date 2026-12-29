@@ -54,7 +54,7 @@
                         backing: .buffered, defer: false)
                     page.isReleasedWhenClosed = false
                     page.contentView = NSHostingView(
-                        rootView: MeetingsPage(notes: notes).background(Look.paper))
+                        rootView: MeetingsPage(model: model, notes: notes).background(Look.paper))
                     page.orderFrontRegardless()
                     await shot(page, "meetings-\(label)\(name)", folder)
                     page.close()

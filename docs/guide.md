@@ -1520,9 +1520,16 @@ When it isn't clear, the transcript says “Them”: when people talk at once, s
 device, or the call is minimized or behind another tab. Names need the meeting app in
 English. Opening its list of people helps.
 
-**Languages.** Meetings use the speech model you picked for dictation. Parakeet Clean hears only English.
-For a call in another language, pick Parakeet Ultra’s **Multilingual** mode or Cohere Nano and its language
-before the call ends.
+**Better transcripts.** Parakeet Clean and Verbatim miss more when people talk over each other, and TinyASR is
+less accurate than Clean. If dictation uses one of them, **Meetings** offers Parakeet Ultra (about 630 MB).
+Once it's downloaded, Morse writes meetings up with it and dictation keeps its own model. The first write-up
+can take a few minutes longer while macOS gets it ready. If dictation uses Parakeet Ultra or Cohere Nano,
+meetings use that too.
+
+**Ums.** In English, Morse leaves “um”s and stuttered words like “the the” out of the transcript.
+
+**Languages.** Parakeet Ultra hears 25 languages in meetings, whichever mode you picked for dictation. Cohere
+Nano hears the one you picked beside it. Without either, Morse hears only English.
 
 Morse transcribes everything your Mac plays during the call, music and videos included. Headphones
 keep the other side out of your microphone.
