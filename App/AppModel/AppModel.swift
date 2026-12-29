@@ -182,7 +182,7 @@ final class AppModel {
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         dictation = DictationSession(
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
-        meetings = MeetingDesk(speech: speechModels, providers: providers)
+        meetings = MeetingDesk(speech: speechModels, library: library, providers: providers)
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         history = HistoryStore(
             defaults: AppDefaults.shared,

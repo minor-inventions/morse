@@ -98,7 +98,9 @@ let package = Package(
             resources: [.copy("Resources/starter-words.txt")]),
         .target(name: "MorseMacPaste", dependencies: ["MorseCore", "MorseDictation"]),
         // Notes on calls: noticing one, recording both sides, who said what, the write-up.
-        .target(name: "MorseMeetings", dependencies: ["MorseAudio", "MorseContext", "MorseCore", "MorseModels"]),
+        .target(
+            name: "MorseMeetings",
+            dependencies: ["MorseAudio", "MorseContext", "MorseCore", "MorseModels", "MorseText"]),
         // Presentation, history and app settings. Only the shell connects features.
         .target(
             name: "MorseShell",

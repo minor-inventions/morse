@@ -18,20 +18,16 @@ final class MeetingDesk {
     /// Shows the Meetings page. Only a view can open a window, so `OpensSettings` sets it.
     var openPage: () -> Void = {}
 
-    struct NoSpeechModel: LocalizedError {
-        var errorDescription: String? { "No speech model is loaded." }
-    }
-
-    init(speech: SpeechModels, providers: ProviderSettings) {
+    init(speech: SpeechModels, library: LocalLibrary, providers: ProviderSettings) {
         let root =
             AppDefaults.launch.acceptsInput
             ? AppIdentity.current.folder
             : FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         notes = Meetings(
             library: MeetingLibrary(root: root.appending(path: "Meetings")), defaults: AppDefaults.shared,
-            transcribe: { samples in
-                guard let engine = await speech.engine else { throw NoSpeechModel() }
-                return try await engine.transcribe(samples)
+            transcriber: {
+                let engine = try await speech.forMeeting(ultraReady: library.ready.contains(.speech(.ultra)))
+                return { try await engine.transcribe($0) }
             },
             engine: { providers.meetingEngine })
     }
