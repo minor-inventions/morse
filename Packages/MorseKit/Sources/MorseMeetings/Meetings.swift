@@ -24,13 +24,20 @@ public final class Meetings {
         didSet { defaults.set(automatic, forKey: Self.automaticKey) }
     }
     static let automaticKey = "meetingsAutomatic"
+    /// Muting starts a note to themselves, without the button.
+    public var notesWhenMuted: Bool {
+        didSet { defaults.set(notesWhenMuted, forKey: Self.notesWhenMutedKey) }
+    }
+    static let notesWhenMutedKey = "meetingsNotesWhenMuted"
 
     /// A call Morse is offering to take notes on.
     public private(set) var offer: Call?
     /// The meeting being recorded, and when it began.
     public private(set) var recording: Meeting?
-    /// The user is muted in the call being recorded: what they say now is a note to themselves.
+    /// The user is muted in the call being recorded: what they say now is left out, unless they're `noting`.
     public private(set) var muted = false
+    /// The user pressed the button to say a note to themselves.
+    public private(set) var noting = false
     /// The meeting being written up.
     public private(set) var writing: Meeting.ID?
     /// How the call that just ended is coming along, until the user has seen it or another call starts.
@@ -73,6 +80,7 @@ public final class Meetings {
         self.engine = engine
         watching = defaults.bool(forKey: Self.watchingKey)
         automatic = defaults.bool(forKey: Self.automaticKey)
+        notesWhenMuted = defaults.bool(forKey: Self.notesWhenMutedKey)
         all = library.all()
     }
 
@@ -129,19 +137,17 @@ public final class Meetings {
     public func dismissProblem() { problem = nil }
     public func dismissNotice() { notice = nil }
 
-    /// Does what the user asked the assistant for, and says how it went.
-    public func follow(_ order: MeetingOrder) async -> String {
-        switch order {
-        case .start:
-            if recording != nil || starting { return "I’m already taking notes." }
-            await record()
-            if recording != nil { return "Taking notes." }
-            return problem ?? "The call ended before I could take notes."
-        case .stop:
-            guard recording != nil else { return "I’m not taking notes right now." }
-            stop()
-            return "Stopped. Writing your notes."
-        }
+    /// What the user says until `endNote`, while muted, is kept as their own note.
+    public func startNote(early: Double = 0) {
+        guard muted, !noting, let live else { return }
+        noting = true
+        recording?.timeline.startNote(at: max(0, live.seconds - early))
+    }
+
+    public func endNote() {
+        guard noting, let live else { return }
+        noting = false
+        recording?.timeline.endNote(at: live.seconds)
     }
 
     /// Nobody left a call running on purpose with this many silent seconds.
@@ -203,7 +209,13 @@ public final class Meetings {
                     let look = await Task.detached(priority: .utility) { await window.look() }.value
                     guard !Task.isCancelled else { return }
                     let muted = look?.view.muted == true
-                    if self?.muted != muted { self?.muted = muted }
+                    if self?.muted != muted {
+                        self?.muted = muted
+                        // They muted a moment before this look, and may already be talking.
+                        if muted, self?.notesWhenMuted == true { self?.startNote(early: 2) }
+                    }
+                    // Unmuting is for talking to the call.
+                    if look?.view.muted == false { self?.endNote() }
                     if let look {
                         self?.recording?.timeline.add(look.view, speaking: look.speaking, at: time)
                     }
@@ -232,6 +244,7 @@ public final class Meetings {
     }
 
     public func stop() {
+        endNote()
         guard var meeting = recording, let live else { return }
         looks?.cancel()
         looks = nil
@@ -344,11 +357,12 @@ public final class Meetings {
         /// Made-up meetings, for snapshots.
         public func showForSnapshot(
             _ meetings: [Meeting] = [], offer: Call? = nil, recording: Bool = false, muted: Bool = false,
-            notice: Notice.State? = nil
+            noting: Bool = false, notice: Notice.State? = nil
         ) {
             all = meetings
             self.offer = offer
             self.muted = muted
+            self.noting = noting
             self.notice = notice.flatMap { state in meetings.first.map { Notice(meeting: $0.id, state: state) } }
             self.recording = recording ? Meeting(platform: .zoom, started: .now.addingTimeInterval(-724)) : nil
         }

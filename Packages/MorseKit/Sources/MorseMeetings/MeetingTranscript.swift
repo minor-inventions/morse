@@ -27,13 +27,13 @@ enum MeetingTranscript {
             line.speaker = who.speaker(from: line.start, to: line.end) ?? them
             return line
         }
-        let mine = mic.filter { !who.muted(from: $0.start, to: $0.end) && !isEcho($0, of: call) }
+        let mine = mic.filter { who.place(from: $0.start, to: $0.end) == .call && !isEcho($0, of: call) }
         return joined(named + mine)
     }
 
-    /// What the user said while the call couldn't hear them.
+    /// The notes the user said to themselves while muted.
     static func asides(mic: [Said], call: [Said], who: SpeakerTimeline) -> [Said] {
-        joined(mic.filter { who.muted(from: $0.start, to: $0.end) && !isEcho($0, of: call, evenShort: true) })
+        joined(mic.filter { who.place(from: $0.start, to: $0.end) == .note && !isEcho($0, of: call, evenShort: true) })
     }
 
     private static func joined(_ all: [Said]) -> [Said] {

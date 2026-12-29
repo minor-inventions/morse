@@ -1485,11 +1485,13 @@ Gemma (**Settings → Local models**) or Apple Intelligence. Without either you 
 The panel says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
 **Show in Finder** opens the meeting as a Markdown file.
 
-**Your own notes.** Mute yourself in the call and speak. Morse still hears you and keeps what you say
-under **Your notes**, out of the transcript, the summary, **Copy** and the Markdown file. That includes
-anything you say to someone in the room. The panel says when Morse sees you're muted. If it doesn't,
-what you say goes in the transcript. This needs Accessibility and the meeting app in English, and
-works in Zoom, Meet and Teams.
+**While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
+for yourself, choose **Add a note** on the panel, speak, then choose **Done** or unmute. It goes
+under **Your notes**, out of the transcript, the summary, **Copy** and the Markdown file. The panel
+says "You're muted" when Morse sees it. To skip the button, turn on **Add a note whenever I'm
+muted** in **Meetings**: then anything you say while muted is kept there, even to someone in the
+room. If the panel doesn't notice, what you say goes in the transcript. This needs Accessibility and
+the meeting app in English, and works in Zoom, Meet and Teams.
 
 **Names.** Your side is “You”. Morse names the others from the meeting's window, which needs
 Accessibility. Seeing who is talking in Meet, Teams and some Zoom views also needs Screen Recording.

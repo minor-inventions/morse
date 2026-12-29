@@ -10,6 +10,13 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
 
     private(set) var people: [Person] = []
     private(set) var looks: [Look] = []
+    /// When the user pressed the button to say a note to themselves, and when they were done.
+    private(set) var notes: [Note]?
+
+    struct Note: Codable, Equatable, Sendable {
+        let start: Double
+        var end: Double?
+    }
 
     /// The app lights a tile a moment after the voice starts.
     private static let delay = 0.5
@@ -29,13 +36,36 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
     }
 
     /// When the user muted or unmuted, as near as the looks on either side tell.
-    var muteChanges: [Double] {
+    private var muteChanges: [Double] {
         let known = looks.filter { $0.muted != nil }
         return zip(known, known.dropFirst()).filter { $0.muted != $1.muted }.map { ($0.time + $1.time) / 2 }
     }
 
-    /// Whether the call couldn't hear the user between `start` and `end`. False when it isn't clear.
-    func muted(from start: Double, to end: Double) -> Bool {
+    mutating func startNote(at time: Double) { notes = (notes ?? []) + [Note(start: time)] }
+
+    mutating func endNote(at time: Double) {
+        guard let last = notes?.indices.last, notes?[last].end == nil else { return }
+        notes?[last].end = time
+    }
+
+    /// Where to cut what the microphone heard, so no piece is part one thing and part another.
+    var micCuts: [Double] { (muteChanges + (notes ?? []).flatMap { [$0.start, $0.end ?? .infinity] }).sorted() }
+
+    /// Where something the user said belongs. Muted and not in a note, it's nobody's business.
+    enum Place: Sendable { case call, note, nowhere }
+
+    func place(from start: Double, to end: Double) -> Place {
+        let muted = muted(from: start, to: end)
+        let middle = (start + end) / 2
+        if (notes ?? []).contains(where: { $0.start <= middle && middle <= $0.end ?? .infinity }) {
+            // The user pressed the button for this: only a call seen hearing them says otherwise.
+            return muted == false ? .call : .note
+        }
+        return muted == true ? .nowhere : .call
+    }
+
+    /// Whether the call couldn't hear the user between `start` and `end`. Nil when it isn't clear.
+    private func muted(from start: Double, to end: Double) -> Bool? {
         let known = looks.filter { $0.muted != nil }
         var near = known.filter { $0.time >= start && $0.time <= end }
         // A word or two can fall between looks.
@@ -43,7 +73,7 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
             func distance(_ look: Look) -> Double { max(start - look.time, look.time - end) }
             near = known.min { distance($0) < distance($1) }.map { distance($0) <= 3 ? [$0] : [] } ?? []
         }
-        return near.count { $0.muted == true } * 2 > near.count
+        return near.isEmpty ? nil : near.count { $0.muted == true } * 2 > near.count
     }
 
     /// Who said something the Mac played between `start` and `end`. Nil when it isn't clear.

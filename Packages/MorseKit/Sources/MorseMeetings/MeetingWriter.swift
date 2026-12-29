@@ -7,8 +7,11 @@ struct MeetingWriter: Sendable {
 
     func transcript(of folder: MeetingFolder, who: SpeakerTimeline) async throws -> (said: [Said], asides: [Said]) {
         let call = try await lines(in: folder.call, speaker: MeetingTranscript.them)
-        // Talking on through an unmute must not carry what was said before it into the transcript.
-        var mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you, cutAt: who.muteChanges)
+        // Talking on through an unmute must not carry what was said before it into the transcript. What was
+        // said while muted, outside a note, is never even transcribed.
+        var mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you, cutAt: who.micCuts) {
+            who.place(from: $0, to: $1) != .nowhere
+        }
         // Telling Morse to stop isn't part of the meeting.
         if let last = mic.last, MeetingOrder(last.text, recording: true) == .stop { mic.removeLast() }
         return (
@@ -17,18 +20,20 @@ struct MeetingWriter: Sendable {
         )
     }
 
-    func lines(in file: URL, speaker: String, cutAt cuts: [Double] = []) async throws -> [Said] {
+    func lines(
+        in file: URL, speaker: String, cutAt cuts: [Double] = [],
+        keeps: (Double, Double) -> Bool = { _, _ in true }
+    ) async throws -> [Said] {
         var lines: [Said] = []
+        let rate = Double(Utterances.rate)
         for range in try Self.pieces(of: file).flatMap({ Self.split($0.range, at: cuts) }) {
             try Task.checkCancellation()
+            let (start, end) = (Double(range.lowerBound) / rate, Double(range.upperBound) / rate)
+            guard keeps(start, end) else { continue }
             let text = try await transcribe(try Self.read(range, of: file))
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
-            let rate = Double(Utterances.rate)
-            lines.append(
-                Said(
-                    start: Double(range.lowerBound) / rate, end: Double(range.upperBound) / rate,
-                    speaker: speaker, text: text))
+            lines.append(Said(start: start, end: end, speaker: speaker, text: text))
         }
         return lines
     }
@@ -38,7 +43,7 @@ struct MeetingWriter: Sendable {
         let word = Utterances.rate * 3 / 10
         var parts: [Range<Int>] = []
         var start = range.lowerBound
-        for cut in seconds.map({ Int($0 * Double(Utterances.rate)) })
+        for cut in seconds.filter(\.isFinite).map({ Int($0 * Double(Utterances.rate)) })
         where cut - start >= word && range.upperBound - cut >= word {
             parts.append(start..<cut)
             start = cut

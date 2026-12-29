@@ -103,12 +103,19 @@ struct MeetingPanelView: View {
                 Circle().fill(Look.recording).frame(width: Look.Space.x8, height: Look.Space.x8)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Look.Space.x2) {
-                    Text(notes.muted ? "Muted. Speak to add your own note" : "Taking notes").font(Look.bodyStrong)
-                        .lineLimit(1)
+                    Text(notes.noting ? "Say your note" : notes.muted ? "You’re muted" : "Taking notes").font(
+                        Look.bodyStrong
+                    )
+                    .lineLimit(1)
                     Text(meeting.started, style: .timer).font(Look.callout, tabular: true).foregroundStyle(Look.quiet)
                 }
                 Spacer(minLength: Look.Space.x12)
-                Button("Stop") { notes.stop() }.morseButton(primary: true)
+                if notes.noting {
+                    Button("Done") { notes.endNote() }.morseButton(primary: true)
+                } else {
+                    if notes.muted { Button("Add a note") { notes.startNote() }.morseButton() }
+                    Button("Stop") { notes.stop() }.morseButton(primary: true)
+                }
             } else if notes.offer == nil, !notes.starting, let notice = notes.notice {
                 VStack(alignment: .leading, spacing: Look.Space.x2) {
                     Text(Self.words(notice.state)).font(Look.bodyStrong)

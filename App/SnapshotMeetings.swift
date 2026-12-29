@@ -41,9 +41,11 @@
                 await shot(window, "meetings-list\(name)", folder)
                 notes.watching = true
                 notes.automatic = true
+                notes.notesWhenMuted = true
                 await shot(window, "meetings-automatic\(name)", folder)
                 notes.watching = false
                 notes.automatic = false
+                notes.notesWhenMuted = false
                 for (label, id) in [("notes", launch.id), ("one-sided", oneSided.id)] {
                     notes.shown = id
                     let page = NSWindow(
@@ -57,12 +59,13 @@
                     page.close()
                 }
                 notes.shown = nil
-                for (label, recording, muted) in [
-                    ("offer", false, false), ("recording", true, false), ("muted", true, true),
+                for (label, recording, muted, noting) in [
+                    ("offer", false, false, false), ("recording", true, false, false), ("muted", true, true, false),
+                    ("noting", true, true, true),
                 ] {
                     notes.showForSnapshot(
                         offer: Call(platform: "teams", bundleID: "com.microsoft.teams2"), recording: recording,
-                        muted: muted)
+                        muted: muted, noting: noting)
                     await shootPanel("\(label)\(name)", folder)
                 }
                 let states: [(String, Meetings.Notice.State)] = [

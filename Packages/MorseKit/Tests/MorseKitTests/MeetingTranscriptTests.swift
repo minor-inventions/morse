@@ -58,13 +58,16 @@ struct MeetingTranscriptTests {
         return timeline
     }
 
-    @Test func whatYouSayWhileMutedIsYourOwnNote() {
-        let who = muting([(0, false), (3, false), (10, true), (11, true), (12, true), (20, false), (21, false)])
-        let call = [said(9, 13, "Okay so the budget is next")]
+    @Test func whileMutedOnlyWhatYouAddAsANoteIsKept() {
+        var who = muting([(0, false), (3, false), (10, true), (12, true), (16, true), (20, false), (21, false)])
+        who.startNote(at: 13)
+        who.endNote(at: 18)
+        let call = [said(13, 18, "Okay so the budget is next")]
         let mic = [
-            said(1, 3, "Hello everyone", "You"), said(10, 12, "Ask Sam about last year", "You"),
+            said(1, 3, "Hello everyone", "You"), said(10, 12, "Dinner is in the oven", "You"),
+            said(14, 16, "Ask Sam about last year", "You"),
             // The call through the speakers isn't a note, however short.
-            said(12, 12.4, "Okay", "You"), said(20, 21, "I agree with that", "You"),
+            said(16, 16.4, "Okay", "You"), said(20, 21, "I agree with that", "You"),
         ]
         #expect(
             MeetingTranscript.merge(mic: mic, call: call, who: who).filter { $0.speaker == "You" }.map(\.text)
@@ -73,10 +76,20 @@ struct MeetingTranscriptTests {
     }
 
     @Test func speechCountsAsSaidWhenMutingIsntClear() {
-        #expect(!muting([(1, nil), (2, nil)]).muted(from: 1, to: 2))
-        #expect(!muting([(1, true)]).muted(from: 30, to: 32))
-        #expect(!muting([(10, true), (11, false)]).muted(from: 10.4, to: 11))
-        #expect(muting([(10, true)]).muted(from: 11, to: 11.3))
+        #expect(muting([(1, nil), (2, nil)]).place(from: 1, to: 2) == .call)
+        #expect(muting([(1, true)]).place(from: 30, to: 32) == .call)
+        #expect(muting([(10, true), (11, false)]).place(from: 10.4, to: 11) == .call)
+        #expect(muting([(10, true)]).place(from: 11, to: 11.3) == .nowhere)
+    }
+
+    @Test func aNoteStaysPrivateWhenTheCallIsHidden() {
+        var who = muting([(10, true), (11, nil), (30, nil)])
+        who.startNote(at: 11)
+        // Never ended: a crash, say.
+        #expect(who.place(from: 20, to: 22) == .note)
+        // But not once the call is seen hearing the user.
+        who.add(CallView(muted: false), speaking: [], at: 40)
+        #expect(who.place(from: 40, to: 41) == .call)
     }
 
     @Test func yourOwnNotesStayOutOfTheSharedFile() {

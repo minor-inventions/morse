@@ -21,9 +21,10 @@ other people never chose one. Meetings stay until the user deletes them: unlike 
 (ADR 0090), they're what the user came for.
 
 Morse's microphone keeps running when the user mutes the call, so it reads the app's own mute button. What
-they say while muted becomes their own notes, kept out of the transcript, the summary and anything
-copied or exported, since the call never heard it. When the button can't be read, speech counts as said
-in the call, and the panel doesn't claim otherwise.
+they say while muted is never transcribed, unless they press a button to add a note for themselves, or
+turned on doing that at every mute (off by default): a word to someone in the room isn't a note. Those notes stay out of the transcript, the summary and
+anything copied or exported, since the call never heard them. When the mute button can't be read, speech
+counts as said in the call, and the panel doesn't claim otherwise.
 
 A meeting app is one `MeetingPlatform` value: its apps, its web addresses, its ring's colour and how to
 read its people and mute button.

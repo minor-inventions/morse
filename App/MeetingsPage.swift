@@ -40,6 +40,10 @@ struct MeetingsPage: View {
                             )
                             .font(Look.callout).foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)
+                            SwitchRow("Add a note whenever I’m muted", isOn: $notes.notesWhenMuted)
+                            Text("Off, Morse leaves out what you say while muted unless you choose Add a note.")
+                                .font(Look.callout).foregroundStyle(Look.quiet)
+                                .fixedSize(horizontal: false, vertical: true)
                             Hairline()
                             list
                         }
@@ -176,7 +180,7 @@ private struct MeetingDetail: View {
                     NSPasteboard.general.setString(asides.map(\.text).joined(separator: "\n"), forType: .string)
                 }.morseButton()
             }
-            Text("What you said while muted. It isn’t in the summary, the transcript or the file.")
+            Text("Notes you added while muted. They aren’t in the summary, the transcript or the file.")
                 .font(Look.callout).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
             ForEach(Array(asides.enumerated()), id: \.offset) { _, line in
                 HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {

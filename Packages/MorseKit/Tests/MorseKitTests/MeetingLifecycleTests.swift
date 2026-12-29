@@ -129,21 +129,22 @@ struct MeetingLifecycleTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
     }
 
-    @Test(arguments: [true, false]) func talkingThroughAMuteChangeIsSplitThere(mutedFirst: Bool) async throws {
+    @Test(arguments: [true, false]) func talkingThroughAMuteChangeIsSplitThere(noting: Bool) async throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let folder = try saved(.recorded).folder
-        // Ten seconds without a pause, muted for the first four or the last six.
+        // Ten seconds without a pause, muted for the first four, with or without adding a note.
         let loud = [Int16](repeating: 8_000, count: Utterances.rate * 10).withUnsafeBytes { Data($0) }
         try loud.write(to: folder.mic)
         try Data().write(to: folder.call)
         var who = SpeakerTimeline()
         for second in 0...10 {
-            who.add(CallView(muted: (second < 4) == mutedFirst), speaking: [], at: Double(second))
+            who.add(CallView(muted: second < 4), speaking: [], at: Double(second))
         }
+        if noting { who.startNote(at: 0) }
         let writer = MeetingWriter(transcribe: { "\(Double($0.count) / Double(Utterances.rate))" })
         let written = try await writer.transcript(of: folder, who: who)
-        #expect(written.said.map(\.text) == [mutedFirst ? "6.5" : "3.5"])
-        #expect(written.asides.map(\.text) == [mutedFirst ? "3.5" : "6.5"])
+        #expect(written.said.map(\.text) == ["6.5"])
+        #expect(written.asides.map(\.text) == (noting ? ["3.5"] : []))
     }
 
     @Test func aMeetingSavedBeforeMutingWasReadStillLoads() throws {
@@ -162,6 +163,6 @@ struct MeetingLifecycleTests {
         let meeting = try #require(library.all().first)
         #expect(meeting.transcript.map(\.text) == ["Hello"])
         #expect(meeting.asides == nil)
-        #expect(!meeting.timeline.muted(from: 0, to: 2))
+        #expect(meeting.timeline.place(from: 0, to: 2) == .call)
     }
 }
