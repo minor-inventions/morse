@@ -259,14 +259,39 @@ public actor ParakeetSpeech: SpeechToText {
         return check
     }
 
+    /// Use the dictionary's own matched spans. A partial name or an unlisted
+    /// near miss must still be eligible for a correction.
+    private static func matchedNames(_ revision: Revision) -> [String] {
+        revision.changes.compactMap { change in
+            guard let range = Range(NSRange(change.range), in: revision.text) else { return nil }
+            let value = revision.text[range]
+            let parts = value.split(whereSeparator: \.isWhitespace)
+            guard parts.count > 1, parts.allSatisfy({ $0.first?.isUppercase == true && $0.allSatisfy(\.isLetter) })
+            else { return nil }
+            return String(value)
+        }
+    }
+
     /// A whole-word correction can drop a number ("local host3000") or trade
     /// one project file for another. A suffix like ".swift" alone can still
     /// belong to a longer name the checker is fixing.
     static func keepsMatches(from heard: String, in rescored: String, words: WordList) -> Bool {
         guard heard.filter(\.isNumber) == rescored.filter(\.isNumber) else { return false }
-        // Spelling puts spoken and literal filenames on the same footing.
-        let original = words.spell(heard)
-        guard original.dropLast().contains(".") else { return true }
+        // Keep already matched names in order, including repeated mentions.
+        // A different name can still be introduced elsewhere in the sentence.
+        let revision = words.revise(heard)
+        let original = revision.text
+        let matched = matchedNames(revision)
+        let hasFile = original.dropLast().contains(".")
+        guard hasFile || !matched.isEmpty else { return true }
+        lazy var proposed = words.revise(rescored)
+        func preserves(_ required: [String], in candidates: [String]) -> Bool {
+            var remaining = required[...]
+            for candidate in candidates where candidate == remaining.first { remaining.removeFirst() }
+            return remaining.isEmpty
+        }
+        if !matched.isEmpty, !preserves(matched, in: matchedNames(proposed)) { return false }
+        guard hasFile else { return true }
 
         let names = Set(words.entries.lazy.map(\.written).filter { $0.dropFirst().contains(".") })
 
@@ -298,10 +323,8 @@ public actor ParakeetSpeech: SpeechToText {
             return result
         }
 
-        var required = files(original)[...]
-        guard !required.isEmpty else { return true }
-        for file in files(words.spell(rescored)) where file == required.first { required.removeFirst() }
-        return required.isEmpty
+        let required = files(original)
+        return required.isEmpty || preserves(required, in: files(proposed.text))
     }
 
     /// FluidAudio's defaults favour finding every listed word; in dictation a

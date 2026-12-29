@@ -13,7 +13,7 @@ import Synchronization
 // `just eval`: runs a test set through the same pipeline the app uses and prints
 // how many prompts got every code word right, word accuracy, and speed.
 //
-//   morse-eval --set evals/synthetic.json [--model <id>] [--all] [--place <place>] [--words <file>] [--project <folder>]
+//   morse-eval --set evals/synthetic.json [--model <id>] [--all] [--inline-edits] [--print-trials] [--place <place>] [--words <file>] [--project <folder>]
 //              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
@@ -21,6 +21,8 @@ import Synchronization
 //             parakeet-verbatim, parakeet-multilingual, tinyasr or cohere-nano. Downloads it the
 //             way the app does if it isn't on the Mac yet.
 // --all       print every prompt, not just the misses.
+// --inline-edits   match the app’s ordinary first take, including spoken corrections.
+// --print-trials   print final text as a JSON line per prompt for local benchmark adapters.
 // --place     where the text goes, which decides the rules that run: terminal,
 //             editor, chat or prose. Default: the set's own place, else terminal.
 // --words     a word list to use on top of Morse's starter list (never your own
@@ -50,6 +52,8 @@ func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
     var setPath: String?
     var showAll = false
+    var inlineEdits = false
+    var printTrials = false
     var starter = WordList.starter
     var words = WordList.empty
     var boosting = true
@@ -68,6 +72,8 @@ func main() async throws {
         switch argument {
         case "--set": setPath = arguments.popFirst().map { evaluationURL($0).path }
         case "--all": showAll = true
+        case "--inline-edits": inlineEdits = true
+        case "--print-trials": printTrials = true
         case "--place":
             let name = arguments.popFirst() ?? ""
             guard let chosen = Place(rawValue: name) else {
@@ -164,7 +170,7 @@ func main() async throws {
         default:
             throw Failure(
                 description:
-                    "Unknown option \(argument). Use --set <file.json>, --model <id>, --mine, --all, --place <place>, --words <file>, --project <folder>, --nearby <file>, --no-words, --no-boost, --no-code-words, --no-near-misses, --json <file>, --cleanup."
+                    "Unknown option \(argument). Use --set <file.json>, --model <id>, --mine, --all, --inline-edits, --print-trials, --place <place>, --words <file>, --project <folder>, --nearby <file>, --no-words, --no-boost, --no-code-words, --no-near-misses, --json <file>, --cleanup."
             )
         }
     }
@@ -172,6 +178,9 @@ func main() async throws {
     let setURL = URL(fileURLWithPath: setPath)
     let set = try TestSet.load(setURL)
 
+    if apps != nil && (inlineEdits || printTrials) {
+        throw Failure(description: "--inline-edits and --print-trials are for dictation only.")
+    }
     if let apps {
         let speech = try await SpeechEngines.load(model, boosting: boosting)
         return try await assistantNames(
@@ -220,7 +229,8 @@ func main() async throws {
     var cleaned: [CleanupResult] = []
     for (prompt, samples) in zip(set.prompts, clips) {
         let prepared = await pipeline.prepare(context)  // as the app does at key-down
-        let dictation = try await pipeline.run(samples, prepared: prepared, mode: .dictate)
+        let dictation = try await pipeline.run(
+            samples, prepared: prepared, mode: .dictate, allowInlineEdit: inlineEdits)
         let heard: String
         switch dictation.outcome {
         case .paste(let text): heard = text
@@ -248,9 +258,11 @@ func main() async throws {
                     gateMicroseconds: Int(gateStarted.duration(to: .now) / .microseconds(1))))
         }
 
+        var final = dictation.outcome
         if cleanup != nil {
-            let (result, pasted) = try await clean(
-                samples, heard: heard, prompt: prompt, pipeline: pipeline, prepared: prepared)
+            let (result, pasted, outcome) = try await clean(
+                samples, heard: heard, prompt: prompt, pipeline: pipeline, prepared: prepared, inlineEdits: inlineEdits)
+            final = outcome
             cleaned.append(result)
             if showAll { print("    cleanup \(prompt.id): \(result.outcome.rawValue)") }
             if showAll, result.outcome == .cleaned { print("    pasted:   \(pasted)") }
@@ -258,6 +270,7 @@ func main() async throws {
             if showAll, let reply = refusedReply.withLock({ $0.take() }) { print("    refused:  \(reply)") }
         }
 
+        if printTrials { try printTrial(id: prompt.id, outcome: final) }
         if showAll || !result.missing.isEmpty {
             let mark = result.missing.isEmpty ? "✓" : "✗"
             print("\(mark) \(prompt.id) (\(result.milliseconds.map { "\($0) ms" } ?? "never reached the model"))")
@@ -348,11 +361,13 @@ struct EnvironmentKey: KeyStore {
 }
 
 /// The same clip again, cleaned up as in the app, scored against the prompt's expected text.
-func clean(_ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline, prepared: PreparedContext)
+func clean(
+    _ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline, prepared: PreparedContext, inlineEdits: Bool
+)
     async throws
-    -> (result: CleanupResult, pasted: String)
+    -> (result: CleanupResult, pasted: String, final: Outcome)
 {
-    let dictation = try await pipeline.run(samples, prepared: prepared, mode: .clean)
+    let dictation = try await pipeline.run(samples, prepared: prepared, mode: .clean, allowInlineEdit: inlineEdits)
     var pasted = heard
     if case .paste(let text) = dictation.outcome { pasted = text }
     let outcome: CleanupOutcome
@@ -369,7 +384,7 @@ func clean(_ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline
     let result = CleanupResult(
         id: prompt.id, outcome: outcome, before: Score.wordErrors(heard: heard, expected: prompt.expected),
         after: Score.wordErrors(heard: pasted, expected: prompt.expected), milliseconds: milliseconds)
-    return (result, pasted)
+    return (result, pasted, dictation.outcome)
 }
 
 do {

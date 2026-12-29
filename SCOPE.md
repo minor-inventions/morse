@@ -10,6 +10,7 @@ The assistant release hold stays in place.
 ## Now: stage 1, talk to your AI tools
 
 - Hold-to-talk dictation that pastes into the front app, fast, on-device.
+- In prose, recognize paired English paragraph and punctuation cues in a single take.
 - Knows which app you're in; in a code editor, spells the project's file and function names.
 - Pick your own models: local by default, your own API keys for cloud.
 - Parakeet Clean stays the default. TinyASR is an optional small English speech model on Mac.
