@@ -17,11 +17,15 @@ public struct SpeechModel: Identifiable, Hashable, Sendable {
         case parakeet
         /// Cohere Transcribe 2 on the GPU, through MLX (`CohereSpeech`).
         case cohere
+        case tinyASR
     }
 
     public static let clean = SpeechModel(
         id: "parakeet-clean", name: "Parakeet Clean",
         purpose: "English. Drops “um”s, false starts and repeated words.", megabytes: 440)
+    public static let tinyASR = SpeechModel(
+        id: "tinyasr", name: "TinyASR",
+        purpose: "English. Small download, less accurate than Parakeet Clean.", megabytes: 34, engine: .tinyASR)
     public static let verbatim = SpeechModel(
         id: "parakeet-verbatim", name: "Parakeet Verbatim",
         purpose: "English, word for word, “um”s included.", megabytes: 430)
@@ -48,7 +52,7 @@ public struct SpeechModel: Identifiable, Hashable, Sendable {
         }
     }
 
-    public static let all: [SpeechModel] = [.clean, .verbatim, .multilingual, .cohereNano, .ultra]
+    public static let all: [SpeechModel] = [.clean, .verbatim, .multilingual, .cohereNano, .ultra, .tinyASR]
     public static let standard = SpeechModel.clean
 
     /// The model with this saved id, if it's still in the list.

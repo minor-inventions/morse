@@ -57,6 +57,7 @@ struct LocalModelList: View {
         if library.failure == asset && !model.ready(asset) { return model.detail(for: asset) }
         switch option {
         case .cleanup(.apple): return "Built into macOS"
+        case .speech(.tinyASR): return asset.size + " · Lightweight English dictation"
         case .speech(.clean): return asset.size + " · Skips fillers and repeats"
         case .speech(.verbatim): return asset.size + " · Keeps fillers and repeats"
         case .speech(.cohereNano): return asset.size + " · Fast speech and code terms"
