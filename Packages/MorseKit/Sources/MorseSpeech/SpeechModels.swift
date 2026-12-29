@@ -82,7 +82,6 @@ public final class SpeechModels {
     private static let languageKey = "cohereNanoLanguage"
     /// The model `engine` runs.
     public private(set) var active: SpeechModel?
-    /// `active` and Ultra's mode, as preferences and diagnostics write them.
     public var activeID: String? { active.map(savedID) }
     /// What the user picked. Saved, so it survives a restart.
     public private(set) var chosen: SpeechModel
@@ -167,6 +166,7 @@ public final class SpeechModels {
         var result = LoadResult.cancelled
         defer { finish?(result) }
         let mine = generation
+        let id = savedID(model)
         loading = Loading(model: model, progress: 0)
         let loader = loader
         let task = Task { [weak self] in
@@ -175,7 +175,7 @@ public final class SpeechModels {
                 loading.update(step)
                 if loading.stage != self.loading?.stage {
                     self.log.info(
-                        "\(model.id, privacy: .public): \(String(describing: loading.stage), privacy: .public)")
+                        "\(id, privacy: .public): \(String(describing: loading.stage), privacy: .public)")
                 }
                 self.loading = loading
                 // Files on the Mac and being opened: time it. Never while waiting on a server.
@@ -195,7 +195,7 @@ public final class SpeechModels {
             slow?.cancel()
             slow = nil
             settle()
-            log.info("speech model: \(model.id, privacy: .public)")
+            log.info("speech model: \(id, privacy: .public)")
         } catch {
             guard generation == mine else { return }
             loading = nil
@@ -205,7 +205,7 @@ public final class SpeechModels {
             failure = "Couldn't load \(model.name): \(error.localizedDescription)"
             failedCheck = error is ModelDidntMatch
             result = failedCheck ? .mismatch : .failed
-            log.error("couldn't load \(model.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            log.error("couldn't load \(id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
             settle()
         }
@@ -219,7 +219,7 @@ public final class SpeechModels {
             loading.openingIsSlow()
             guard loading != self.loading else { return }
             self.loading = loading
-            self.log.info("\(model.id, privacy: .public): preparing, slow to open")
+            self.log.info("\(self.savedID(model), privacy: .public): preparing, slow to open")
         }
     }
 
@@ -230,17 +230,20 @@ public final class SpeechModels {
 
     private func save(_ model: SpeechModel) {
         chosen = model
+        // The mode outlives the choice, and Morse up to 0.3.6 saved it only in the choice's ID.
+        if model == .ultra { defaults.set(ultraMode.rawValue, forKey: Self.modeKey) }
         defaults.set(savedID(model), forKey: Self.key)
     }
 
-    private func savedID(_ model: SpeechModel) -> String { model == .ultra ? ultraMode.savedID : model.id }
+    /// `model` and Ultra's mode, as preferences and diagnostics write them.
+    public func savedID(_ model: SpeechModel) -> String { model == .ultra ? ultraMode.savedID : model.id }
 }
 
 /// Each take retains its formatting even if the mode changes while audio is being processed.
 struct UltraSpeech: SpeechToText {
     let base: any SpeechToText
     let mode: UltraMode
-    var name: String { mode == .english ? base.name : base.name + " Multilingual" }
+    var name: String { mode == .english ? base.name : "Parakeet Multilingual" }
     var style: TextRules { mode.style }
 
     func prepare(words: WordList) async { await base.prepare(words: words) }

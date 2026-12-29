@@ -50,6 +50,21 @@ import Testing
         #expect(reopened.chosen == .ultra && reopened.ultraMode == next)
     }
 
+    @Test("Morse up to 0.3.6 saved Multilingual only as the choice: it outlives picking another model")
+    func savedModeOutlivesTheChoice() async {
+        let fixture = ProviderFixture()
+        fixture.defaults.set("parakeet-multilingual", forKey: "speechModel")
+        let loader = FakeLoader()
+        let models = SpeechModels(defaults: fixture.defaults, loader: loader.load)
+        await models.start()
+        #expect(models.engine?.name == "Parakeet Multilingual")
+        await models.choose(.clean)
+        let reopened = SpeechModels(defaults: fixture.defaults, loader: loader.load)
+        await reopened.choose(.ultra)
+        #expect(reopened.ultraMode == .multilingual)
+        #expect(fixture.defaults.string(forKey: "speechModel") == "parakeet-multilingual")
+    }
+
     @Test("Setting an inactive Ultra mode leaves Clean running and persists across restarts")
     func inactiveMode() async {
         let fixture = ProviderFixture()
