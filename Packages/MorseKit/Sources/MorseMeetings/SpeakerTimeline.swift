@@ -28,10 +28,16 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
         looks.append(Look(time: time, names: speaking.filter { !me.contains($0) }, muted: view.muted))
     }
 
+    /// When the user muted or unmuted, as near as the looks on either side tell.
+    var muteChanges: [Double] {
+        let known = looks.filter { $0.muted != nil }
+        return zip(known, known.dropFirst()).filter { $0.muted != $1.muted }.map { ($0.time + $1.time) / 2 }
+    }
+
     /// Whether the call couldn't hear the user between `start` and `end`. False when it isn't clear.
     func muted(from start: Double, to end: Double) -> Bool {
         let known = looks.filter { $0.muted != nil }
-        var near = known.filter { $0.time >= start - Self.delay && $0.time <= end + Self.delay }
+        var near = known.filter { $0.time >= start && $0.time <= end }
         // A word or two can fall between looks.
         if near.isEmpty {
             func distance(_ look: Look) -> Double { max(start - look.time, look.time - end) }

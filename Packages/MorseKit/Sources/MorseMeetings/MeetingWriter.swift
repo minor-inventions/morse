@@ -7,27 +7,41 @@ struct MeetingWriter: Sendable {
 
     func transcript(of folder: MeetingFolder, who: SpeakerTimeline) async throws -> (said: [Said], asides: [Said]) {
         let call = try await lines(in: folder.call, speaker: MeetingTranscript.them)
-        let mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you)
+        // Talking on through an unmute must not carry what was said before it into the transcript.
+        let mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you, cutAt: who.muteChanges)
         return (
             MeetingTranscript.merge(mic: mic, call: call, who: who),
             MeetingTranscript.asides(mic: mic, call: call, who: who)
         )
     }
 
-    func lines(in file: URL, speaker: String) async throws -> [Said] {
+    func lines(in file: URL, speaker: String, cutAt cuts: [Double] = []) async throws -> [Said] {
         var lines: [Said] = []
-        for piece in try Self.pieces(of: file) {
+        for range in try Self.pieces(of: file).flatMap({ Self.split($0.range, at: cuts) }) {
             try Task.checkCancellation()
-            let text = try await transcribe(try Self.read(piece.range, of: file))
+            let text = try await transcribe(try Self.read(range, of: file))
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             let rate = Double(Utterances.rate)
             lines.append(
                 Said(
-                    start: Double(piece.range.lowerBound) / rate, end: Double(piece.range.upperBound) / rate,
+                    start: Double(range.lowerBound) / rate, end: Double(range.upperBound) / rate,
                     speaker: speaker, text: text))
         }
         return lines
+    }
+
+    /// Cut at each of `seconds` inside it, unless that leaves less than a word.
+    static func split(_ range: Range<Int>, at seconds: [Double]) -> [Range<Int>] {
+        let word = Utterances.rate * 3 / 10
+        var parts: [Range<Int>] = []
+        var start = range.lowerBound
+        for cut in seconds.map({ Int($0 * Double(Utterances.rate)) })
+        where cut - start >= word && range.upperBound - cut >= word {
+            parts.append(start..<cut)
+            start = cut
+        }
+        return parts + [start..<range.upperBound]
     }
 
     static func pieces(of file: URL) throws -> [Utterances.Piece] {

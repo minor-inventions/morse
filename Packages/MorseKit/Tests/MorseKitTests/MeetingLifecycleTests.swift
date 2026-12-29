@@ -57,4 +57,40 @@ struct MeetingLifecycleTests {
         #expect(made.all.isEmpty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
     }
+
+    @Test(arguments: [true, false]) func talkingThroughAMuteChangeIsSplitThere(mutedFirst: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let folder = try saved(.recorded).folder
+        // Ten seconds without a pause, muted for the first four or the last six.
+        let loud = [Int16](repeating: 8_000, count: Utterances.rate * 10).withUnsafeBytes { Data($0) }
+        try loud.write(to: folder.mic)
+        try Data().write(to: folder.call)
+        var who = SpeakerTimeline()
+        for second in 0...10 {
+            who.add(CallView(muted: (second < 4) == mutedFirst), speaking: [], at: Double(second))
+        }
+        let writer = MeetingWriter(transcribe: { "\(Double($0.count) / Double(Utterances.rate))" })
+        let written = try await writer.transcript(of: folder, who: who)
+        #expect(written.said.map(\.text) == [mutedFirst ? "6.5" : "3.5"])
+        #expect(written.asides.map(\.text) == [mutedFirst ? "3.5" : "6.5"])
+    }
+
+    @Test func aMeetingSavedBeforeMutingWasReadStillLoads() throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let id = UUID(uuidString: "9817D49D-7256-40EB-ACA2-540491CBB73B")!
+        let folder = library.folder(id)
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+        let old = """
+            {"platform":"zoom","title":"Zoom call","started":820000000,"missedCall":false,"seconds":60,
+            "transcript":[{"speaker":"Priya","text":"Hello","start":1,"end":2}],"stage":"recorded",
+            "timeline":{"people":[{"name":"Alex","isMe":true},{"name":"Priya","isMe":false}],
+            "looks":[{"time":1,"names":["Priya"]}]},"id":"9817D49D-7256-40EB-ACA2-540491CBB73B",
+            "people":[{"name":"Alex","isMe":true},{"name":"Priya","isMe":false}]}
+            """
+        try Data(old.utf8).write(to: folder.url.appending(path: "meeting.json"))
+        let meeting = try #require(library.all().first)
+        #expect(meeting.transcript.map(\.text) == ["Hello"])
+        #expect(meeting.asides == nil)
+        #expect(!meeting.timeline.muted(from: 0, to: 2))
+    }
 }
