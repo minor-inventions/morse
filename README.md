@@ -56,6 +56,7 @@ brew install --cask minor-inventions/tap/morse
 | Where | Try saying | What Morse writes |
 | --- | --- | --- |
 | In Xcode, with this file in the project | “app model dot swift” | `AppModel.swift` |
+| In Notes | “Thank you new paragraph see you tomorrow period” | Thank you.<br><br>See you tomorrow. |
 | In Notes, in one recording | “Let’s meet on Friday. Morse, replace Friday with Monday.” | Let’s meet on Monday. |
 
 Morse can pick up file and function names from your open project and nearby code.
