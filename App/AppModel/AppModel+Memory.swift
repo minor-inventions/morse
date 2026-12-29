@@ -6,11 +6,6 @@ import MorseShell
 extension AppModel {
     static let rememberKey = "rememberAboutYou"
 
-    var keepsChatsForAWeek: Bool {
-        get { history.keepsChatsForAWeek }
-        set { history.keepsChatsForAWeek = newValue }
-    }
-
     /// One history switch covers this too: with history off, nothing new is remembered.
     var remembers: Bool { keepHistory && rememberAboutYou }
 

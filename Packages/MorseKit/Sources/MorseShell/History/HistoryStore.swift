@@ -10,14 +10,14 @@ public final class HistoryStore {
     private let file: HistoryFile
     private let memoryFile: AboutYouFile
     private let writer = HistoryWriter()
+    private let pendingReply = LateWrite()
+    private let automaticallyPrunes: Bool
     private let log = Log.make("app")
     @ObservationIgnored private var totalsFile: TotalsFile.Session
     @ObservationIgnored private var workflows: WorkflowLibrary
     @ObservationIgnored private var privateWorkflows = Workflows(privateChat: true)
     @ObservationIgnored private var expiry: Task<Void, Never>?
-    @ObservationIgnored public var onExpiry: (() -> Void)? {
-        didSet { scheduleExpiry() }
-    }
+    @ObservationIgnored public var onExpiry: (() -> Void)?
     public private(set) var updateFailures = 0
     public var recent = RecentDictations() {
         didSet { scheduleExpiry() }
@@ -57,7 +57,8 @@ public final class HistoryStore {
             ? RecentDictations.maxAge : RecentDictations.chatAgeDefault
     }
 
-    public init(defaults: UserDefaults, folder: URL) {
+    public init(defaults: UserDefaults, folder: URL, automaticallyPrunes: Bool = true) {
+        self.automaticallyPrunes = automaticallyPrunes
         self.defaults = defaults
         keepHistory = defaults.object(forKey: "keepHistory") as? Bool ?? true
         file = HistoryFile(url: folder.appendingPathComponent("history.json"))
@@ -88,12 +89,15 @@ public final class HistoryStore {
         }
     }
 
+    deinit { expiry?.cancel() }
+
     private func scheduleExpiry() {
         expiry?.cancel()
-        guard let onExpiry, let date = recent.nextExpiry else { return }
-        expiry = Task {
+        guard automaticallyPrunes, let date = recent.nextExpiry else { return }
+        expiry = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow))) } catch { return }
-            onExpiry()
+            self?.prune()
+            self?.onExpiry?()
         }
     }
 
@@ -144,7 +148,17 @@ public final class HistoryStore {
         }
     }
 
-    public func flush() async -> Bool { await writer.flush() }
+    /// The reply is visible immediately. Capture history after this event so a new take can start.
+    public func record(_ ending: Chat.Request.Save) -> Chat.Recovery? {
+        let recovery = ending.add(to: &recent)
+        pendingReply.schedule { [weak self] in self?.save() }
+        return recovery
+    }
+
+    public func flush() async -> Bool {
+        pendingReply.flush()
+        return await writer.flush()
+    }
 
     public func saveDictation() {
         guard keepHistory else { return }

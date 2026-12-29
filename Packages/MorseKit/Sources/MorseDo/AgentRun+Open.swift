@@ -3,16 +3,14 @@ import MorseSearch
 
 extension AgentRun.State {
     /// Never include a result or a correction to a local lookup in the planner conversation.
-    mutating func searchFiles(_ request: FileRequest, show: AgentRun.ShowFiles) async throws -> AgentRun.Ending {
+    mutating func searchFiles(_ request: FileRequest, show: AgentRun.ShowFiles, appName: String?) async throws
+        -> AgentRun.Ending
+    {
         let replies = RunReplies.current
         try await run.observer.check()
         try Task.checkCancellation()
         guard replies?.finishIfEmpty() != false else { return .done("Please try the file search again.") }
-        // A bare “open PDF Expert” can name an installed app. Never guess by similarity here.
-        if let search = run.appSearch, case .direct(.app(let name)) = QuickCommand.parse(run.task),
-            request.text.caseInsensitiveCompare(name) == .orderedSame,
-            await search.workspace.application(named: name) != nil
-        {
+        if let name = appName, let search = run.appSearch, await search.workspace.application(named: name) != nil {
             try await run.observer.check()
             try Task.checkCancellation()
             if try await open(.app(name)) { return .done(nil) }

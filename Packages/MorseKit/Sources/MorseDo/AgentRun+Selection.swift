@@ -9,7 +9,7 @@ extension AgentRun {
         case clarifyBrowser
         case browser(BrowserShortcut)
         case checkbox(String)
-        case files(FileRequest, ShowFiles)
+        case files(FileRequest, ShowFiles, appName: String?)
         case menu(MenuCommand)
         case undo(CalendarDesk)
         case open(QuickCommand)
@@ -30,7 +30,15 @@ extension AgentRun {
             return .checkbox(String(match.1))
         }
         guard quick else { return .observe }
-        if let showFiles, let request = FileRequest.parse(task) { return .files(request, showFiles) }
+        if let showFiles, let request = FileRequest.parse(task) {
+            // A bare “open PDF Expert” can also name an app. Never guess by similarity.
+            if appSearch != nil, case .direct(.app(let name)) = QuickCommand.parse(task),
+                request.text.caseInsensitiveCompare(name) == .orderedSame
+            {
+                return .files(request, showFiles, appName: name)
+            }
+            return .files(request, showFiles, appName: nil)
+        }
         if !executor.answersOnly, let menu = MenuCommand.parse(task) { return .menu(menu) }
         if planner != nil, let calendar = executor.calendar, CalendarQuestion.undoPhrase(task) {
             return .undo(calendar)
@@ -45,7 +53,8 @@ extension AgentRun {
         case .clarifyBrowser: return .asked("Please ask for a browser action on its own.", choices: [])
         case .browser(let shortcut): return try await state.navigate(shortcut)
         case .checkbox(let label): return try await state.checkboxAnswer(label)
-        case .files(let request, let show): return try await state.searchFiles(request, show: show)
+        case .files(let request, let show, let appName):
+            return try await state.searchFiles(request, show: show, appName: appName)
         case .menu(let menu): return try await state.pressMenu(menu)
         case .undo(let calendar): return try await calendarUndo(calendar).map { .done($0) }
         case .open(let command): return try await state.open(command, using: appSearch)

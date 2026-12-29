@@ -11,9 +11,6 @@ public struct HistoryFile: Sendable {
         self.url = url
     }
 
-    /// `~/Library/Application Support/Morse/history.json`, or Morse Dev's.
-    public static let standard = HistoryFile(url: AppIdentity.current.folder.appendingPathComponent("history.json"))
-
     public enum Recovery: Sendable, Equatable { case partial, unreadable }
 
     /// Decode each row independently. A newer or malformed row can't discard its neighbors.

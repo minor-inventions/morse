@@ -3,7 +3,7 @@ import FoundationModels
 extension TaskIntent {
     @available(macOS 26, *)
     @Generable
-    private struct Decision {
+    struct Decision {
         @Guide(description: "Does the current request need the preceding conversation to make sense?")
         var needsPreviousTurn: Bool
 

@@ -188,18 +188,16 @@ final class AppModel {
             defaults: AppDefaults.shared,
             folder: AppDefaults.snapshotting
                 ? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-                : AppIdentity.current.folder)
+                : AppIdentity.current.folder, automaticallyPrunes: !AppDefaults.snapshotting)
         diagnostics = VisualDiagnostics(
             file: active ? AppIdentity.current.folder.appendingPathComponent("visual-diagnostics.json") : nil,
             persist: history.keepHistory)
         if AppDefaults.startupCheck { return }
         if keepHistory || !testing { history.load() }
-        if !AppDefaults.snapshotting {
-            history.onExpiry = { [weak self] in
-                guard let self else { return }
-                pruneHistory()
-                if pill.showsChat { showPill() }
-            }
+        history.onExpiry = { [weak self] in
+            guard let self else { return }
+            endStalePrivateChat()
+            if pill.showsChat { showPill() }
         }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         dictation.host = self

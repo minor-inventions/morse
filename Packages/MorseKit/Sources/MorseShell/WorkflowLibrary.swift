@@ -9,7 +9,7 @@ import MorseDo
     private var latest: (name: String, recipe: Workflow, receipt: Workflow.Receipt)?
     private var review: (name: String, recipe: WorkflowArchive.Recipe, before: WorkflowArchive.Versions?)?
 
-    public init(folder: URL = HistoryFile.standard.url.deletingLastPathComponent()) {
+    public init(folder: URL) {
         archive = WorkflowArchive(url: folder.appendingPathComponent("workflows.json"))
     }
 
