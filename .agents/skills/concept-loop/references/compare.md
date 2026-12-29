@@ -4,7 +4,7 @@
 
 Rows: the jobs from phase 1 (the first one is the job the sentence names), then the fixed
 rows below. Columns: the models. Every cell is **Strong**, **Partial** or **Weak** plus a
-few words of why. A bare rating gives Savi nothing to disagree with.
+few words of why. A bare rating gives the requester nothing to disagree with.
 
 Strong always means better for the user, including on the cost rows.
 
@@ -48,7 +48,7 @@ Read a column top-down, not as a tally. Weak on the first job loses, whatever el
 Lives in the working folder while the loop runs, then goes into the spec issue.
 
 ```markdown
-## <Decision>, picked <yyyy-mm-dd> by Savi
+## <Decision>, picked <yyyy-mm-dd> by <requester>
 **Decided:** <one sentence someone can build from>
 **Why:** <rows of the matrix, by name>
 **Why not:**

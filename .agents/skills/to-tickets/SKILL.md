@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Split a spec issue on minor-inventions/morse into vertical-slice tickets, each sized for one agent session, labeled ready-for-agent or needs-savi, with "Blocked by #N" links. Use after to-spec, or when Savi says "break this down", "make tickets", or "plan the work".
+description: Split a spec issue on minor-inventions/morse into vertical-slice tickets, each sized for one agent session, labeled ready-for-agent or needs-savi, with "Blocked by #N" links. Use after to-spec, or when someone says "break this down", "make tickets", or "plan the work".
 disable-model-invocation: true
 ---
 
@@ -33,14 +33,14 @@ blockers can start now, in parallel worktrees.
 ## 3. Label
 
 - `ready-for-agent`: everything needed is decided. An agent can pick it up cold.
-- `needs-savi`: it needs a decision, an account, a key, a signature or a real-world test only
-  he can do (signing, notarizing, App Store, trying it on his own setup). Say exactly what you
-  need from him at the top of the body.
+- `needs-savi`: it needs an account, a key or a signature only Savi has (signing, notarizing,
+  App Store). Say exactly what you need at the top of the body. Decisions and real-world tests
+  go to the requester instead.
 
-## 4. Show Savi the plan
+## 4. Show the requester the plan
 
 A numbered list: title, blocked by, what the user can do once it lands, label. Ask: right
-size? Right order? Anything he needs to do? Iterate until he says yes.
+size? Right order? Anything they need to do? Iterate until they say yes.
 
 ## 5. Publish
 
