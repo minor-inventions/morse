@@ -1,0 +1,94 @@
+import Foundation
+import Testing
+
+@testable import MorseMeetings
+
+/// Cutting the recording, putting both sides together, and deciding who said what.
+struct MeetingTranscriptTests {
+    func said(_ start: Double, _ end: Double, _ text: String, _ speaker: String = "Them") -> Said {
+        Said(start: start, end: end, speaker: speaker, text: text)
+    }
+
+    func timeline(_ people: [Person], _ looks: [(Double, [String])] = []) -> SpeakerTimeline {
+        var timeline = SpeakerTimeline()
+        timeline.add(CallView(people: people), speaking: [], at: 0)
+        for (time, names) in looks { timeline.add(CallView(people: people), speaking: names, at: time) }
+        return timeline
+    }
+
+    let me = Person(name: "Alex", isMe: true), priya = Person(name: "Priya"), sam = Person(name: "Sam")
+
+    @Test func inAOneToOneTheOtherPersonIsTheSpeaker() {
+        #expect(timeline([me, priya]).speaker(from: 1, to: 2) == "Priya")
+        // Not when nobody is known to be the user: either could be.
+        #expect(timeline([Person(name: "Alex"), priya]).speaker(from: 1, to: 2) == nil)
+        #expect(timeline([priya]).speaker(from: 1, to: 2) == nil)
+    }
+
+    @Test func theNameLitMostIsTheSpeaker() {
+        let who = timeline([me, priya, sam], [(1, ["Priya"]), (2, ["Priya"]), (3, ["Priya", "Sam"]), (4, ["Sam"])])
+        #expect(who.speaker(from: 1, to: 2) == "Priya")
+        #expect(who.speaker(from: 4, to: 5) == "Sam")
+        // Half and half isn't clear.
+        #expect(who.speaker(from: 2, to: 4) == nil)
+        #expect(who.speaker(from: 8, to: 9) == nil)
+    }
+
+    @Test func theUsersOwnRingNeverNamesTheOtherSide() {
+        #expect(timeline([me, priya, sam], [(1, ["Alex"])]).speaker(from: 1, to: 2) == nil)
+    }
+
+    @Test func bothSidesComeTogetherInOrder() {
+        let lines = MeetingTranscript.merge(
+            mic: [said(4, 5, "Sounds good to me", "You")],
+            call: [said(0, 1, "Let's ship"), said(1.5, 3, "on Friday."), said(6, 7, "Great.")],
+            who: timeline([me, priya]))
+        #expect(
+            lines == [
+                said(0, 3, "Let's ship on Friday.", "Priya"), said(4, 5, "Sounds good to me", "You"),
+                said(6, 7, "Great.", "Priya"),
+            ])
+    }
+
+    @Test func theCallHeardThroughTheMicIsDropped() {
+        let call = [said(0, 3, "Let's ship the new build on Friday")]
+        #expect(MeetingTranscript.isEcho(said(0.2, 3.1, "let's ship the new bill on Friday", "You"), of: call))
+        #expect(!MeetingTranscript.isEcho(said(3, 5, "I can't do Friday, Monday works", "You"), of: call))
+        // The same words much later are someone repeating them.
+        #expect(!MeetingTranscript.isEcho(said(30, 33, "let's ship the new build on Friday", "You"), of: call))
+        #expect(!MeetingTranscript.isEcho(said(1, 2, "Friday?", "You"), of: call))
+    }
+
+    func pieces(_ levels: [Float]) -> [Range<Int>] {
+        var cutter = Utterances()
+        var pieces = levels.compactMap { cutter.add($0) }
+        if let last = cutter.end() { pieces.append(last) }
+        return pieces.map { $0.range.lowerBound / Utterances.frame..<$0.range.upperBound / Utterances.frame }
+    }
+
+    @Test func silenceHasNoPieces() { #expect(pieces(Array(repeating: 0.001, count: 500)).isEmpty) }
+
+    @Test func aPauseEndsAPiece() {
+        let quiet = [Float](repeating: 0, count: 10), loud = [Float](repeating: 0.1, count: 20)
+        #expect(pieces(quiet + loud + quiet + loud + quiet) == [8..<32, 38..<62])
+        // A short breath doesn't.
+        #expect(pieces(loud + [0, 0, 0] + loud + quiet) == [0..<45])
+    }
+
+    @Test func aLongSpeechIsCutWhereItIsQuietest() {
+        var levels = [Float](repeating: 0.1, count: 400)
+        levels[200] = 0.01
+        #expect(pieces(levels) == [0..<200, 198..<400])
+    }
+
+    @Test func aRecordingIsReadBackAtItsTimes() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "call.pcm")
+        let quiet = [Int16](repeating: 0, count: 16_000 * 2), loud = [Int16](repeating: 3_000, count: 16_000)
+        try (quiet + loud + quiet).withUnsafeBytes { try Data($0).write(to: file) }
+        let lines = try await MeetingWriter { "\($0.count / 1_600) frames" }.lines(in: file, speaker: "Them")
+        #expect(lines == [said(1.8, 3.2, "14 frames")])
+    }
+}

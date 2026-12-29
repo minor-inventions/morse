@@ -1,0 +1,56 @@
+import Foundation
+
+/// Turns a finished recording into a transcript, one piece at a time so an hour never sits in memory.
+struct MeetingWriter: Sendable {
+    typealias Transcribe = @Sendable ([Float]) async throws -> String
+    let transcribe: Transcribe
+
+    func transcript(of folder: MeetingFolder, who: SpeakerTimeline) async throws -> [Said] {
+        let call = try await lines(in: folder.call, speaker: MeetingTranscript.them)
+        let mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you)
+        return MeetingTranscript.merge(mic: mic, call: call, who: who)
+    }
+
+    func lines(in file: URL, speaker: String) async throws -> [Said] {
+        var lines: [Said] = []
+        for piece in try Self.pieces(of: file) {
+            try Task.checkCancellation()
+            let text = try await transcribe(try Self.read(piece.range, of: file))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let rate = Double(Utterances.rate)
+            lines.append(
+                Said(
+                    start: Double(piece.range.lowerBound) / rate, end: Double(piece.range.upperBound) / rate,
+                    speaker: speaker, text: text))
+        }
+        return lines
+    }
+
+    static func pieces(of file: URL) throws -> [Utterances.Piece] {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var cutter = Utterances()
+        var pieces: [Utterances.Piece] = []
+        while let data = try handle.read(upToCount: Utterances.frame * 2), data.count == Utterances.frame * 2 {
+            let samples = floats(data)
+            let level = (samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count)).squareRoot()
+            if let piece = cutter.add(level) { pieces.append(piece) }
+        }
+        if let piece = cutter.end() { pieces.append(piece) }
+        return pieces
+    }
+
+    static func read(_ range: Range<Int>, of file: URL) throws -> [Float] {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        try handle.seek(toOffset: UInt64(range.lowerBound * 2))
+        return floats(try handle.read(upToCount: range.count * 2) ?? Data())
+    }
+
+    private static func floats(_ data: Data) -> [Float] {
+        data.withUnsafeBytes { bytes in
+            (0..<bytes.count / 2).map { Float(bytes.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) / 32_768 }
+        }
+    }
+}

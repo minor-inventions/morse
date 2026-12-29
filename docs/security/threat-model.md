@@ -51,6 +51,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs; no Mac holds them |
 | 11 | The assistant: Do it sends the screen to a model and acts | Medium | Medium | Built with the limits in section 11 |
 | 12 | Coding agents' local messages | Low | Low | Built with the limits in section 12 |
+| 13 | Meeting notes | Medium | Medium | Built with the limits in section 13 |
 
 ## 1. Accessibility and input monitoring
 
@@ -817,6 +818,27 @@ in `env`. Codex's `config.toml` is only read, for the hooks' trust (`AgentHookFi
 **Likelihood** low (a program already running as the user has easier targets); **impact** low
 (a wrong dot). Open: none.
 
+## 13. Meeting notes
+
+Added 2026-12-29 (ADR 0095). With the user's yes, Morse records the microphone and the Mac's sound for
+a whole call, and reads the meeting app's window.
+
+**What could go wrong.** A recording holds other people's words, and it's on disk until it's
+transcribed: up to a few hours, longer if transcribing fails, and until the next launch after a crash.
+It's owner-only (0600, in a 0700 folder), and so are the notes, but another program running as the user
+can read them, as it can history. The files are deleted, not overwritten. A backup may copy them.
+
+What someone says in a call reaches the local model that writes the notes. It has no tools and its
+reply is only shown and saved, so the worst a hostile speaker can do is spoil the summary. Links in
+notes open only when clicked. A participant can choose any display name, so a name in the transcript is
+what the app showed, not proof of who spoke.
+
+Reading the window skips text fields and secure fields, and presses nothing. Pictures are of that one
+window, in memory. Logs carry the platform's name and errors, never titles, names or words.
+
+**Likelihood** medium (it's a rich file for anything already on the Mac); **impact** medium. Open: no
+expiry for meetings the user forgets.
+
 ## The privacy promise, checked against the code
 
 The promise when this was written (2026-12-08): *what you say stays on your Mac; the only
@@ -830,7 +852,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
-| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s) | Assistant requests are transcribed locally. |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s; a meeting: Stop, the call ending or 10 quiet minutes) | Assistant requests are transcribed locally. |
 | Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | With OpenRouter chosen for cleanup, its public lists load a second into a dictation, without text or key (section 7). Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update

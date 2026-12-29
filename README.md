@@ -96,6 +96,13 @@ in draft until you approve the specific message. If Morse can’t verify the dra
 you send it yourself. For a deletion or payment, click **×** during the
 three-second countdown to cancel. [How computer tasks work](docs/guide.md#do-it)
 
+## Meeting notes
+
+Open **Meetings** and turn on the offer to take notes. When a Zoom, Google Meet or Microsoft Teams
+call starts, Morse asks, then records your microphone and what your Mac plays. Nothing joins the call.
+You get a transcript, a summary and to-dos, all written on your Mac, and the audio is deleted.
+For any other app, choose **Take notes now**. [How meeting notes work](docs/guide.md#meetings)
+
 ## Privacy
 
 - **Dictation** runs locally. Morse doesn’t save voice recordings. You can clear

@@ -1,0 +1,68 @@
+#if DEBUG
+    import AppKit
+    import MorseMeetings
+    import SwiftUI
+
+    extension SnapshotDriver {
+        /// The Meetings page and the panel, with made-up meetings (`MORSE_SNAPSHOT_MEETINGS=1`).
+        func shootMeetings(_ window: NSWindow, into folder: URL) async {
+            let notes = model.meetings.notes
+            let people = [Person(name: "Alex Kim", isMe: true), Person(name: "Priya Shah"), Person(name: "Sam Lee")]
+            let launch = Meetings.sample(
+                "Friday launch plan", platform: "meet", people: people,
+                transcript: [
+                    Said(
+                        start: 4, end: 9, speaker: "Priya Shah", text: "The build is ready. I'd like to ship on Friday."
+                    ),
+                    Said(start: 11, end: 15, speaker: "You", text: "Works for me. Who's telling sales?"),
+                    Said(start: 16, end: 20, speaker: "Sam Lee", text: "I will, by Thursday noon."),
+                ],
+                notes: """
+                    ## Summary
+                    The build is ready and ships on Friday. Sales hears about it the day before.
+                    ## Decisions
+                    - Ship on Friday
+                    ## To-dos
+                    - Sam: tell sales by Thursday noon
+                    """)
+            let oneSided = Meetings.sample(
+                "Zoom call", platform: "zoom", people: [],
+                transcript: [Said(start: 2, end: 5, speaker: "You", text: "Can you hear me?")], notes: nil,
+                missedCall: true)
+            AppDefaults.shared.set(MainView.Page.meetings.rawValue, forKey: MainWindow.pageKey)
+            for (name, contrast, dark) in Look.snapshotLooks where !contrast {
+                Look.snapshotLook(contrast: contrast, dark: dark)
+                notes.showForSnapshot()
+                await shot(window, "meetings-empty\(name)", folder)
+                notes.showForSnapshot([launch, oneSided])
+                await shot(window, "meetings-list\(name)", folder)
+                for (label, id) in [("notes", launch.id), ("one-sided", oneSided.id)] {
+                    let page = NSWindow(
+                        contentRect: NSRect(x: 0, y: 0, width: 820, height: 640), styleMask: [.titled],
+                        backing: .buffered, defer: false)
+                    page.isReleasedWhenClosed = false
+                    page.contentView = NSHostingView(
+                        rootView: MeetingsPage(notes: notes, open: id).background(Look.paper))
+                    page.orderFrontRegardless()
+                    await shot(page, "meetings-\(label)\(name)", folder)
+                    page.close()
+                }
+                for (label, recording) in [("offer", false), ("recording", true)] {
+                    notes.showForSnapshot(
+                        offer: Call(platform: "meet", bundleID: "com.google.Chrome"), recording: recording)
+                    let panel = model.meetings.makePanel()
+                    panel.sharingType = .readOnly
+                    panel.orderFrontRegardless()
+                    await shot(panel, "meetings-panel-\(label)\(name)", folder)
+                    panel.close()
+                }
+            }
+            Look.snapshotLook(contrast: false, dark: nil)
+        }
+
+        private func shot(_ window: NSWindow, _ name: String, _ folder: URL) async {
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent(name + ".png"))
+        }
+    }
+#endif

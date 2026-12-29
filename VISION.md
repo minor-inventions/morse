@@ -25,7 +25,8 @@ to send, and Morse shows you exactly what it's sending.
 
 **It only listens and looks when you ask.** Nothing is recorded in the background. The mic
 and screen are used only while you've asked: while you hold the key, or from a tap that
-turns listening on until the tap that turns it off. Never after.
+turns listening on until the tap that turns it off, or for a meeting you asked for notes on.
+Never after.
 
 **It asks before it does anything you can't undo.** Sending, deleting, buying, posting.
 

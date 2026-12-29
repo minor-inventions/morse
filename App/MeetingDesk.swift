@@ -1,0 +1,120 @@
+import AppKit
+import MorseCore
+import MorseMeetings
+import MorseModels
+import MorseShell
+import MorseSpeech
+import SwiftUI
+
+/// Meeting notes in the app: the notes themselves, and the panel that offers to take them.
+@MainActor
+final class MeetingDesk {
+    let notes: Meetings
+    private var panel: NSPanel?
+
+    struct NoSpeechModel: LocalizedError {
+        var errorDescription: String? { "No speech model is loaded." }
+    }
+
+    init(speech: SpeechModels, providers: ProviderSettings) {
+        let root =
+            AppDefaults.launch.acceptsInput
+            ? AppIdentity.current.folder
+            : FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        notes = Meetings(
+            library: MeetingLibrary(root: root.appending(path: "Meetings")), defaults: AppDefaults.shared,
+            transcribe: { samples in
+                guard let engine = await speech.engine else { throw NoSpeechModel() }
+                return try await engine.transcribe(samples)
+            },
+            engine: { providers.meetingEngine })
+    }
+
+    /// The speech model is loaded: look out for calls, and finish what a quit left.
+    func ready() {
+        guard AppDefaults.launch.acceptsInput, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" else {
+            return
+        }
+        notes.start()
+        notes.resume()
+        followPanel()
+    }
+
+    func toggle() {
+        if notes.recording != nil { return notes.stop() }
+        Task { await notes.record() }
+    }
+
+    private func followPanel() {
+        withObservationTracking {
+            showPanel(notes.offer != nil || notes.recording != nil || notes.starting)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followPanel() }
+        }
+    }
+
+    private func showPanel(_ shown: Bool) {
+        guard shown else {
+            panel?.orderOut(nil)
+            return
+        }
+        let panel = panel ?? makePanel()
+        self.panel = panel
+        guard !panel.isVisible, let screen = NSScreen.main else { return }
+        let area = screen.visibleFrame
+        panel.setFrameTopLeftPoint(
+            CGPoint(x: area.maxX - panel.frame.width - Look.Space.x16, y: area.maxY - Look.Space.x12))
+        panel.orderFrontRegardless()
+    }
+
+    func makePanel() -> NSPanel {
+        let panel = PlaceWindow(size: .zero)
+        let host = NSHostingView(rootView: MeetingPanelView(notes: notes))
+        host.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
+        panel.contentView = host
+        panel.setContentSize(host.fittingSize)
+        panel.ignoresMouseEvents = false
+        panel.isMovableByWindowBackground = true
+        // Never in a shared screen or a recording of it.
+        panel.sharingType = .none
+        return panel
+    }
+}
+
+/// "Zoom call. Take notes?", then how long it's been and a way to stop.
+struct MeetingPanelView: View {
+    let notes: Meetings
+
+    var body: some View {
+        HStack(spacing: Look.Space.x12) {
+            if let meeting = notes.recording {
+                Circle().fill(Look.recording).frame(width: Look.Space.x8, height: Look.Space.x8)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Look.Space.x2) {
+                    Text("Taking notes").font(Look.bodyStrong)
+                    Text(meeting.started, style: .timer).font(Look.callout, tabular: true).foregroundStyle(Look.quiet)
+                }
+                Spacer(minLength: Look.Space.x12)
+                Button("Stop") { notes.stop() }.morseButton(primary: true)
+            } else {
+                Text(notes.starting ? "Starting…" : offer).font(Look.bodyStrong)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Look.Space.x12)
+                Button("Not now") { notes.dismissOffer() }.morseButton()
+                Button("Take notes") { Task { await notes.record() } }.morseButton(primary: true)
+            }
+        }
+        .disabled(notes.starting)
+        .font(Look.body)
+        .foregroundStyle(Look.ink)
+        .padding(Look.Space.x12)
+        .frame(width: 340)
+        .background(Look.sheet, in: .rect(cornerRadius: Look.Radius.md))
+        .overlay { RoundedRectangle(cornerRadius: Look.Radius.md).strokeBorder(Look.rule) }
+    }
+
+    private var offer: String {
+        let platform = notes.offer.flatMap { MeetingPlatform.named($0.platform) }
+        return "\(platform?.name ?? "Meeting") call. Take notes?"
+    }
+}

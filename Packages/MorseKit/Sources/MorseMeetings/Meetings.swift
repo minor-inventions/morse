@@ -1,0 +1,286 @@
+import Foundation
+import MorseCore
+import MorseModels
+import Observation
+
+/// Meeting notes: notices a call, offers to take notes, records both sides while the user has
+/// said yes, then writes it up on this Mac. The audio is deleted once the transcript is saved.
+@MainActor
+@Observable
+public final class Meetings {
+    /// Whether Morse looks out for calls. Off until the user turns it on.
+    public var watching: Bool {
+        didSet {
+            guard watching != oldValue else { return }
+            defaults.set(watching, forKey: Self.watchingKey)
+            watching ? watcher?.start() : watcher?.stop()
+            if !watching { offer = nil }
+        }
+    }
+    static let watchingKey = "meetingsWatch"
+
+    /// A call Morse is offering to take notes on.
+    public private(set) var offer: Call?
+    /// The meeting being recorded, and when it began.
+    public private(set) var recording: Meeting?
+    /// The meeting being written up.
+    public private(set) var writing: Meeting.ID?
+    /// Newest first.
+    public private(set) var all: [Meeting] = []
+    /// The last thing that went wrong, for the page and the panel.
+    public private(set) var problem: String?
+
+    public let library: MeetingLibrary
+    private let defaults: UserDefaults
+    private let transcribe: MeetingWriter.Transcribe
+    private let engine: @MainActor () -> (any LocalTextEngine)?
+    @ObservationIgnored private var watcher: CallWatcher?
+    /// The sound is opening.
+    public private(set) var starting = false
+    @ObservationIgnored private var live: MeetingRecording?
+    @ObservationIgnored private var recordedCall: Call?
+    @ObservationIgnored private var looks: Task<Void, Never>?
+    @ObservationIgnored private var queue: Task<Void, Never>?
+    private let log = Log.make("meetings")
+
+    /// `transcribe` turns a piece of audio into text; it throws while no speech model is ready.
+    public init(
+        library: MeetingLibrary, defaults: UserDefaults,
+        transcribe: @escaping @Sendable ([Float]) async throws -> String,
+        engine: @escaping @MainActor () -> (any LocalTextEngine)?
+    ) {
+        self.library = library
+        self.defaults = defaults
+        self.transcribe = transcribe
+        self.engine = engine
+        watching = defaults.bool(forKey: Self.watchingKey)
+        all = library.all()
+    }
+
+    /// Starts looking out for calls, if that's on. Never in snapshots or tests.
+    public func start() {
+        guard watcher == nil else { return }
+        let watcher = CallWatcher { [weak self] event in Task { @MainActor in self?.handle(event) } }
+        self.watcher = watcher
+        if watching { watcher.start() }
+    }
+
+    /// Writes up what a quit or a crash left. Call once a speech model is ready.
+    public func resume() {
+        for meeting in all where meeting.stage == .recorded && meeting.id != recording?.id { write(meeting.id) }
+    }
+
+    func handle(_ event: CallEvent) {
+        switch event {
+        case .started(let call): if watching, recording == nil, !starting { offer = call }
+        case .ended(let call):
+            if offer == call { offer = nil }
+            if recordedCall == call {
+                recordedCall = nil
+                stop()
+            }
+        }
+    }
+
+    public func dismissOffer() { offer = nil }
+    public func dismissProblem() { problem = nil }
+
+    /// Nobody left a call running on purpose with this many silent seconds.
+    private static let forgotten = 600.0
+
+    /// Records the offered call, a call the user was asked about before, or any app's sound.
+    public func record() async {
+        guard recording == nil, !starting else { return }
+        starting = true
+        defer { starting = false }
+        let offered = offer
+        offer = nil
+        problem = nil
+        let found = offered == nil ? await Task.detached { CallWatcher.now() }.value : (offered, nil)
+        let call = found.0
+        recordedCall = call
+        // With the offer off, someone still has to notice this call ending.
+        if call != nil { watcher?.start() }
+        let platform = call.flatMap { MeetingPlatform.named($0.platform) }
+        let library = library
+        let meeting = Meeting(platform: platform, app: found.1, started: .now)
+        do {
+            // Bluetooth can take seconds to open.
+            live = try await Task.detached(priority: .userInitiated) {
+                let folder = try library.create(meeting)
+                do {
+                    return try MeetingRecording(folder: folder)
+                } catch {
+                    try? library.delete(meeting.id)
+                    throw error
+                }
+            }.value
+        } catch {
+            log.error("couldn't record: \(error.localizedDescription, privacy: .public)")
+            problem = "Morse couldn’t start recording. \(error.localizedDescription)"
+            recordedCall = nil
+            if !watching { watcher?.stop() }
+            return
+        }
+        recording = meeting
+        log.info("recording \(platform?.id ?? "manual", privacy: .public)")
+        // The call ended while the sound was opening.
+        if call != nil, recordedCall == nil { return stop() }
+        follow(call)
+    }
+
+    /// Reads who is there and who is lit while the call goes on.
+    private func follow(_ call: Call?) {
+        let window = call.flatMap { call in
+            MeetingPlatform.named(call.platform).map { MeetingWindow(platform: $0, bundleID: call.bundleID) }
+        }
+        looks = Task { [weak self] in
+            var ticks = 0
+            while !Task.isCancelled {
+                if let window, let live = self?.live {
+                    let time = live.seconds
+                    // Reading another app can be slow: never on the main thread.
+                    let look = await Task.detached(priority: .utility) { await window.look() }.value
+                    if let look, !Task.isCancelled {
+                        self?.recording?.timeline.add(look.view, speaking: look.speaking, at: time)
+                    }
+                }
+                ticks += 1
+                if ticks.isMultiple(of: 20) { self?.saveProgress() }
+                if self?.live?.failed == true { self?.recordingFailed() }
+                if let live = self?.live, live.quietFor > Self.forgotten { self?.stop() }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    /// So a crash loses the end of a call, not its names.
+    private func saveProgress() {
+        guard var meeting = recording, let live else { return }
+        meeting.seconds = live.seconds
+        try? library.folder(meeting.id).save(meeting)
+    }
+
+    private func recordingFailed() {
+        problem = "Morse stopped taking notes because it couldn’t save the recording. Check your free disk space."
+        stop()
+    }
+
+    public func stop() {
+        guard var meeting = recording, let live else { return }
+        looks?.cancel()
+        looks = nil
+        meeting.seconds = live.seconds
+        live.stop()
+        meeting.missedCall = !live.heardCall
+        self.live = nil
+        recording = nil
+        recordedCall = nil
+        if !watching { watcher?.stop() }
+        do {
+            try library.folder(meeting.id).save(meeting)
+        } catch {
+            log.error("couldn't save a meeting: \(error.localizedDescription, privacy: .public)")
+        }
+        all.insert(meeting, at: 0)
+        write(meeting.id)
+    }
+
+    /// Writes meetings up one at a time, in order.
+    private func write(_ id: Meeting.ID) {
+        let before = queue
+        queue = Task { [weak self] in
+            await before?.value
+            await self?.writeUp(id)
+        }
+    }
+
+    func writeUp(_ id: Meeting.ID) async {
+        guard var meeting = all.first(where: { $0.id == id }), meeting.stage == .recorded else { return }
+        writing = id
+        defer { writing = nil }
+        let folder = library.folder(id)
+        do {
+            let writer = MeetingWriter(transcribe: transcribe)
+            let who = meeting.timeline
+            meeting.people = who.people
+            meeting.transcript = try await Task.detached(priority: .utility) {
+                try await writer.transcript(of: folder, who: who)
+            }.value
+            guard all.contains(where: { $0.id == id }) else { return }
+            meeting.stage = .done
+            try folder.save(meeting)
+            folder.deleteAudio()
+            replace(meeting)
+        } catch {
+            log.error("couldn't write up a meeting: \(error.localizedDescription, privacy: .public)")
+            problem = "Morse couldn’t transcribe a meeting. The recording is still here, so you can try again."
+            return
+        }
+        await addNotes(to: id)
+    }
+
+    /// Tries a recording again, or writes the notes again.
+    public func retry(_ id: Meeting.ID) {
+        problem = nil
+        guard writing == nil, let meeting = all.first(where: { $0.id == id }) else { return }
+        if meeting.stage == .recorded { return write(id) }
+        queue = Task { [weak self] in
+            self?.writing = id
+            await self?.addNotes(to: id)
+            self?.writing = nil
+        }
+    }
+
+    private func addNotes(to id: Meeting.ID) async {
+        guard let engine = engine(), let meeting = all.first(where: { $0.id == id }) else { return }
+        let said = meeting.transcript
+        do {
+            guard let written = try await MeetingNotes(engine: engine).write(said) else { return }
+            guard var meeting = all.first(where: { $0.id == id }) else { return }
+            meeting.notes = written.notes
+            if let title = written.title { meeting.title = title }
+            try library.folder(id).save(meeting)
+            replace(meeting)
+        } catch {
+            log.error("couldn't write notes: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func replace(_ meeting: Meeting) {
+        if let index = all.firstIndex(where: { $0.id == meeting.id }) { all[index] = meeting }
+    }
+
+    public func delete(_ id: Meeting.ID) {
+        do {
+            try library.delete(id)
+            all.removeAll { $0.id == id }
+        } catch {
+            problem = "Morse couldn’t delete that meeting."
+        }
+    }
+
+    #if DEBUG
+        /// Made-up meetings, for snapshots.
+        public func showForSnapshot(_ meetings: [Meeting] = [], offer: Call? = nil, recording: Bool = false) {
+            all = meetings
+            self.offer = offer
+            self.recording = recording ? Meeting(platform: .zoom, started: .now.addingTimeInterval(-724)) : nil
+        }
+
+        public static func sample(
+            _ title: String, platform: String, people: [Person], transcript: [Said], notes: String?,
+            missedCall: Bool = false
+        ) -> Meeting {
+            var meeting = Meeting(platform: .named(platform), started: .now.addingTimeInterval(-7_200))
+            meeting.title = title
+            meeting.seconds = 1_860
+            meeting.stage = .done
+            meeting.people = people
+            meeting.transcript = transcript
+            meeting.notes = notes
+            meeting.missedCall = missedCall
+            return meeting
+        }
+    #endif
+}

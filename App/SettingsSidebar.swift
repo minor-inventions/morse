@@ -26,13 +26,14 @@ extension MainView {
     enum Page: String, CaseIterable, Identifiable {
         // Preserve saved selections, including "home" for Dictation and "words" for Dictionary.
         // A saved "questions" (the old Assistant page) opens Dictation.
-        case home, assistant, words, insights, settings
+        case home, assistant, meetings, words, insights, settings
         var id: Self { self }
 
         var title: String {
             switch self {
             case .home: "Dictation"
             case .assistant: "Assistant"
+            case .meetings: "Meetings"
             case .words: "Dictionary"
             case .insights: "Insights"
             case .settings: "Settings"
@@ -43,6 +44,7 @@ extension MainView {
             switch self {
             case .home: "waveform"
             case .assistant: "bubble.left.and.bubble.right"
+            case .meetings: "person.2"
             case .words: "book"
             case .insights: "text.alignleft"
             case .settings: "gearshape"
