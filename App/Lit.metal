@@ -186,7 +186,7 @@ static float lit_climb(float y, float height, float taper) {
     rgb = max(rgb, dots * lit_light(1, 0.45, mood)) * edges;
     float glow = max(rgb.r, max(rgb.g, rgb.b));
     float shade = (0.06 + 0.22 * voice) * exp(-max(d, 0.0) / 17) * smoothstep(0.0, 14.0, p.y) * climb * (1 - inside);
-    float cover = (1 - (1 - shade) * (1 - tune.w * dark) * (1 - max(dim * smoothstep(3.0, -5.0, d), veil * climb * exp(-pow(max(d, 0.0) / 8, 2))))) * edges;
+    float cover = (1 - (1 - shade) * (1 - tune.w * dark) * (1 - max(dim * (1 - smoothstep(-5.0, 3.0, d)), veil * climb * exp(-pow(max(d, 0.0) / 8, 2))))) * edges;
     float grain = lit_dither(position) * smoothstep(0.0, 0.02, heat) * edges;
     return half4(half3(saturate(rgb + grain)), half(saturate(glow + cover * (1 - glow) + grain)));
 }
