@@ -28,6 +28,10 @@ public final class Meetings {
     public private(set) var muted = false
     /// The meeting being written up.
     public private(set) var writing: Meeting.ID?
+    /// How the call that just ended is coming along, until the user has seen it or another call starts.
+    public internal(set) var notice: Notice?
+    /// The meeting open on the page.
+    public var shown: Meeting.ID?
     /// Newest first.
     public private(set) var all: [Meeting] = []
     /// The last thing that went wrong, for the page and the panel.
@@ -45,6 +49,12 @@ public final class Meetings {
     @ObservationIgnored private var looks: Task<Void, Never>?
     @ObservationIgnored private var queue: Task<Void, Never>?
     private let log = Log.make("meetings")
+
+    public struct Notice: Equatable, Sendable {
+        public enum State: Sendable { case writing, ready, failed }
+        public let meeting: Meeting.ID
+        public var state = State.writing
+    }
 
     /// `transcribe` turns a piece of audio into text; it throws while no speech model is ready.
     public init(
@@ -78,7 +88,11 @@ public final class Meetings {
 
     func handle(_ event: CallEvent) {
         switch event {
-        case .started(let call): if watching, recording == nil, !starting { offer = call }
+        case .started(let call):
+            guard watching, recording == nil, !starting else { return }
+            offer = call
+            // The last call's title has no place in this one, where the screen may be shared.
+            notice = nil
         case .ended(let call):
             if offer == call { offer = nil }
             if recordedCall == call {
@@ -90,6 +104,22 @@ public final class Meetings {
 
     public func dismissOffer() { offer = nil }
     public func dismissProblem() { problem = nil }
+    public func dismissNotice() { notice = nil }
+
+    /// Does what the user asked the assistant for, and says how it went.
+    public func follow(_ order: MeetingOrder) async -> String {
+        switch order {
+        case .start:
+            if recording != nil || starting { return "I’m already taking notes." }
+            await record()
+            if recording != nil { return "Taking notes." }
+            return problem ?? "The call ended before I could take notes."
+        case .stop:
+            guard recording != nil else { return "I’m not taking notes right now." }
+            stop()
+            return "Stopped. Writing your notes."
+        }
+    }
 
     /// Nobody left a call running on purpose with this many silent seconds.
     private static let forgotten = 600.0
@@ -102,6 +132,7 @@ public final class Meetings {
         let offered = offer
         offer = nil
         problem = nil
+        notice = nil
         let found = offered == nil ? await Task.detached { CallWatcher.now() }.value : (offered, nil)
         let call = found.0
         recordedCall = call
@@ -196,6 +227,7 @@ public final class Meetings {
             log.error("couldn't save a meeting: \(error.localizedDescription, privacy: .public)")
         }
         all.insert(meeting, at: 0)
+        notice = Notice(meeting: meeting.id)
         write(meeting.id, after: closing)
     }
 
@@ -206,7 +238,13 @@ public final class Meetings {
             await before?.value
             await closing?.value
             await self?.writeUp(id)
+            self?.settleNotice(id)
         }
+    }
+
+    func settleNotice(_ id: Meeting.ID) {
+        guard notice?.meeting == id, let meeting = all.first(where: { $0.id == id }) else { return }
+        notice?.state = meeting.stage == .done ? .ready : .failed
     }
 
     func writeUp(_ id: Meeting.ID) async {
@@ -273,6 +311,7 @@ public final class Meetings {
         do {
             try library.delete(id)
             all.removeAll { $0.id == id }
+            if notice?.meeting == id { notice = nil }
         } catch {
             problem = "Morse couldn’t delete that meeting."
         }
@@ -281,11 +320,13 @@ public final class Meetings {
     #if DEBUG
         /// Made-up meetings, for snapshots.
         public func showForSnapshot(
-            _ meetings: [Meeting] = [], offer: Call? = nil, recording: Bool = false, muted: Bool = false
+            _ meetings: [Meeting] = [], offer: Call? = nil, recording: Bool = false, muted: Bool = false,
+            notice: Notice.State? = nil
         ) {
             all = meetings
             self.offer = offer
             self.muted = muted
+            self.notice = notice.flatMap { state in meetings.first.map { Notice(meeting: $0.id, state: state) } }
             self.recording = recording ? Meeting(platform: .zoom, started: .now.addingTimeInterval(-724)) : nil
         }
 

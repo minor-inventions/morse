@@ -40,30 +40,43 @@
                 notes.showForSnapshot([launch, oneSided])
                 await shot(window, "meetings-list\(name)", folder)
                 for (label, id) in [("notes", launch.id), ("one-sided", oneSided.id)] {
+                    notes.shown = id
                     let page = NSWindow(
                         contentRect: NSRect(x: 0, y: 0, width: 820, height: 640), styleMask: [.titled],
                         backing: .buffered, defer: false)
                     page.isReleasedWhenClosed = false
                     page.contentView = NSHostingView(
-                        rootView: MeetingsPage(notes: notes, open: id).background(Look.paper))
+                        rootView: MeetingsPage(notes: notes).background(Look.paper))
                     page.orderFrontRegardless()
                     await shot(page, "meetings-\(label)\(name)", folder)
                     page.close()
                 }
+                notes.shown = nil
                 for (label, recording, muted) in [
                     ("offer", false, false), ("recording", true, false), ("muted", true, true),
                 ] {
                     notes.showForSnapshot(
                         offer: Call(platform: "teams", bundleID: "com.microsoft.teams2"), recording: recording,
                         muted: muted)
-                    let panel = model.meetings.makePanel()
-                    panel.sharingType = .readOnly
-                    panel.orderFrontRegardless()
-                    await shot(panel, "meetings-panel-\(label)\(name)", folder)
-                    panel.close()
+                    await shootPanel("\(label)\(name)", folder)
+                }
+                let states: [(String, Meetings.Notice.State)] = [
+                    ("writing", .writing), ("ready", .ready), ("failed", .failed),
+                ]
+                for (label, state) in states {
+                    notes.showForSnapshot([launch], notice: state)
+                    await shootPanel("\(label)\(name)", folder)
                 }
             }
             Look.snapshotLook(contrast: false, dark: nil)
+        }
+
+        private func shootPanel(_ name: String, _ folder: URL) async {
+            let panel = model.meetings.makePanel()
+            panel.sharingType = .readOnly
+            panel.orderFrontRegardless()
+            await shot(panel, "meetings-panel-\(name)", folder)
+            panel.close()
         }
 
         private func shot(_ window: NSWindow, _ name: String, _ folder: URL) async {

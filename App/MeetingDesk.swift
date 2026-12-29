@@ -12,6 +12,8 @@ final class MeetingDesk {
     let notes: Meetings
     private var panel: NSPanel?
     private var following = false
+    /// Shows the Meetings page. Only a view can open a window, so `OpensSettings` sets it.
+    var openPage: () -> Void = {}
 
     struct NoSpeechModel: LocalizedError {
         var errorDescription: String? { "No speech model is loaded." }
@@ -48,9 +50,15 @@ final class MeetingDesk {
         Task { await notes.record() }
     }
 
+    private func openNotice() {
+        notes.shown = notes.notice?.meeting
+        notes.dismissNotice()
+        openPage()
+    }
+
     private func followPanel() {
         withObservationTracking {
-            showPanel(notes.offer != nil || notes.recording != nil || notes.starting)
+            showPanel(notes.offer != nil || notes.recording != nil || notes.starting || notes.notice != nil)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followPanel() }
         }
@@ -72,7 +80,7 @@ final class MeetingDesk {
 
     func makePanel() -> NSPanel {
         let panel = PlaceWindow(size: .zero)
-        let host = NSHostingView(rootView: MeetingPanelView(notes: notes))
+        let host = NSHostingView(rootView: MeetingPanelView(notes: notes) { [weak self] in self?.openNotice() })
         host.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
         panel.contentView = host
         panel.setContentSize(host.fittingSize)
@@ -84,9 +92,10 @@ final class MeetingDesk {
     }
 }
 
-/// "Zoom call", "Take notes?", then how long it's been and a way to stop.
+/// "Zoom call", "Take notes?", then how long it's been and a way to stop, then the notes.
 struct MeetingPanelView: View {
     let notes: Meetings
+    let open: () -> Void
 
     var body: some View {
         HStack(spacing: Look.Space.x12) {
@@ -100,6 +109,17 @@ struct MeetingPanelView: View {
                 }
                 Spacer(minLength: Look.Space.x12)
                 Button("Stop") { notes.stop() }.morseButton(primary: true)
+            } else if notes.offer == nil, !notes.starting, let notice = notes.notice {
+                VStack(alignment: .leading, spacing: Look.Space.x2) {
+                    Text(Self.words(notice.state)).font(Look.bodyStrong)
+                    if let title = notes.all.first(where: { $0.id == notice.meeting })?.title {
+                        Text(title).font(Look.callout).foregroundStyle(Look.quiet)
+                    }
+                }
+                .lineLimit(1)
+                Spacer(minLength: Look.Space.x12)
+                Button("Dismiss") { notes.dismissNotice() }.morseButton()
+                if notice.state != .writing { Button("Open", action: open).morseButton(primary: true) }
             } else {
                 VStack(alignment: .leading, spacing: Look.Space.x2) {
                     Text(offer).font(Look.bodyStrong)
@@ -118,6 +138,14 @@ struct MeetingPanelView: View {
         .frame(width: 380)
         .background(Look.sheet, in: .rect(cornerRadius: Look.Radius.md))
         .overlay { RoundedRectangle(cornerRadius: Look.Radius.md).strokeBorder(Look.rule) }
+    }
+
+    private static func words(_ state: Meetings.Notice.State) -> String {
+        switch state {
+        case .writing: "Writing your notes…"
+        case .ready: "Notes ready"
+        case .failed: "Couldn’t write your notes"
+        }
     }
 
     private var offer: String {

@@ -1467,6 +1467,9 @@ choose **Take notes now** on the page or **Take Meeting Notes Now** in the menu 
 meeting after the app, calls the other side “Them”, and stops when you choose **Stop** or after 10
 quiet minutes.
 
+**By voice.** With **Assistant** on, hold ⌃⇧Space and say "take notes on this meeting", in any app. Say
+"stop taking notes" to finish. Typing it in the chat works too. It needs no model or account.
+
 If you share your whole screen, others may see the panel. Share one window to keep it private.
 
 The first time, macOS asks to let Morse record your Mac's audio. If you don't allow it, Morse only
@@ -1475,6 +1478,7 @@ Screen & System Audio Recording**.
 
 After the call Morse writes a transcript, then a summary with decisions and to-dos. The summary needs
 Gemma (**Settings → Local models**) or Apple Intelligence. Without either you still get the transcript.
+The panel says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
 **Show in Finder** opens the meeting as a Markdown file.
 
 **Your own notes.** Mute yourself in the call and speak. Morse still hears you and keeps what you say

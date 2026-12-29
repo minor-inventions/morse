@@ -5,19 +5,13 @@ import SwiftUI
 /// Meeting notes: turning them on, taking them, and reading them back.
 struct MeetingsPage: View {
     let notes: Meetings
-    @State private var open: Meeting.ID?
     @State private var deleting: Meeting?
-
-    init(notes: Meetings, open: Meeting.ID? = nil) {
-        self.notes = notes
-        _open = State(initialValue: open)
-    }
 
     var body: some View {
         @Bindable var notes = notes
         GeometryReader { space in
             let inset = Look.inset(for: space.size.width)
-            let meeting = notes.all.first { $0.id == open }
+            let meeting = notes.all.first { $0.id == notes.shown }
             VStack(alignment: .leading, spacing: 0) {
                 PageBar(title: MainView.Page.meetings.title, compact: inset == Look.formMargin) {
                     Spacer(minLength: Look.Space.x12)
@@ -28,7 +22,9 @@ struct MeetingsPage: View {
                     VStack(alignment: .leading, spacing: Look.Space.x16) {
                         if let problem = notes.problem { self.problem(problem) }
                         if let meeting {
-                            MeetingDetail(meeting: meeting, notes: notes, back: { open = nil }) { deleting = meeting }
+                            MeetingDetail(meeting: meeting, notes: notes, back: { notes.shown = nil }) {
+                                deleting = meeting
+                            }
                         } else {
                             SwitchRow("Offer to take notes when a call starts", isOn: $notes.watching)
                             Text(
@@ -55,7 +51,7 @@ struct MeetingsPage: View {
             titleVisibility: .visible, presenting: deleting
         ) { meeting in
             Button("Delete notes", role: .destructive) {
-                open = nil
+                notes.shown = nil
                 notes.delete(meeting.id)
             }
         } message: {
@@ -85,7 +81,7 @@ struct MeetingsPage: View {
         }
         ForEach(notes.all) { meeting in
             Button {
-                open = meeting.id
+                notes.shown = meeting.id
             } label: {
                 VStack(alignment: .leading, spacing: Look.Space.x4) {
                     Text(meeting.title).font(Look.rowTitle).lineLimit(1)

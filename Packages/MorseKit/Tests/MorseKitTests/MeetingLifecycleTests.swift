@@ -40,6 +40,43 @@ struct MeetingLifecycleTests {
         #expect(!FileManager.default.fileExists(atPath: folder.call.path))
     }
 
+    @Test(arguments: [true, false]) func theNoticeSaysHowTheNotesCameOut(works: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let meeting = try saved(.recorded).meeting
+        let notes = Meetings(
+            library: library, defaults: defaults,
+            transcribe: { _ in
+                guard works else { throw CocoaError(.fileReadUnknown) }
+                return "Hello there"
+            }, engine: { nil })
+        notes.notice = .init(meeting: meeting.id)
+        await notes.writeUp(meeting.id)
+        notes.settleNotice(meeting.id)
+        #expect(notes.notice?.state == (works ? .ready : .failed))
+        notes.delete(meeting.id)
+        #expect(notes.notice == nil)
+    }
+
+    @Test func aNewCallClearsTheLastOnesNotice() {
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        notes.watching = true
+        notes.notice = .init(meeting: UUID())
+        notes.handle(.started(Call(platform: "zoom", bundleID: "us.zoom.xos")))
+        #expect(notes.notice == nil)
+        #expect(notes.offer != nil)
+    }
+
+    @Test func tellingMorseToStopIsLeftOut() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let folder = try saved(.recorded).folder
+        let loud = [Int16](repeating: 8_000, count: Utterances.rate).withUnsafeBytes { Data($0) }
+        try loud.write(to: folder.mic)
+        try Data().write(to: folder.call)
+        let written = try await MeetingWriter(transcribe: { _ in "Stop taking notes." })
+            .transcript(of: folder, who: SpeakerTimeline())
+        #expect(written.said.isEmpty)
+    }
+
     @Test func deletingAMeetingWhileItIsWrittenUpIsNotAProblem() async throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let meeting = try saved(.recorded).meeting

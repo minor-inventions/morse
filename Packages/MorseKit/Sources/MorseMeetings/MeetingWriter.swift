@@ -8,7 +8,9 @@ struct MeetingWriter: Sendable {
     func transcript(of folder: MeetingFolder, who: SpeakerTimeline) async throws -> (said: [Said], asides: [Said]) {
         let call = try await lines(in: folder.call, speaker: MeetingTranscript.them)
         // Talking on through an unmute must not carry what was said before it into the transcript.
-        let mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you, cutAt: who.muteChanges)
+        var mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you, cutAt: who.muteChanges)
+        // Telling Morse to stop isn't part of the meeting.
+        if let last = mic.last, MeetingOrder(last.text, recording: true) == .stop { mic.removeLast() }
         return (
             MeetingTranscript.merge(mic: mic, call: call, who: who),
             MeetingTranscript.asides(mic: mic, call: call, who: who)
