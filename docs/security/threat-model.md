@@ -820,7 +820,7 @@ in `env`. Codex's `config.toml` is only read, for the hooks' trust (`AgentHookFi
 
 ## 13. Meeting notes
 
-Added 2026-12-29 (ADR 0095). With the user's yes, Morse records the microphone and the Mac's sound for
+Added 2026-12-29 (ADR 0095). With the user's yes, for one call or for every call they join (off by default), Morse records the microphone and the Mac's sound for
 a whole call, and reads the meeting app's window.
 
 **What could go wrong.** A recording holds other people's words, and it's on disk until it's

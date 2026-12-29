@@ -1462,6 +1462,10 @@ Open **Meetings** and turn on **Offer to take notes when a call starts**. When a
 panel asks. Choose **Take notes** to record or **Not now** to leave that call alone. Recording stops when
 the call ends or when you choose **Stop**.
 
+**Without asking.** Turn on **Start without asking** and Morse starts once you've joined a call. The panel
+shows it's recording, with **Stop** beside it. A lobby doesn't count. When Morse can't tell whether
+you've joined, it asks as usual. That takes Accessibility and the meeting app in English.
+
 **Any other app.** For a Slack huddle, a FaceTime call, a webinar or anything else that makes sound,
 choose **Take notes now** on the page or **Take Meeting Notes Now** in the menu bar. Morse names the
 meeting after the app, calls the other side “Them”, and stops when you choose **Stop** or after 10
@@ -1526,8 +1530,9 @@ recordings. It uses the Screen Recording access Morse already has to see your sc
 
 **Meetings.** With **Offer to take notes when a call starts** on, Morse checks which apps are using a
 microphone or camera, and the address of a browser's front tabs while that browser uses the microphone.
-It doesn't listen. After you choose **Take notes**, it saves your microphone and your Mac's audio to this
-Mac until the transcript is written, then deletes both. If transcribing fails, the recording stays so
+It doesn't listen. With **Start without asking** on, it also reads the call's window to tell when you've
+joined. After you choose **Take notes**, or once you've joined with that on, it saves your microphone and
+your Mac's audio to this Mac until the transcript is written, then deletes both. If transcribing fails, the recording stays so
 you can try again, or delete the meeting. During the call it reads the names in the meeting's window
 and takes pictures of that window alone to see who is talking. Pictures stay in memory and are thrown
 away at once. Transcripts and notes are written by models on this Mac, never a provider, and nothing

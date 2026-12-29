@@ -26,6 +26,16 @@ struct MeetingWindow: Sendable {
         return found
     }
 
+    /// Whether a window shows this call under way, not its lobby. False without Accessibility.
+    static func shows(_ call: Call) -> Bool {
+        guard AXIsProcessTrusted(), let platform = MeetingPlatform.named(call.platform) else { return false }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: call.bundleID).contains { app in
+            windows(of: app.processIdentifier).contains { window in
+                (!platform.apps.isEmpty || shows(platform, window)) && platform.read(tree(of: window)) != nil
+            }
+        }
+    }
+
     /// Nil when no window shows the call, or Accessibility is off.
     func look() async -> (view: CallView, speaking: [String])? {
         guard AXIsProcessTrusted() else { return nil }

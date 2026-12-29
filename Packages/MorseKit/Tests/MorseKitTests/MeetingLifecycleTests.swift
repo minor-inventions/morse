@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import MorseMeetings
 
@@ -64,6 +65,39 @@ struct MeetingLifecycleTests {
         notes.handle(.started(Call(platform: "zoom", bundleID: "us.zoom.xos")))
         #expect(notes.notice == nil)
         #expect(notes.offer != nil)
+    }
+
+    @Test func startingWithoutAskingWaitsForTheCallToBeJoined() async {
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let call = Call(platform: "meet", bundleID: "com.google.Chrome")
+        notes.watching = true
+        notes.handle(.started(call))
+        #expect(await !notes.joins(call, every: .zero, inCall: { _ in true }), "off until the user turns it on")
+        notes.automatic = true
+        // In the lobby for the first two looks.
+        let looks = OSAllocatedUnfairLock(initialState: 0)
+        let joined = await notes.joins(call, every: .zero) { _ in
+            looks.withLock { count in
+                count += 1
+                return count == 3
+            }
+        }
+        #expect(joined)
+        #expect(looks.withLock { $0 } == 3)
+        #expect(notes.offer == call)
+    }
+
+    @Test func notNowStopsItFromStartingLater() async {
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let call = Call(platform: "zoom", bundleID: "us.zoom.xos")
+        notes.watching = true
+        notes.handle(.started(call))
+        notes.automatic = true
+        let joined = await notes.joins(call, every: .zero) { _ in
+            await notes.dismissOffer()
+            return true
+        }
+        #expect(!joined)
     }
 
     @Test func tellingMorseToStopIsLeftOut() async throws {

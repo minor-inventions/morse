@@ -39,6 +39,11 @@
                 await shot(window, "meetings-empty\(name)", folder)
                 notes.showForSnapshot([launch, oneSided])
                 await shot(window, "meetings-list\(name)", folder)
+                notes.watching = true
+                notes.automatic = true
+                await shot(window, "meetings-automatic\(name)", folder)
+                notes.watching = false
+                notes.automatic = false
                 for (label, id) in [("notes", launch.id), ("one-sided", oneSided.id)] {
                     notes.shown = id
                     let page = NSWindow(

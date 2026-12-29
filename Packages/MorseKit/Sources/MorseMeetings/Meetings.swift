@@ -19,6 +19,11 @@ public final class Meetings {
         }
     }
     static let watchingKey = "meetingsWatch"
+    /// Starts on its own once the user has joined a call, instead of asking. Only with `watching`.
+    public var automatic: Bool {
+        didSet { defaults.set(automatic, forKey: Self.automaticKey) }
+    }
+    static let automaticKey = "meetingsAutomatic"
 
     /// A call Morse is offering to take notes on.
     public private(set) var offer: Call?
@@ -67,6 +72,7 @@ public final class Meetings {
         self.transcribe = transcribe
         self.engine = engine
         watching = defaults.bool(forKey: Self.watchingKey)
+        automatic = defaults.bool(forKey: Self.automaticKey)
         all = library.all()
     }
 
@@ -93,6 +99,7 @@ public final class Meetings {
             offer = call
             // The last call's title has no place in this one, where the screen may be shared.
             notice = nil
+            if automatic { Task { if await joins(call) { await record() } } }
         case .ended(let call):
             if offer == call { offer = nil }
             if recordedCall == call {
@@ -100,6 +107,22 @@ public final class Meetings {
                 stop()
             }
         }
+    }
+
+    /// Waits for the call's own controls: a lobby uses the microphone too. The offer stays up meanwhile,
+    /// so when Morse can't tell, the user can still say yes or no. False once that's settled.
+    func joins(
+        _ call: Call, every pause: Duration = .seconds(2),
+        inCall: @escaping @Sendable (Call) async -> Bool = { MeetingWindow.shows($0) }
+    ) async -> Bool {
+        while automatic, offer == call {
+            // Reading another app can be slow: never on the main thread.
+            let joined = await Task.detached(priority: .utility) { await inCall(call) }.value
+            guard automatic, offer == call else { return false }
+            if joined { return true }
+            try? await Task.sleep(for: pause)
+        }
+        return false
     }
 
     public func dismissOffer() { offer = nil }

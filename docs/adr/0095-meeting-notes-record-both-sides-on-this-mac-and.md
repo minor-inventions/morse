@@ -11,7 +11,9 @@ people through Accessibility, and who is talking from the app's label (Zoom) or 
 draws around a tile, found in a picture of that one window that's thrown away at once. A name that isn't
 clear stays "Them", since a wrong one is worse than none.
 
-Recording starts only when the user says yes, for that call. Noticing a call reads which apps are
+Recording starts when the user says yes to that call, or once they've joined one if they turned on
+starting without asking (off by default). A lobby has the same address and uses the microphone, so that
+waits for the call's own Leave button, and asks when it can't read one. The panel always shows a recording. Noticing a call reads which apps are
 using a microphone, never the audio, and it's off until the user turns it on. The recording goes to
 disk, so a crash doesn't lose an hour, and is deleted once the transcript is saved. The transcript
 and notes are written by models on this Mac only, whatever provider the assistant uses, because the
@@ -32,4 +34,4 @@ Turned down:
   call is worse than catching a notification sound.
 - Telling voices apart by sound. The names on screen are better, and a voiceprint is something people
   should be asked about.
-- Starting by itself. Chrome using the microphone isn't always a meeting.
+- Starting by itself unless asked to, or on microphone use alone. Chrome using it isn't always a meeting.

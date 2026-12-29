@@ -36,8 +36,9 @@ choice. Background monitoring and unattended sessions remain out of scope.
 ## Meeting notes
 
 Notes on Zoom, Google Meet and Microsoft Teams calls, made on this Mac (ADR 0095). Morse offers when a
-call starts and records only after the user says yes. The user can also start it for any app. Live transcripts, telling voices apart, other
-meeting apps and sharing notes wait.
+call starts and records after the user says yes, or without asking if they turned that on. The user can
+also start it for any app, by click or by voice. Live transcripts, telling voices apart, other meeting
+apps and sharing notes wait.
 
 ## Not now
 

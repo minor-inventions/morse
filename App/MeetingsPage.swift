@@ -27,8 +27,16 @@ struct MeetingsPage: View {
                             }
                         } else {
                             SwitchRow("Offer to take notes when a call starts", isOn: $notes.watching)
+                            if notes.watching {
+                                SwitchRow("Start without asking", isOn: $notes.automatic)
+                                Text(
+                                    "Starts once you’ve joined. If Morse can’t tell, it asks. Let people know you’re taking notes."
+                                )
+                                .font(Look.callout).foregroundStyle(Look.quiet)
+                                .fixedSize(horizontal: false, vertical: true)
+                            }
                             Text(
-                                "Notices calls in Zoom, Google Meet and Microsoft Teams. For any other app, choose Take notes now. Morse records your microphone and what your Mac plays, only after you say so. It writes everything on this Mac, then deletes the audio."
+                                "Notices calls in Zoom, Google Meet and Microsoft Teams. For any other app, choose Take notes now. Morse records your microphone and what your Mac plays, only when you say so. It writes everything on this Mac, then deletes the audio."
                             )
                             .font(Look.callout).foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)
