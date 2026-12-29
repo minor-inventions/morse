@@ -1,0 +1,58 @@
+namespace morse.text
+
+priv fn styled(style: Style, text: str) -> str { revise(text, [], style_edits(style, text)).text }
+
+priv fn list() -> Vec<Entry> {
+    let lines = ["use effect", "useEffect", "app model dot swift", "AppModel.swift", "app model", "AppModel",
+        "g h p r", "gh pr", "underscore", "_", "agents dot m d", "AGENTS.md", "cafe\u{301} bar", "CaféBar"]
+    [Entry { said: lines[i * 2].clone(), written: lines[i * 2 + 1].clone() } for i in 0..lines.len() / 2]
+}
+
+priv fn spelled(text: str) -> str { spell(text, list()).text }
+
+test "spells said words" {
+    assert spelled("Refactor the use-effect hook.") == "Refactor the useEffect hook."
+    assert spelled("Open app model. swift now.") == "Open AppModel.swift now."
+    assert spelled("OpenAppModel.swift now.") == "Open AppModel.swift now."
+    assert spelled("Open it with GHPR create.") == "Open it with gh pr create."
+    assert spelled("read agents. m. d. first") == "read AGENTS.md first"
+    assert spelled("api underscore key") == "api_key"
+    assert spelled("abuse effect") == "abuse effect"
+    assert spelled("the CAF\u{c9} bar 😀") == "the CaféBar 😀"
+}
+
+test "spans are UTF-16" {
+    assert spell("😀 use effect", list()).spans == [Span { start: 3, end: 12 }]
+}
+
+test "writes numbers as said" {
+    assert styled(.Money, "It cost $$420.") == "It cost four hundred and twenty dollars."
+    assert styled(.Percent, "8% done") == "eight percent done"
+    assert styled(.Minus, "-2 degrees, head -5") == "minus two degrees, head -5"
+    assert styled(.Times, "at 4.05 or by 10:30, not 3.14") == "at four oh five or by ten thirty, not 3.14"
+    assert styled(.Numbers, "a 404 in 20 minutes, gap-4, 1080") == "a four oh four in twenty minutes, gap-4, 1080"
+    assert styled(.Headers, "the content-type header") == "the content dash type header"
+    assert styled(.Headers, "the content-type- header") == "the content-type- header"
+    assert styled(.Flags, "docker compose up-d, plan-B") == "docker compose up -d, plan-B"
+    assert styled(.Hyphens, "speech-to-text, gap-4") == "speech to text, gap-4"
+}
+
+test "cleans known markers only" {
+    assert clean(" Fix it (keyboard clicking) in  lib.rs [BLANK_AUDIO]") == "Fix it in lib.rs"
+    assert clean("[BLANK_AUDIO]s stays") == "[BLANK_AUDIO]s stays"
+}
+
+test "edits keep earlier spans in place" {
+    let at = Span { start: 7, end: 16 }
+    let revised = revise("in 3000 useEffect", [Change { at: Span { start: 8, end: 17 }, guarded: true }], [
+        Edit { at: Span { start: 3, end: 7 }, replacement: "30" },
+        Edit { at: Span { start: 8, end: 17 }, replacement: "no" },
+    ])
+    assert revised.text == "in 30 useEffect"
+    assert revised.moved == [Span { start: at.start - 1, end: at.end - 1 }]
+}
+
+test "an edit never splits an emoji" {
+    let edit = Edit { at: Span { start: 4, end: 6 }, replacement: "😁" }
+    assert revise("say 😀 ok", [], [edit]).text == "say 😁 ok"
+}

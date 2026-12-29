@@ -141,6 +141,7 @@ fi
 if [[ "$phase" != sign ]]; then
     step "Building Release"
     scripts/cua.sh ensure
+    scripts/core.sh build
     xcodegen generate --quiet
     # Hosted Macs have no Apple Development identity, so Xcode signs nothing; every piece
     # is signed inside-out below. project.yml makes every build Morse Dev unless told

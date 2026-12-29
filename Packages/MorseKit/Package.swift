@@ -10,6 +10,7 @@ let services = [
     // App identity, logs, clocks, audio samples, motion timing and edit distance.
     "MorseCore",
     "MorseAudio",  // The mic, recording and playing audio.
+    "MorseTextCore",  // Transcript rules in Blood, shared with other platforms (Core/, built by scripts/core.sh).
     "MorseText",  // Transcript edits, spelling and formatting without a model runtime.
     "MorseSpeech",  // Speech engines and shared local models.
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
@@ -69,7 +70,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "MorseCore"),
-        .target(name: "MorseText"),
+        .binaryTarget(name: "MorseTextCore", path: "Binaries/MorseTextCore.xcframework"),
+        .target(name: "MorseText", dependencies: ["MorseTextCore"]),
         .target(name: "MorseAudio", dependencies: ["MorseCore"]),
         .target(
             name: "MorseSpeech",
@@ -109,7 +111,8 @@ let package = Package(
             resources: [
                 .copy("Resources/MorseIntent.mlpackage"), .copy("Resources/intent-schema.json"),
                 .copy("Resources/intent-vocab.txt"), .copy("Resources/BERT-LICENSE.txt"),
-                .copy("Resources/INTENT-NOTICES.txt"), .copy("Resources/MacTaskIntent.mlpackage"),
+                .copy("Resources/INTENT-NOTICES.txt"), .copy("Resources/BLOOD-NOTICES.txt"),
+                .copy("Resources/MacTaskIntent.mlpackage"),
             ]),
         // Marks drawn over the screen: circles, arrows, labels.
         .target(name: "MorseOverlay", dependencies: ["MorseCore"]),

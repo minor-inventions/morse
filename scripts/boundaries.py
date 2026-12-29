@@ -5,7 +5,7 @@ Packages/MorseKit/Package.swift puts every target in one layer: shared services,
 feature, the shell or tools. This checks each target's dependencies in the manifest and
 each `import` in its sources against those layers:
 
-- MorseText uses only Foundation and the standard library.
+- MorseText uses only Foundation, the standard library and the Blood core (MorseTextCore).
 - a shared service uses only other shared services: it knows nothing about any feature;
 - a feature uses shared services and its own targets: never another feature or the shell;
 - the shell and tools may use anything.
@@ -205,7 +205,7 @@ def check(package: Path) -> list[str]:
             kind = next(iter(dependency))
             if kind in ("byName", "target") and dependency[kind][0] in declared:
                 edges.setdefault((name, dependency[kind][0]), "Package.swift")
-        if layer[name] in ("shell", "tool"):  # may use anything
+        if layer[name] in ("shell", "tool") or target["type"] == "binary":  # may use anything; no Swift to read
             continue
         folder = package / (target.get("path") or f"{'Tests' if target['type'] == 'test' else 'Sources'}/{name}")
         sources = sorted(folder.rglob("*.swift"))
@@ -215,9 +215,9 @@ def check(package: Path) -> list[str]:
         try:
             imports = imported(sources, package)
             if name == "MorseText":
-                if target["dependencies"]:
-                    failures.append("MorseText must build without package or target dependencies.")
-                for module in sorted(imports - {"Swift", "Foundation"}):
+                if any(next(iter(d.values()))[0] != "MorseTextCore" for d in target["dependencies"]):
+                    failures.append("MorseText must build without package or target dependencies besides MorseTextCore.")
+                for module in sorted(imports - {"Swift", "Foundation", "MorseTextCore"}):
                     failures.append(f"MorseText imports {module}. Keep transcript processing independent of runtimes and the desktop.")
             for module in sorted(imports & set(declared) - {name}):
                 if (name, module) in edges:

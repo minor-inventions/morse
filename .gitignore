@@ -7,6 +7,8 @@ xcuserdata/
 .swiftpm/
 Packages/*/.build/
 Packages/*/.swiftpm/
+# Built from Core/ by scripts/core.sh
+Packages/MorseKit/Binaries/
 .vite/
 
 # Audio never goes in the repo: recordings of people stay on their Mac (`just check` checks).
