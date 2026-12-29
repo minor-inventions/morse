@@ -181,6 +181,7 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).
 - [Three.js](https://github.com/mrdoob/three.js) (MIT) for interactive 3D drawings.
 - [Cua Driver](https://cua.ai/docs/cua-driver) for Do it, shipped with its licence.
+- [Blood](https://github.com/anomalyco/blood) (MIT), the language of the core shared across platforms.
 - [Sparkle](https://github.com/sparkle-project/Sparkle) for updates,
   and [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) for the key picker.
 

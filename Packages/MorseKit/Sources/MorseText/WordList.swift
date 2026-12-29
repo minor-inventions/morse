@@ -1,4 +1,5 @@
 import Foundation
+import MorseTextCore
 
 /// Words Morse should spell the way you write them: "use effect" → `useEffect`.
 ///
@@ -74,226 +75,20 @@ public struct WordList: Hashable, Sendable {
     /// `spell`, with a change (source `words`) for each span a list entry
     /// wrote. Rules never edit inside those spans, so the user's words win.
     public func revise(_ text: String) -> Revision {
-        guard !entries.isEmpty else { return Revision(text) }
-        let words = Self.words(in: text)
-        guard !words.isEmpty else { return Revision(text) }
-        // Longest first, so "app model dot swift" wins over "app model".
-        func precedes(_ a: Entry, _ b: Entry) -> Bool {
-            let left = a.said.count
-            let right = b.said.count
-            return left == right ? a.said < b.said : left > right
-        }
-        // Only sort phrases that can start here. A period can stand for "dot".
-        let starts = Set(words.map(\.text)).union(["dot"])
-        // "PyTest", "GHPR" and "appmodel.swift" can match words run together.
-        // Ordinary prose needs no second index of the whole dictionary.
-        let canJoin = words.contains { word in
-            text[word.gapStart..<word.range.lowerBound] == "."
-                || text[word.range].dropFirst().contains(where: \.isUppercase)
-        }
-        var candidates: [(entry: Entry, said: [Substring])] = []
-        var joined: [String: Entry] = [:]
+        guard !entries.isEmpty, !text.isEmpty else { return Revision(text) }
+        var packed: [UInt8] = []
+        packed.reserveCapacity(entries.count * 48)
         for entry in entries {
-            let said = entry.said.split(separator: " ")
-            if let first = said.first, starts.contains(String(first)) { candidates.append((entry, said)) }
-            if canJoin, said.count > 1 {
-                let key = said.joined()
-                if let previous = joined[key], precedes(previous, entry) { continue }
-                joined[key] = entry
+            packed.add(entry.said)
+            packed.add(entry.written)
+        }
+        let made = Core.with(text) { bytes, size in
+            Core.result("spell", room: size * 2 + 256) {
+                morse_text_spell(bytes, size, packed, packed.count, $0, $1)
             }
         }
-        candidates.sort { precedes($0.entry, $1.entry) }
-
-        var spans: [Range<Int>] = []
-        var out = ""
-        var copied = text.startIndex  // text before this is already in `out`
-        var index = 0
-        while index < words.count {
-            let found =
-                candidates.lazy.compactMap { candidate in
-                    Self.match(candidate.said, written: candidate.entry.written, at: index, in: words, text: text)
-                        .map { (candidate.entry, $0) }
-                }.first ?? Self.joinedMatch(at: index, in: words, text: text, joined: joined)
-            guard let (entry, match) = found, match.start >= copied else {
-                index += 1
-                continue
-            }
-            out += text[copied..<match.start]
-            let start = out.utf16.count
-            out += entry.written
-            spans.append(start..<out.utf16.count)
-            copied = match.end
-            index = match.next
-            // "agents. m. d. first": the dot after a spelled last letter is
-            // part of the spelling, not the end of a sentence.
-            if entry.said.split(separator: " ").last?.count == 1, text[copied...].hasPrefix(".") {
-                let after = text[text.index(after: copied)...]
-                if after.first?.isWhitespace == true, after.drop(while: \.isWhitespace).first?.isLowercase == true {
-                    copied = after.startIndex
-                }
-            }
-        }
-        return Revision(out + text[copied...], changes: spans.map { Change(source: TextRules.spelling, range: $0) })
-    }
-
-    private struct Word {
-        /// Lowercased.
-        let text: String
-        let range: Range<String.Index>
-        /// Where the gap before this word starts: the end of the previous word.
-        let gapStart: String.Index
-    }
-
-    private struct Match {
-        let start: String.Index
-        let end: String.Index
-        /// The first word after the match.
-        let next: Int
-    }
-
-    private static func words(in text: String) -> [Word] {
-        var words: [Word] = []
-        var gapStart = text.startIndex
-        var index = text.startIndex
-        while index < text.endIndex {
-            guard isWordCharacter(text[index]) else {
-                index = text.index(after: index)
-                continue
-            }
-            let start = index
-            while index < text.endIndex, isWordCharacter(text[index]) { index = text.index(after: index) }
-            words.append(Word(text: text[start..<index].lowercased(), range: start..<index, gapStart: gapStart))
-            gapStart = index
-        }
-        return words
-    }
-
-    private static func isWordCharacter(_ character: Character) -> Bool {
-        character.isLetter || character.isNumber || character == "_" || character == "'"
-    }
-
-    /// Between spoken words: spaces, commas, hyphens, or a dot the model added.
-    /// A dot then a space before a capital ("done. Go") ends a sentence.
-    private static func isGap(_ gap: Substring, before word: Word, in text: String) -> Bool {
-        guard !gap.isEmpty, gap.allSatisfy({ $0.isWhitespace || $0 == "," || $0 == "-" || $0 == "." }) else {
-            return false
-        }
-        return !endsSentence(gap, before: word, in: text)
-    }
-
-    private static func endsSentence(_ gap: Substring, before word: Word, in text: String) -> Bool {
-        gap.contains(".") && gap.last?.isWhitespace == true && text[word.range.lowerBound].isUppercase
-    }
-
-    /// Said words a model ran together: one word with a capital inside ("PyTest" for "py
-    /// test", "GHPR" for "g h p r"), or a file name with nothing between its words
-    /// ("appmodel.swift" for "app model dot swift"). A lone lowercase word is never taken,
-    /// so English ("attest") isn't read as code. Not when it's already written the listed way.
-    private static func joinedMatch(at index: Int, in words: [Word], text: String, joined: [String: Entry])
-        -> (Entry, Match)?
-    {
-        // The word, then the words after it joined by a lone "." ("appmodel" "." "swift").
-        var key = words[index].text
-        var last = index
-        var candidates: [(key: String, last: Int)] = [(key, last)]
-        while last + 1 < words.count, text[words[last + 1].gapStart..<words[last + 1].range.lowerBound] == "." {
-            last += 1
-            key += "dot" + words[last].text
-            candidates.append((key, last))
-        }
-        for (key, last) in candidates.reversed() {
-            let range = words[index].range.lowerBound..<words[last].range.upperBound
-            let written = text[range]
-            if let entry = joined[key] {
-                // Keep an exact filename intact even if its stem has another spelling.
-                guard last > index || written.dropFirst().contains(where: \.isUppercase), written != entry.written
-                else { return nil }
-                return (entry, Match(start: range.lowerBound, end: range.upperBound, next: last + 1))
-            }
-            // A file name with the word before it run on: "OpenStatusView.swift",
-            // "DebugkeyMonitor.swift". Split where a listed file name starts.
-            guard last > index, let (prefix, entry) = gluedFile(key, in: words[index], text: text, joined: joined)
-            else {
-                continue
-            }
-            let entryOut = Entry(said: entry.said, written: prefix + " " + entry.written)
-            return (entryOut, Match(start: range.lowerBound, end: range.upperBound, next: last + 1))
-        }
-        return nil
-    }
-
-    /// The word glued onto a listed file name at the start of `key`, as written, and that
-    /// file's entry. The word must be three letters or more, and the longest file name wins.
-    private static func gluedFile(_ key: String, in first: Word, text: String, joined: [String: Entry])
-        -> (String, Entry)?
-    {
-        let original = text[first.range]
-        guard first.text.count > 3 else { return nil }
-        for cut in 3..<first.text.count {
-            let rest = String(key.dropFirst(cut))
-            guard let entry = joined[rest], entry.written.contains(".") else { continue }
-            let prefix = original.prefix(cut)
-            guard prefix.allSatisfy(\.isLetter) else { return nil }
-            return (String(prefix), entry)
-        }
-        return nil
-    }
-
-    /// Whether `said` matches the transcript's words starting at word `first`.
-    /// "dot" matches the word "dot" or a "." the model wrote between words.
-    private static func match(_ said: [Substring], written: String, at first: Int, in words: [Word], text: String)
-        -> Match?
-    {
-        var index = first
-        var start: String.Index?
-        var end: String.Index?
-        var dotInGap = false  // a said "dot" was matched by the "." in the gap before `words[index]`
-        for (position, saidWord) in said.enumerated() {
-            guard index < words.count else { return nil }
-            let word = words[index]
-            let gap = text[word.gapStart..<word.range.lowerBound]
-            let needsGap = position > 0 && !dotInGap
-            if needsGap && !isGap(gap, before: word, in: text) { return nil }
-
-            if saidWord == "dot" {
-                if word.text == "dot" {
-                    // A spoken dot joins a suffix to its stem, or starts a take ("dot env").
-                    if position == 0, word.range.lowerBound != text.startIndex, !isGap(gap, before: word, in: text) {
-                        return nil
-                    }
-                    start = start ?? word.gapStart
-                    end = word.range.upperBound
-                    index += 1
-                    dotInGap = false
-                } else if !dotInGap, let dot = gap.lastIndex(of: "."), !endsSentence(gap, before: word, in: text),
-                    gap[gap.index(after: dot)...].allSatisfy(\.isWhitespace),
-                    position == 0 || isGap(gap, before: word, in: text)
-                {
-                    // Keep anything before a written dot, as in "cat ~/.env".
-                    start = start ?? dot
-                    dotInGap = true
-                } else {
-                    return nil
-                }
-                continue
-            }
-
-            guard word.text == saidWord else { return nil }
-            start = start ?? word.range.lowerBound
-            end = word.range.upperBound
-            index += 1
-            dotInGap = false
-        }
-        guard var start, var end, !dotInGap else { return nil }
-        // "_" joins the words either side: "api underscore key" → "api_key".
-        // A name that only starts or ends with one (__init__) stands on its own.
-        let joins = written.allSatisfy { $0 == "_" }
-        if joins, first < words.count { start = min(start, words[first].gapStart) }
-        if joins, index < words.count,
-            text[end..<words[index].range.lowerBound].allSatisfy(\.isWhitespace)
-        {
-            end = words[index].range.lowerBound
-        }
-        return Match(start: start, end: end, next: index)
+        guard var made else { return Revision(text) }
+        let spelled = made.string()
+        return Revision(spelled, changes: made.list { Change(source: TextRules.spelling, range: $0.span()) })
     }
 }

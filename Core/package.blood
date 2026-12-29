@@ -1,0 +1,6 @@
+Package {
+    name: "morse"
+    toolchain: "0.0.26"
+    caps: []
+    ffi: Ffi { symbols: ["morse_text_*"] }
+}

@@ -5,7 +5,7 @@
 # Linux and mac-static checks on the app build runner (.github/workflows/checks.yml).
 #
 #   static  formatting, no audio in git, README links and setup, the network guard, the ADRs, the guards,
-#           MorseKit's layers, Package.resolved, and the scripts' own tests: the layer
+#           MorseKit's layers, Package.resolved, the Blood core's tests, and the scripts' own tests: the layer
 #           check's, the git hook's, the CI scripts' and the beta's (`--no-script-tests` skips
 #           those, as CI does on a pull request that changes nothing they test:
 #           scripts/checks-scope.sh)
@@ -130,6 +130,7 @@ if wants static || wants portable; then
     run network-guard ok "" scripts/network-guard.sh
     run adrs adr_summary "" scripts/adr-check.sh
     run package-resolved ok "" scripts/resolved-guard.sh
+    run core ok "" scripts/core.sh test
 fi
 if wants static || wants mac-static; then
     independent lint ok 'warning|error' \
@@ -165,6 +166,7 @@ fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
 if wants tests; then
     scripts/seed-packages.sh tests >/dev/null
+    scripts/core.sh build
     # CI builds from a cache and never reads the index, so it writes none.
     index=""
     [[ $ci == true ]] && index=--disable-index-store

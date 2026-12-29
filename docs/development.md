@@ -552,8 +552,14 @@ milliseconds, never text.
   and never each other. `MorseShell` connects the features and owns take privacy,
   the shared pill, history, insights, setup and updates. Its `HistoryStore` coordinates retention,
   writes and deletion. `MorseText` owns transcript edits, vocabulary matching and formatting.
+  The rules themselves are in `Core/`.
   Dictation decides which words and code rules to apply. `scripts/boundaries.py` checks
   the layers and keeps `MorseText` independent of model runtimes in `just check`.
+- `Core/`: what every platform's Morse shares, in [Blood](https://github.com/anomalyco/blood)
+  (ADR 0096). `MorseText` calls it through the C interface in `Core/src/cabi.blood`. The `just`
+  recipes build it into `Packages/MorseKit/Binaries/` when it changed (`scripts/core.sh`), and the
+  first time download the pinned compiler, about 140 MB. After a fresh clone, run a recipe
+  before opening the package in Xcode. `just core-test` runs its tests, on a Mac or Linux.
 - `evals/`: test sets for `just eval`, `evals/decisions/` for `just decide-eval` and
   `evals/do/` for `just do-suite`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the

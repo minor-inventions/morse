@@ -1,0 +1,111 @@
+namespace morse.text
+
+/// Part of a text, in UTF-16.
+@derive(Copy, Eq, Show)
+pub struct Span { pub start: u64, pub end: u64 }
+
+/// One replacement in a text.
+@derive(Eq, Show)
+pub struct Edit { pub at: Span, pub replacement: str }
+
+/// Something an earlier stage wrote. Edits stay out of a guarded one.
+@derive(Copy, Eq, Show)
+pub struct Change { pub at: Span, pub guarded: bool }
+
+@derive(Eq, Show)
+pub struct Revised {
+    pub text: str
+    /// Where each earlier change is now.
+    pub moved: Vec<Span>
+    /// What each edit that was applied wrote.
+    pub written: Vec<Span>
+}
+
+priv struct Splice { start: u64, end: u64, units: Vec<u16> }
+
+/// Applies `edits` (in the current text, not overlapping), except where one would write inside
+/// a guarded change.
+pub fn revise(text: str, changes: [Change], edits: [Edit]) -> Revised {
+    let units = std.utf16.utf8_to_utf16(text)
+    let kept: Vec<Splice> = []
+    for edit in edits {
+        let splice = trimmed(units, edit)
+        let blocked = false
+        for change in changes { if change.guarded && touches(splice, change.at) { blocked = true } }
+        if !blocked { kept.push(move splice) }
+    }
+    // By end too: something inserted where a replacement starts goes before it.
+    kept.sort_by({ (a: Splice, b: Splice) -> std.Ordering =>
+        if a.start != b.start { a.start.cmp(b.start) } else { a.end.cmp(b.end) }
+    })
+
+    let i = kept.len()
+    while i > 0 {
+        i = i - 1
+        let tail = units.slice(kept[i].end, units.len())
+        units.truncate(kept[i].start)
+        for unit in kept[i].units { units.push(unit) }
+        for unit in tail { units.push(unit) }
+    }
+
+    let moved = [shifted(change.at, kept) for change in changes]
+    let written: Vec<Span> = []
+    // The edits before this one, as what they wrote and what they removed.
+    let added: u64 = 0
+    let removed: u64 = 0
+    for splice in kept {
+        let start = splice.start + added - removed
+        written.push(Span { start, end: start + splice.units.len() })
+        added = added + splice.units.len()
+        removed = removed + splice.end - splice.start
+    }
+    Revised { text: std.utf16.utf16_to_utf8_lossy(units), moved, written }
+}
+
+/// `edit` without the characters that don't change at either end: "localhost 3000" →
+/// "localhost:3000" only writes the ":".
+priv fn trimmed(units: [u16], edit: Edit) -> Splice {
+    let fresh = std.utf16.utf8_to_utf16(edit.replacement)
+    let from = edit.at.start
+    let to = edit.at.end
+    let head: u64 = 0
+    while from + head < to && head < fresh.len() && units[from + head] == fresh[head] { head = head + 1 }
+    // Never between the halves of an emoji.
+    if head > 0 && std.utf16.is_high_surrogate(fresh[head - 1]) { head = head - 1 }
+    let tail: u64 = 0
+    while from + head + tail < to && head + tail < fresh.len()
+        && units[to - 1 - tail] == fresh[fresh.len() - 1 - tail] {
+        tail = tail + 1
+    }
+    if tail > 0 && std.utf16.is_low_surrogate(fresh[fresh.len() - tail]) { tail = tail - 1 }
+    Splice { start: from + head, end: to - tail, units: fresh.slice(head, fresh.len() - tail) }
+}
+
+/// Whether writing over `edit` would change something inside `span`.
+priv fn touches(edit: Splice, span: Span) -> bool {
+    if edit.start == edit.end { return span.start < edit.start && edit.start < span.end }
+    span.start < span.end && edit.start < span.end && span.start < edit.end
+}
+
+/// Where `span` ends up after `edits`. One that an edit overlaps grows to cover it.
+priv fn shifted(span: Span, edits: [Splice]) -> Span {
+    let start = span.start.to_i64()
+    let end = span.end.to_i64()
+    let shift: i64 = 0
+    for edit in edits {
+        let size = edit.units.len().to_i64()
+        let delta = size - (edit.end - edit.start).to_i64()
+        if edit.end <= span.start {
+            start = start + delta
+            end = end + delta
+        } else if edit.start >= span.end {
+            break
+        } else {
+            let now = edit.start.to_i64() + shift
+            start = std.num.min(start, now)
+            end = std.num.max(end + delta, now + size)
+        }
+        shift = shift + delta
+    }
+    Span { start: start.to_u64(), end: end.to_u64() }
+}

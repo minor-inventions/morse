@@ -1,14 +1,11 @@
-import Foundation
+import MorseTextCore
 
 public enum Transcript {
-    /// Only known, freestanding model markers. Brackets can be part of a
-    /// name, an index or an instruction, even when the speaker never closes one.
-    private static let noise = try! NSRegularExpression(
-        pattern: #"(?<!\S)(?:\[BLANK_AUDIO\]|\(keyboard\s+clicking\))(?!\S)"#)
-
+    /// `raw` without the speech model's own markers ("[BLANK_AUDIO]"), and with single spaces.
     public static func clean(_ raw: String) -> String {
-        let range = NSRange(raw.startIndex..., in: raw)
-        let text = noise.stringByReplacingMatches(in: raw, range: range, withTemplate: "")
-        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        var result = Core.with(raw) { text, size in
+            Core.result("clean", room: size + 16) { morse_text_clean(text, size, $0, $1) }
+        }
+        return result?.string() ?? raw
     }
 }
