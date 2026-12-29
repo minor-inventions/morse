@@ -22,8 +22,19 @@ import Testing
     }
 
     @Test(
-        "The word checker can fix a near miss without replacing a number or a listed file",
+        "The word checker can fix a near miss without replacing a number, dictionary name or listed file",
         arguments: [
+            ("email Jordan Blake today", "email Jordan Lake today", false),
+            ("email jordan blake today", "email jordan lake today", false),
+            ("email Jordan Blake twice", "email jordan blake twice", true),
+            ("email Jordan Blake about CoreTests.swift", "email Jordan Blake about Notes.txt", false),
+            ("email Jordan Blake about parapet speech", "email Jordan Blake about parakeet speech", true),
+            ("email Jordan Blake and Jordan Blake", "email Jordan Blake and Jordan Lake", false),
+            ("email Jordan Blake and Jordan Lake", "email Jordan Lake and Jordan Blake", false),
+            ("email Jordan Blake and Jordan take", "email Jordan Blake and Jordan Lake", true),
+            ("email Jordan take today", "email Jordan Blake today", true),
+            ("email Jordan Blakely today", "email Jordan Lake today", true),
+            ("email Zoë Park today", "email Zoe Clark today", false),
             ("kill the server on local host3000", "kill the server on local host", false),
             ("the parapet speech actor", "the parakeet speech actor", true),
             ("run core tests dot swift", "run recorder tests dot swift", false),
@@ -52,6 +63,9 @@ import Testing
     func keepsMatches(heard: String, proposed: String, allowed: Bool) {
         let words = WordList(
             parsing: """
+                jordan blake -> Jordan Blake
+                jordan lake -> Jordan Lake
+                zoë park -> Zoë Park
                 core tests dot swift -> CoreTests.swift
                 more core tests dot swift -> More CoreTests.swift
                 recorder tests dot swift -> RecorderTests.swift
