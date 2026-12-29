@@ -103,7 +103,7 @@ extension PinnedModel {
             "parakeet_vocab.json": .init(151122, "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735"),
         ])
 
-    static let multilingual = PinnedModel(
+    static let ultra = PinnedModel(
         repo: "FluidInference/parakeet-ultra-coreml", revision: "95eaa59a39d4394f047a4dc5cce480388a60d1b6",
         folder: "parakeet-ultra",
         files: [

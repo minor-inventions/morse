@@ -7,7 +7,8 @@ extension AppModel {
     /// Every finished load counts, whoever asked for it: launch, Setup, Settings or a retry.
     func observeModelLoads() {
         speechModels.onLoad = { [weak self, weak diagnostics] model in
-            let trace = diagnostics?.begin(model: model.id, feature: .speechModel, initial: .modelLoad)
+            let id = self?.speechModels.savedID(model) ?? model.id
+            let trace = diagnostics?.begin(model: id, feature: .speechModel, initial: .modelLoad)
             return { result in
                 switch result {
                 case .ready:

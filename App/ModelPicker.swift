@@ -63,11 +63,11 @@ struct ModelPicker: View {
                 if case .chatGPT = item, settings.profile(item)?.status != .ready {
                     ChatGPTAccountField(model: model, item: item, show: navigation.connected, compact: true)
                 } else {
-                    let choices = settings.options(item, for: task, ultraMode: model.speechModels.ultraMode)
+                    let choices = settings.options(item, for: task)
                     if settings.connection(item)?.usesPublicCatalog == true {
                         if let active = choices.first(where: { $0 == model.current(task) }) { row(active) }
                     } else {
-                        ForEach(choices, id: \.rowID) { choice in row(choice) }
+                        ForEach(choices, id: \.id) { choice in row(choice) }
                     }
                     extraOptions(item, choices: choices)
                 }
@@ -153,8 +153,8 @@ struct ModelPicker: View {
 
     private func detail(_ choice: ProviderChoice) -> String {
         if case .speech(let speech) = choice, let asset = choice.asset {
-            if speech.ultraMode != nil && model.ready(asset) { return model.speechModels.modeDetail }
-            let description = speech.downloadModel.purpose
+            if speech.option == .mode, model.ready(asset) { return model.speechModels.summary(of: speech, ready: true) }
+            let description = speech.purpose
             return model.ready(asset) ? description : description + " " + model.detail(for: asset)
         }
         if let asset = choice.asset { return model.detail(for: asset) }
@@ -222,13 +222,5 @@ private struct PlanCatalogControls: View {
             defer { loading = false }
             try? await settings.load(.chatGPT(id))
         }
-    }
-}
-
-private extension ProviderChoice {
-    // Changing Ultra's mode changes the saved choice ID. Keep the picker and keyboard focus in place.
-    var rowID: String {
-        if case .speech(let model) = self { return model.downloadModel.id }
-        return id
     }
 }

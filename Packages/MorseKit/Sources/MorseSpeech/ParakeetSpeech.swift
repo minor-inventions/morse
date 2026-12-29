@@ -12,9 +12,6 @@ import MorseText
 /// listed word fits the audio better than what Parakeet heard, and swaps it in.
 public actor ParakeetSpeech: SpeechToText {
     public nonisolated let name: String
-    /// How this model writes, turned into Morse's way (`SpeechToText.style`). Parakeet
-    /// Clean's way is Morse's; Ultra writes numbers as digits, as Cohere does.
-    public nonisolated let style: TextRules
     private let manager: AsrManager
     private let decoderLayers: Int
     /// The word checker's model. Nil if boosting is off or it failed to load.
@@ -23,9 +20,8 @@ public actor ParakeetSpeech: SpeechToText {
     private var boosting: (terms: [String], check: WordCheck?)?
     private static let log = Log.make("speech")
 
-    private init(name: String, style: TextRules, manager: AsrManager, decoderLayers: Int, ctcModels: CtcModels?) {
+    private init(name: String, manager: AsrManager, decoderLayers: Int, ctcModels: CtcModels?) {
         self.name = name
-        self.style = style
         self.manager = manager
         self.decoderLayers = decoderLayers
         self.ctcModels = ctcModels
@@ -43,7 +39,7 @@ public actor ParakeetSpeech: SpeechToText {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
         let share = boosting ? 0.8 : 1
         let report: ProgressHandler = { progress(step($0, from: 0, width: share, last: !boosting)) }
-        let directory = try await download(version, name: model.downloadModel.name, report: report)
+        let directory = try await download(model, version, report: report)
         let models = try await AsrModels.load(from: directory, version: version, progressHandler: report)
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
@@ -65,7 +61,7 @@ public actor ParakeetSpeech: SpeechToText {
             }
         }
         return ParakeetSpeech(
-            name: model.name, style: style(of: model), manager: manager, decoderLayers: layers, ctcModels: ctcModels)
+            name: model.name, manager: manager, decoderLayers: layers, ctcModels: ctcModels)
     }
 
     /// Loads a model that's already on this Mac, for text only, and never goes online: `load` would
@@ -73,15 +69,14 @@ public actor ParakeetSpeech: SpeechToText {
     public static func loadInstalled(_ model: SpeechModel, cache: URL? = nil) async throws -> ParakeetSpeech {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
         AppLogger.minimumLevel = .warning
-        let pinned = pinnedModel(for: version)
+        let pinned = model.pinned
         let directory = folder(of: pinned, near: cache ?? AsrModels.defaultCacheDirectory(for: version))
-        guard pinned.isPresent(in: directory) else { throw NotInstalled(model: model.downloadModel.name) }
-        try pinned.verify(directory, model: model.downloadModel.name)
+        guard pinned.isPresent(in: directory) else { throw NotInstalled(model: model.name) }
+        try pinned.verify(directory, model: model.name)
         let manager = AsrManager(config: .default)
         try await manager.loadModels(AsrModels.loadLocal(from: directory, version: version))
         return ParakeetSpeech(
-            name: model.name, style: style(of: model), manager: manager,
-            decoderLayers: await manager.decoderLayerCount, ctcModels: nil)
+            name: model.name, manager: manager, decoderLayers: await manager.decoderLayerCount, ctcModels: nil)
     }
 
     struct NotInstalled: LocalizedError {
@@ -91,24 +86,24 @@ public actor ParakeetSpeech: SpeechToText {
 
     static func download(_ model: SpeechModel, progress: @escaping @Sendable (LoadStep) -> Void) async throws {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
-        _ = try await download(version, name: model.downloadModel.name) {
+        _ = try await download(model, version) {
             progress(step($0, from: 0, width: 1, last: true))
         }
     }
 
-    private static func download(_ version: AsrModelVersion, name: String, report: @escaping ProgressHandler)
-        async throws -> URL
-    {
+    private static func download(
+        _ model: SpeechModel, _ version: AsrModelVersion, report: @escaping ProgressHandler
+    ) async throws -> URL {
         // FluidAudio's debug and info lines can include what was said (the word
         // checker logs each word it swaps). Morse never logs transcripts.
         AppLogger.minimumLevel = .warning
         pinDownloads()
         // Downloaded (if needed) from the pinned commit, checked against Morse's hashes,
         // and only then loaded.
-        let pinned = pinnedModel(for: version)
+        let pinned = model.pinned
         pinned.adopt(folder(of: pinned, near: AsrModels.defaultCacheDirectory(for: version)))
         let directory = try await AsrModels.download(version: version, progressHandler: report)
-        try pinned.verify(folder(of: pinned, near: directory), model: name)
+        try pinned.verify(folder(of: pinned, near: directory), model: model.name)
         return directory
     }
 
@@ -123,14 +118,6 @@ public actor ParakeetSpeech: SpeechToText {
     /// can't move it (docs/security/threat-model.md, section 5).
     static let huggingFace = "https://huggingface.co"
 
-    static func pinnedModel(for version: AsrModelVersion) -> PinnedModel {
-        switch version {
-        case .bark3: .verbatim
-        case .ultra: .multilingual
-        default: .clean
-        }
-    }
-
     /// For tests, which don't link FluidAudio: each choice's pinned model, and the
     /// repository and folder FluidAudio uses for it. They must agree.
     static func pinning(_ model: SpeechModel) -> (pinned: PinnedModel, repo: String, folder: String)? {
@@ -143,7 +130,7 @@ public actor ParakeetSpeech: SpeechToText {
             }
         // The folder as FluidAudio itself works it out for this version.
         return (
-            pinnedModel(for: version), repo.remotePath,
+            model.pinned, repo.remotePath,
             AsrModels.defaultCacheDirectory(for: version).lastPathComponent
         )
     }
@@ -195,16 +182,9 @@ public actor ParakeetSpeech: SpeechToText {
         switch model {
         case .clean: .bark3Clean
         case .verbatim: .bark3
-        case .multilingual, .ultra: .ultra
+        case .ultra: .ultra
         default: nil
         }
-    }
-
-    /// Ultra writes "2 minutes" and "8%" where Morse writes what was said, like Cohere,
-    /// so the English entry puts them back. Multilingual keeps its digits: the
-    /// rules write English words.
-    static func style(of model: SpeechModel) -> TextRules {
-        model == .ultra ? .ultra : .none
     }
 
     struct Unsupported: LocalizedError {

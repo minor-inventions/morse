@@ -163,7 +163,6 @@ import Testing
         #expect(list.compactMap(\.asset) == [.speech(.clean), .text(.downloaded)])
         #expect(LocalAsset.text(.downloaded).bytes == 3_582_866_859)
         #expect(LocalAsset.text(.apple).bytes == 0)
-        #expect(ProviderChoice.speech(.ultra).asset == ProviderChoice.speech(.multilingual).asset)
         let job = try #require(library.download(.text(.downloaded)))
         #expect(library.download(.text(.downloaded)) == nil)
         await job.value

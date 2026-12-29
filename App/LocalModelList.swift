@@ -22,7 +22,7 @@ struct LocalModelList: View {
         }
         if let problem { Text(problem).settingsNote() }
         if let error = model.speechModels.failure { Text(error).settingsNote() }
-        group("Speech to text", "waveform", LocalModelOption.speechOptions(ultraMode: model.speechModels.ultraMode))
+        group("Speech to text", "waveform", LocalModelOption.speechOptions)
         group("Cleanup", "sparkles", LocalModelOption.cleanupOptions)
         group("Search", "magnifyingglass", [.search])
             .id(LocalAsset.appSearch)
@@ -57,16 +57,8 @@ struct LocalModelList: View {
         if library.failure == asset && !model.ready(asset) { return model.detail(for: asset) }
         switch option {
         case .cleanup(.apple): return "Built into macOS"
-        case .speech(.tinyASR): return asset.size + " · Lightweight English dictation"
-        case .speech(.clean): return asset.size + " · Skips fillers and repeats"
-        case .speech(.verbatim): return asset.size + " · Keeps fillers and repeats"
-        case .speech(.cohereNano):
-            let language = model.speechModels.cohereLanguage
-            let description = language == .english ? "Fast speech and code terms" : "Listens for \(language.name)"
-            return asset.size + " · " + description
-        case .speech(.multilingual), .speech(.ultra):
-            let description = model.ready(asset) ? model.speechModels.modeDetail : "English and Multilingual modes"
-            return asset.size + " · " + description
+        case .speech(let speech):
+            return asset.size + " · " + model.speechModels.summary(of: speech, ready: model.ready(asset))
         case .search:
             return asset.size + " · " + (model.searchIndexDetail ?? "Search by meaning")
         default: return asset.size
@@ -298,11 +290,5 @@ struct ModelLine<Controls: View>: View {
             .frame(minHeight: Look.Row.regular + Look.Space.x12)
         }
         Hairline()
-    }
-}
-
-extension SpeechModels {
-    var modeDetail: String {
-        ultraMode == .english ? "Formats numbers & code" : "Works with 25 languages"
     }
 }

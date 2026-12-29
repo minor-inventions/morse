@@ -21,21 +21,18 @@ import Testing
         #expect(!ParakeetSpeech.supports(.cohereNano))
     }
 
-    @Test("Parakeet Ultra runs Multilingual's files with English number rules; Multilingual keeps its digits")
-    func ultraStyle() throws {
-        let ultra = try #require(ParakeetSpeech.pinning(.ultra))
-        let multilingual = try #require(ParakeetSpeech.pinning(.multilingual))
-        #expect(ultra.pinned == multilingual.pinned)
-        #expect(
-            ParakeetSpeech.style(of: .ultra).rules.map(\.id) == TextRules.cohere.rules.map(\.id) + ["ultra-hyphens"])
-        #expect(ParakeetSpeech.style(of: .multilingual).rules.isEmpty)
-        #expect(ParakeetSpeech.style(of: .clean).rules.isEmpty)
+    @Test("Parakeet Ultra follows English number rules in English, and keeps its digits in Multilingual")
+    func ultraStyle() {
+        #expect(UltraMode.english.style.rules.map(\.id) == TextRules.cohere.rules.map(\.id) + ["ultra-hyphens"])
+        #expect(UltraMode.multilingual.style.rules.isEmpty)
     }
 
     @Test func findsAModelBySavedID() {
         #expect(SpeechModel(id: "parakeet-verbatim") == .verbatim)
         #expect(SpeechModel(id: "cohere-nano") == .cohereNano)
+        #expect(SpeechModel(id: "parakeet-multilingual") == .ultra)
         #expect(SpeechModel(id: "no-such-model") == nil)
+        #expect(SpeechModel.savedIDs.allSatisfy { SpeechModel(id: $0) != nil })
     }
 }
 
@@ -151,13 +148,13 @@ import Testing
 
         let slow = Task { await models.choose(.verbatim) }
         await loader.waitUntilStarted(.verbatim)
-        await models.choose(.multilingual)
-        #expect(models.engine?.name == "Parakeet Multilingual")
+        await models.choose(.ultra)
+        #expect(models.engine?.name == "Parakeet Ultra")
 
         await loader.release(.verbatim)
         await slow.value
-        #expect(models.engine?.name == "Parakeet Multilingual")
-        #expect(models.chosen == .multilingual)
+        #expect(models.engine?.name == "Parakeet Ultra")
+        #expect(models.chosen == .ultra)
         #expect(models.loading == nil)
     }
 
@@ -205,9 +202,9 @@ import Testing
     func failedDownloadKeepsOldModel() async {
         let models = makeModels()
         await models.start()
-        await loader.fail(.multilingual)
+        await loader.fail(.ultra)
 
-        await models.choose(.multilingual)
+        await models.choose(.ultra)
         #expect(models.engine?.name == "Parakeet Clean")
         #expect(models.chosen == .clean)
         #expect(models.loading == nil)
@@ -227,8 +224,8 @@ import Testing
         await models.choose(.verbatim)
         #expect(!models.failedCheck)
 
-        await loader.failCheck(.multilingual)
-        await models.choose(.multilingual)
+        await loader.failCheck(.ultra)
+        await models.choose(.ultra)
         #expect(models.failedCheck)
         #expect(results.suffix(2) == [.failed, .mismatch])
         #expect(models.engine?.name == "Parakeet Clean")
@@ -338,7 +335,7 @@ actor FakeLoader {
     private func run(_ model: SpeechModel) async throws {
         if failing.contains(model.id) { throw Failed() }
         if mismatched.contains(model.id) {
-            throw ModelDidntMatch(model: model.downloadModel.name, files: ["vocab.json"])
+            throw ModelDidntMatch(model: model.name, files: ["vocab.json"])
         }
         if holding.contains(model.id) {
             await withCheckedContinuation { continuation in

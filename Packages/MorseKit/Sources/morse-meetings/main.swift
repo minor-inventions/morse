@@ -64,7 +64,7 @@ func milliseconds(_ speech: any SpeechToText, _ clip: [Float]) async throws -> I
 
 func main() async throws {
     var arguments = CommandLine.arguments.dropFirst()
-    var model = SpeechModel.standard
+    var modelID = SpeechModel.standard.id
     var language: String?
     var out: URL?
     var timesDictation = false
@@ -72,11 +72,11 @@ func main() async throws {
     while let argument = arguments.popFirst() {
         switch argument {
         case "--model":
-            guard let id = arguments.popFirst(), let picked = SpeechModel(id: id) else {
-                let ids = SpeechModel.all.map(\.id).joined(separator: ", ")
+            guard let id = arguments.popFirst(), SpeechModel.savedIDs.contains(id) else {
+                let ids = SpeechModel.savedIDs.joined(separator: ", ")
                 throw Failure(description: "--model needs one of: \(ids)")
             }
-            model = picked
+            modelID = id
         case "--language": language = arguments.popFirst()
         case "--dictation": timesDictation = true
         case "--out": out = arguments.popFirst().map { URL(fileURLWithPath: $0) }
@@ -86,7 +86,7 @@ func main() async throws {
     guard let out, let first = folders.first else { throw Failure(description: "Pass --out and a case folder") }
 
     let loading = ContinuousClock.now
-    let engine = try await SpeechEngines.load(model)
+    let engine = try await SpeechEngines.load(id: modelID)
     let loaded = loading.duration(to: .now).milliseconds
     let speech: any SpeechToText
     if let language {
@@ -97,7 +97,7 @@ func main() async throws {
     } else {
         speech = engine
     }
-    var results = Results(model: model.id, language: language, loadMilliseconds: loaded)
+    var results = Results(model: modelID, language: language, loadMilliseconds: loaded)
     let transcribe: @Sendable ([Float]) async throws -> String = { try await speech.transcribe($0) }
     // The first call sets things up. The app does it at launch, long before a meeting ends.
     _ = try await transcribe([Float](repeating: 0, count: Audio.sampleRate))

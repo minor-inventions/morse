@@ -149,7 +149,7 @@ extension ProviderSettings {
     }
 
     public func label(_ choice: ProviderChoice) -> String {
-        if case .speech(let model) = choice { return model.downloadModel.name }
+        if case .speech(let model) = choice { return model.name }
         if choice.item == .onDevice, let model = LocalTextModel(rawValue: choice.id) { return model.name }
         if let item = choice.item, let source = connection(item),
             let name = catalogs[source]?.first(where: { $0.id == choice.id })?.name
@@ -163,13 +163,11 @@ extension ProviderSettings {
         return choice.id
     }
 
-    public func options(_ item: ProviderItem, for task: ProviderTask, ultraMode: UltraMode = .english)
-        -> [ProviderChoice]
-    {
+    public func options(_ item: ProviderItem, for task: ProviderTask) -> [ProviderChoice] {
         guard item.supports(task) else { return [] }
         if item == .onDevice {
             switch task {
-            case .speech: return LocalModelOption.speechOptions(ultraMode: ultraMode).compactMap(\.choice)
+            case .speech: return LocalModelOption.speechOptions.compactMap(\.choice)
             case .assistant: return []
             case .cleanup: return LocalModelOption.cleanupOptions.compactMap(\.choice)
             }

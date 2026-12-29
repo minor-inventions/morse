@@ -113,8 +113,7 @@ struct PinnedModelTests {
         "Every FluidAudio model: the Parakeet choices and the word checker, pinned to the repo and folder FluidAudio uses"
     )
     func everyChoicePinned() throws {
-        // Parakeet Ultra and Multilingual share one download.
-        var pinnings = try SpeechModel.all.filter { $0.engine == .parakeet && $0 != .ultra }.map {
+        var pinnings = try SpeechModel.all.filter { $0.engine == .parakeet }.map {
             try #require(ParakeetSpeech.pinning($0))
         }
         pinnings.append(ParakeetSpeech.wordCheckerPinning)

@@ -96,15 +96,15 @@ import Testing
         #expect(state.phase == .problem && state.problem == .modelDidntMatch)
         if dismissed { state = state.after(.dismissed) }
 
-        await loader.fail(.multilingual)
-        await models.choose(.multilingual)
+        await loader.fail(.ultra)
+        await models.choose(.ultra)
         #expect(state.phase == .problem && state.problem == .modelFailed)
         if dismissed { state = state.after(.dismissed) }
 
         await models.choose(.verbatim)
         #expect(state.phase == .idle && state.problem == nil)
 
-        await models.choose(.multilingual)
+        await models.choose(.ultra)
         #expect(models.failure != nil && state.phase == .idle)
     }
 

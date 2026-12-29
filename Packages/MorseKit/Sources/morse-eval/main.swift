@@ -63,7 +63,7 @@ func main() async throws {
     var nearMisses = true
     var place: Place?
     var jsonPath: String?
-    var model = SpeechModel.standard
+    var modelID = SpeechModel.standard.id
     var cleaning = false
     var localCleanup: LocalTextModel?
     var candidate: TextWeights?
@@ -147,11 +147,11 @@ func main() async throws {
             }
             cleaning = true
         case "--model":
-            guard let id = arguments.popFirst(), let picked = SpeechModel(id: id) else {
-                let ids = SpeechModel.all.map(\.id).joined(separator: ", ")
+            guard let id = arguments.popFirst(), SpeechModel.savedIDs.contains(id) else {
+                let ids = SpeechModel.savedIDs.joined(separator: ", ")
                 throw Failure(description: "--model needs one of: \(ids)")
             }
-            model = picked
+            modelID = id
         case "--mine":
             // `--mine messy` or `--mine apps`: those lines from the same sitting. (The questions aren't
             // scored here.)
@@ -182,7 +182,7 @@ func main() async throws {
         throw Failure(description: "--inline-edits and --print-trials are for dictation only.")
     }
     if let apps {
-        let speech = try await SpeechEngines.load(model, boosting: boosting)
+        let speech = try await SpeechEngines.load(id: modelID, boosting: boosting)
         return try await assistantNames(
             set, at: setURL, speech: speech, words: AssistantWords(apps: apps, user: words), showAll: showAll)
     }
@@ -202,7 +202,7 @@ func main() async throws {
 
     print("Loading the speech model…")
     let loadStarted = ContinuousClock.now
-    let speech = try await SpeechEngines.load(model, boosting: boosting)
+    let speech = try await SpeechEngines.load(id: modelID, boosting: boosting)
     let loadMilliseconds = loadStarted.duration(to: .now).milliseconds
     let cleanup = cleaning ? try await evaluationCleanup(local: localCleanup, candidate: candidate) : nil
     let pipeline = Pipeline(
@@ -213,7 +213,7 @@ func main() async throws {
     let context = Context(place: runPlace, words: (nearby ?? .empty).adding(project ?? .empty))
     let listed = pipeline.words(for: context)
     let checked =
-        model.engine != .parakeet
+        SpeechModel(id: modelID)?.engine != .parakeet
         ? "no word checker"
         : boosting
             ? "word checker on, listening for \(ParakeetSpeech.boostTerms(for: listed).count)" : "word checker off"
