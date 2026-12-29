@@ -2,7 +2,7 @@ import CloudBench
 import Foundation
 import MorseDictation
 import MorseEval
-import MorseSpeech
+import MorseText
 
 // `just speech-bench --cloud`: the shortlisted cloud speech providers and voices,
 // measured with Savi's own keys before any of them ships.

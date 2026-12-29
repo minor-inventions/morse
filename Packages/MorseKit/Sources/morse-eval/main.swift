@@ -7,6 +7,7 @@ import MorseEval
 import MorseModels
 import MorseShell
 import MorseSpeech
+import MorseText
 import Synchronization
 
 // `just eval`: runs a test set through the same pipeline the app uses and prints

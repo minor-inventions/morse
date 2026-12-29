@@ -47,16 +47,15 @@ extension AppModel: DictationHost {
     }
 
     func listDictation(_ text: String, front: FrontApp?) {
-        recent.add(text, app: front?.name ?? "", bundleID: front?.bundleID)
+        history.recent.add(text, app: front?.name ?? "", bundleID: front?.bundleID)
     }
 
     func countDictation(_ count: DailyTotals.Dictation) {
-        totals.add(count)
+        history.totals.add(count)
     }
 
     func saveDictation() {
-        saveHistory()
-        saveTotals()
+        history.saveDictation()
     }
 
     func suggestSpelling(_ spelling: FollowUp.Spelling?) {

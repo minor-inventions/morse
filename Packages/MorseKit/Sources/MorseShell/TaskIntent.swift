@@ -1,5 +1,4 @@
 import Foundation
-import FoundationModels
 import MorseModels
 import Synchronization
 
@@ -65,16 +64,6 @@ enum TaskIntent: String, CaseIterable, Sendable {
         "Make the labels bigger" after a drawing => editPicture
         """
 
-    @available(macOS 26, *)
-    @Generable
-    struct Decision {
-        @Guide(description: "Does the current request need the preceding conversation to make sense?")
-        var needsPreviousTurn: Bool
-
-        @Guide(description: "One intent for the current request", .anyOf(TaskIntent.allCases.map(\.rawValue)))
-        var intent: String
-    }
-
     static func predict(
         _ request: String, context: AssistantIntent.Context, previous: String? = nil, engine: (any LocalTextEngine)?,
         destination: IntentPrior.CreationDestination?, verifyOperation: Bool = false
@@ -139,16 +128,10 @@ enum TaskIntent: String, CaseIterable, Sendable {
             else { return nil }
             return label
         }
-        guard #available(macOS 26, *), SystemLanguageModel.default.availability == .available else { return nil }
-        let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: instructions)
-        #if compiler(>=6.4)
-            let options = GenerationOptions(samplingMode: .greedy)
-        #else
-            let options = GenerationOptions(sampling: .greedy)
-        #endif
-        let response = try await session.respond(to: prompt, generating: Decision.self, options: options)
-        guard let label = Self(rawValue: response.content.intent), choices.contains(label) else { return nil }
-        if response.content.needsPreviousTurn, context == .conversation {
+        guard let result = try await appleDecision(instructions: instructions, prompt: prompt),
+            let label = Self(rawValue: result.intent), choices.contains(label)
+        else { return nil }
+        if result.needsPreviousTurn, context == .conversation {
             if label == .answer { return .followUp }
             if label == .act { return .continueAction }
         }

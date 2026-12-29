@@ -1,5 +1,5 @@
 import AppKit
-import Carbon
+import MorseContext
 import MorseDictation
 import MorseShell
 
@@ -29,7 +29,7 @@ extension AppModel {
                     try? await Task.sleep(for: .seconds(1))
                     continue
                 }
-                let blocked = IsSecureEventInputEnabled()
+                let blocked = SecureInput.isEnabled
                 let now = blocked ? (NSWorkspace.shared.frontmostApplication?.localizedName ?? "") : nil
                 if now != blockedBy {
                     log.notice("dictation key blocked by secure input: \(now != nil, privacy: .public)")

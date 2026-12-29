@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseText
 import Observation
 
 /// Which speech model dictation uses, and switching between them.

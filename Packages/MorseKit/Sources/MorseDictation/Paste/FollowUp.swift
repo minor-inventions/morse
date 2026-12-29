@@ -1,5 +1,5 @@
 import Foundation
-import MorseSpeech
+import MorseText
 
 /// Local, literal edits. Only interpret correction cues in a fresh, verified field.
 public struct FollowUp: Equatable, Sendable {

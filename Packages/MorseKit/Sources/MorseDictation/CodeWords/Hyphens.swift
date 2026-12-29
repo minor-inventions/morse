@@ -1,5 +1,5 @@
 import Foundation
-import MorseSpeech
+import MorseText
 
 /// HTTP header names said with "dash": "the content dash type header" →
 /// `the Content-Type header`. Only before "header": anywhere else "door dash

@@ -45,67 +45,27 @@ final class AppModel {
     /// The leftovers of cut features are being removed in this run (`removeLeftovers`).
     @ObservationIgnored var removingLeftovers = false
     var status = "Getting ready…"
-    /// Dictation and the popover share a week of history, read back at launch.
-    var historyUpdateFailures = 0
-    let historyWriter = HistoryWriter()
-    @ObservationIgnored var historyExpiry: Task<Void, Never>?
+    let history: HistoryStore
+    var recent: RecentDictations { history.recent }
+    var totals: DailyTotals { history.totals }
+    var aboutYou: AboutYou { history.aboutYou }
     var suggestedSpelling: FollowUp.Spelling?
-    var recent = RecentDictations() {
-        didSet { scheduleHistoryExpiry() }
-    }
-    /// Where history is kept. A snapshot run gets a throwaway file, never the real one.
-    let history: HistoryFile =
-        AppDefaults.snapshotting
-        ? HistoryFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-history.json"))
-        : .standard
-    /// How much was dictated each day, past history's week: counts only, kept and cleared
-    /// with history (`TotalsFile`).
-    var totals = DailyTotals() {
-        didSet { rebuildInsights() }
-    }
-    /// Built from `totals` when they change, so the popover opens without counting.
-    private(set) var insights: InsightsSummary?
-    private(set) var insightsBuilt = Date.distantPast
-    func rebuildInsights() {
-        insights = InsightsSummary(totals)
-        insightsBuilt = .now
-    }
-    @ObservationIgnored var totalsFile = TotalsFile.Session(
-        AppDefaults.snapshotting
-            ? TotalsFile(
-                url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-totals.json"))
-            : .standard)
-    /// What the assistant knows about the user (`AppModel+Memory`).
-    var aboutYou = AboutYou()
-    let aboutYouFile: AboutYouFile =
-        AppDefaults.snapshotting
-        ? AboutYouFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-about.json"))
-        : .standard
     var rememberAboutYou = AppDefaults.shared.object(forKey: AppModel.rememberKey) as? Bool ?? true {
         didSet { AppDefaults.shared.set(rememberAboutYou, forKey: Self.rememberKey) }
     }
     var memoryNote: Chat.MemoryNote?
     @ObservationIgnored var privateSince = Date.now
-    /// Preferences key for the history switch.
-    static let historyKey = "keepHistory"
-    /// History retention is independent of the Dictation and Assistant switches.
-    /// Turning retention off deletes the file. New entries stay listed until Morse quits.
     var keepHistory: Bool {
-        didSet {
-            guard keepHistory != oldValue else { return }
+        get { history.keepHistory }
+        set {
+            guard newValue != history.keepHistory else { return }
             doing.visualPacing.clear()
-            diagnostics.clear(persist: keepHistory)
-            AppDefaults.shared.set(keepHistory, forKey: Self.historyKey)
-            if keepHistory {
-                saveHistory()
-                saveTotals()
-            } else {
-                aboutYou = AboutYou()
-                memoryNote = nil
-                syncHistoryFiles()
-            }
+            diagnostics.clear(persist: newValue)
+            if !newValue { memoryNote = nil }
+            history.keepHistory = newValue
         }
     }
+
     /// The menu bar mark: idle, listening, working or a problem, each a template image in `Assets.xcassets`.
     var mark: Mark {
         switch doing.session.phase {
@@ -224,23 +184,23 @@ final class AppModel {
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         meetings = MeetingDesk(speech: speechModels, providers: providers)
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
-        let retain = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
-        keepHistory = retain
+        history = HistoryStore(
+            defaults: AppDefaults.shared,
+            folder: AppDefaults.snapshotting
+                ? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+                : AppIdentity.current.folder)
         diagnostics = VisualDiagnostics(
             file: active ? AppIdentity.current.folder.appendingPathComponent("visual-diagnostics.json") : nil,
-            persist: retain)
+            persist: history.keepHistory)
         if AppDefaults.startupCheck { return }
-        if keepHistory {
-            recent = history.load(chatAge: Self.savedChatAge) { historyUpdateFailures += 1 }
-            aboutYou = aboutYouFile.load()
-            loadTotals()
-        } else if !testing {
-            // Saving can come back on later, and must follow the same limit.
-            recent.chatAge = Self.savedChatAge
-            // The switch survives a failed deletion. Retry without reading any history.
-            syncHistoryFiles()
+        if keepHistory || !testing { history.load() }
+        if !AppDefaults.snapshotting {
+            history.onExpiry = { [weak self] in
+                guard let self else { return }
+                pruneHistory()
+                if pill.showsChat { showPill() }
+            }
         }
-        scheduleHistoryExpiry()
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         dictation.host = self
         dictation.diagnostics = diagnostics

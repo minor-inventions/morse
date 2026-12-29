@@ -53,10 +53,10 @@ extension DoCoordinator {
     @discardableResult
     func save(_ ending: Chat.Request.Save?) -> Bool {
         guard let ending, let model else { return false }
-        let recovery = ending.add(to: &model.recent)
+        let recovery = ending.add(to: &model.history.recent)
         request?.recovery = recovery
         historyWrite.schedule { [weak model] in
-            if let model, model.keepHistory { model.saveHistory() }
+            model?.history.save()
         }
         return true
     }

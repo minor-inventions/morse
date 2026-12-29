@@ -1,5 +1,6 @@
 import MorseAgentWaiting
 import MorseDictation
+import MorseMacPaste
 import MorseShell
 import SwiftUI
 
@@ -49,7 +50,7 @@ struct StatusView: View {
                 Hairline().padding(.vertical, 6)
             }
             // Kept in memory since the counts last changed: opening the popover counts nothing.
-            if let insights = model.insights {
+            if let insights = model.history.insights {
                 PopoverInsightRow(insights: insights) {
                     StatusMenu.dismiss()
                     MainWindow.open(with: openWindow, at: PopoverInsightRow.page)
@@ -110,7 +111,7 @@ struct StatusView: View {
         .onDisappear(perform: reset)
         .onAppear {
             reset()
-            model.refreshInsightsForToday()
+            model.history.refreshInsightsForToday()
         }
         #if DEBUG
             .task { pickForSnapshot() }

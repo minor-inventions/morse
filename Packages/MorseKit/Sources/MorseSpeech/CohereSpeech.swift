@@ -3,6 +3,7 @@ import MLX
 import MLXAudioSTT
 import MorseCore
 import MorseModels
+import MorseText
 
 /// Cohere Transcribe 2 Nano on the GPU, through MLX (mlx-audio-swift). English, in its
 /// "clean" mode, which drops "um"s and repeated words as Parakeet Clean does.

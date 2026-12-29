@@ -3,6 +3,7 @@ import MorseContext
 import MorseCore
 import MorseDictation
 import MorseKeys
+import MorseMacPaste
 
 /// Dictation's keys: what they do, and whether they can be heard.
 extension AppModel {

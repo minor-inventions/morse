@@ -5,6 +5,7 @@ import MorseCore
 import MorseDictation
 import MorseEval
 import MorseSpeech
+import MorseText
 
 // speech-bench: the same clips through local Parakeet and Deepgram's streaming API.
 //

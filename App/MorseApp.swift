@@ -190,14 +190,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.meetings.notes.saveProgress()
         Task {
             await model.doing.stop()
-            while !(await model.historyWriter.flush()) {
+            while !(await model.history.flush()) {
                 let alert = NSAlert()
                 alert.messageText = "Morse couldn’t confirm that history was saved."
                 alert.informativeText = "If you quit now, your latest changes may be lost."
                 alert.addButton(withTitle: "Retry")
                 alert.addButton(withTitle: "Quit Anyway")
                 if alert.runModal() == .alertSecondButtonReturn { break }
-                model.saveHistory()
+                model.history.save()
             }
             sender.reply(toApplicationShouldTerminate: true)
         }

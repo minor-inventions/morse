@@ -1,7 +1,7 @@
 import Foundation
 import MorseContext
 import MorseCore
-import MorseSpeech
+import MorseText
 
 /// What the user was looking at when they pressed the key. Read on keypress only.
 public struct Context: Sendable, Equatable {

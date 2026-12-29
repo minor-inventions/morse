@@ -1,9 +1,9 @@
-import AppKit
+import Foundation
 import MorseContext
 import MorseCore
 import MorseDictation
 import MorseModels
-import MorseSpeech
+import MorseText
 
 /// The text lands: pasted (or copied), listed in Dictation, and maybe kept.
 extension DictationSession {

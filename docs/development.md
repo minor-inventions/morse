@@ -203,10 +203,10 @@ key up    → too quiet? stop here: silence never reaches a model
           → Parakeet on the Neural Engine, listening for your words (MorseSpeech, FluidAudio),
             or Cohere Nano on the GPU if you picked it (MorseSpeech, MLX), its numbers
             written back the way you said them ("2 minutes" → "two minutes")
-          → spelling: starter words, project names, learned fixes, your words
+          → spelling (MorseText): starter words, project names, learned fixes, your words
           → text rules like localhost:3000 (terminals, editors, AI chats only)
           → optional cleanup and reply checks
-          → check the starting process before sending ⌘V (MorseDictation)
+          → decide whether to paste (MorseDictation), recheck the process and send ⌘V (MorseMacPaste)
 ```
 
 `MorseDictation` runs everything from the audio to the text, and both the app and `just eval`
@@ -548,10 +548,12 @@ milliseconds, never text.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which
-  know nothing about any feature; features (dictation, the assistant), which use services
-  and never each other. `MorseShell` connects both features and owns take privacy,
-  the shared pill, history, insights, setup and updates. Speech engines own their transcript
-  types and vocabulary matching. Dictation decides which words and code rules to apply. `scripts/boundaries.py` checks the layers in `just check`.
+  know nothing about any feature. Dictation, the assistant and meetings use these services
+  and never each other. `MorseShell` connects the features and owns take privacy,
+  the shared pill, history, insights, setup and updates. Its `HistoryStore` coordinates retention,
+  writes and deletion. `MorseText` owns transcript edits, vocabulary matching and formatting.
+  Dictation decides which words and code rules to apply. `scripts/boundaries.py` checks
+  the layers and keeps `MorseText` independent of model runtimes in `just check`.
 - `evals/`: test sets for `just eval`, `evals/decisions/` for `just decide-eval` and
   `evals/do/` for `just do-suite`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the

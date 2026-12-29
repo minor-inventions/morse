@@ -1,7 +1,7 @@
 import MorseContext
 import MorseDictation
 import MorseEval
-import MorseSpeech
+import MorseText
 
 /// One text scored as `just eval` scores it.
 struct Split: Codable {

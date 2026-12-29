@@ -52,7 +52,7 @@ extension AppModel {
                 MainActor.assumeIsolated {
                     guard let self, !self.keepHistory else { return }
                     self.liveTestAlone = alone
-                    self.recent.removeAll()
+                    self.history.recent.removeAll()
                     self.memoryNote = nil
                     self.doing.resetVisuals()
                     self.doing.choices = nil
@@ -101,8 +101,8 @@ extension AppModel {
 
     #if DEBUG
         func showForSnapshot(recent: RecentDictations, totals: DailyTotals = DailyTotals()) {
-            self.recent = recent
-            self.totals = totals
+            self.history.recent = recent
+            self.history.totals = totals
         }
     #endif
 }
