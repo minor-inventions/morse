@@ -32,7 +32,7 @@ let shell = ["MorseShell"]
 // Tools and tests may use anything. MorseBenchmarks runs only in Debug Morse Dev.
 let tools = [
     "MorseBenchmarks", "MorseClips", "MorseEval", "morse-eval", "morse-record", "morse-do", "morse-decide",
-    "morse-notify", "MorseKitTests",
+    "morse-notify", "morse-meetings", "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
 // that removes it. The check fails on one that no longer exists, so the list only shrinks.
@@ -145,6 +145,8 @@ let package = Package(
         // A coding agent's hook calls this to say a session is done or needs you. Shipped in
         // Morse.app/Contents/Helpers (project.yml); ADR 0093.
         .executableTarget(name: "morse-notify", dependencies: ["MorseAgentWaiting"]),
+        // Writes up made-up calls for `just meeting-eval`.
+        .executableTarget(name: "morse-meetings", dependencies: ["MorseCore", "MorseMeetings", "MorseSpeech"]),
         // The decision judgment set's runner (`just decide-eval`).
         .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
         .testTarget(
