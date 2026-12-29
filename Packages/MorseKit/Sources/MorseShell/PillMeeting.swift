@@ -53,11 +53,31 @@ extension Pill {
             case .offer: [.decline, .take]
             case .starting: []
             case .recording(_, .heard): [.stop]
-            case .recording(_, .muted): [.addNote, .stop]
+            case .recording(_, .muted): [.stop, .addNote]
             case .recording(_, .note): [.endNote]
             case .writing: [.dismiss]
             case .ready: [.dismiss, .open]
             case .failed(_, let opens): opens ? [.dismiss, .open] : [.dismiss]
+            }
+        }
+
+        /// The one to press next, if any. Stopping and dismissing never call for it.
+        public var primary: MeetAction? {
+            actions.last.flatMap { $0 == .stop || $0 == .dismiss ? nil : $0 }
+        }
+
+        /// What a recording has already opened for. People mute all the time, so each change opens once in a
+        /// meeting, and after that only his mark changes.
+        public struct Seen: Sendable {
+            private var since: Date?
+            private var voices: Set<Voice> = []
+
+            public init() {}
+
+            public mutating func opens(_ state: State) -> Bool {
+                guard case .recording(let since, let voice) = state else { return true }
+                if since != self.since { (self.since, voices) = (since, []) }
+                return voices.insert(voice).inserted
             }
         }
     }
@@ -89,9 +109,14 @@ extension Pill.Meet.State {
         } else if let offer = notes.offer {
             self = .offer(MeetingPlatform.named(offer.platform).map { "\($0.name) call" } ?? "Call")
         } else if let notice = notes.notice {
+            let meeting = notes.all.first { $0.id == notice.meeting }
+            let cut = meeting?.cutShort == true
             switch notice.state {
+            // Losing the rest of a call matters more than what's being done with the start of it.
+            case .writing where cut && notes.problem != nil: self = .failed(notes.problem ?? "", opens: false)
+            case .ready where cut: self = .failed("Your notes stop early: the recording was cut short", opens: true)
             case .writing: self = .writing
-            case .ready: self = .ready(notes.all.first { $0.id == notice.meeting }?.title ?? "Meeting")
+            case .ready: self = .ready(meeting?.title ?? "Meeting")
             case .failed: self = .failed("Couldn’t write your notes", opens: true)
             }
         } else if let problem = notes.problem {

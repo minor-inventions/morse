@@ -28,7 +28,7 @@ struct MeetingsPage: View {
                         } else {
                             SwitchRow("Offer to take notes when a call starts", isOn: $notes.watching)
                             Text(
-                                "Notices calls in Zoom, Google Meet and Microsoft Teams. For any other app, choose Take notes now. Morse records your microphone and what your Mac plays, only when you say so. It writes everything on this Mac, then deletes the audio."
+                                "Notices calls in Zoom, Google Meet and Microsoft Teams. For any other app, choose Take notes now. While it takes notes, Morse records your microphone and what your Mac plays. It writes everything on this Mac, then deletes the audio."
                             )
                             .font(Look.callout).foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)
@@ -41,9 +41,14 @@ struct MeetingsPage: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             }
                             SwitchRow("Add a note whenever I’m muted", isOn: $notes.notesWhenMuted)
-                            Text("Off, Morse leaves out what you say while muted unless you choose Add a note.")
-                                .font(Look.callout).foregroundStyle(Look.quiet)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Text(
+                                (notes.notesWhenMuted
+                                    ? "Morse keeps everything you say while muted under Your notes, even to someone in the room."
+                                    : "Morse leaves out what you say while muted, unless you choose Add a note.")
+                                    + " Look for the crossed-out microphone on his red dot, or the pencil. Without one, Morse can’t tell you’re muted, and your words go in the transcript."
+                            )
+                            .font(Look.callout).foregroundStyle(Look.quiet)
+                            .fixedSize(horizontal: false, vertical: true)
                             Hairline()
                             list
                         }
@@ -157,6 +162,10 @@ private struct MeetingDetail: View {
                     .foregroundStyle(Look.warning).fixedSize(horizontal: false, vertical: true)
                 Button("Open Settings") { NSWorkspace.shared.open(PrivacyPage.screenRecording.url) }.morseButton()
             }
+        }
+        if meeting.cutShort == true {
+            Text("The recording was cut short, so the end of the call is missing.")
+                .foregroundStyle(Look.warning).fixedSize(horizontal: false, vertical: true)
         }
         if !writing, meeting.stage == .recorded || meeting.notes == nil {
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {

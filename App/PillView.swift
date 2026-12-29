@@ -57,8 +57,7 @@ struct PillView: View {
                 }
             }
             .background(alignment: .bottom) {
-                let base = size == .zero ? Look.Voice.resting : size
-                let stage = model.chatOrigin ?? model.stage
+                let base = size == .zero ? Look.Voice.resting : size, stage = model.chatOrigin ?? model.stage
                 Heard(model: model) { sound in  // only the glass hears each new level, not the whole pill
                     PillSizing(size: base) {
                         PillBackdrop(
@@ -70,6 +69,7 @@ struct PillView: View {
                 .animation(model.motion.shape?.animation, value: stage)
                 .frame(width: base.width, height: base.height, alignment: .bottom)
             }
+            .modifier(RecordingBehind(model: model))
             .padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)

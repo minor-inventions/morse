@@ -53,6 +53,10 @@ struct NotchView: View {
             .frame(width: form.width, height: form.height, alignment: .top)
             .clipShape(edge)
             .animation(motion, value: form)
+            if model.recordsBehind, out || face != .resting {
+                // Outside his face, or Finish, in the row beside the camera.
+                RecordingDot().frame(height: 20).offset(x: camera.width / 2 + 46, y: middle).transition(.opacity)
+            }
             if face == .handsFree(finish: true) {
                 Image(systemName: "stop.fill").font(Look.caption).litInk(.ready, else: .black)
                     .frame(width: 20, height: 20).litGlass(10, .ready) { Circle().fill(.white) }
@@ -69,9 +73,10 @@ struct NotchView: View {
         .contentShape(Rectangle())
         .onTapGesture { if clicks(face) { model.click() } }
         .accessibilityElement(children: controls(face) ? .contain : .ignore)
-        .accessibilityLabel(spoken(face))
+        .accessibilityLabel(spoken(face) + (model.recordsBehind ? ". Recording the meeting" : ""))
         .accessibilityAddTraits(clicks(face) ? .isButton : [])
         .accessibilityAction { if clicks(face) { model.click() } }
+        .modifier(MeetActions(meet: model.atTop ? model.stage.meet : nil, model: model))
         .accessibilityHidden(face == .resting && !out)
     }
 
@@ -233,7 +238,8 @@ private struct NotchCompanion: View {
 /// Morse's dot: he's the dash beside it. Live levels while listening and a pulse while working.
 private struct NotchMark: View {
     enum Shape: Equatable {
-        case dot, bars, dots, recording
+        case dot, bars, dots
+        case recording(Pill.Meet.Voice)
         case badge(PillBadge.Kind)
 
         init(_ face: NotchFace, progress: Pill?) {
@@ -249,9 +255,9 @@ private struct NotchMark: View {
                 if case .assistant(let assist) = progress ?? pill { self = Shape(assist) } else { self = .dot }
             case .meeting(let meet):
                 switch meet.state {
-                case .offer: self = .dot
+                case .offer: self = .badge(.question)
                 case .starting, .writing: self = .dots
-                case .recording: self = .recording
+                case .recording(_, let voice): self = .recording(voice)
                 case .ready: self = .badge(.done)
                 case .failed: self = .badge(.problem)
                 }
@@ -286,13 +292,16 @@ private struct NotchMark: View {
     private var badge: PillBadge.Kind? {
         if case .badge(let badge) = shape { badge } else { nil }
     }
+    private var recording: Pill.Meet.Voice? {
+        if case .recording(let voice) = shape { voice } else { nil }
+    }
 
     var body: some View {
         ZStack {
             dots.litInk(shape == .dot ? .still : .alive, else: Look.capsuleInk)
-                .opacity(badge == nil && !waiting && shape != .recording ? 1 : 0)
+                .opacity(badge == nil && !waiting && recording == nil ? 1 : 0)
             Circle().fill(Look.waitingDot).frame(width: Look.dotSize, height: Look.dotSize).opacity(waiting ? 1 : 0)
-            RecordingDot().opacity(shape == .recording ? 1 : 0)
+            RecordingDot(voice: recording ?? .heard).opacity(recording == nil ? 0 : 1)
             if let badge {
                 PillBadge(badge: badge).transition(.scale(scale: 0.5).combined(with: .opacity))
             }

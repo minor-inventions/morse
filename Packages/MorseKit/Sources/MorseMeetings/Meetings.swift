@@ -268,6 +268,7 @@ public final class Meetings {
 
     private func recordingFailed() {
         problem = "Morse stopped taking notes because it couldn’t save the recording. Check your free disk space."
+        recording?.cutShort = true
         stop()
     }
 

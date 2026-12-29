@@ -174,7 +174,7 @@ what Morse is doing, even with the sound off.
 | Do it listens, works, speaks or ends | Its own faces: one line, the step with what Morse said, or the countdown (`pill-motion.md`). |
 | No text destination | Center up to two lines of ordinary text above a checkmark and “Copied · ⌘V to paste” for five seconds. Fit the capsule to the text up to 400 pt wide. |
 | Text lands | The mark brightens and nods once inside the capsule. |
-| A meeting starts, is recorded or is written up | What it is and its buttons, for a moment. Then only a red ringed dot and the time, a pulse or a check, until the pointer is over it. |
+| A meeting starts, is recorded or is written up | What it is and its buttons, for a moment. Then only a question mark, a red ringed dot (with the time in the pill), a pulse or a check, until the pointer is over it. |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. |
 
 ### Morse's dot
@@ -191,7 +191,8 @@ right. The camera sits between them in the notch, 4 pt in the resting pill, and 
   left of the camera as his face sits right of it, 24 pt. Draw it once:
   copies stacked on one spot fill in its soft edge, so it looks square and won't dim.
 - Color never changes its size or place. It turns green or amber with him. White is normal and `Look.waitingDot` means a coding agent
-  waits. Red with a ring around it means a meeting is recorded. Asleep, it dims with him.
+  waits. Red with a ring around it means a meeting is recorded. A crossed-out
+  microphone on the red means the user is muted, and a pencil means a note to themselves. Asleep, it dims with him.
 - One dot means he's at rest or ready. Dot, dash, dot means he's working, so never use it for
   anything else.
 - Larger drawings of him scale the dot with the head. A list's bullets and the working pulse aren't his

@@ -14,6 +14,7 @@ final class MeetingDesk {
     /// The latest state, open for a moment after it changes.
     private(set) var shown: Pill.Meet?
     private var closing: Task<Void, Never>?
+    private var seen = Pill.Meet.Seen()
     /// Shows the Meetings page. Only a view can open a window, so `OpensSettings` sets it.
     var openPage: () -> Void = {}
 
@@ -48,6 +49,8 @@ final class MeetingDesk {
         if notes.recording != nil { return notes.stop() }
         Task { await notes.record() }
     }
+
+    func note() { if notes.noting { notes.endNote() } else { notes.startNote() } }
 
     /// The pill or the notch shows meeting notes from now on.
     func show(in model: AppModel) {
@@ -86,9 +89,11 @@ final class MeetingDesk {
 
     private func update(_ state: Pill.Meet.State?) {
         guard state != shown?.state else { return }
-        closing?.cancel()
-        shown = state.map { Pill.Meet($0, opened: true) }
-        if let shown {
+        let opens = state.map { seen.opens($0) } ?? true
+        announce(state, after: shown?.state, opens: opens)
+        if opens { closing?.cancel() }
+        shown = state.map { Pill.Meet($0, opened: opens || shown?.opened == true) }
+        if opens, let shown {
             closing = Task { [weak self] in
                 try? await Task.sleep(for: shown.opensFor)
                 guard let self, !Task.isCancelled else { return }
@@ -98,5 +103,15 @@ final class MeetingDesk {
         }
         // Not in here: what the pill reads isn't what's being followed.
         Task { [weak self] in self?.model?.showPill() }
+    }
+
+    /// Aloud, for VoiceOver: what the pill opens for, and each note the user starts and ends themselves.
+    private func announce(_ state: Pill.Meet.State?, after old: Pill.Meet.State?, opens: Bool) {
+        guard let state else { return }
+        let noted = if case .recording(_, .note) = old { true } else { false }
+        let notes = if case .recording(_, .note) = state { true } else { false }
+        guard opens || (noted || notes) && !self.notes.notesWhenMuted else { return }
+        let words = Pill.Meet(state, opened: true).words
+        AccessibilityNotification.Announcement(noted ? "Note finished. \(words)" : words).post()
     }
 }

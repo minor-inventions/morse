@@ -19,14 +19,16 @@ struct MeetFace: View {
         .padding(.vertical, Look.Space.x4)
         .frame(minHeight: meet.opened ? 42 : 30)
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityElement(children: .contain)
+        .accessibilityElement(children: meet.opened ? .contain : .ignore)
+        .accessibilityLabel(meet.words)
+        .modifier(MeetActions(meet: meet, model: model))
     }
 
     @ViewBuilder private var mark: some View {
         switch meet.state {
-        case .offer: MorseDot()
+        case .offer: PillBadge(badge: .question)
         case .starting, .writing: WorkingDots()
-        case .recording: RecordingDot()
+        case .recording(_, let voice): RecordingDot(voice: voice)
         case .ready: PillBadge(badge: .done)
         case .failed: PillBadge(badge: .problem)
         }
@@ -34,7 +36,7 @@ struct MeetFace: View {
 
     @ViewBuilder private var small: some View {
         switch meet.state {
-        case .recording(let since, let voice): MeetClock(since: since, voice: voice, words: meet.words)
+        case .recording(let since, _): MeetClock(since: since)
         case .offer: Text("Take notes?").font(Look.callout).fixedSize()
         case .starting, .writing, .ready, .failed: EmptyView()
         }
@@ -42,15 +44,62 @@ struct MeetFace: View {
 }
 
 /// His dot while a meeting is recorded: red, with a ring, so its shape says so too and it isn't taken for
-/// the orange of a waiting agent.
+/// the orange of a waiting agent. Muted or saying a note, he wears that on the red instead, so where the
+/// user's next words go is always there to see.
 struct RecordingDot: View {
+    var voice = Pill.Meet.Voice.heard
     @Environment(\.pixelLength) private var pixel
 
     var body: some View {
-        Circle().fill(Look.recordingDot).frame(width: Look.dotSize, height: Look.dotSize)
-            .padding(Look.Space.x2)
-            .overlay { Circle().strokeBorder(Look.recordingDot, lineWidth: 3 * pixel) }
-            .accessibilityHidden(true)
+        Group {
+            if voice == .heard {
+                Circle().fill(Look.recordingDot).frame(width: Look.dotSize, height: Look.dotSize)
+                    .padding(Look.Space.x2)
+                    .overlay { Circle().strokeBorder(Look.recordingDot, lineWidth: 3 * pixel) }
+            } else {
+                Image(systemName: voice == .muted ? "mic.slash.fill" : "pencil")
+                    .font(.system(size: 10, weight: .bold))  // guard-ok: fits an 18 pt badge
+                    .foregroundStyle(.white)
+                    .frame(width: 18, height: 18)
+                    .background(Look.recordingDot, in: Circle())
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A meeting is still recorded while the pill shows something else: the red dot stays, on its corner.
+struct RecordingBehind: ViewModifier {
+    let model: PillPanel.Model
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if model.recordsBehind {
+                GeometryReader { space in
+                    // Where a round corner is halfway through its turn.
+                    let inset = min(space.size.height / 2, PillShape.cardRadius) * 0.29
+                    RecordingDot().background(.black, in: Circle())
+                        .position(x: space.size.width - inset, y: inset)
+                }
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityLabel("Recording the meeting")
+            }
+        }
+    }
+}
+
+/// Small, meeting notes have no buttons to find, so VoiceOver gets them as actions.
+struct MeetActions: ViewModifier {
+    let meet: Pill.Meet?
+    let model: PillPanel.Model
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            if let meet, !meet.opened {
+                ForEach(meet.actions, id: \.self) { action in Button(action.title) { model.meet(action) } }
+            }
+        }
     }
 }
 
@@ -61,12 +110,12 @@ struct MeetRow: View {
 
     var body: some View {
         HStack(spacing: Look.Space.x8) {
-            if case .recording(let since, let voice) = meet.state {
+            if case .recording(let since, _) = meet.state {
                 // As without a meeting, a click on him opens the chat or starts dictation.
                 Button(action: model.click) {
                     HStack(spacing: Look.Space.x6) {
                         Text(meet.words).font(Look.bodyMedium).fixedSize()
-                        MeetClock(since: since, voice: voice, words: nil)
+                        MeetClock(since: since)
                     }
                     .contentShape(Rectangle())
                 }
@@ -80,7 +129,7 @@ struct MeetRow: View {
                     model.meet(action)
                 } label: {
                     Text(action.title).font(Look.bodyMedium).fixedSize()
-                        .litButton(action == meet.actions.last && action != .dismiss ? .ready : .press)
+                        .litButton(action == meet.primary ? .ready : meet.primary == nil ? .press : .still)
                         .contentShape(Capsule())
                 }
             }
@@ -89,33 +138,24 @@ struct MeetRow: View {
     }
 }
 
-/// How long it's been, and a sign when the call can't hear the user.
+/// How long it's been.
 private struct MeetClock: View {
     let since: Date
-    let voice: Pill.Meet.Voice
-    /// Read out where they aren't written.
-    let words: String?
 
     var body: some View {
-        HStack(spacing: Look.Space.x4) {
-            if voice != .heard {
-                Image(systemName: voice == .muted ? "mic.slash.fill" : "square.and.pencil").imageScale(.small)
-                    .accessibilityHidden(true)
-            }
-            TimelineView(.periodic(from: since, by: 1)) { context in
-                let seconds = max(0, Int(context.date.timeIntervalSince(since)))
-                let tail = String(format: "%02d", seconds % 60), minutes = seconds / 60
-                Text(
-                    minutes < 60
-                        ? "\(minutes):\(tail)" : "\(minutes / 60):\(String(format: "%02d", minutes % 60)):\(tail)"
-                )
-                .fixedSize()
-            }
+        TimelineView(.periodic(from: since, by: 1)) { context in
+            let seconds = max(0, Int(context.date.timeIntervalSince(since)))
+            let tail = String(format: "%02d", seconds % 60), minutes = seconds / 60
+            Text(
+                minutes < 60
+                    ? "\(minutes):\(tail)" : "\(minutes / 60):\(String(format: "%02d", minutes % 60)):\(tail)"
+            )
+            .fixedSize()
         }
         .font(Look.callout, tabular: true)
         .opacity(0.84)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(words ?? "Recording duration")
+        .accessibilityLabel("Recording duration")
     }
 }
 

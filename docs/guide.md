@@ -1475,7 +1475,8 @@ quiet minutes.
 "stop taking notes" to finish. Typing it in the chat works too. It needs no model or account.
 
 **While it records.** Morse's dot turns red, with a ring around it. His buttons show for a few seconds, then he
-shrinks back. Point at him to bring them back. If you share your whole screen, others may see him. Share one
+shrinks back. Point at him to bring them back. If you dictate or ask for something meanwhile, a red dot
+stays on the notch or the pill. If you share your whole screen, others may see him. Share one
 window to keep it private.
 
 The first time, macOS asks to let Morse record your Mac's audio. If you don't allow it, Morse only
@@ -1490,9 +1491,10 @@ Morse says when they're ready: choose **Open** to read them, or find them in **M
 **While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
 for yourself, choose **Add a note** on the notch or the pill, speak, then choose **Done** or unmute.
 It goes under **Your notes**, out of the transcript, the summary, **Copy** and the Markdown file.
-Morse says "You're muted" when Morse sees it. To skip the button, turn on **Add a note whenever I'm
+Morse says "You're muted" the first time, and his red dot shows a crossed-out microphone for as long as
+you are, or a pencil during a note. The menu bar has the same button. To skip the button, turn on **Add a note whenever I'm
 muted** in **Meetings**: then anything you say while muted is kept there, even to someone in the
-room. If he doesn't notice, what you say goes in the transcript. This needs Accessibility and the
+room. Without either sign, Morse can't tell you're muted, and what you say goes in the transcript. This needs Accessibility and the
 meeting app in English, and works in Zoom, Meet and Teams.
 
 **Names.** Your side is “You”. Morse names the others from the meeting's window, which needs

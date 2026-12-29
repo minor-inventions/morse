@@ -24,6 +24,8 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     public var notes: String?
     /// The Mac's own sound never came through: System Audio Recording is probably off.
     public var missedCall = false
+    /// The recording failed before the call ended, so the end is missing.
+    public var cutShort: Bool?
     var timeline = SpeakerTimeline()
 
     init(id: UUID = UUID(), platform: MeetingPlatform?, app: String? = nil, started: Date) {
@@ -38,6 +40,7 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
         var text = "# \(title)\n\n\(started.formatted(date: .long, time: .shortened))"
         text += " · \(max(1, Int((seconds / 60).rounded()))) min"
         if !people.isEmpty { text += "\n\n" + people.map(\.name).joined(separator: ", ") }
+        if cutShort == true { text += "\n\nThe recording was cut short, so the end is missing." }
         if let notes { text += "\n\n" + notes }
         text += "\n\n## Transcript\n"
         for line in transcript { text += "\n**\(line.speaker)** (\(Self.clock(line.start))): \(line.text)\n" }

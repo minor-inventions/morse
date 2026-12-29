@@ -20,6 +20,8 @@ extension AppModel {
         pill.hiddenFromCaptures =
             (copyPreview != nil || meeting != nil || (doing.visible && doing.drive) || pill.model.sendReview != nil)
             && !AppDefaults.snapshotting
+        let records = meetings.notes.recording != nil
+        if pill.model.recordsMeeting != records { pill.model.recordsMeeting = records }
         let dictationKey = activeKeys.tapKey?.label ?? ""
         pill.key = dictationKey
         pill.model.holdKey = activeKeys.holdKey?.label

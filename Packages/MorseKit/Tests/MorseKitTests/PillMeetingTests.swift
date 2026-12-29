@@ -32,9 +32,43 @@ struct PillMeetingTests {
     }
 
     @Test func aNoteNeedsTheButtonOnlyWhileMuted() {
-        #expect(muted.actions == [.addNote, .stop])
+        #expect(muted.actions == [.stop, .addNote])
+        #expect(muted.primary == .addNote)
         #expect(Pill.Meet(.recording(since: .now, .heard), opened: true).actions == [.stop])
+        #expect(Pill.Meet(.recording(since: .now, .heard), opened: true).primary == nil)
         #expect(Pill.Meet(.recording(since: .now, .note), opened: true).actions == [.endNote])
+    }
+
+    @Test func mutingAgainAndAgainOpensThemOnce() {
+        var seen = Pill.Meet.Seen()
+        let since = Date.now
+        #expect(seen.opens(.recording(since: since, .heard)))
+        #expect(seen.opens(.recording(since: since, .muted)))
+        #expect(!seen.opens(.recording(since: since, .heard)))
+        #expect(!seen.opens(.recording(since: since, .muted)))
+        #expect(seen.opens(.recording(since: since, .note)))
+        #expect(seen.opens(.writing))
+        #expect(seen.opens(.recording(since: since.addingTimeInterval(60), .muted)), "the next meeting starts over")
+    }
+
+    @Test func aRecordingCutShortIsNeverShownAsFinished() throws {
+        let suite = "PillMeetingTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let library = MeetingLibrary(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: library.root)
+        }
+        var meeting = Meeting(platform: .zoom, started: .now)
+        meeting.cutShort = true
+        _ = try library.create(meeting)
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        notes.notice = .init(meeting: meeting.id, state: .ready)
+        guard case .failed(_, opens: true) = Pill.Meet.State(notes) else {
+            Issue.record("a check would say the notes are whole")
+            return
+        }
+        #expect(meeting.markdown.contains("cut short"))
     }
 
     @Test func theyFollowTheMeeting() throws {
