@@ -100,7 +100,7 @@ public final class SpeechModels {
     private let sleeper: any Sleeper
     private var generation = 0
     /// The load in progress is `moveFromClean`, which nobody asked for.
-    private var moving = false
+    public private(set) var moving = false
     /// Preferences keys: Clean is no longer left behind (it was, or the user picked for themselves), and
     /// how many launches have tried.
     static let movedKey = "movedFromClean"
@@ -165,14 +165,20 @@ public final class SpeechModels {
     /// Parakeet Clean was the default until Cohere Nano, and Morse saves the default as if it had
     /// been picked. So a Mac on Clean moves to the new default once, downloading it while Clean keeps
     /// dictating. A failed try says nothing and waits for the next launch, for up to `moveTries`
-    /// launches. Picking a model, Clean included, ends it. Nano would also write up meetings, and hears one
-    /// language at a time, so whoever set Ultra to Multilingual stays on Clean.
-    public func moveFromClean() async {
+    /// launches. Picking a model, Clean included, ends it. With Clean,
+    /// Parakeet Ultra writes up meetings in 25 languages if it's on this Mac. Nano would take that over and
+    /// hear only English, so those Macs stay on Clean.
+    public func moveFromClean(
+        ultraInstalled: @escaping @Sendable () -> Bool = { LocalAsset.speech(.ultra).installed }
+    ) async {
+        guard !(await Task.detached(priority: .utility, operation: ultraInstalled).value) else { return }
         let tries = defaults.integer(forKey: Self.moveTriesKey)
-        guard chosen == .clean, active == .clean, loading == nil, ultraMode == .english,
-            !defaults.bool(forKey: Self.movedKey), tries < Self.moveTries
+        guard chosen == .clean, active == .clean, loading == nil, !defaults.bool(forKey: Self.movedKey),
+            tries < Self.moveTries
         else { return }
         defaults.set(tries + 1, forKey: Self.moveTriesKey)
+        // Clean hears English only, so a language left from trying Nano before isn't theirs now.
+        cohereLanguage = .english
         await load(.standard, moving: true)
     }
 
@@ -226,8 +232,6 @@ public final class SpeechModels {
             result = .ready
             if self.moving {
                 defaults.set(true, forKey: Self.movedKey)
-                // Clean hears English only, so a language left from trying Nano before isn't theirs now.
-                cohereLanguage = .english
                 save(model)
             }
             self.moving = false

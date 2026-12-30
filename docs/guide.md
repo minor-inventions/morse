@@ -26,10 +26,11 @@ the pill, it means whichever one you use. On first launch Morse
 downloads its speech model (Cohere Nano, about 570 MB) and walks you through setup.
 
 If you already dictate with Parakeet Clean, the old default, Morse downloads Cohere Nano in the
-background and changes over when it's ready. Until then Clean keeps working. If the download fails,
-you stay on Clean, and Morse tries again on your next two launches at most. Cohere Nano then listens
-for English, in meetings too, so Morse leaves you on Clean if you set Parakeet Ultra to Multilingual. To keep Clean after the change, pick it again in **Settings → Dictation →
-Speech recognition**.
+background and changes over when it's ready. Until then Clean keeps working. If the download fails or
+you quit, you stay on Clean, and Morse tries again on your next two launches at most. **Cancel** beside Cohere
+Nano in **Settings → Dictation → Speech recognition** stops it for good, and picking Clean there afterwards
+goes back. Morse doesn't change over if Parakeet Ultra is on your Mac: with Clean, Ultra writes up your meetings in
+25 languages, and Cohere Nano listens for one.
 
 The Parakeet models run on your Mac's Neural Engine, and macOS compiles one before its first
 use: up to two minutes on an M1 Pro. It compiles it again after a macOS update, or after it clears
@@ -88,7 +89,7 @@ Contrast in macOS gives you a solid background.
 **Settings → Dictation → Speech recognition**: Arabic, Chinese, Dutch, French, German, Greek, Italian,
 Japanese, Korean, Polish, Portuguese, Spanish or Vietnamese. It runs on the graphics chip, so while a game
 or a video export keeps that chip busy, your text takes longer to appear: about two seconds with the chip
-fully busy on an M1 Pro. It uses about 665 MB of memory while Morse is open.
+fully busy on an M1 Pro. It uses about 680 MB of memory while Morse is open.
 
 **Parakeet Ultra** doesn't use the graphics chip, so it stays quick then. It has two modes in one download (about 630 MB).
 **English** applies English formatting rules for numbers and code. **Multilingual** supports

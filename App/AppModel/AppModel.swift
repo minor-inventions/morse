@@ -306,7 +306,8 @@ final class AppModel {
             // Snapshot and live-test runs leave the Mac's models as they found them.
             if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {
                 library.replaceDownloadedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared)
-                Task { await speechModels.moveFromClean() }
+                // Not while the user is downloading it themselves.
+                if library.active != .speech(.cohereNano) { Task { await speechModels.moveFromClean() } }
             }
         }
     }

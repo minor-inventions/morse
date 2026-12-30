@@ -22,7 +22,7 @@ import Testing
     func moves() async {
         let models = await launch()
         await loader.hold(.cohereNano)
-        let moving = Task { await models.moveFromClean() }
+        let moving = Task { await models.moveFromClean { false } }
         await loader.waitUntilStarted(.cohereNano)
         #expect(models.engine?.name == "Parakeet Clean")
         #expect(models.chosen == .clean)
@@ -40,26 +40,25 @@ import Testing
     func listensForEnglish() async {
         defaults.set(SpokenLanguage.japanese.rawValue, forKey: "cohereNanoLanguage")
         let models = await launch()
-        await models.moveFromClean()
+        await models.moveFromClean { false }
         #expect(models.active == .cohereNano && models.cohereLanguage == .english)
         #expect(await launch().cohereLanguage == .english)
     }
 
-    @Test("Someone whose meetings are written up by Ultra in other languages stays")
+    @Test("Someone whose meetings Ultra writes up in other languages stays")
     func multilingualMeetings() async {
-        await launch().setUltraMode(.multilingual)
         let models = await launch()
-        await models.moveFromClean()
+        await models.moveFromClean { true }
         #expect(models.active == .clean && models.chosen == .clean)
     }
 
     @Test("Someone who picks Clean again afterwards keeps it")
     func pickedAgain() async {
         let models = await launch()
-        await models.moveFromClean()
+        await models.moveFromClean { false }
         await models.choose(.clean)
         let next = await launch()
-        await next.moveFromClean()
+        await next.moveFromClean { false }
         #expect(next.active == .clean && next.chosen == .clean)
     }
 
@@ -67,10 +66,10 @@ import Testing
     func pickedFromAnother() async {
         defaults.set(SpeechModel.verbatim.id, forKey: SpeechModels.key)
         let models = await launch()
-        await models.moveFromClean()
+        await models.moveFromClean { false }
         #expect(models.active == .verbatim)
         await models.choose(.clean)
-        await models.moveFromClean()
+        await models.moveFromClean { false }
         #expect(models.active == .clean)
     }
 
@@ -78,22 +77,22 @@ import Testing
     func pickedMeanwhile(_ pick: SpeechModel) async {
         let models = await launch()
         await loader.hold(.cohereNano)
-        let moving = Task { await models.moveFromClean() }
+        let moving = Task { await models.moveFromClean { false } }
         await loader.waitUntilStarted(.cohereNano)
         await models.choose(pick)
         await loader.release(.cohereNano)
         await moving.value
         #expect(models.active == pick && models.chosen == pick && models.loading == nil)
         let next = await launch()
-        await next.moveFromClean()
+        await next.moveFromClean { false }
         #expect(next.active == pick)
     }
 
-    @Test("Picking the new model while it's on its way makes it the user's: a failure is then said")
+    @Test("Picking the new model while it's on its way makes it the user's")
     func pickedOnItsWay() async {
         let models = await launch()
         await loader.hold(.cohereNano)
-        let moving = Task { await models.moveFromClean() }
+        let moving = Task { await models.moveFromClean { false } }
         await loader.waitUntilStarted(.cohereNano)
         await models.choose(.cohereNano)
         #expect(models.chosen == .cohereNano && models.active == .clean)
@@ -109,7 +108,7 @@ import Testing
             let models = await launch()
             var results: [SpeechModels.LoadResult] = []
             models.onLoad = { _ in { results.append($0) } }
-            await models.moveFromClean()
+            await models.moveFromClean { false }
             #expect(models.engine?.name == "Parakeet Clean")
             #expect(models.chosen == .clean && models.loading == nil)
             #expect(models.failure == nil && !models.failedCheck)
@@ -120,17 +119,17 @@ import Testing
             Issue.record("tried again")
             return { _ in }
         }
-        await models.moveFromClean()
+        await models.moveFromClean { false }
         #expect(models.active == .clean)
     }
 
     @Test("A failed try is made again at the next launch")
     func triesAgain() async {
         await loader.fail(.cohereNano)
-        await launch().moveFromClean()
+        await launch().moveFromClean { false }
         let working = SpeechModels(defaults: defaults, loader: FakeLoader().load)
         await working.start()
-        await working.moveFromClean()
+        await working.moveFromClean { false }
         #expect(working.active == .cohereNano)
     }
 }

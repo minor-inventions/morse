@@ -76,7 +76,7 @@ struct EndToEndTests {
         await models.start()
         #expect(models.active == .clean)
         #expect(try await #require(models.engine).transcribe(samples).lowercased().contains("branch"))
-        await models.moveFromClean()
+        await models.moveFromClean { false }
         #expect(models.active == .standard && models.failure == nil)
         #expect(try await #require(models.engine).transcribe(samples).lowercased().contains("branch"))
     }

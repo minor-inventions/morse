@@ -62,7 +62,7 @@ import Testing
         #expect(models.engine?.name == "Cohere Nano")
         #expect(models.active == .cohereNano)
         #expect(models.loading == nil)
-        await models.moveFromClean()
+        await models.moveFromClean { false }
         #expect(models.active == .cohereNano)
     }
 

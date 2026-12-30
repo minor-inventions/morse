@@ -308,7 +308,7 @@ planner-decisions:
 test-cua-package:
     scripts/test-cua.sh
 
-# End-to-end speech test: `say` speaks a prompt, Parakeet transcribes it
+# End-to-end speech test: `say` speaks a prompt, the default model transcribes it
 test-e2e: _core
     cd Packages/MorseKit && MORSE_E2E=1 swift test {{spm}} -c release --filter EndToEnd
 
