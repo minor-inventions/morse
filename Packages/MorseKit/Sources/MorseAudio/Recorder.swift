@@ -17,7 +17,7 @@ public enum RecorderError: LocalizedError {
 /// Records from the default microphone (or another `AudioSource`), converted
 /// to 16 kHz mono as it arrives. The mic is open only between `start()` and `stop()`.
 public final class Recorder: @unchecked Sendable {
-    // @unchecked: `source` and `running` are only touched under `lock`; what the
+    // @unchecked: `source`, `running` and `ownTake` are only touched under `lock`; what the
     // source's thread writes (`take`) is behind its own lock.
     private let lock = NSLock()
     private var source: (any AudioSource)?
@@ -26,6 +26,8 @@ public final class Recorder: @unchecked Sendable {
     private let makeMic: () -> any AudioSource
     /// Host time (`mach_absolute_time`), the clock chunks are stamped with. Tests stop it.
     private let hostTime: @Sendable () -> UInt64
+    private let own: OwnSpeech
+    private var ownTake: Int?
     /// Made on the first start and kept: tearing down an audio engine takes
     /// about 200 ms, which would land between key release and paste.
     private var mic: (any AudioSource)?
@@ -77,16 +79,28 @@ public final class Recorder: @unchecked Sendable {
         self.init(mic: mic, hostTime: { mach_absolute_time() })
     }
 
-    init(mic: @escaping () -> any AudioSource, hostTime: @escaping @Sendable () -> UInt64) {
+    init(
+        mic: @escaping () -> any AudioSource, hostTime: @escaping @Sendable () -> UInt64, own: OwnSpeech = .shared
+    ) {
         self.makeMic = mic
+        self.own = own
         self.hostTime = hostTime
     }
 
+    deinit { if let ownTake { own.end(ownTake, at: hostTime()) } }
+
+    /// Marks the user as talking to Morse from now, for a `start` that must follow. The last take can still be
+    /// closing, and a meeting writes down what it hears as it hears it.
+    public func ask() -> Int { own.begin(at: hostTime()) }
+
     /// Starts recording from the mic, or from `source` in its place (tests,
     /// and the live test's recorded sentences).
-    public func start(from given: (any AudioSource)? = nil) throws {
+    /// `asked` is what `ask()` returned.
+    public func start(from given: (any AudioSource)? = nil, asked: Int? = nil) throws {
         lock.lock()
         defer { lock.unlock() }
+        let ownTake = asked ?? own.begin(at: hostTime())
+        defer { if self.ownTake != ownTake { own.end(ownTake, at: hostTime()) } }
         guard !running else { return }
         let source: any AudioSource
         if let given {
@@ -118,6 +132,7 @@ public final class Recorder: @unchecked Sendable {
             take.early = Early()
         }
         self.source = source
+        self.ownTake = ownTake
         running = true
         log.debug("recording at \(format.sampleRate) Hz, \(format.channelCount) ch")
     }
@@ -173,6 +188,8 @@ public final class Recorder: @unchecked Sendable {
         defer { lock.unlock() }
         guard running, let source else { return (([], false), nil) }
         let stoppedAt = hostTime()
+        if let ownTake { own.end(ownTake, at: stoppedAt) }
+        ownTake = nil
         let wait = Self.longestTailWait.components
         let waitSeconds = Double(wait.seconds) + Double(wait.attoseconds) * 1e-18
         let deadline = stoppedAt + AVAudioTime.hostTime(forSeconds: waitSeconds)

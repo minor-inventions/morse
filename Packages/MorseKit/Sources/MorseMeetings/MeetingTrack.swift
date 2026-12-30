@@ -26,14 +26,19 @@ final class MeetingTrack: @unchecked Sendable {
     private var source: (any AudioSource)?
     private let state: OSAllocatedUnfairLock<State>
     private let start: UInt64
+    private let leavingOut: OwnSpeech?
     /// Host clock drift and jitter below this isn't a gap.
     private static let gap = 0.2
 
-    init(to url: URL, from start: UInt64, source: @escaping () -> any AudioSource) throws {
+    /// What was said during the takes in `leavingOut` is written as silence: it never reaches the disk.
+    init(
+        to url: URL, from start: UInt64, leavingOut: OwnSpeech? = nil, source: @escaping () -> any AudioSource
+    ) throws {
         guard FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
         else { throw CocoaError(.fileWriteUnknown) }
         let file = try FileHandle(forWritingTo: url)
         self.start = start
+        self.leavingOut = leavingOut
         makeSource = source
         state = OSAllocatedUnfairLock(uncheckedState: State(file: file, loudAt: start))
     }
@@ -43,33 +48,39 @@ final class MeetingTrack: @unchecked Sendable {
         source?.stop()
         state.withLock { $0.resampler = nil }
         let source = makeSource()
-        let format = try source.start { [state, start] chunk, end in
+        let format = try source.start { [state, start, leavingOut] chunk, end in
             nonisolated(unsafe) let chunk = chunk
-            state.withLock { Self.receive(chunk, end: end, start: start, into: &$0) }
+            state.withLock { Self.receive(chunk, end: end, start: start, leavingOut: leavingOut, into: &$0) }
         }
         guard let resampler = Resampler(from: format) else {
             source.stop()
             throw RecorderError.unsupportedFormat
         }
         self.source = source
-        state.withLock { [start] state in
+        state.withLock { [start, leavingOut] state in
             state.resampler = resampler
             state.heardAt = mach_absolute_time()
             let early = state.early
             state.early = []
-            for (chunk, end) in early { Self.receive(chunk, end: end, start: start, into: &state) }
+            for (chunk, end) in early {
+                Self.receive(chunk, end: end, start: start, leavingOut: leavingOut, into: &state)
+            }
         }
     }
 
-    private static func receive(_ chunk: AVAudioPCMBuffer, end: UInt64, start: UInt64, into state: inout State) {
+    private static func receive(
+        _ chunk: AVAudioPCMBuffer, end: UInt64, start: UInt64, leavingOut: OwnSpeech?, into state: inout State
+    ) {
         guard let resampler = state.resampler else { return state.early.append((chunk, end)) }
         state.heardAt = end
-        let samples = resampler.convert(chunk)
+        var samples = resampler.convert(chunk)
         guard let file = state.file, !samples.isEmpty, end > start else { return }
         let due = Int(AVAudioTime.seconds(forHostTime: end - start) * Double(Audio.sampleRate)) - samples.count
         if Double(due - state.end) > gap * Double(Audio.sampleRate) { state.end = due }
         if !state.heardSound { state.heardSound = samples.contains { $0 != 0 } }
+        // Talking to Morse still shows someone is there, so it doesn't end a quiet recording.
         if Audio.loudness(samples) >= Utterances.speech { state.loudAt = end }
+        leavingOut?.silence(&samples, endingAt: end)
         let data = samples.map { Int16(max(-1, min(1, $0)) * 32_767) }.withUnsafeBytes { Data($0) }
         do {
             try file.seek(toOffset: UInt64(state.end * 2))
@@ -117,7 +128,7 @@ final class MeetingRecording: @unchecked Sendable {
 
     init(folder: MeetingFolder) throws {
         started = mach_absolute_time()
-        mic = try MeetingTrack(to: folder.mic, from: started) { Microphone() }
+        mic = try MeetingTrack(to: folder.mic, from: started, leavingOut: .shared) { Microphone() }
         call = try MeetingTrack(to: folder.call, from: started) { SystemAudio() }
         do {
             try mic.open()
