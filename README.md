@@ -39,7 +39,7 @@ drag Morse to **Applications** and launch it from there. You can also install wi
 brew install --cask minor-inventions/tap/morse
 ```
 
-1. If prompted, choose **Just set up dictation**. Allow **Microphone** for recording
+1. Choose **Dictate text** and **Continue** in setup. Allow **Microphone** for recording
    and **Accessibility** for automatic paste.
    Without Accessibility, use <kbd>⌘ V</kbd> to paste ordinary dictation yourself.
 2. Let Morse download and prepare its first speech model, Parakeet Clean (about 440 MB).

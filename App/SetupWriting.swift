@@ -5,7 +5,7 @@ import MorseSpeech
 import SwiftUI
 
 extension SetupView {
-    private var original: String {
+    var original: String {
         #if DEBUG
             if let text = model.snapshotTried { return text }
         #endif

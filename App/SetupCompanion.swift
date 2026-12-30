@@ -16,7 +16,7 @@ struct SetupCompanion: View {
     @State private var direction = 0.0
     @State private var turns = 0
 
-    private var smile: Bool { pleased || page == .result || page == .finish || page == .goodbye }
+    private var smile: Bool { pleased || page == .draft || page == .result || page == .finish || page == .goodbye }
 
     var body: some View {
         GeometryReader { box in

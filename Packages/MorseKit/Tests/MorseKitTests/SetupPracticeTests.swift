@@ -1,3 +1,4 @@
+import MorseKeys
 import MorseSpeech
 import Testing
 
@@ -6,6 +7,30 @@ import Testing
 @testable import MorseShell
 
 @MainActor @Suite struct SetupPracticeTests {
+    @Test func practiceHoldNeverLatchesOrStopsAnotherTake() {
+        var trigger = Trigger(.oneKey(lone: true))
+        #expect(trigger.handle(.practiceDown, at: 0) == [.listen])
+        #expect(trigger.isListening && !trigger.isHandsFree)
+        #expect(trigger.handle(.practiceUp, at: 0.01) == [.finish])
+        #expect(trigger.state == .idle)
+        #expect(trigger.handle(.practiceDown, at: 1) == [.listen])
+        #expect(trigger.handle(.escape, at: 2) == [.discard])
+        #expect(trigger.handle(.click, at: 3) == [.listen])
+        #expect(trigger.handle(.practiceUp, at: 4).isEmpty)
+        #expect(trigger.isHandsFree)
+    }
+
+    @Test func meetingRehearsalEndsOnlyAfterNotes() {
+        var step = Setup.MeetingStep.preference
+        #expect(step.back == nil)
+        for expected in [Setup.MeetingStep.consent, .practice, .recording, .notes] {
+            #expect(step.next == expected)
+            #expect(expected.back == step)
+            step = expected
+        }
+        #expect(step.next == nil)
+    }
+
     @Test func grants() {
         for mic in [Setup.Mic.notAsked, .denied, .allowed] {
             for paste in [true, false] {

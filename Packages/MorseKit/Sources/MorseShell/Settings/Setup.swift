@@ -148,3 +148,13 @@ extension Setup {
         }
     }
 }
+
+extension Setup {
+    /// The rehearsal uses sample notes only. Commit the preference after the last step.
+    public enum MeetingStep: Int, Sendable, CaseIterable {
+        case preference, consent, practice, recording, notes
+
+        public var back: Self? { Self(rawValue: rawValue - 1) }
+        public var next: Self? { Self(rawValue: rawValue + 1) }
+    }
+}

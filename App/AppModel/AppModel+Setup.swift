@@ -57,6 +57,7 @@ extension AppModel {
     }
 
     func beginSetup(_ access: Setup? = nil) {
+        setupStart = access == nil ? .welcome : nil
         if let access { setupAccess = access } else { setupAccess.select(.computer) }
         refreshSetup()
         setupOpen = true

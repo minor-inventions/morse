@@ -29,13 +29,18 @@ on an M1 Pro. It compiles it again after a macOS update, or after it clears cach
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
 
-Choose **Try Morse** to open Calculator without granting access. To use your own
+Choose **Take meeting notes** to start notes manually or have Morse ask when a call starts.
+The preview button does not record. **Ask Morse** previews two questions before opening
+Chat or Assistant settings. You only need to set up one feature.
+
+From **Dictate text**, choose **Set up Mac control** on the permissions page, then
+**Try Morse** to open Calculator without granting access. To use your own
 commands, choose **Assistant settings** and **Use Mac commands**. Accessibility
 lets Morse press controls. Screen Recording lets it see the display for visual tasks.
 You can choose **Set up later** and return from **Settings → Set up Morse**.
 
-For dictation, choose **Just set up dictation**, allow Microphone and Accessibility,
-then choose **Try Morse** and try your shortcut. While you speak, the dot in the pill
+For dictation, choose **Dictate text** and **Continue**, allow Microphone and Accessibility,
+then hold **Hold to talk** or use your shortcut. Release to see your words. While you speak, the dot in the pill
 opens into bars that move with your voice. A practice
 recording started in the practice window stays in that window, out of the clipboard and
 history. Review your own words, then choose **Continue** to finish without an account.

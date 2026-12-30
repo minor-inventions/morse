@@ -36,6 +36,7 @@ public struct Trigger: Sendable {
         case tick
         /// The pill was clicked: the same as a tap, whichever keys are set.
         case click
+        case practiceDown, practiceUp
     }
 
     public enum Command: Equatable, Sendable {
@@ -52,6 +53,7 @@ public struct Trigger: Sendable {
         /// A key is down and it isn't yet clear whether it's a hold or a tap.
         /// Only a lone modifier waits to listen. Keep its original process until then.
         case pressing(Key, since: Double, deferredPID: Int32?)
+        case practiceHold
         case holding(Key, since: Double)
         case handsFree(lastSound: Double)
         /// Hands-free, and the tap key is down: releasing it finishes.
@@ -72,7 +74,7 @@ public struct Trigger: Sendable {
         switch state {
         case .idle: false
         case .pressing(_, _, let deferredPID): deferredPID == nil
-        case .holding, .handsFree, .stopping: true
+        case .practiceHold, .holding, .handsFree, .stopping: true
         }
     }
 
@@ -150,6 +152,15 @@ public struct Trigger: Sendable {
 
         case (.handsFree(let lastSound), .down(let key)) where canTap(key):
             state = .stopping(key, lastSound: lastSound)
+
+        // A short pointer press must never latch the microphone hands-free.
+        case (.idle, .practiceDown):
+            state = .practiceHold
+            commands.append(.listen)
+
+        case (.practiceHold, .practiceUp):
+            state = .idle
+            commands.append(.finish)
 
         case (.idle, .click):
             state = .handsFree(lastSound: time)
