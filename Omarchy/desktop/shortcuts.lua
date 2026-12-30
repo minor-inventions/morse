@@ -6,7 +6,7 @@ o.bind("ALT + SHIFT + Escape", "Morse: cancel", "morse cancel")
 if hl.is_key_down("Alt_R") then
   local held = true
   o.bind("ALT + Alt_R", "Morse: finish", function()
-    if held then hl.exec_cmd("morse up") end
+    if held then hl.exec_cmd("omarchy-dictation stop") end
     held = false
   end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })
 end
