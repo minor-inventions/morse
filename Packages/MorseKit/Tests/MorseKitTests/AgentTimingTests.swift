@@ -40,21 +40,8 @@ import Testing
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
         let log = StepLog(url: folder.appendingPathComponent("steps.jsonl"))
-        let run = AgentRun(
-            task: "summarize the news", planner: CountingPlanner(), observer: FixedObserver(),
-            executor: DryRunExecutor(),
-            log: log)
-        _ = try await run.run { _ in }
-        let counts = log.load().filter { $0.step == .tokens }
-        #expect(counts.count == 1)
-        #expect(counts.first?.prompt == 4000 && counts.first?.cached == 2304)
-        #expect(counts.first?.output == 90 && counts.first?.thinking == 64)
-        #expect(!(try String(contentsOf: log.url, encoding: .utf8)).contains("news"))
-    }
-
-    private struct CountingPlanner: Planner {
-        let provider = "Fake", model = "fake"
-        func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
+        // Use the scripted planner's patience so a busy runner can't turn one reply into a retry.
+        let planner = ScriptedPlanner { turn in
             .init {
                 turn.cache?(TokenCounts(prompt: 4000, cached: 2304))
                 turn.cache?(TokenCounts(prompt: 0, cached: 0, output: 90, thinking: 64))
@@ -62,6 +49,17 @@ import Testing
                 $0.finish()
             }
         }
+        let run = AgentRun(
+            task: "summarize the news", planner: planner, observer: FixedObserver(),
+            executor: DryRunExecutor(),
+            log: log)
+        _ = try await run.run { _ in }
+        #expect(planner.asked.withLock { $0.count } == 1)
+        let counts = log.load().filter { $0.step == .tokens }
+        #expect(counts.count == 1)
+        #expect(counts.first?.prompt == 4000 && counts.first?.cached == 2304)
+        #expect(counts.first?.output == 90 && counts.first?.thinking == 64)
+        #expect(!(try String(contentsOf: log.url, encoding: .utf8)).contains("news"))
     }
 
     @Test("From a key's release, timings count from it: the transcript first, then the gate and countdown apart")
