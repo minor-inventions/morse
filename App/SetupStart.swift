@@ -83,7 +83,7 @@ struct SetupStart: View {
                                 row("Split a bill", "receipt", 0)
                                 row("Plan a weekend", "map", 1)
                             }
-                        }.padding(.top, 28)
+                        }.padding(.top, Look.SetupStyle.sectionGap)
                         Spacer(minLength: 32)
                         HStack {
                             Button(actionTitle, action: advance).buttonStyle(SetupCapsule())
@@ -145,7 +145,7 @@ struct SetupStart: View {
             answered = false
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 18)).frame(width: 24)
+                Image(systemName: icon).font(Look.SetupStyle.optionIcon).frame(width: 24)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(label).font(Look.setupButton)
                     if let detail { Text(detail).font(Look.reading).foregroundStyle(Look.windowHint) }
@@ -153,20 +153,23 @@ struct SetupStart: View {
                 Spacer()
                 if chosen { Image(systemName: "checkmark").foregroundStyle(Look.windowHint) }
             }.padding(.horizontal, 16).frame(minHeight: path == .meetings ? 68 : 60)
-                .background(Look.ink.opacity(chosen ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 16))
+                .background(
+                    Look.ink.opacity(chosen ? 0.07 : 0),
+                    in: RoundedRectangle(cornerRadius: Look.SetupStyle.optionRadius)
+                )
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     @ViewBuilder private var preview: some View {
         if meetingStep != .preference {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: Look.SetupStyle.contentGap) {
                 HStack {
                     Image(systemName: "calendar")
                     Text("Cabin weekend").font(Look.setupButton)
                     Spacer()
                     if meetingStep == .recording {
-                        Circle().fill(.red).frame(width: 10, height: 10)
+                        Circle().fill(Look.recording).frame(width: 10, height: 10)
                     }
                 }
                 Divider()
@@ -185,14 +188,14 @@ struct SetupStart: View {
                 case .preference: EmptyView()
                 }
             }.font(Look.reading).padding(24).frame(maxWidth: 370)
-                .background(Look.sheet, in: RoundedRectangle(cornerRadius: 22))
+                .background(Look.sheet, in: RoundedRectangle(cornerRadius: Look.SetupStyle.paperRadius))
         } else if meetings {
             let offer = path == .meetings && ask
             Button {
                 tapped = true
             } label: {
                 HStack(spacing: 16) {
-                    Image(systemName: offer ? "bubble.left" : "waveform").font(.system(size: 20))
+                    Image(systemName: offer ? "bubble.left" : "waveform").font(Look.SetupStyle.previewIcon)
                         .symbolEffect(.bounce, value: tapped && !reduced)
                         .foregroundStyle(Look.setupViolet).frame(width: 46, height: 46)
                         .background(Look.setupViolet.opacity(0.12), in: Circle())
@@ -205,7 +208,7 @@ struct SetupStart: View {
                     }
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 20).frame(maxWidth: 342, minHeight: 80)
-                    .background(Look.sheet, in: RoundedRectangle(cornerRadius: 22))
+                    .background(Look.sheet, in: RoundedRectangle(cornerRadius: Look.SetupStyle.paperRadius))
                     .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
             }.buttonStyle(.plain).accessibilityHint("Preview only. No recording starts.")
         } else if assistant {
@@ -224,11 +227,12 @@ struct SetupStart: View {
                         Image(systemName: "arrow.up.circle.fill").font(.title)
                     }.buttonStyle(.plain).accessibilityLabel("Preview answer")
                 }
-            }.padding(20).frame(maxWidth: 370).background(Look.sheet, in: RoundedRectangle(cornerRadius: 22))
+            }.padding(20).frame(maxWidth: 370).background(
+                Look.sheet, in: RoundedRectangle(cornerRadius: Look.SetupStyle.paperRadius))
         } else {
             Text("“It was $84 for the three of us.”").font(.custom("Georgia", size: 28))
-                .padding(36).frame(maxWidth: 400, minHeight: 180)
-                .background(Look.sheet, in: RoundedRectangle(cornerRadius: 22))
+                .padding(Look.SetupStyle.paperInset).frame(maxWidth: 400, minHeight: 180)
+                .background(Look.sheet, in: RoundedRectangle(cornerRadius: Look.SetupStyle.paperRadius))
                 .shadow(color: .black.opacity(0.09), radius: 14, y: 8)
         }
     }

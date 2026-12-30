@@ -9,8 +9,8 @@ struct SetupLandscape: View {
 
     var body: some View {
         let dark = scheme == .dark
-        let tint = violet ? Color(red: 0.36, green: 0.32, blue: 0.68) : Color(red: 0.14, green: 0.44, blue: 0.34)
-        let base = violet ? Color(red: 0.93, green: 0.91, blue: 0.97) : Color(red: 0.89, green: 0.94, blue: 0.91)
+        let tint = violet ? Look.SetupStyle.iris : Look.SetupStyle.pine
+        let base = violet ? Look.SetupStyle.lavender : Look.SetupStyle.mint
         Canvas { context, size in
             for layer in 0..<3 {
                 var path = Path()
@@ -40,7 +40,9 @@ struct SetupCapsule: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(Look.setupButton)
-            .padding(.horizontal, 22).frame(minWidth: 164, minHeight: 48)
+            .padding(.horizontal, Look.SetupStyle.actionInset).frame(
+                minWidth: Look.SetupStyle.actionWidth, minHeight: Look.SetupStyle.actionHeight
+            )
             .foregroundStyle(secondary ? Look.ink : Look.paper)
             .background(secondary ? Look.ink.opacity(0.08) : Look.ink, in: Capsule())
             .contentShape(Capsule())
@@ -74,7 +76,9 @@ extension SetupView {
                     Spacer()
                     Button("Skip") { go(.finish) }.disabled(busy)
                 }.buttonStyle(.plain).font(Look.readingMedium).foregroundStyle(Look.windowHint)
-                    .padding(.leading, 106).padding(.trailing, 36).frame(height: 56)
+                    .padding(.leading, Look.windowButtonsWidth + Look.SetupStyle.contentGap).padding(
+                        .trailing, Look.SetupStyle.paperInset
+                    ).frame(height: 56)
                 heading(done ? "Your first dictation" : "Try dictation", compact)
                     .padding(.top, compact ? 4 : 28)
                 Group {
@@ -93,7 +97,7 @@ extension SetupView {
                 }.font(Look.setupBody).foregroundStyle(Look.windowHint).frame(height: 36).padding(.top, 12)
                 Spacer(minLength: 42)
                 paper(done, compact: compact)
-                    .padding(.horizontal, 36)
+                    .padding(.horizontal, Look.SetupStyle.paperInset)
                 Spacer(minLength: 28)
                 if done {
                     HStack(spacing: 12) {
@@ -119,7 +123,7 @@ extension SetupView {
     }
 
     private func paper(_ done: Bool, compact: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 22)
+        let shape = RoundedRectangle(cornerRadius: Look.SetupStyle.paperRadius)
         return ZStack {
             shape.fill(Look.setupPaper).scaleEffect(0.97).rotationEffect(.degrees(-3))
             shape.fill(Look.sheet).shadow(color: .black.opacity(0.09), radius: 14, y: 8)
@@ -127,7 +131,7 @@ extension SetupView {
             if done {
                 Text(original).font(.custom("Georgia", size: compact ? 26 : 32))
                     .multilineTextAlignment(.center).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true).padding(36)
+                    .fixedSize(horizontal: false, vertical: true).padding(Look.SetupStyle.paperInset)
                     .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 5)))
             } else if listening {
                 HStack(spacing: 4) {
@@ -138,9 +142,9 @@ extension SetupView {
             } else if model.phase == .working {
                 ProgressView().controlSize(.small)
             } else if let issue = model.speechModels.failure {
-                Text(issue).padding(28)
+                Text(issue).padding(Look.SetupStyle.sectionGap)
             } else if model.phase == .problem {
-                Text(model.status).padding(28)
+                Text(model.status).padding(Look.SetupStyle.sectionGap)
             } else {
                 HStack(spacing: 4) {
                     Capsule().fill(Look.success).frame(width: 2, height: 30)
@@ -179,7 +183,7 @@ extension SetupView {
                 monitor: model.keyMonitor, refuse: model.refusal(for: .dictate))
         } else {
             Text(listening ? "Listening…" : "Hold to talk")
-                .font(Look.setupButton).frame(width: 164, height: 48)
+                .font(Look.setupButton).frame(width: Look.SetupStyle.actionWidth, height: Look.SetupStyle.actionHeight)
                 .foregroundStyle(Look.paper).background(Look.ink, in: Capsule())
                 .contentShape(Capsule()).scaleEffect(holding && !reduced ? 0.965 : 1)
                 .animation(reduced ? nil : .easeOut(duration: 0.14), value: holding)
