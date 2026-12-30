@@ -263,6 +263,12 @@ reports only a web view. In terminals, private fields,
 and other editors that never report a cursor, dictation works as usual and you may
 get the literal words. A follow-up edits text only. It doesn't change a calendar.
 
+**Add to what’s there.** Put the cursor anywhere in your text and dictate. Morse adds a space if one is
+missing, and in the middle of a sentence starts common English words small: “I went to” and “The store”
+become “I went to the store”. If the next words look like a name or a title, the capital stays. A single small word right
+after a full stop or colon gets no space, so “self.” and “title” stay together. This needs a text field that tells Morse
+where its cursor is, so some editors and web apps leave it out. Terminals do too.
+
 **Permissions.** Dictation setup asks for Microphone to hear you and Accessibility to press ⌘V,
 detect a modifier used alone and work with controls you request. Without Accessibility, paste ordinary dictation
 yourself. Morse treats a password field or secure input detected in the starting
@@ -1580,6 +1586,9 @@ To light the window a task works in, Morse reads where windows sit on screen, an
 types, where the caret is in the field. It reads no window contents for this, and none of it
 leaves the Mac or goes into logs. The edge and Morse’s cursor are left out of the pictures
 Morse takes, like its other windows.
+
+Before pasting a dictation, Morse reads up to 64 characters before your cursor, to fit the text to them. He
+doesn't do this in a password field or a terminal. They stay in memory, aren't logged and aren't sent anywhere.
 
 When that window is hidden, the live picture in the corner is a capture of that one window
 and nothing else, taken only while a Background task runs in it and stopped the moment the

@@ -154,7 +154,16 @@ extension DictationSession {
         }
 
         switch action {
-        case .insert(let prefix, let body):
+        case .insert(var prefix, var body):
+            // A paragraph the user asked for stays one.
+            var original = original
+            if prefix != "\n\n",
+                let before = job.trace.measure("cursor", { cursor?.textBefore(CursorJoin.reach) })
+            {
+                let join = CursorJoin(after: before, body, space: prefix)
+                (prefix, body) = (join.prefix, join.body)
+                original = original.map { CursorJoin(after: before, $0).body }
+            }
             let result = Inserter.paste(prefix + body, target: target)
             // T3 can expose only a web area. Keep the last take for clipboard-only edits.
             if case .paste(_, false) = result, cursor != nil || app.bundleID == "com.t3tools.t3code" {

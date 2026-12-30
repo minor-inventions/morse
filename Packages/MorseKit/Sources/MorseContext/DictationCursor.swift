@@ -20,6 +20,19 @@ public struct DictationCursor {
         return actual.utf16.elementsEqual(text.utf16)
     }
 
+    /// The last `count` UTF-16 units before the cursor, fewer near the field's start. Nil when the field doesn't say.
+    public func textBefore(_ count: Int) -> String? {
+        let start = max(0, offset - count)
+        guard offset > 0, let wanted = range(start, offset - start) else { return nil }
+        var result: CFTypeRef?
+        guard
+            AXUIElementCopyParameterizedAttributeValue(
+                field, kAXStringForRangeParameterizedAttribute as CFString, wanted, &result) == .success,
+            let text = result as? String, text.utf16.count == offset - start
+        else { return nil }
+        return text
+    }
+
     /// No simulated backspaces or global undo. Write only a verified selection.
     public func replace(_ original: String, with revised: String, app: FrontApp) -> Bool {
         let count = original.utf16.count
