@@ -37,7 +37,7 @@ public struct AppIdentity: Equatable, Sendable {
 }
 
 extension AppIdentity {
-    /// What Morse Dev's first start copied: a count of settings and the files' names.
+    /// What Morse Dev imported: a count of settings and the files' names.
     public struct Adopted: Equatable, Sendable {
         public let settings: Int
         public let files: [String]
@@ -51,20 +51,23 @@ extension AppIdentity {
     /// History and words. Keychain items never: Settings asks for keys again.
     static let adoptedFiles = ["history.json", "totals.json", "words.txt", "learned.txt"]
 
-    /// Morse Dev's first start: settings from `release` (Morse's preferences) and history and
-    /// words from Morse's folder, once, so switching loses nothing. Never overwrites what
+    /// Only on an explicit import, copy settings from Morse's preferences and history and
+    /// words from Morse's folder once. Never overwrites what
     /// Morse Dev already has, nor copies `skipping` (settings about this copy's own grants).
-    /// Nil when there's nothing to do: Morse itself, or done before.
+    /// Check consent before even reading the installed app's preferences.
     @discardableResult
     public func adoptRelease(
-        _ release: [String: Any]?, into defaults: UserDefaults, skipping: Set<String> = [],
+        _ release: @autoclosure () -> [String: Any]?, into defaults: UserDefaults,
+        environment: [String: String], skipping: Set<String> = [],
         from: URL = AppIdentity.release.folder, to: URL? = nil
     ) -> Adopted? {
-        guard isDev, !defaults.bool(forKey: Self.adoptedKey) else { return nil }
+        guard isDev, environment["MORSE_IMPORT_RELEASE"] == "1", !defaults.bool(forKey: Self.adoptedKey) else {
+            return nil
+        }
         let to = to ?? folder
         var settings = 0
         // Sparkle's bookkeeping (SU…) belongs to the copy that updates.
-        for (key, value) in release ?? [:] where !key.hasPrefix("SU") && !skipping.contains(key) {
+        for (key, value) in release() ?? [:] where !key.hasPrefix("SU") && !skipping.contains(key) {
             guard defaults.object(forKey: key) == nil else { continue }
             defaults.set(value, forKey: key)
             settings += 1
