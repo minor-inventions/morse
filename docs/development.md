@@ -89,6 +89,15 @@ on the Mac that builds, and have a matching Apple Development identity there. Ev
 local builds use it; release builds don't. Use the same identity across builds to keep macOS
 Microphone and Accessibility grants.
 
+When you change the Mac app’s package pins, run `just build` and regenerate the
+bundled notices from those checkouts. Review the diff for changes to license terms
+and any additional notices in newly vendored code.
+
+```sh
+notices=$(mktemp) && python3 scripts/package-notices.py > "$notices" &&
+    cp "$notices" App/SwiftPackageNotices.txt && rm "$notices"
+```
+
 Every build made here is **Morse Dev** (`Morse Dev.app`, bundle id `fyi.savi.morse.dev`,
 process `Morse Dev`), a separate app from the downloaded Morse (`fyi.savi.morse`), so each
 keeps its own privacy switches (ADR 0088). It has its own preferences, Keychain items and
