@@ -1,0 +1,73 @@
+/// Morse on the grid of Omarchy's own logo: half a text row to a pixel, corners one pixel off, and
+/// moves by whole pixels.
+namespace morse_omarchy
+
+@derive(Copy, Eq)
+pub enum Mood { Rest, Listening, Writing, Done, Asleep }
+
+priv fn pt(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x, y) }
+
+priv fn block(mut c: ui.canvas.Ctx, x: f32, y: f32, w: f32, h: f32, ink: ui.Color) {
+    c.line(pt(x, y + h * 0.5), pt(x + w, y + h * 0.5), ui.canvas.StrokeStyle { width: h, ink })
+}
+
+/// Everything repeats after 4 seconds.
+priv fn blinking(t: f32) -> bool { (t > 0.9 && t < 1.05) || (t > 3.2 && t < 3.35) }
+
+/// Where he looks, -1 to 1.
+priv fn gaze(m: Mood, t: f32) -> f32 {
+    match m {
+        .Rest => if t > 1.05 && t < 2.0 { -1.0 } else if t > 2.0 && t < 3.0 { 1.0 } else { 0.0 }
+        .Writing => std.f32.sin(t * 6.2831853)
+        _ => 0.0
+    }
+}
+
+priv fn hop(m: Mood, t: f32) -> f32 {
+    if m != .Done { return 0.0 }
+    let u = if t > 0.4 && t < 0.8 { (t - 0.4) / 0.4 } else if t > 0.8 && t < 1.1 { (t - 0.8) / 0.3 } else { 0.0 }
+    4.0 * u * (1.0 - u) * (if t < 0.8 { 4.0 } else { 2.0 })
+}
+
+/// 15 × 8 pixels of `p` points, from its top left, `t` seconds into the mood. `voice` is the bars' height, 0 to 1.
+pub fn morse(mut c: ui.canvas.Ctx, mood: Mood, x: f32, y: f32, p: f32, t: f32, voice: [f32; 3], mark: ui.Color, bg: ui.Color) {
+    if mood == .Asleep { c.set_alpha(0.55) }
+    let slow = std.f32.floor(t * 8.0) / 8.0
+    let left = std.f32.round(x)
+    let base = std.f32.round(y)
+    let hx = left + 4.0 * p
+    let top = base - std.f32.round(hop(mood, slow) * 0.5) * p
+    if mood == .Listening {
+        for i in 0..3 {
+            let n = i.to_f32()
+            let up = std.f32.round(1.0 + voice[i] * (if i == 1 { 4.0 } else { 3.0 }))
+            block(mut c, hx - (6.0 - 2.0 * n) * p, base + (4.0 - up) * p, p, 2.0 * up * p, mark)
+        }
+    } else {
+        block(mut c, left, base + 3.0 * p, 3.0 * p, 3.0 * p, mark)
+    }
+    block(mut c, hx + 2.0 * p, top, 7.0 * p, p, mark)
+    block(mut c, hx + p, top + p, 9.0 * p, p, mark)
+    block(mut c, hx, top + 2.0 * p, 11.0 * p, 4.0 * p, mark)
+    block(mut c, hx + p, top + 6.0 * p, 9.0 * p, p, mark)
+    block(mut c, hx + 2.0 * p, top + 7.0 * p, 7.0 * p, p, mark)
+    let look = std.f32.round(gaze(mood, slow + 0.01))
+    for i in 0..2 {
+        let ex = hx + (if i == 0 { 3.0 } else { 7.0 }) * p + look * p
+        let ey = top + 2.0 * p
+        if mood == .Done {
+            // Further apart than open eyes, or the two smiles read as one pair of glasses.
+            let sx = ex + (if i == 0 { -p } else { p })
+            block(mut c, sx, ey + p, p, p, bg)
+            block(mut c, sx - p, ey + 2.0 * p, p, p, bg)
+            block(mut c, sx + p, ey + 2.0 * p, p, p, bg)
+        } else if mood == .Asleep {
+            block(mut c, ex - p, ey + 2.0 * p, 3.0 * p, p, bg)
+        } else if mood == .Rest && blinking(t) {
+            block(mut c, ex, ey + 2.0 * p, p, p, bg)
+        } else {
+            block(mut c, ex, ey + (if mood == .Writing { -1.0 } else { 0.0 }) * p, p, 3.0 * p, bg)
+        }
+    }
+    c.set_alpha(1.0)
+}

@@ -558,8 +558,10 @@ milliseconds, never text.
 - `Core/`: what every platform's Morse shares, in [Blood](https://github.com/anomalyco/blood)
   (ADR 0096). `MorseText` calls it through the C interface in `Core/src/cabi.blood`. The `just`
   recipes build it into `Packages/MorseKit/Binaries/` when it changed (`scripts/core.sh`), and the
-  first time download the pinned compiler, about 140 MB. After a fresh clone, run a recipe
+  first time download the pinned compiler, about 140 MB (`scripts/blood.sh`). After a fresh clone, run a recipe
   before opening the package in Xcode. `just core-test` runs its tests, on a Mac or Linux.
+- `Omarchy/`: dictation on Omarchy, in Blood, on top of `Core/`. It isn't released. See its
+  [README](../Omarchy/README.md). `Omarchy/build.sh test` runs its tests, on Linux only.
 - `evals/`: test sets for `just eval`, `evals/decisions/` for `just decide-eval` and
   `evals/do/` for `just do-suite`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the

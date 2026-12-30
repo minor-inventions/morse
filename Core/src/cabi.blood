@@ -58,6 +58,20 @@ pub fn c_style(style: u32, text: [u8], mut out: [u8]) -> u64 {
     deliver(made, mut out)
 }
 
+/// `text` is a word list, one per line. Result: a list of its words, two strings each: said, written.
+@export("morse_text_read_words")
+pub fn c_read_words(text: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    let list = morse.text.read_words(raw)
+    let made = std.bytes.Bytes.new()
+    made.push_u32_le(list.len().to_u32())
+    for entry in list {
+        put_str(mut made, entry.said)
+        put_str(mut made, entry.written)
+    }
+    deliver(made, mut out)
+}
+
 /// `entries` is pairs of strings to the end: said, written. Result: the string, then a list of
 /// the spans entries wrote.
 @export("morse_text_spell")

@@ -1,0 +1,13 @@
+[Unit]
+Description=Morse dictation
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Environment=LD_LIBRARY_PATH=%h/.local/share/morse/lib
+ExecStart=%h/.local/share/morse/morse --waking
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

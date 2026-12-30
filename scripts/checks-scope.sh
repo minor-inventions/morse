@@ -16,7 +16,7 @@ set -euo pipefail
 event=$1 base=${2:-} later=${3:-HEAD}
 # Inputs outside both Mac builds and the script fixtures. Keep warm.yml in sync.
 standalone=(. ':(exclude)docs' ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md'
-            ':(exclude)research' ':(exclude)iPhone' ':(exclude)Tools')
+            ':(exclude)research' ':(exclude)iPhone' ':(exclude)Tools' ':(exclude)Omarchy')
 
 # What the scripts' own tests never read: the app, its packages (scripts/boundaries.py checks
 # MorseKit's manifest itself) and docs.

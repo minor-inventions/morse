@@ -1,0 +1,60 @@
+/// The microphone, open only while this exists. Sound stays in memory.
+namespace morse_omarchy
+
+pub struct Recorder {
+    priv child: std.sys.IoChild
+    priv bytes: std.bytes.Bytes
+    began_ns: u64
+    /// How long the microphone took to wake.
+    ready_ns: Option<u64> = .None
+    sound: Vec<f32> = []
+    ended: bool = false
+}
+
+pub fn Recorder.start(now_ns: u64) -> Recorder needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("parecord")
+    for a in ["--raw", "--rate=$RATE", "--channels=1", "--format=float32le", "--latency-msec=20", "--client-name=Morse", "--stream-name=Dictation"] {
+        std.sys.arg(mut cmd, a)
+    }
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true })?
+    Recorder { child: move child, bytes: std.bytes.Bytes.new(), began_ns: now_ns }
+}
+
+/// Takes in what has arrived, without waiting longer than `wait_ns`. How loud it was, if anything has.
+pub fn Recorder.listen(mut r: Recorder, wait_ns: u64, now_ns: u64) -> Option<f32> {
+    if r.ended { return .None }
+    let got = try { r.child.read_stdout_within(mut r.bytes, wait_ns)? } catch {
+        std.sys.IoError { kind, .. } => {
+            r.ended = !(kind is .TimedOut)
+            return .None
+        }
+    }
+    if got == 0 {
+        r.ended = true
+        return .None
+    }
+    if r.ready_ns is .None { r.ready_ns = .Some(now_ns - r.began_ns) }
+    let raw = r.bytes.view_of()
+    let whole = raw.len / 4
+    let from = r.sound.len()
+    for i in 0..whole {
+        let bits = raw[i * 4].to_u32() | raw[i * 4 + 1].to_u32() << 8 | raw[i * 4 + 2].to_u32() << 16 | raw[i * 4 + 3].to_u32() << 24
+        r.sound.push(std.f32.from_bits(bits))
+    }
+    let rest = raw[whole * 4..raw.len].to_vec()
+    r.bytes.clear()
+    r.bytes.push_bytes(rest)
+    .Some(loudness(r.sound.view_of()[from..r.sound.len()]))
+}
+
+/// Closes the microphone and gives back what it heard.
+pub fn Recorder.stop(move r: Recorder) -> Vec<f32> needs { std.sys.Process } {
+    let _ = try std.sys.Process.kill(r.child.pid().to_u64(), std.os.SIGTERM)
+    for _ in 0..20 {
+        if r.ended { break }
+        let _ = r.listen(20_000_000, r.began_ns)
+    }
+    let Recorder { child, sound, .. } = move r
+    child.abort()
+    sound
+}

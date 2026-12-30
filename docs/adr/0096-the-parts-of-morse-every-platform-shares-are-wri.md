@@ -1,5 +1,5 @@
 ---
-code: [Core, scripts/core.sh, Packages/MorseKit/Sources/MorseText]
+code: [Core, scripts/core.sh, scripts/blood.sh, Packages/MorseKit/Sources/MorseText]
 ---
 
 # 96. The parts of Morse every platform shares are written in Blood

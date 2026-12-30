@@ -5,25 +5,13 @@
 #
 # Keep it to words developers say every day, and leave out anything that's also
 # ordinary English ("use context", "make file", "on change", "class name",
-# "main actor", "at published", "tail wind"). WordList.filteringAmbiguousPhrases(in:)
-# keeps ambiguous starter phrases out of prose. Plain words also go to
+# "main actor", "at published", "tail wind"). Phrases that are English too but worth
+# having in code go in starter-code-words.txt. Plain words also go to
 # the word checker, which listens for at most 100 terms; the starter list gets
 # whatever room your project's and your own words leave.
 #
 # Patterns no list can hold (localhost:3000, API_KEY, "the at published wrapper")
 # are spelled by CodeRules.swift.
-
-# React
-use effect -> useEffect
-use state -> useState
-use ref -> useRef
-use memo -> useMemo
-use callback -> useCallback
-use reducer -> useReducer
-use layout effect -> useLayoutEffect
-on click -> onClick
-on key up -> onKeyUp
-on key down -> onKeyDown
 
 # JavaScript and the web
 j s o n dot parse -> JSON.parse
@@ -31,7 +19,6 @@ json dot parse -> JSON.parse
 j s o n dot stringify -> JSON.stringify
 json dot stringify -> JSON.stringify
 console dot log -> console.log
-local host -> localhost
 n p m install -> npm install
 n p m run -> npm run
 n p m -> npm
@@ -46,7 +33,6 @@ ts config dot json -> tsconfig.json
 node modules -> node_modules
 node j s -> Node.js
 next j s -> Next.js
-type script -> TypeScript
 java script -> JavaScript
 es lint -> ESLint
 e s lint -> ESLint
@@ -65,15 +51,12 @@ at testable import -> @testable import
 at objc -> @objc
 pound expect -> #expect
 pound require -> #require
-sendable -> Sendable
 swift six -> Swift 6
 x code gen -> xcodegen
 xcode gen -> xcodegen
 x code -> Xcode
 swift u i -> SwiftUI
 swift ui -> SwiftUI
-swift data -> SwiftData
-app kit -> AppKit
 u i kit -> UIKit
 ui kit -> UIKit
 x c test -> XCTest
@@ -85,8 +68,6 @@ i o s -> iOS
 dunder init -> __init__
 dunder main -> __main__
 py test -> pytest
-pi test -> pytest
-pie test -> pytest
 fast api -> FastAPI
 num py -> NumPy
 py torch -> PyTorch
@@ -115,15 +96,12 @@ git clone -> git clone
 git blame -> git blame
 git worktree -> git worktree
 git cherry pick -> git cherry-pick
-cherry pick -> cherry-pick
 g h p r create -> gh pr create
 g h p r -> gh pr
 g h -> gh
 
 # Other tools
 brew install -> brew install
-home brew -> Homebrew
-homebrew -> Homebrew
 pip install -> pip install
 cargo build -> cargo build
 cargo run -> cargo run
@@ -133,7 +111,6 @@ docker compose -> docker compose
 docker file -> Dockerfile
 dockerfile -> Dockerfile
 kube control -> kubectl
-cube control -> kubectl
 kube c t l -> kubectl
 cube c t l -> kubectl
 s s h -> ssh
@@ -142,7 +119,6 @@ ch mod -> chmod
 j q -> jq
 v s code -> VS Code
 claude code -> Claude Code
-pipe line -> pipeline
 
 # Acronyms, spelled out
 a p i -> API
@@ -185,7 +161,6 @@ dot gitignore -> .gitignore
 dot env dot local -> .env.local
 dot docker ignore -> .dockerignore
 dot z s h r c -> .zshrc
-dot swift -> .swift
 dot t s x -> .tsx
 dot t s -> .ts
 dot j s x -> .jsx
@@ -196,8 +171,6 @@ dot m d -> .md
 dot y m l -> .yml
 dot y a m l -> .yaml
 dot p y -> .py
-dot pi -> .py
-dot pie -> .py
 dot e n v -> .env
 dot env -> .env
 dot r s -> .rs
@@ -208,8 +181,6 @@ dot s h -> .sh
 dot t x t -> .txt
 dot txt -> .txt
 dot toml -> .toml
-dot lock -> .lock
-dot go -> .go
 dot r b -> .rb
 dot java -> .java
 dot k t -> .kt
@@ -223,15 +194,7 @@ dot p list -> .plist
 dot c s v -> .csv
 dot s v g -> .svg
 dot p n g -> .png
-dot log -> .log
 dot scss -> .scss
 dot s c s s -> .scss
 dot m d x -> .mdx
 
-# Developer tools and model names
-t three code -> T3 Code
-t 3 code -> T3 Code
-t3 code -> T3 Code
-live kit -> LiveKit
-embedding gemma -> EmbeddingGemma
-embedding gema -> EmbeddingGemma

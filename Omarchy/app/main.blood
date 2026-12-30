@@ -1,0 +1,186 @@
+/// Dictation on Omarchy. SIGUSR1 is the key going down, SIGUSR2 up, SIGHUP cancel: hold the key and
+/// let go, or tap it twice. What you said is never logged.
+namespace morse_omarchy
+
+/// Letting go sooner than this was a tap, and the take goes on.
+priv const HOLD_NS: u64 = 350_000_000
+priv const LONGEST_NS: u64 = 600_000_000_000
+/// Quieter than this, or shorter than a fifth of a second, there's nothing to hear.
+priv const QUIET: f32 = 0.0015
+priv const LEVEL_NS: u64 = 60_000_000
+priv const RESTORE_NS: u64 = 700_000_000
+
+@derive(Copy, Eq)
+pub enum Key { Down, Up, Cancel, Quit }
+
+/// What a key does to a take that began `held_ns` ago. `.None` goes on.
+pub fn ends(key: Key, held_ns: u64) -> bool { !(key == .Up && held_ns < HOLD_NS) }
+
+pub fn worth_hearing(sound: [f32]) -> bool { sound.len > RATE / 5 && loudness(sound) > QUIET }
+
+priv fn key_of(s: std.sys.Signal) -> Key {
+    match s {
+        .Usr1 => .Down
+        .Usr2 => .Up
+        .Hup => .Cancel
+        _ => .Quit
+    }
+}
+
+/// The next key, if one is waiting.
+priv fn next_key(signals: std.sys.SignalWatcher) -> Option<Key> needs { std.sys.Signals } {
+    let got: Option<Option<std.sys.Signal>> = try std.sys.Signals.try_recv(signals)
+    if got is .Some(.Some(s)) { .Some(key_of(s)) } else { .None }
+}
+
+/// The clipboard to put back, once the window has had time to paste `text`.
+priv struct Owed { clip: Clip, text: str, at_ns: u64 }
+
+priv fn put_back(mut owed: Option<Owed>) needs { std.sys.Process } {
+    if owed is .Some(o) && holds(o.text) { copy(o.clip) }
+    owed = .None
+}
+
+/// The clipboard as it was before Morse used it.
+priv fn before(owed: Option<Owed>) -> Option<Clip> needs { std.sys.Process } {
+    // Pasting twice quickly: what's there now is Morse's own.
+    if owed is .Some(o) && holds(o.text) { return .Some(o.clip.clone()) }
+    clipboard()
+}
+
+/// Waits for a key while nothing is being said. `.Quit` if the pill's window is gone.
+priv fn idle(mut screen: Screen, signals: std.sys.SignalWatcher, mut owed: Option<Owed>) -> Key
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
+    loop {
+        if next_key(signals) is .Some(key) && (key == .Down || key == .Quit) { return key }
+        if !screen.turn(if owed is .Some(_) { 50 } else { 60_000 }) { return .Quit }
+        let due = if owed is .Some(o) { std.sys.Clock.now() >= o.at_ns } else { false }
+        if due { put_back(mut owed) }
+    }
+}
+
+/// Listens until a key ends the take.
+priv fn listen(mut screen: Screen, signals: std.sys.SignalWatcher, mut mic: Recorder) -> Key
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
+    let shown_ns: u64 = 0
+    loop {
+        let now = std.sys.Clock.now()
+        if next_key(signals) is .Some(key) && ends(key, now - mic.began_ns) { return key }
+        if mic.ended || now - mic.began_ns > LONGEST_NS { return .Down }
+        let asleep = mic.ready_ns is .None
+        if mic.listen(0, now) is .Some(loud) {
+            // "Listening" waits for the first sound, so it never shows while the microphone would miss you.
+            if asleep { screen.show(.Listening) }
+            if now - shown_ns > LEVEL_NS {
+                shown_ns = now
+                screen.hear(level(loud))
+            }
+        }
+        if !screen.turn(5) { return .Quit }
+    }
+}
+
+priv struct Written { text: str, clip: Option<Clip> }
+
+/// Hears `sound` on another thread, so Morse keeps moving, and meanwhile looks at the clipboard.
+priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Owed>) -> Written
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.tasks.Tasks, Engine } {
+    scope {
+        let heard = fork { hear(ears, sound) }
+        let clip = before(owed)
+        while !heard.is_finished() {
+            if !screen.turn(5) { break }
+        }
+        Written { text: heard.join_ok() ?? "", clip: move clip }
+    }
+}
+
+/// Pastes the text, or leaves it on the clipboard when no window is in front. And when that was.
+priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>) -> (Mode, u64)
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+    owed = .None
+    let .Some(window) = active() else {
+        copy(text_clip(spell(w.text, false), false))
+        return (.Copied, std.sys.Clock.now())
+    }
+    let Written { text: said, clip } = move w
+    let text = spell(said, window.takes_code())
+    copy(text_clip(text, true))
+    let mods = window.paste_mods()
+    press_v(mods, "down")
+    let pasted_ns = std.sys.Clock.now()
+    let up_ns = pasted_ns + 30_000_000
+    while std.sys.Clock.now() < up_ns {
+        if !screen.turn(5) { break }
+    }
+    press_v(mods, "up")
+    if move clip is .Some(c) { owed = .Some(Owed { clip: move c, text, at_ns: pasted_ns + RESTORE_NS }) }
+    (.Done, pasted_ns)
+}
+
+priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
+    // Before any thread starts, so they all leave these signals to us.
+    let opened: Option<std.sys.SignalWatcher> = try std.sys.Signals.open([.Usr1, .Usr2, .Hup, .Term, .Int])
+    let .Some(signals) = move opened else { return 6 }
+    let fd = if std.sys.Signals.poll_fd(signals) is .Some(f) { f.raw_fd() } else { -1 }
+    let home = std.sys.Env.var("HOME") ?? ""
+    let models = std.sys.Env.var("MORSE_MODELS") ?? "$home/.local/share/morse/parakeet-v3"
+    let code = if Screen.open(home, fd) is .Some(screen) { serve(mut screen, signals, models) } else { 2 }
+    let _ = try signals.close()
+    code
+}
+
+priv fn serve(mut screen: Screen, signals: std.sys.SignalWatcher, models: str) -> u8
+    needs { ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
+    if std.sys.Env.arg(0) is .Some(a) && a == "--waking" { screen.show(.Loading) }
+    let loaded: Option<Ears> = scope {
+        let opening = fork { open_ears(models) }
+        while !opening.is_finished() {
+            if !screen.turn(20) { break }
+        }
+        opening.join_ok()
+    }
+    let .Some(ears) = loaded else {
+        std.sys.Stdio.eprintln("no speech model in $models")
+        return 5
+    }
+    screen.hide()
+    std.sys.Stdio.eprintln("ready")
+    // Keys pressed while waking up meant "start", which it now has.
+    while next_key(signals) is .Some(key) {
+        if key == .Quit { return 0 }
+    }
+    let owed: Option<Owed> = .None
+    loop {
+        if idle(mut screen, signals, mut owed) == .Quit { break }
+        let started: Option<Recorder> = try Recorder.start(std.sys.Clock.now())
+        let .Some(mic) = move started else {
+            screen.show(.Problem, .Some(1_800_000_000))
+            continue
+        }
+        let key = listen(mut screen, signals, mut mic)
+        let ended_ns = std.sys.Clock.now()
+        let ready_ms = (mic.ready_ns ?? 0) / 1_000_000
+        let sound = Recorder.stop(move mic)
+        let stop_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
+        if key == .Quit { break }
+        if key == .Cancel {
+            screen.hide()
+            continue
+        }
+        screen.show(.Working)
+        let written = if worth_hearing(sound) { write_down(mut screen, ears, sound, owed) } else { Written { text: "", clip: .None } }
+        let heard_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
+        let (result, done_ns): (Mode, u64) = if written.text.is_empty() { (.Problem, std.sys.Clock.now()) } else { deliver(mut screen, move written, mut owed) }
+        screen.show(result, .Some(if result == .Problem { 1_800_000_000 } else { 1_200_000_000 }))
+        let paste_ms = (done_ns - ended_ns) / 1_000_000
+        let word = match result { .Done => "pasted", .Copied => "copied", _ => "heard nothing" }
+        std.sys.Stdio.eprintln("$word: ${sound.len() * 10 / RATE} tenths of a second, microphone ready in $ready_ms ms and closed in $stop_ms ms, key to text $heard_ms ms, to paste $paste_ms ms")
+    }
+    put_back(mut owed)
+    0
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, ui.WaylandHost, std.sys.Host, std.tasks.Tasks = std.tasks.PoolTasks, Engine } { run() }
+}

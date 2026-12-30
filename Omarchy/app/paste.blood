@@ -1,0 +1,95 @@
+/// Pasting into the window in front, and putting the clipboard back.
+namespace morse_omarchy
+
+priv const RUN_NS: u64 = 2_000_000_000
+priv const LARGEST: u64 = 64 * 1024 * 1024
+/// How a copied password is marked, so clipboard histories skip it.
+priv const PRIVATE: str = "x-kde-passwordManagerHint"
+
+pub struct Clip { kind: str, bytes: Vec<u8>, private: bool = false }
+
+@derive(std.Json)
+pub struct Front { address: str = "", class: str = "", tags: Vec<str> = [] }
+
+/// What Hyprland says is in front, if anything is.
+pub fn front(json: str) -> Option<Front> {
+    let f = std.json.decode<Front>(json) catch { _ => return .None }
+    if f.address.is_empty() { .None } else { .Some(move f) }
+}
+
+/// Terminals paste with Shift too. Omarchy tags them, with a `*` on a tag a rule gave.
+pub fn Front.terminal(f: Front) -> bool {
+    for tag in f.tags {
+        if tag == "terminal" || tag == "terminal*" { return true }
+    }
+    false
+}
+
+pub fn Front.paste_mods(f: Front) -> str { if f.terminal() { "CTRL SHIFT" } else { "CTRL" } }
+
+/// Whether code goes here, so Morse can spell things only code would mean.
+pub fn Front.takes_code(f: Front) -> bool {
+    if f.terminal() { return true }
+    let class = std.text.lower(f.class)
+    for editor in ["code", "code-oss", "vscodium", "codium", "cursor", "windsurf", "dev.zed.zed", "sublime_text", "emacs", "nvim", "neovide", "t3code"] {
+        if class == editor { return true }
+    }
+    class.starts_with("jetbrains-") || class.starts_with("code - ")
+}
+
+/// The clip's type to keep: the first of these it offers.
+pub fn keepable(kinds: str) -> Option<str> {
+    for want in ["text/plain;charset=utf-8", "text/plain", "image/png"] {
+        for kind in kinds.lines() {
+            if kind == want { return .Some(want.clone()) }
+        }
+    }
+    .None
+}
+
+priv fn out(program: str, args: [str]) -> Vec<u8> needs { std.sys.Process } {
+    let cmd = std.sys.command(program)
+    for a in args { std.sys.arg(mut cmd, a) }
+    cmd.stderr = .Null
+    cmd.timeout_ns = RUN_NS
+    let ran: Option<std.sys.BytesOutput> = try std.sys.run_bytes(cmd, LARGEST)
+    let .Some(o) = move ran else { return [] }
+    if o.truncated { [] } else { o.stdout }
+}
+
+priv fn out_text(program: str, args: [str]) -> str needs { std.sys.Process } {
+    std.text.from_utf8(out(program, args)) catch { _ => "" }
+}
+
+pub fn active() -> Option<Front> needs { std.sys.Env, std.sys.Unix, std.sys.Net } { front(hyprland("j/activewindow")) }
+
+pub fn copy(clip: Clip) needs { std.sys.Process } {
+    let cmd = std.sys.command("wl-copy")
+    if clip.private { std.sys.arg(mut cmd, "--sensitive") }
+    for a in ["--type", clip.kind.clone()] { std.sys.arg(mut cmd, a) }
+    cmd.timeout_ns = RUN_NS
+    // wl-copy stays behind to serve the clipboard, so its output isn't ours to wait for.
+    let _ = try {
+        let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Pipe, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true })?
+        let _ = try child.write_all(clip.bytes)
+        let _ = child.close_exit()?
+    }
+}
+
+pub fn text_clip(text: str, private: bool) -> Clip {
+    Clip { kind: "text/plain;charset=utf-8", bytes: std.bytes.of_str(text), private }
+}
+
+pub fn clipboard() -> Option<Clip> needs { std.sys.Process } {
+    let kinds = out_text("wl-paste", ["--list-types"])
+    let .Some(kind) = keepable(kinds) else { return .None }
+    let bytes = out("wl-paste", ["--no-newline", "--type", kind.clone()])
+    .Some(Clip { kind, bytes: move bytes, private: kinds.contains(PRIVATE) })
+}
+
+/// Whether the clipboard still holds `text`.
+pub fn holds(text: str) -> bool needs { std.sys.Process } { out_text("wl-paste", ["--no-newline"]) == text }
+
+pub fn press_v(mods: str, state: str) needs { std.sys.Env, std.sys.Unix, std.sys.Net } {
+    let _ = hyprland("dispatch hl.dsp.send_key_state({ mods = '$mods', key = 'V', state = '$state' })")
+}

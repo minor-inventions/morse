@@ -1,0 +1,19 @@
+/// The words Morse spells your way: the lists the Mac app ships, then `~/.config/morse/words.txt`.
+/// They're read on every take, so an edit applies to the next one.
+namespace morse_omarchy
+
+priv fn read(path: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(path) catch { _ => "" } }
+
+/// Later lists win. `code_starter` is for places where code goes: its phrases are English too.
+pub fn all_words(code_starter: str, starter: str, mine: str, code: bool) -> Vec<morse.text.Entry> {
+    morse.text.read_words("${if code { code_starter } else { "" }}\n$starter\n$mine")
+}
+
+/// `text` with those words written your way. A list that can't be read counts as empty.
+pub fn spell(text: str, code: bool) -> str needs { std.sys.Fs, std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let shipped = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
+    let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
+    let list = all_words(read("$shipped/starter-code-words.txt"), read("$shipped/starter-words.txt"), read("$config/morse/words.txt"), code)
+    morse.text.spell(text, list).text
+}

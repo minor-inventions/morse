@@ -73,3 +73,20 @@ test "ums go, repeats stay" {
         assert without_hesitations(said) == said
     }
 }
+
+priv fn words(text: str) -> str {
+    let out = ""
+    for e in read_words(text) { out.push("${e.said}=${e.written};") }
+    out
+}
+
+test "reads word lists" {
+    assert words("use effect -> useEffect\nat main actor → @MainActor\n") == "use effect=useEffect;at main actor=@MainActor;"
+    assert words("# my words\n\n   \nnot an entry\n -> nothing said\nsaid only -> \n#\n→") == ""
+    assert words("  Pound\t Expect ->  #expect \r\n#tag -> tag") == "pound expect=#expect;#tag=tag;"
+    assert words("a -> b → c\nCAF\u{c9} -> x") == "a=b → c;caf\u{e9}=x;"
+}
+
+test "later words win, where they stand" {
+    assert words("x code -> Xcode\ng h -> gh\nX  Code -> xcode") == "g h=gh;x code=xcode;"
+}

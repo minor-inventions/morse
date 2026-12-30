@@ -35,7 +35,7 @@ expect $'code=false\nexit=0' "no code since the commit itself" since "$(git rev-
 expect $'code=true\nexit=0' "code since a commit when code followed it" since "$base" HEAD
 expect $'code=true\nexit=0' "a later commit git doesn't know counts as code" since "$base" no-such-ref
 (cd "$repo" && command git checkout -q "$docs")
-change iPhone/Sources/Phone.swift && change research/experiment.py && change Tools/bench.swift
+change iPhone/Sources/Phone.swift && change research/experiment.py && change Tools/bench.swift && change Omarchy/app/main.blood
 expect $'code=false\nscripts=false\nexit=0' "standalone paths" pull_request "$docs"
 expect $'code=false\nexit=0' "standalone paths need no warming" since "$docs" HEAD
 change scripts/live-test/main.swift && change scripts/release.sh && change .github/workflows/beta.yml

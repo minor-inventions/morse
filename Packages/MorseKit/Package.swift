@@ -99,7 +99,7 @@ let package = Package(
         .target(
             name: "MorseDictation",
             dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseText", "MorseContext", "MorseModels"],
-            resources: [.copy("Resources/starter-words.txt")]),
+            resources: [.copy("Resources/starter-words.txt"), .copy("Resources/starter-code-words.txt")]),
         .target(name: "MorseMacPaste", dependencies: ["MorseCore", "MorseDictation"]),
         // Notes on calls: noticing one, recording both sides, who said what, the write-up.
         .target(

@@ -1,0 +1,245 @@
+/// The pill, and Morse in it.
+namespace morse_omarchy
+
+priv const W: f32 = 320.0
+priv const H: f32 = 72.0
+priv const PILL_H: f32 = 40.0
+priv const MOVE_NS: u64 = 140_000_000
+priv const HOP_NS: u64 = 900_000_000
+priv const THEME_NS: u64 = 250_000_000
+
+@derive(Copy, Eq)
+pub enum Mode { Loading, Listening, Working, Done, Copied, Problem }
+
+@derive(Copy, Eq)
+priv enum Msg { None }
+
+priv struct Look {
+    raw: str
+    bg: ui.Color
+    ink: ui.Color
+    accent: ui.Color
+    good: ui.Color
+    urgent: ui.Color
+    radius: f32
+    glassy: bool
+}
+
+priv struct Pill {
+    mode: Mode = .Listening
+    up: bool = false
+    moved_ns: u64 = 0
+    mode_ns: u64 = 0
+    /// The voice, newest first.
+    heard: [f32; 3] = [0.0; 3]
+    now_ns: u64 = 0
+    look: Look
+}
+
+priv fn hex_byte(s: str, at: u64) -> u32 {
+    let n: u32 = 0
+    for i in at..at + 2 {
+        let b = s.byte(i).to_u32()
+        let d = if b >= 97 { b - 87 } else if b >= 65 { b - 55 } else { b - 48 }
+        n = n * 16 + d
+    }
+    n
+}
+
+/// The color a theme's `colors.toml` gives `key`.
+priv fn color(raw: str, key: str, missing: ui.Color) -> ui.Color {
+    for line in raw.lines() {
+        let parts = line.split("=")
+        if parts.len() != 2 || parts[0].trim() != key { continue }
+        let v = parts[1].trim()
+        if v.len() < 9 || v.byte(1) != 35 { continue }
+        return ui.Color.srgb(hex_byte(v, 2).to_u8(), hex_byte(v, 4).to_u8(), hex_byte(v, 6).to_u8(), 1.0)
+    }
+    missing
+}
+
+priv fn read_look(home: str, old: Option<Look>) -> Option<Look> needs { std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net } {
+    let raw = std.sys.Fs.read_text("$home/.local/state/omarchy/current/theme/colors.toml") catch { _ => return .None }
+    let glassy = std.sys.Fs.exists("$home/.local/state/omarchy/toggles/hypr/window-glassy.lua") ?? false
+    if old is .Some(o) && o.raw == raw && o.glassy == glassy { return .None }
+    let radius: f32 = 0.0
+    let option = hyprland("j/getoption decoration:rounding")
+    for line in option.lines() {
+        let parts = line.split(":")
+        if parts.len() == 2 && parts[0].trim() == "\"int\"" {
+            radius = (std.num.parse_u64(parts[1].replace(",", "").trim()) catch { _ => 0 }).to_f32()
+        }
+    }
+    .Some(Look {
+        bg: color(raw, "background", ui.Color.srgb(20, 20, 24, 1.0)),
+        ink: color(raw, "foreground", ui.Color.srgb(230, 230, 230, 1.0)),
+        accent: color(raw, "accent", ui.Color.srgb(120, 160, 250, 1.0)),
+        good: color(raw, "green", ui.Color.srgb(120, 200, 120, 1.0)),
+        urgent: color(raw, "red", ui.Color.srgb(240, 90, 90, 1.0)),
+        radius,
+        glassy,
+        raw,
+    })
+}
+
+/// How far in the pill is, 0 to 1.
+priv fn shown(p: Pill) -> f32 {
+    let t = std.f32.min(1.0, (p.now_ns - p.moved_ns).to_f64().to_f32() / MOVE_NS.to_f32())
+    let eased = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t)
+    if p.up { eased } else { 1.0 - eased }
+}
+
+priv fn draw(p: Pill, mut v: ui.View<Msg>) {
+    let ink = match p.mode {
+        .Problem => p.look.urgent
+        .Done | .Copied => p.look.good
+        _ => p.look.accent
+    }
+    let mood = match p.mode {
+        .Loading => Mood.Asleep
+        .Listening => Mood.Listening
+        .Working => Mood.Writing
+        .Done | .Copied => Mood.Done
+        .Problem => Mood.Rest
+    }
+    let since = ((p.now_ns - p.mode_ns) / 1_000_000 % 4000).to_f32() / 1000.0
+    let t = if p.mode == .Problem { 0.0 } else if mood == .Done { since + 0.3 } else { since }
+    let voice: [f32; 3] = [p.heard[2], p.heard[0], p.heard[1]]
+    let words = match p.mode {
+        .Loading => "Waking up"
+        .Listening => "Listening"
+        .Working => "Writing"
+        .Done => "Pasted"
+        .Copied => "Copied"
+        .Problem => "Didn’t catch that"
+    }
+    let at = shown(p)
+    let body = v.style(ui.Style {
+        bg: .Some(p.look.bg.with_alpha(if p.look.glassy { 0.6 } else { 0.97 })),
+        border: .Some(ink),
+        border_w: 1.0,
+        radius: p.look.radius,
+        pad: ui.Insets.xy(11.0, 0.0),
+        opacity: at,
+    })
+    let text = v.style(ui.Style { color: .Some(p.look.ink), font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO } })
+    v.col("window", ui.Box { h: .Fill, align: .Center, pad: ui.Insets { left: 0.0, top: 16.0 + 8.0 * (1.0 - at), right: 0.0, bottom: 0.0, specified: true } }) { mut v =>
+        v.row("pill", ui.Box { style: body, w: .Hug, h: .Fixed { pt: PILL_H }, gap: 12.0, align: .Center }) { mut v =>
+            v.canvas("him", ui.Size { w: 51.0, h: 32.0 }) { mut c, _ =>
+                morse(mut c, mood, 6.0, 4.0, 3.0, t, voice, ink, p.look.bg)
+            }
+            v.text("words", words, text)
+        }
+    }
+}
+
+priv fn on(mut p: Pill, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> { move cmds }
+
+/// The pill on screen. Nothing draws while it's hidden or still.
+pub struct Screen {
+    priv home: str
+    priv pill: Pill
+    priv window: ui.Window
+    priv scene: ui.Scene<Msg>
+    priv events: buf<ui.engine.HostEvent>
+    priv wake: ui.FdWake
+    priv visible: bool = false
+    priv still: bool = false
+    priv checked_ns: u64 = 0
+    priv hide_ns: Option<u64> = .None
+}
+
+/// `fd` is what else ends a wait, once it has something to read.
+pub fn Screen.open(home: str, fd: i32) -> Option<Screen> needs { ui.WindowHost, ui.WaylandHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Clock } {
+    let .Some(look) = read_look(home, .None) else { return .None }
+    let window = ui.Window.open_layer(W, H, "morse-pill", .Dark, .OverlayHud { start_hidden: true, ignores_mouse: true }, ui.WaylandOptions {
+        layer: .Some(.Overlay),
+        bottom: .Some(24),
+        keyboard: .None,
+    })
+    if !window.is_open() || !window.uses_layer_shell() { return .None }
+    let .Some(wake) = window.watch_fd(fd) else { return .None }
+    .Some(Screen {
+        home: home.clone(),
+        pill: Pill { look, now_ns: std.sys.Clock.now() },
+        window,
+        scene: ui.Scene.open<Msg>(64, W, H),
+        events: std.buf.filled<ui.engine.HostEvent>(16, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 }),
+        wake,
+    })
+}
+
+pub fn Screen.close(move s: Screen) needs { ui.WindowHost } {
+    s.wake.close()
+    s.window.close()
+}
+
+/// Shows `mode`, for `for_ns` if that's given.
+pub fn Screen.show(mut s: Screen, mode: Mode, for_ns: Option<u64> = .None) needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    s.pill.now_ns = now
+    s.pill.mode = mode
+    s.pill.mode_ns = now
+    s.pill.heard = [0.0; 3]
+    s.still = false
+    s.hide_ns = if for_ns is .Some(ns) { .Some(now + ns) } else { .None }
+    s.move_to(true)
+}
+
+pub fn Screen.hide(mut s: Screen) needs { std.sys.Clock } {
+    s.pill.now_ns = std.sys.Clock.now()
+    s.hide_ns = .None
+    s.still = false
+    s.move_to(false)
+}
+
+priv fn Screen.move_to(mut s: Screen, up: bool) {
+    if up != s.pill.up {
+        s.pill.up = up
+        s.pill.moved_ns = s.pill.now_ns
+    }
+}
+
+/// How loud you are now, 0 to 1.
+pub fn Screen.hear(mut s: Screen, level: f32) { s.pill.heard = [level, s.pill.heard[0], s.pill.heard[1]] }
+
+/// One turn of the pill, waiting at most `most_ms` for something to do. False once its window is gone.
+pub fn Screen.turn(mut s: Screen, most_ms: u64) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Clock } {
+    let text = ui.OutlineText { advance: 8.4 }
+    // A still pill only wakes to look for a theme change; a hidden one sleeps.
+    let own: u64 = if !s.visible && !s.pill.up { 60_000 } else if s.still { 100 } else { 1 }
+    let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut s.events, 0, 16)
+    if !s.window.poll_inputs_with(std.num.min<u64>(own, most_ms), mut into, mut s.scene, mut s.pill, text, draw, on) { return false }
+    let _ = s.wake.rearm()
+    let now = std.sys.Clock.now()
+    s.pill.now_ns = now
+    if s.hide_ns is .Some(at) && now >= at { s.hide() }
+    if s.pill.up && !s.visible {
+        s.visible = true
+        s.checked_ns = 0
+        s.window.set_visible(true)
+    }
+    if !s.visible { return true }
+    if now - s.checked_ns > THEME_NS {
+        s.checked_ns = now
+        if read_look(s.home, .Some(s.pill.look.clone())) is .Some(next) {
+            s.pill.look = next
+            s.still = false
+        }
+    }
+    if s.still { return true }
+    let settled = match s.pill.mode {
+        .Done | .Copied => now - s.pill.mode_ns > HOP_NS
+        .Problem => true
+        _ => false
+    }
+    s.still = (!s.pill.up || settled) && s.pill.now_ns - s.pill.moved_ns > MOVE_NS
+    s.scene.invalidate()
+    let kind = s.scene.step_with(s.pill, mut s.window, text, draw)
+    let _ = s.window.present(mut s.scene, kind, !s.still)
+    if s.still && !s.pill.up {
+        s.visible = false
+        s.window.set_visible(false)
+    }
+    true
+}

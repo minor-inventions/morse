@@ -131,6 +131,7 @@ if wants static || wants portable; then
     run adrs adr_summary "" scripts/adr-check.sh
     run package-resolved ok "" scripts/resolved-guard.sh
     run core ok "" scripts/core.sh test
+    [[ $(uname -s) != Linux ]] || run omarchy ok "" Omarchy/build.sh test
 fi
 if wants static || wants mac-static; then
     independent lint ok 'warning|error' \

@@ -1,0 +1,38 @@
+# Starter words that are also everyday English ("use effect", "on click"), so Morse only
+# spells them where code goes: terminals, code editors and AI chats, never in prose.
+# The same format as starter-words.txt.
+
+use effect -> useEffect
+use state -> useState
+use ref -> useRef
+use memo -> useMemo
+use callback -> useCallback
+use reducer -> useReducer
+use layout effect -> useLayoutEffect
+on click -> onClick
+on key up -> onKeyUp
+on key down -> onKeyDown
+local host -> localhost
+type script -> TypeScript
+sendable -> Sendable
+swift data -> SwiftData
+app kit -> AppKit
+pi test -> pytest
+pie test -> pytest
+cherry pick -> cherry-pick
+home brew -> Homebrew
+homebrew -> Homebrew
+cube control -> kubectl
+pipe line -> pipeline
+dot swift -> .swift
+dot pi -> .py
+dot pie -> .py
+dot lock -> .lock
+dot go -> .go
+dot log -> .log
+t three code -> T3 Code
+t 3 code -> T3 Code
+t3 code -> T3 Code
+live kit -> LiveKit
+embedding gemma -> EmbeddingGemma
+embedding gema -> EmbeddingGemma
