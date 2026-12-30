@@ -67,6 +67,11 @@ int64_t morse_ears_hear(struct ears *ears, const float *sound, size_t count, con
         ears->cpu = true;
         if (load(ears)) status = transcribe_run(ears->session, sound, (int)count, &run);
     }
+    // A word the engine refuses, such as one with its own "<blank>" in it, must not cost the take.
+    if (status != TRANSCRIBE_OK && ears->session && run.n_vocabulary) {
+        run.n_vocabulary = 0;
+        status = transcribe_run(ears->session, sound, (int)count, &run);
+    }
     free(list);
     if (status != TRANSCRIBE_OK) return -1;
     const char *text = transcribe_full_text(ears->session);

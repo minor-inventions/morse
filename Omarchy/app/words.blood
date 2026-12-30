@@ -20,9 +20,3 @@ pub fn my_words(code: bool) -> Vec<morse.text.Entry> needs { std.sys.Fs, std.sys
     let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
     all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code)
 }
-
-/// What the engine heard, by the rules the Mac app uses, with those words written your way.
-pub fn finish(heard: str, words: [morse.text.Entry]) -> str {
-    let said = morse.text.without_hesitations(morse.text.clean(heard)).trim()
-    morse.text.spell(said, words).text
-}

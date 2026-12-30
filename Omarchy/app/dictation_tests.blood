@@ -27,11 +27,10 @@ test "the bars follow the voice" {
 }
 
 test "text is tidied like on the Mac" {
-    assert finish("Um, so I think, uh, we should go.", []) == "So I think, we should go."
-    assert finish(" Café — naïve um 你好 ", []) == "Café — naïve 你好"
-    assert finish("", []) == ""
-    let mine = morse.text.read_words("omar key -> OMARCHY")
-    assert finish("Wait 2 minutes, um, for Omar key.", mine) == "Wait 2 minutes, for OMARCHY."
+    assert tidy("Um, so I think, uh, we should go.") == "So I think, we should go."
+    assert tidy(" Café — naïve um 你好 ") == "Café — naïve 你好"
+    assert tidy("") == ""
+    assert tidy("Um.") == ""
 }
 
 test "terminals paste with Shift" {

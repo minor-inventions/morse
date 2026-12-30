@@ -22,14 +22,15 @@ pub fn open_ears(model: str) -> Option<Ears> needs { Engine } {
     .Some(ears)
 }
 
-/// What was said, listening for `words`, the most important first. `.None` if the engine failed.
+/// What was said, tidied by the rules the Mac app uses. It listens for `words`, the most important
+/// first. `.None` if the engine failed.
 pub fn hear(ears: Ears, sound: [f32], words: Vec<str>) -> Option<str> needs { Engine } {
     // Room for far more than anyone can say in the longest take.
     let out = Vec.filled<u8>(262144, 0)
     let n = Engine.hear(ears, padded(sound), std.bytes.of_str(std.text.join(words, "\n")), mut out)
     if n < 0 { return .None }
     let said = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()]) catch { _ => return .None }
-    .Some(said.clone())
+    .Some(tidy(said))
 }
 
 /// Parakeet Unified loses the last words of a take that ends abruptly or is very short, so every take is
@@ -39,6 +40,11 @@ pub fn padded(sound: [f32]) -> Vec<f32> {
     let out = sound.to_vec()
     while out.len() < length { out.push(0.0) }
     out
+}
+
+/// Nothing is left of a take that was only "um".
+pub fn tidy(text: str) -> str {
+    morse.text.without_hesitations(morse.text.clean(text)).trim()
 }
 
 /// Root mean square, 0 to 1.
