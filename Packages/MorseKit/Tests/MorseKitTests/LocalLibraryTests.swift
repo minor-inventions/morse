@@ -160,7 +160,7 @@ import Testing
             progress(0.2)
         }
         let list = settings.recommended(from: .onDevice, appleAvailable: false)
-        #expect(list.compactMap(\.asset) == [.speech(.clean), .text(.downloaded)])
+        #expect(list.compactMap(\.asset) == [.speech(.standard), .text(.downloaded)])
         #expect(LocalAsset.text(.downloaded).bytes == 3_582_866_859)
         #expect(LocalAsset.text(.apple).bytes == 0)
         let job = try #require(library.download(.text(.downloaded)))

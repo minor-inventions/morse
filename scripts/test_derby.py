@@ -59,10 +59,10 @@ class DerbyTests(unittest.TestCase):
     @patch("derby.platform.platform", return_value="test")
     def test_vocabulary_controls_are_labeled_and_independent(self, _platform):
         for flags, no_words, no_boost, label in [
-            ([], False, False, "Morse parakeet-clean"),
-            (["--no-vocabulary"], True, True, "Morse parakeet-clean + no vocabulary"),
+            ([], False, False, "Morse cohere-nano"),
+            (["--no-vocabulary"], True, True, "Morse cohere-nano + no vocabulary"),
             (["--roster", "--no-boost"], False, True,
-             "Morse parakeet-clean + synthetic roster + text dictionary only"),
+             "Morse cohere-nano + synthetic roster + text dictionary only"),
         ]:
             with self.subTest(flags=flags), \
                  patch("sys.argv", ["derby.py", ".", "--protocol", "detail-v1", *flags]), \

@@ -37,6 +37,11 @@ public struct SpeechModel: Identifiable, Sendable {
         case language
     }
 
+    public static let cohereNano = SpeechModel(
+        id: "cohere-nano", name: "Cohere Nano",
+        purpose: "14 languages. The most accurate for everyday dictation.",
+        summary: "Most accurate", megabytes: 570, engine: .cohere, handlesMeetings: true,
+        option: .language, pinned: .cohereNano)
     public static let clean = SpeechModel(
         id: "parakeet-clean", name: "Parakeet Clean",
         purpose: "English. Drops “um”s, false starts and repeated words.",
@@ -50,14 +55,9 @@ public struct SpeechModel: Identifiable, Sendable {
     /// Its mode is `SpeechModels.ultraMode`.
     public static let ultra = SpeechModel(
         id: UltraMode.english.savedID, name: "Parakeet Ultra",
-        purpose: "English and Multilingual modes.",
+        purpose: "English and Multilingual modes. Stays quick when the graphics chip is busy.",
         summary: "English and Multilingual modes", megabytes: 630, engine: .parakeet, handlesMeetings: true,
         option: .mode, pinned: .ultra)
-    public static let cohereNano = SpeechModel(
-        id: "cohere-nano", name: "Cohere Nano",
-        purpose: "14 languages. Best for fast speech and code words.",
-        summary: "Fast speech and code terms", megabytes: 570, engine: .cohere, handlesMeetings: true,
-        option: .language, pinned: .cohereNano)
     public static let tinyASR = SpeechModel(
         id: "tinyasr", name: "TinyASR",
         purpose: "English. Small download, less accurate than Parakeet Clean.",
@@ -65,8 +65,8 @@ public struct SpeechModel: Identifiable, Sendable {
         pinned: .tinyASR)
 
     /// In the order Settings lists them.
-    public static let all: [SpeechModel] = [.clean, .verbatim, .ultra, .cohereNano, .tinyASR]
-    public static let standard = SpeechModel.clean
+    public static let all: [SpeechModel] = [.cohereNano, .clean, .verbatim, .ultra, .tinyASR]
+    public static let standard = SpeechModel.cohereNano
     /// Every ID a preference or `--model` can hold.
     public static let savedIDs = all.map(\.id) + [UltraMode.multilingual.savedID]
 

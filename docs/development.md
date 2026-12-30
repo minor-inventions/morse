@@ -214,9 +214,9 @@ its options.
 ```
 key down  → record (16 kHz mono, MorseAudio)
 key up    → too quiet? stop here: silence never reaches a model
-          → Parakeet on the Neural Engine, listening for your words (MorseSpeech, FluidAudio),
-            or Cohere Nano on the GPU if you picked it (MorseSpeech, MLX), its numbers
-            written back the way you said them ("2 minutes" → "two minutes")
+          → Cohere Nano on the GPU (MorseSpeech, MLX), its numbers written back the way you
+            said them ("2 minutes" → "two minutes"), or, if you picked it, Parakeet on the
+            Neural Engine, listening for your words (MorseSpeech, FluidAudio)
           → spelling (MorseText): starter words, project names, learned fixes, your words
           → text rules like localhost:3000 (terminals, editors, AI chats only)
           → optional cleanup and reply checks
@@ -705,7 +705,7 @@ python3 "$DERBY/diagnostics.py" .build/derby.json
 
 The adapter checks the frozen v1 manifest and WAV hashes, resamples copies
 to 16 kHz, and runs the release evaluator in prose with inline edits. Omit
-`--gemma` to disable cleanup. Add `--model cohere-nano` to compare speech
+`--gemma` to disable cleanup. Add `--model parakeet-ultra` to compare speech
 models. Missing models download on first use. Only synthetic output goes
 into this report. This tests text quality without microphone, app shortcut,
 insertion or human editing time. Keep it separate from live rankings.
@@ -1120,7 +1120,7 @@ real-world task completion rate.
 ```sh
 just quality --json
 just quality --accuracy
-just quality --scoreboard-dir .build/scoreboard/RUN --model parakeet-clean
+just quality --scoreboard-dir .build/scoreboard/RUN --model cohere-nano
 just quality --visual-results .context/visual-eval/results.txt
 just quality --dev
 just quality after.zip --baseline before.zip --json

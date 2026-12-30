@@ -27,6 +27,12 @@ import Testing
         #expect(UltraMode.multilingual.style.rules.isEmpty)
     }
 
+    @Test("Cohere Nano is the default, and listed first")
+    func standard() {
+        #expect(SpeechModel.standard == .cohereNano)
+        #expect(SpeechModel.all.first == .cohereNano)
+    }
+
     @Test func findsAModelBySavedID() {
         #expect(SpeechModel(id: "parakeet-verbatim") == .verbatim)
         #expect(SpeechModel(id: "cohere-nano") == .cohereNano)
@@ -41,17 +47,23 @@ import Testing
     let defaults = UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)")!
     let loader = FakeLoader()
 
+    /// Someone dictating with Parakeet Clean already.
+    init() { defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key) }
+
     func makeModels() -> SpeechModels {
         SpeechModels(defaults: defaults, loader: loader.load)
     }
 
-    @Test("First launch loads Parakeet Clean")
+    @Test("First launch loads Cohere Nano")
     func startsWithTheStandardModel() async {
+        defaults.removeObject(forKey: SpeechModels.key)
         let models = makeModels()
         await models.start()
-        #expect(models.engine?.name == "Parakeet Clean")
-        #expect(models.active == .clean)
+        #expect(models.engine?.name == "Cohere Nano")
+        #expect(models.active == .cohereNano)
         #expect(models.loading == nil)
+        await models.moveFromClean()
+        #expect(models.active == .cohereNano)
     }
 
     @Test("The choice survives a restart")
@@ -66,10 +78,10 @@ import Testing
         #expect(second.engine?.name == "Parakeet Verbatim")
     }
 
-    @Test("A saved model that's no longer listed falls back to Clean")
+    @Test("A saved model that's no longer listed falls back to the default")
     func unknownSavedChoice() {
         defaults.set("parakeet-retired", forKey: SpeechModels.key)
-        #expect(makeModels().chosen == .clean)
+        #expect(makeModels().chosen == .cohereNano)
     }
 
     @Test("While a new model downloads, dictation keeps the old one, then switches")
@@ -246,6 +258,7 @@ import Testing
     func stage(after steps: [LoadStep]) async -> SpeechModels.Loading? {
         await loader.report(steps)
         await loader.hold(.clean)
+        defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key)
         // Its own clock, never moved: a slow test machine can't turn opening into preparing.
         let models = SpeechModels(defaults: defaults, sleeper: ManualClock(), loader: loader.load)
         let start = Task { await models.start() }

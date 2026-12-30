@@ -118,6 +118,7 @@ seed() (
             [[ ! -e $donor/$part ]] || cp -cR "$donor/$part" "$staged/"
         done
     fi
+    chmod -R u+w "$staged"
     rehome "$staged" "$dest"
     export GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=file
     for gitdir in "$staged"/checkouts/*/.git "$staged"/repositories/*; do

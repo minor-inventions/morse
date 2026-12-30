@@ -44,7 +44,7 @@ brew install --cask minor-inventions/tap/morse
    Allow **Microphone** for recording
    and **Accessibility** for automatic paste.
    Without Accessibility, use <kbd>⌘ V</kbd> to paste ordinary dictation yourself.
-2. Let Morse download and prepare its first speech model, Parakeet Clean (about 440 MB).
+2. Let Morse download and prepare its first speech model (about 570 MB, or 440 MB in 0.4.0).
    You can skip polishing and Assistant setup.
 3. Click in a note, hold <kbd>Option</kbd> + <kbd>Space</kbd>, speak and release.
    For hands-free dictation, tap once to start and again to finish. Press <kbd>Esc</kbd> to cancel.
@@ -195,7 +195,7 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
   based on [MLX Community’s conversion](https://huggingface.co/mlx-community/embeddinggemma-2-8bit),
   for local app, document, image, video and audio search.
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
-  (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
+  (Apache-2.0), the default speech model, run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).
 - [Three.js](https://github.com/mrdoob/three.js) (MIT) for interactive 3D drawings.
 - [Cua Driver](https://cua.ai/docs/cua-driver) for Do it, shipped with its licence.
