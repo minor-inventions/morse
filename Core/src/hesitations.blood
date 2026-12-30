@@ -1,0 +1,95 @@
+namespace morse.text
+
+/// A transcript without "um"s. False starts and repeats stay: a rule can't tell them from what
+/// someone meant. `text` must be English: "um" is a word in German, and "er" in Dutch.
+pub fn without_hesitations(text: str) -> str {
+    let kept: Vec<str> = []
+    let starts_sentence = false
+    for word in split_words(text) {
+        if is_hesitation(word) {
+            if is_big(word.byte(0)) { starts_sentence = true }
+            // "We should, um." still ends there. "I was, um... thinking" goes on.
+            let end = word.len() - 1
+            if ends_sentence(word) && ".?!".contains(word[end..]) && !word.ends_with("..") && kept.len() > 0 {
+                let last = kept.len() - 1
+                if !ends_sentence(kept[last]) { kept[last] = "${bare(kept[last])}${word[end..]}" }
+            }
+            continue
+        }
+        kept.push(if starts_sentence { capitalized(word) } else { word.clone() })
+        starts_sentence = false
+    }
+    std.text.join(kept, " ")
+}
+
+/// "um", "uhh", "hmm", with any punctuation after it. Not "uh-huh" or "mm-hmm", which are
+/// answers, or "ER". In quotes, someone is talking about the word itself.
+pub fn is_hesitation(word: str) -> bool {
+    let size: u64 = 0
+    let small = false
+    while size < word.len() && (is_small(word.byte(size).to_u32()) || is_big(word.byte(size))) {
+        if !is_big(word.byte(size)) { small = true }
+        size = size + 1
+    }
+    if size < 2 || !small { return false }
+    for c in scalars(word[size..]) { if !is_pause(c) { return false } }
+    let letters = std.text.ascii_lower_str(word[..size].clone())
+    // In ASCII: 101 is "e", 104 "h", 109 "m", 114 "r" and 117 "u".
+    let at = run(letters, 0, 117)
+    if at > 0 {
+        let m = run(letters, at, 109)
+        let h = run(letters, at, 104)
+        return m == size && m > at || h > at && run(letters, h, 109) == size
+    }
+    at = run(letters, 0, 104)
+    if at > 0 { return at < size && run(letters, at, 109) == size }
+    at = run(letters, 0, 101)
+    if at == 0 || run(letters, at, 114) != at + 1 { return false }
+    letters == "er" || at + 1 < size && run(letters, at + 1, 109) == size
+}
+
+/// Where the run of `letter` from `at` ends.
+priv fn run(letters: str, at: u64, letter: u8) -> u64 {
+    let end = at
+    while end < letters.len() && letters.byte(end) == letter { end = end + 1 }
+    end
+}
+
+priv fn split_words(text: str) -> Vec<str> {
+    let marks = characters(text)
+    let words: Vec<str> = []
+    let start: u64 = 0
+    for i in 0..marks.len() - 1 {
+        if !is_space(first_scalar(text, marks[i])) { continue }
+        if marks[i] > start { words.push(text[start..marks[i]].clone()) }
+        start = marks[i + 1]
+    }
+    if start < text.len() { words.push(text[start..].clone()) }
+    words
+}
+
+/// "So", but "iPhone" as it is.
+priv fn capitalized(word: str) -> str {
+    let marks = characters(word)
+    for i in 0..marks.len() - 1 { if is_upper(word[marks[i]..marks[i + 1]]) { return word.clone() } }
+    "${std.text.upper(word[..marks[1]])}${word[marks[1]..]}"
+}
+
+priv fn bare(word: str) -> str {
+    let end = word.len()
+    while end > 0 && is_mark(word.byte(end - 1).to_u32()) { end = end - 1 }
+    word[..end].clone()
+}
+
+priv fn ends_sentence(word: str) -> bool {
+    let last = word.byte(word.len() - 1).to_u32()
+    is_mark(last) && last != 44
+}
+
+/// One of `,.?!;:`
+priv fn is_mark(c: u32) -> bool { c == 44 || c == 46 || c == 63 || c == 33 || c == 59 || c == 58 }
+
+/// The same, or an ellipsis or dash.
+priv fn is_pause(c: u32) -> bool { is_mark(c) || c == 45 || c == 8230 || c == 8211 || c == 8212 }
+
+priv fn is_big(c: u8) -> bool { c >= 65 && c <= 90 }
