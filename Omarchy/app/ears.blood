@@ -22,8 +22,8 @@ pub fn open_ears(model: str) -> Option<Ears> needs { Engine } {
     .Some(ears)
 }
 
-/// What was said, tidied by the rules the Mac app uses. It listens for `words`, the most important
-/// first. `.None` if the engine failed.
+/// What was said, tidied by the rules the Mac app uses. A model that can listen for `words` does, the
+/// most important first. `.None` if the engine failed.
 pub fn hear(ears: Ears, sound: [f32], words: Vec<str>) -> Option<str> needs { Engine } {
     // Room for far more than anyone can say in the longest take.
     let out = Vec.filled<u8>(262144, 0)
@@ -33,8 +33,8 @@ pub fn hear(ears: Ears, sound: [f32], words: Vec<str>) -> Option<str> needs { En
     .Some(tidy(said))
 }
 
-/// Parakeet Unified loses the last words of a take that ends abruptly or is very short, so every take is
-/// at least 1.5 seconds and then gets 0.4 of silence, as in Hex.
+/// A model can lose the last words of a take that ends abruptly or is very short, so every take is at
+/// least 1.5 seconds and then gets 0.4 of silence, as in Hex.
 pub fn padded(sound: [f32]) -> Vec<f32> {
     let length = (if sound.len > 24000 { sound.len } else { 24000 }) + 6400
     let out = sound.to_vec()
