@@ -1494,7 +1494,8 @@ quiet minutes.
 
 **While it records.** Morse's dot turns red, with a ring around it. His buttons show for a few seconds, then he
 shrinks back. Point at him to bring them back. If you dictate or ask for something meanwhile, a red dot
-stays on the notch or the pill. If you share your whole screen, others may see him. Share one
+stays on the notch or the pill, and Morse leaves what you say to him out of the notes. People on the call
+still hear you unless you’re muted. If you share your whole screen, others may see him. Share one
 window to keep it private.
 
 The first time, macOS asks to let Morse record your Mac's audio. If you don't allow it, Morse only
@@ -1568,7 +1569,8 @@ recordings. It uses the Screen Recording access Morse already has to see your sc
 microphone or camera, and the address of a browser's front tabs while that browser uses the microphone.
 It doesn't listen. With **Start without asking** on, it also reads the call's window to tell when you've
 joined. After you choose **Take notes**, or once you've joined with that on, it saves your microphone and
-your Mac's audio to this Mac until the transcript is written, then deletes both. If transcribing fails, the recording stays so
+your Mac's audio to this Mac until the transcript is written, then deletes both. While you dictate or
+talk to the assistant, your side is saved as silence. If transcribing fails, the recording stays so
 you can try again, or delete the meeting. During the call it reads the names in the meeting's window
 and takes pictures of that window alone to see who is talking. Pictures stay in memory and are thrown
 away at once. Transcripts and notes are written by models on this Mac, never a provider, and nothing
