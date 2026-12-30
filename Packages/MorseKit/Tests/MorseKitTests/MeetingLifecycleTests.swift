@@ -25,7 +25,7 @@ struct MeetingLifecycleTests {
     @Test func audioLeftBesideASavedTranscriptIsDeleted() throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let folder = try saved(.done).folder
-        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         notes.resume()
         #expect(!FileManager.default.fileExists(atPath: folder.call.path))
         #expect(!FileManager.default.fileExists(atPath: folder.mic.path))
@@ -35,7 +35,7 @@ struct MeetingLifecycleTests {
     @Test func aRecordingLeftByAQuitIsWrittenUp() async throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let (meeting, folder) = try saved(.recorded)
-        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "Hello there" }, engine: { nil })
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "Hello there" }, engines: { [] })
         await notes.writeUp(meeting.id)
         #expect(notes.all.first?.transcript.map(\.text) == ["Hello there"])
         #expect(folder.load()?.stage == .done)
@@ -53,10 +53,24 @@ struct MeetingLifecycleTests {
                 let model = Model()
                 held = model
                 return { _ in withExtendedLifetime(model) { "Hello there" } }
-            }, engine: { nil })
+            }, engines: { [] })
         await notes.writeUp(meeting.id)
         #expect(notes.all.first?.transcript.count == 1)
         #expect(held == nil)
+    }
+
+    @Test func whenOneModelFailsTheNextWritesTheNotes() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let meeting = try saved(.recorded).meeting
+        let broken = MeetingNotesTests.Model { _ in "" }
+        await broken.stopEarly()
+        let working = MeetingNotesTests.Model { _ in MeetingNotesTests.reply }
+        let notes = Meetings(
+            library: library, defaults: defaults, transcribe: { _ in "Hello there" }, engines: { [broken, working] })
+        await notes.writeUp(meeting.id)
+        #expect(await broken.prompts.count == 1)
+        #expect(notes.all.first?.title == "Friday launch")
+        #expect(library.all().first?.notes?.contains("We ship Friday.") == true)
     }
 
     @Test(arguments: [true, false]) func theNoticeSaysHowTheNotesCameOut(works: Bool) async throws {
@@ -67,7 +81,7 @@ struct MeetingLifecycleTests {
             transcribe: { _ in
                 guard works else { throw CocoaError(.fileReadUnknown) }
                 return "Hello there"
-            }, engine: { nil })
+            }, engines: { [] })
         notes.notice = .init(meeting: meeting.id)
         await notes.writeUp(meeting.id)
         notes.settleNotice(meeting.id)
@@ -77,7 +91,7 @@ struct MeetingLifecycleTests {
     }
 
     @Test func aNewCallClearsTheLastOnesNotice() {
-        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         notes.watching = true
         notes.notice = .init(meeting: UUID())
         notes.handle(.started(Call(platform: "zoom", bundleID: "us.zoom.xos")))
@@ -86,7 +100,7 @@ struct MeetingLifecycleTests {
     }
 
     @Test func startingWithoutAskingWaitsForTheCallToBeJoined() async {
-        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         let call = Call(platform: "meet", bundleID: "com.google.Chrome")
         notes.watching = true
         notes.handle(.started(call))
@@ -106,7 +120,7 @@ struct MeetingLifecycleTests {
     }
 
     @Test func notNowStopsItFromStartingLater() async {
-        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         let call = Call(platform: "zoom", bundleID: "us.zoom.xos")
         notes.watching = true
         notes.handle(.started(call))
@@ -119,7 +133,7 @@ struct MeetingLifecycleTests {
     }
 
     @Test func aCallTheUserSaidNoToOnlyAsksWhenItComesBack() {
-        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         let call = Call(platform: "zoom", bundleID: "us.zoom.xos")
         notes.watching = true
         notes.handle(.started(call))
@@ -154,7 +168,7 @@ struct MeetingLifecycleTests {
             transcribe: { _ in
                 await MainActor.run { notes?.delete(meeting.id) }
                 throw CocoaError(.fileReadNoSuchFile)
-            }, engine: { nil })
+            }, engines: { [] })
         notes = made
         await made.writeUp(meeting.id)
         #expect(made.problem == nil)
@@ -204,8 +218,8 @@ extension Meetings {
     /// The same `transcribe` for every meeting.
     convenience init(
         library: MeetingLibrary, defaults: UserDefaults, transcribe: @escaping Transcribe,
-        engine: @escaping @MainActor () -> (any LocalTextEngine)?
+        engines: @escaping @MainActor () -> [any LocalTextEngine]
     ) {
-        self.init(library: library, defaults: defaults, transcriber: { transcribe }, engine: engine)
+        self.init(library: library, defaults: defaults, transcriber: { transcribe }, engines: engines)
     }
 }
