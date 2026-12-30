@@ -77,7 +77,7 @@ struct DefaultsReview: View {
         } else if let proposals {
             if proposals.isEmpty {
                 Text("All supported tasks already use these defaults.").settingsNote()
-                Button("Back to Settings") { navigation.show() }.morseButton()
+                Button("Back to " + navigation.previous) { navigation.back() }.morseButton()
             } else {
                 changes(proposals)
                 if let choice = proposedAssistant, !excluded.contains(.assistant) {

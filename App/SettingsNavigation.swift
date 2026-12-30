@@ -8,7 +8,7 @@ import SwiftUI
 final class SettingsNavigation {
     enum Screen: Equatable {
         case dictation, accounts, macAccess, memory, assistantModels, task(ProviderTask), shortcuts, updates, local,
-            search, agents
+            search, agents, position, meetings
         case add(ProviderTask?), connection(ProviderItem)
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
@@ -28,6 +28,8 @@ final class SettingsNavigation {
             case .local: "Local models"
             case .search: "Search this Mac"
             case .agents: "Coding agents"
+            case .position: "Morse position"
+            case .meetings: "Meetings"
             case .add: "Other providers"
             case .connection(let item), .editor(_, let item, _): item.name
             case .defaults(let item): "Use \(item.name) defaults?"
@@ -39,6 +41,13 @@ final class SettingsNavigation {
     private(set) var stack: [Screen] = []
     private(set) var visit = 0
     var screen: Screen? { stack.last }
+    func presentSetup() {
+        presentingSetup = true
+        restoreSetupFocus = true
+    }
+
+    var presentingSetup = false
+    var restoreSetupFocus = false
     private var origin: MainView.Page?
     var previous: String { stack.dropLast().last?.title ?? origin?.title ?? "Settings" }
 
@@ -52,6 +61,8 @@ final class SettingsNavigation {
     var startedFromTask: Bool { taskIndex != nil }
 
     func show(_ section: SettingsView.Section? = nil, returningTo page: MainView.Page? = nil) {
+        presentingSetup = false
+        restoreSetupFocus = false
         origin = page
         stack = section?.screen.map { [$0] } ?? []
         visit += 1
@@ -71,13 +82,27 @@ final class SettingsNavigation {
 
     func back() {
         guard !stack.isEmpty else { return }
-        if stack.count == 1 { return finish() }
+        if stack.count == 1 { return exitDetail() }
         stack.removeLast()
         visit += 1
     }
 
-    /// Back and a confirmed choice both return to the page that opened setup.
+    /// Save dismisses the picker and any editors, preserving the feature that launched it.
     func finish() {
+        if let index = stack.lastIndex(where: { screen in
+            switch screen {
+            case .dictation, .task(.assistant), .accounts, .local, .connection: true
+            default: false
+            }
+        }) {
+            stack = Array(stack.prefix(through: index))
+            visit += 1
+        } else {
+            exitDetail()
+        }
+    }
+
+    private func exitDetail() {
         if let origin { AppDefaults.shared.set(origin.rawValue, forKey: MainWindow.pageKey) }
         show()
     }
@@ -100,7 +125,7 @@ extension SettingsView {
     /// Stable names for pill recovery actions and the synthetic snapshot driver.
     enum Section: String, CaseIterable {
         case providers, dictation, accounts, macAccess, memory, speech, cleanup, assistant, local, shortcuts, updates,
-            agents
+            agents, meetings, position
 
         var screen: SettingsNavigation.Screen? {
             switch self {
@@ -116,6 +141,8 @@ extension SettingsView {
             case .shortcuts: .shortcuts
             case .updates: .updates
             case .agents: .agents
+            case .position: .position
+            case .meetings: .meetings
             }
         }
     }

@@ -12,7 +12,9 @@ struct OpensSettings: ViewModifier {
             model.openMain = { MainWindow.open(with: openWindow) }
             model.meetings.openPage = { MainWindow.open(with: openWindow, at: .meetings) }
             // The first launch ever: the window opens on the setup screen, once.
-            if model.startSetupAtLaunch() { MainWindow.open(with: openWindow, at: .home) }
+            if model.startSetupAtLaunch() {
+                MainWindow.open(with: openWindow, at: MainWindow.settings.presentingSetup ? .settings : .home)
+            }
         }
     }
 }

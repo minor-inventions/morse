@@ -1,3 +1,4 @@
+import MorseMeetings
 import MorseShell
 import SwiftUI
 
@@ -15,6 +16,7 @@ struct SetupStart: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @AppStorage(MainWindow.pageKey, store: AppDefaults.shared) private var destination = MainView.Page.home
 
+    private var revisiting: Bool { MainWindow.settings.presentingSetup }
     private var meetings: Bool { path == .meetings || (path == .welcome && selection == 1) }
     private var assistant: Bool { path == .assistant || (path == .welcome && selection == 2) }
     private var title: String {
@@ -39,7 +41,13 @@ struct SetupStart: View {
             ScrollView {
                 layout {
                     VStack(alignment: .leading, spacing: 0) {
-                        if path == .welcome {
+                        if path == .welcome && revisiting {
+                            Button {
+                                model.setupOpen = false
+                            } label: {
+                                Label("Back to Settings", systemImage: "chevron.left")
+                            }.buttonStyle(.plain).keyboardShortcut("[", modifiers: .command)
+                        } else if path == .welcome {
                             HStack {
                                 SetupCompanion(page: .welcome, listening: false, levels: [], small: true).frame(
                                     width: 38)
@@ -56,7 +64,7 @@ struct SetupStart: View {
                                 }
                             } label: {
                                 Label(meetings ? "Meeting notes" : "Assistant", systemImage: "chevron.left")
-                            }.buttonStyle(.plain)
+                            }.buttonStyle(.plain).keyboardShortcut("[", modifiers: .command)
                         }
                         Text(title).font(Look.setupTitle(narrow)).tracking(-1)
                             .fixedSize(horizontal: false, vertical: true).padding(.top, narrow ? 20 : 40)
@@ -88,8 +96,10 @@ struct SetupStart: View {
                         HStack {
                             Button(actionTitle, action: advance).buttonStyle(SetupCapsule())
                             Spacer()
-                            Button("Set up later") { model.setupOpen = false }.buttonStyle(.plain)
-                                .foregroundStyle(Look.windowHint)
+                            if !revisiting || path != .welcome {
+                                Button(revisiting ? "Back to Settings" : "Set up later") { model.setupOpen = false }
+                                    .buttonStyle(.plain).foregroundStyle(Look.windowHint)
+                            }
                         }
                     }.padding(.horizontal, narrow ? 28 : 40).padding(.top, 54).padding(.bottom, 32)
                         .frame(width: narrow ? nil : max(368, box.size.width * 0.46))
@@ -251,7 +261,7 @@ struct SetupStart: View {
     private var actionTitle: String {
         if meetingStep == .practice { return "Start practice" }
         if meetingStep == .recording { return "Stop" }
-        if meetingStep == .notes { return "Open Meetings" }
+        if meetingStep == .notes { return revisiting ? "Done" : "Open Meetings" }
         if path == .assistant && !answered { return "Try question" }
         if path == .assistant { return model.canOpenChat ? "Open Chat" : "Set up Assistant" }
         return "Continue"
@@ -270,19 +280,18 @@ struct SetupStart: View {
         case .meetings:
             if let next = meetingStep.next { meetingStep = next; return }
             if !keepAutomatic {
-                model.meetings.notes.automatic = false
-                model.meetings.notes.watching = ask
+                model.meetings.notes.startMode = ask ? .ask : .manual
             }
-            destination = .meetings
+            if !revisiting { destination = .meetings }
             model.setupOpen = false
         case .assistant:
             if !answered { answered = true; return }
-            destination = .assistant
+            if !revisiting { destination = .assistant }
             model.setupOpen = false
             if model.canOpenChat {
                 model.openChat()
             } else {
-                MainWindow.settings.show(.assistant, returningTo: .assistant)
+                MainWindow.settings.show(.assistant, returningTo: revisiting ? nil : .assistant)
                 destination = .settings
             }
         }

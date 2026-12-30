@@ -18,7 +18,7 @@ itself opens instead. At rest Morse stays out of sight behind the camera. Bring 
 close below it and his face slides out on the right, his dot on the left. Click him or pause there to see the
 shortcut or chat prompt. He also stays out while a coding agent waits. In full screen he
 stays tucked away. Pause on the camera to open it.
-**Settings → General → Show Morse** has a picture of each choice: Automatic, or the top or the
+**Settings → General → Morse position** has a picture of each choice: Automatic, or the top or the
 bottom of every screen.
 With **Top**, a screen without a notch gets one too: bring the pointer up close below the middle of the
 menu bar and he slides out there. In full screen, pause at the middle of the top edge. Wherever this guide says
@@ -54,8 +54,8 @@ project in your browser. When you choose **Done**, look at the bottom center of 
 screen, or at its notch. Morse shows your shortcut there. Tap it to start talking and tap again to finish,
 or hold your dictation shortcut and release to paste.
 
-Choose **Open Morse** from the menu bar. The sidebar has five tabs for
-Dictation, Assistant, Dictionary, Insights and Settings.
+Choose **Open Morse** from the menu bar. The sidebar has six tabs for
+Dictation, Assistant, Meetings, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
 again from Applications or Spotlight and the same window comes up.
 
@@ -66,6 +66,9 @@ choose **Morse → Quit Morse** or press **⌘Q** while Morse is in front.
 Press **⌘,** or choose **Settings…** in the menu bar to open Settings in the same
 window. Use the sidebar to return to your place. Inside Settings, click the back
 arrow or press **⌘[** to return to the previous page.
+When you reopen **Set up Morse** from Settings, **Back to Settings** leaves practice
+in the same window. Saving a model returns you to the feature you were configuring.
+**Models and connections** groups accounts, local models and coding agents.
 Morse leans toward your pointer and dozes off after 30 seconds of stillness
 in the active window. Move the pointer to wake it. Rub the top of the face
 back and forth for a smile, or press and hold to squish it. Click the face beside
@@ -138,7 +141,7 @@ a modifier on its own. In Dictation’s shortcut menu, choose **Hold and tap set
 to use the same key for both gestures or a different one for each. When switching
 Dictation layouts, Morse leaves a taken key’s field empty. If your saved Assistant
 shortcut becomes unavailable, click it to choose a replacement.
-**Settings → Shortcuts** has the dictation and do-it shortcuts.
+**Settings → Shortcuts** has the Dictation and Assistant shortcuts. If either is off, you can turn on Dictation or open Assistant setup from that page.
 
 ## Dictating
 
@@ -435,7 +438,7 @@ once, choose **Use defaults**, pick a provider and uncheck any changes you
 don’t want. You can review the old and new models before you apply them.
 Connecting a provider or downloading a model leaves your choices alone.
 
-**Settings → Dictation → Local models** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
+**Settings → Local models** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
 A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here or in
 **Speech recognition**. Switching modes reuses the same download. Morse uses the mode selected
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
@@ -1481,7 +1484,9 @@ Morse can take notes on a Zoom, Google Meet or Microsoft Teams call. Nothing joi
 records your microphone and what your Mac plays. Tell people you're taking notes. In many places you
 need their agreement to record.
 
-Open **Meetings** and turn on **Offer to take notes when a call starts**. When a call starts, Morse
+In **Settings → Meetings**, choose **Start manually**, **Ask when a call starts** or
+**Start automatically**. The Meetings tab uses these same preferences.
+To get a prompt, choose **Ask when a call starts**. When a call starts, Morse
 asks from the notch or the pill, wherever you have him. Choose **Take notes** to record or **Not now** to leave that call alone. Recording stops when
 the call ends or when you choose **Stop**.
 

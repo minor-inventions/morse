@@ -14,6 +14,15 @@
                     save(window, to: folder.appendingPathComponent("settings-\(section.rawValue)\(name).png"))
                 }
             }
+            Look.snapshotLook(contrast: false, dark: false)
+            MainWindow.settings.show()
+            MainWindow.settings.presentSetup()
+            model.setupStart = .welcome
+            model.setupOpen = true
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("settings-setup.png"))
+            model.setupOpen = false
+            model.setupStart = nil
             Look.snapshotLook(contrast: false, dark: nil)
             model.forgetEverything()
         }

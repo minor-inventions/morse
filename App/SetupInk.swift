@@ -67,7 +67,7 @@ extension SetupView {
                     } label: {
                         Image(systemName: "chevron.left").frame(width: 28, height: 32)
                     }
-                    .accessibilityLabel("Back").disabled(busy)
+                    .accessibilityLabel("Back").keyboardShortcut("[", modifiers: .command).disabled(busy)
                     Text("Dictation")
                     ForEach(0..<4) { index in
                         Capsule().fill(Look.ink.opacity(index == 2 ? 1 : index < 2 ? 0.42 : 0.18))

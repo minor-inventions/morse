@@ -116,6 +116,7 @@ struct SetupView: View {
         }
         .onDisappear {
             if model.setupAccess.pending != nil { model.privacyHelper.close() }
+            MainWindow.settings.presentingSetup = false
             model.setupDraft = nil; model.setupOpen = false
         }
     }
@@ -268,7 +269,9 @@ struct SetupView: View {
                 .font(
                     Look.reading)
             HStack(spacing: 16) {
-                primary("Done") { go(.goodbye) }
+                primary("Done") {
+                    if MainWindow.settings.presentingSetup { model.setupOpen = false } else { go(.goodbye) }
+                }
                 if choice == nil && !draft.text.isEmpty {
                     Button("Try polishing…", action: providers).buttonStyle(.plain)
                 }
