@@ -212,11 +212,13 @@ func main() async throws {
     let runPlace = place ?? set.place.flatMap(Place.init(rawValue:)) ?? .terminal
     let context = Context(place: runPlace, words: (nearby ?? .empty).adding(project ?? .empty))
     let listed = pipeline.words(for: context)
+    let terms = ParakeetSpeech.boostTerms(for: listed).count
     let checked =
-        SpeechModel(id: modelID)?.engine != .parakeet
-        ? "no word checker"
-        : boosting
-            ? "word checker on, listening for \(ParakeetSpeech.boostTerms(for: listed).count)" : "word checker off"
+        switch SpeechModel(id: modelID)?.engine {
+        case .parakeet: boosting ? "word checker on, listening for \(terms)" : "word checker off"
+        case .transcribeCpp: boosting ? "favoring \(terms) words" : "favoring no words"
+        default: "no word checker"
+        }
     print(
         "Model: \(speech.name), loaded in \(loadMilliseconds) ms, \(listed.entries.count) listed words, \(checked), place: \(runPlace.rawValue)\n"
     )

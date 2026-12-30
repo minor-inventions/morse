@@ -23,6 +23,8 @@ public struct SpeechModel: Identifiable, Sendable {
     let pinned: PinnedModel
 
     public enum Engine: Sendable {
+        /// Parakeet Unified on the GPU, through transcribe.cpp (`UnifiedSpeech`).
+        case transcribeCpp
         /// Parakeet on the Neural Engine, through FluidAudio (`ParakeetSpeech`).
         case parakeet
         /// Cohere Transcribe 2 on the GPU, through MLX (`CohereSpeech`).
@@ -37,6 +39,11 @@ public struct SpeechModel: Identifiable, Sendable {
         case language
     }
 
+    public static let unified = SpeechModel(
+        id: "parakeet-unified", name: "Parakeet Unified",
+        purpose: "English. Drops “um”s and mishears fewer code words than Parakeet Clean.",
+        summary: "More accurate in English", megabytes: 730, engine: .transcribeCpp, handlesMeetings: false,
+        pinned: .unified)
     public static let clean = SpeechModel(
         id: "parakeet-clean", name: "Parakeet Clean",
         purpose: "English. Drops “um”s, false starts and repeated words.",
@@ -65,8 +72,8 @@ public struct SpeechModel: Identifiable, Sendable {
         pinned: .tinyASR)
 
     /// In the order Settings lists them.
-    public static let all: [SpeechModel] = [.clean, .verbatim, .ultra, .cohereNano, .tinyASR]
-    public static let standard = SpeechModel.clean
+    public static let all: [SpeechModel] = [.unified, .clean, .verbatim, .ultra, .cohereNano, .tinyASR]
+    public static let standard = SpeechModel.unified
     /// Every ID a preference or `--model` can hold.
     public static let savedIDs = all.map(\.id) + [UltraMode.multilingual.savedID]
 

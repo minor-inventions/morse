@@ -65,7 +65,7 @@ stands; update it in the PR that changes it.
   project or on screen when one is close (#92), also when a fast "dot swift"
   blurs into "docs work". Cohere Nano on MLX can be picked
   in Settings for fast speech and code words. TinyASR offers a smaller English download.
-  Parakeet Clean stays the default.
+  Parakeet Unified, on the graphics chip through transcribe.cpp, is the default, as on Omarchy.
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
   whether ten testers have it. The assistant release hold stays in place. See
@@ -177,7 +177,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 
 | Slot | Local (no key) | Cloud options (user's own key) |
 |---|---|---|
-| Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
+| Speech to text | Parakeet Unified (transcribe.cpp), other Parakeets (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
 | Language model, per job: cleanup, agent | Cleanup: Apple Intelligence, downloaded Gemma 4 E2B or a local server. Agent: none yet | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
 | Vision / computer use | Same as the language model | Same |
 

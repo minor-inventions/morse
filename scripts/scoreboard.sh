@@ -14,8 +14,8 @@
 #   --live     also `just live-test-release`: release → paste on the skip and cleanup paths,
 #              cold start, memory, idle CPU and energy. Takes over the keyboard for about
 #              six minutes on a free Mac with installed Morse closed.
-#   --model    the speech model, by its Settings id (default parakeet-clean). Rows for
-#              another model say which, and are checked against its budgets ("models" in
+#   --model    the speech model, by its Settings id (default parakeet-unified). Rows
+#              say which, and are checked against its budgets ("models" in
 #              budgets.json). --live measures whatever model the app has picked: pick it first.
 #   --version  the version the row is for (default: the last tag, plus "+" if HEAD isn't it).
 #   --out      where the raw JSON and logs go (default: .build/scoreboard/<time>).
@@ -26,7 +26,7 @@ cd "$(dirname "$0")/.."
 
 live=0
 cleanup=0
-model=parakeet-clean
+model=parakeet-unified
 version=""
 out=".build/scoreboard/$(date +%Y%m%d-%H%M%S)"
 while [[ $# -gt 0 ]]; do

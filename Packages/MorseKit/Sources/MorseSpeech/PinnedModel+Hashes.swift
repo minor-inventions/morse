@@ -13,6 +13,14 @@ extension PinnedModel {
                 1936861, "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"),
         ])
 
+    static let unified = PinnedModel(
+        repo: "handy-computer/parakeet-unified-en-0.6b-gguf", revision: "7e948f21b7bdbac698d3318db9d350f1096f3b6c",
+        folder: "parakeet-unified-en-0.6b",
+        files: [
+            "parakeet-unified-en-0.6b-Q8_0.gguf": .init(
+                731357568, "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795")
+        ])
+
     static let clean = PinnedModel(
         repo: "FluidInference/bark-3.0-coreml", revision: "73b0c0da665d29ea0332e9f0d32da8e26a4cdb38",
         folder: "bark-3.0-clean",

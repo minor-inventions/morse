@@ -198,7 +198,7 @@ def run_all(tool: Path, cases: Path, results: Path) -> None:
     results.mkdir(parents=True, exist_ok=True)
     names = sorted(folder.name for folder in cases.iterdir() if folder.is_dir())
     english = [name for name in names if not name.startswith("language-")]
-    plan = [(model, None, english, ["--dictation"]) for model in ("parakeet-clean", "cohere-nano", "parakeet-ultra", "parakeet-verbatim")]
+    plan = [(model, None, english, ["--dictation"]) for model in ("parakeet-unified", "parakeet-clean", "cohere-nano", "parakeet-ultra", "parakeet-verbatim")]
     for code in LANGUAGES:
         case = [f"language-{code}"]
         # Parakeet Ultra has no Japanese.

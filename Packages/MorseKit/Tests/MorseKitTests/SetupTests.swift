@@ -14,7 +14,7 @@ struct SetupTests {
         defer { defaults.removePersistentDomain(forName: name) }
         if interrupted {
             let loader = FakeLoader()
-            await loader.fail(.clean)
+            await loader.fail(.standard)
             let first = SpeechModels(defaults: defaults, loader: loader.load)
             await first.start()
             #expect(first.engine == nil && first.failure != nil)
@@ -35,7 +35,7 @@ struct SetupTests {
         #expect(setup.nextPermission == .practice)
         let models = SpeechModels(defaults: defaults) { _, _ in FixedSpeech(text: "See you tomorrow.") }
         await models.start()
-        #expect(models.active == .clean && models.failure == nil)
+        #expect(models.active == .standard && models.failure == nil)
         let engine = try #require(models.engine)
         let result = try await Pipeline(speech: engine).run(testTone, context: Context(), mode: .dictate)
         #expect(result.outcome == .paste("See you tomorrow."))

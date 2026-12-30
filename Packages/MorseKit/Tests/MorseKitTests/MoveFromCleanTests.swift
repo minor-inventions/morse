@@ -1,0 +1,119 @@
+import Foundation
+import Testing
+
+@testable import MorseSpeech
+
+/// Parakeet Clean was the default, and Morse saves the default as if it had been picked.
+@MainActor
+@Suite struct MoveFromCleanTests {
+    let defaults = UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)")!
+    let loader = FakeLoader()
+
+    /// A launch, with Clean loaded and the move not yet begun.
+    func launch() async -> SpeechModels {
+        let models = SpeechModels(defaults: defaults, loader: loader.load)
+        await models.start()
+        return models
+    }
+
+    init() { defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key) }
+
+    @Test("Clean keeps dictating until the new default is ready, and quitting halfway starts on Clean again")
+    func moves() async {
+        let models = await launch()
+        await loader.hold(.unified)
+        let moving = Task { await models.moveFromClean() }
+        await loader.waitUntilStarted(.unified)
+        #expect(models.engine?.name == "Parakeet Clean")
+        #expect(models.chosen == .clean)
+        // Not a whole launch: if the choice had been saved, it would wait for the held download.
+        #expect(SpeechModels(defaults: defaults, loader: loader.load).chosen == .clean)
+
+        await loader.release(.unified)
+        await moving.value
+        #expect(models.engine?.name == "Parakeet Unified")
+        #expect(models.chosen == .unified)
+        #expect(await launch().active == .unified)
+    }
+
+    @Test("Someone who picks Clean again afterwards keeps it")
+    func pickedAgain() async {
+        let models = await launch()
+        await models.moveFromClean()
+        await models.choose(.clean)
+        let next = await launch()
+        await next.moveFromClean()
+        #expect(next.active == .clean && next.chosen == .clean)
+    }
+
+    @Test("Someone who came to Clean from another model keeps it")
+    func pickedFromAnother() async {
+        defaults.set(SpeechModel.verbatim.id, forKey: SpeechModels.key)
+        let models = await launch()
+        await models.moveFromClean()
+        #expect(models.active == .verbatim)
+        await models.choose(.clean)
+        await models.moveFromClean()
+        #expect(models.active == .clean)
+    }
+
+    @Test("Picking a model stops the move for good, also Clean itself", arguments: [SpeechModel.clean, .verbatim])
+    func pickedMeanwhile(_ pick: SpeechModel) async {
+        let models = await launch()
+        await loader.hold(.unified)
+        let moving = Task { await models.moveFromClean() }
+        await loader.waitUntilStarted(.unified)
+        await models.choose(pick)
+        await loader.release(.unified)
+        await moving.value
+        #expect(models.active == pick && models.chosen == pick && models.loading == nil)
+        let next = await launch()
+        await next.moveFromClean()
+        #expect(next.active == pick)
+    }
+
+    @Test("Picking the new model while it's on its way makes it the user's: a failure is then said")
+    func pickedOnItsWay() async {
+        let models = await launch()
+        await loader.hold(.unified)
+        let moving = Task { await models.moveFromClean() }
+        await loader.waitUntilStarted(.unified)
+        await models.choose(.unified)
+        #expect(models.chosen == .unified && models.active == .clean)
+        await loader.release(.unified)
+        await moving.value
+        #expect(models.active == .unified)
+    }
+
+    @Test("A failed download stays on Clean and says nothing, for three launches", arguments: [false, true])
+    func fails(mismatch: Bool) async {
+        if mismatch { await loader.failCheck(.unified) } else { await loader.fail(.unified) }
+        for _ in 1...SpeechModels.moveTries {
+            let models = await launch()
+            var results: [SpeechModels.LoadResult] = []
+            models.onLoad = { _ in { results.append($0) } }
+            await models.moveFromClean()
+            #expect(models.engine?.name == "Parakeet Clean")
+            #expect(models.chosen == .clean && models.loading == nil)
+            #expect(models.failure == nil && !models.failedCheck)
+            #expect(results == [mismatch ? .mismatch : .failed])
+        }
+        let models = await launch()
+        models.onLoad = { _ in
+            Issue.record("tried again")
+            return { _ in }
+        }
+        await models.moveFromClean()
+        #expect(models.active == .clean)
+    }
+
+    @Test("A failed try is made again at the next launch")
+    func triesAgain() async {
+        await loader.fail(.unified)
+        await launch().moveFromClean()
+        let working = SpeechModels(defaults: defaults, loader: FakeLoader().load)
+        await working.start()
+        await working.moveFromClean()
+        #expect(working.active == .unified)
+    }
+}

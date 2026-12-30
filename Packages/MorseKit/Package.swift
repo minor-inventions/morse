@@ -12,6 +12,7 @@ let services = [
     "MorseAudio",  // The mic, recording and playing audio.
     "MorseTextCore",  // Transcript rules in Blood, shared with other platforms (Core/, built by scripts/core.sh).
     "MorseText",  // Transcript edits, spelling and formatting without a model runtime.
+    "MorseTranscribe",  // The transcribe.cpp speech runtime, prebuilt by its authors. Only MorseSpeech uses it.
     "MorseSpeech",  // Speech engines and shared local models.
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
@@ -73,11 +74,17 @@ let package = Package(
         .target(name: "MorseCore"),
         .binaryTarget(name: "MorseTextCore", path: "Binaries/MorseTextCore.xcframework"),
         .target(name: "MorseText", dependencies: ["MorseTextCore"]),
+        // transcribe.cpp 0.6.0, for Parakeet Unified. SwiftPM refuses a download that doesn't match.
+        .binaryTarget(
+            name: "MorseTranscribe",
+            url:
+                "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/TranscribeCpp.xcframework.zip",
+            checksum: "f28118bb9223a5165319fff039af5ba0c8d645b55840ea9644c7d9ca88363ccd"),
         .target(name: "MorseAudio", dependencies: ["MorseCore"]),
         .target(
             name: "MorseSpeech",
             dependencies: [
-                "MorseCore", "MorseText", "MorseModels", modelCore,
+                "MorseTranscribe", "MorseCore", "MorseText", "MorseModels", modelCore,
                 .product(name: "TinyASR", package: "TinyASR"),
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
@@ -117,6 +124,7 @@ let package = Package(
                 .copy("Resources/MorseIntent.mlpackage"), .copy("Resources/intent-schema.json"),
                 .copy("Resources/intent-vocab.txt"), .copy("Resources/BERT-LICENSE.txt"),
                 .copy("Resources/INTENT-NOTICES.txt"), .copy("Resources/BLOOD-NOTICES.txt"),
+                .copy("Resources/TRANSCRIBE-NOTICES.txt"),
                 .copy("Resources/MacTaskIntent.mlpackage"),
             ]),
         // Marks drawn over the screen: circles, arrows, labels.

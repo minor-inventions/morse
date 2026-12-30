@@ -276,8 +276,11 @@ retention clears the file (`WorkflowArchive.swift`, `WorkflowLibrary.swift`).
 
 ## 5. Model downloads
 
-**How it works.** FluidAudio downloads Parakeet (about 400 MB) and the CTC vocabulary model
-from `huggingface.co/FluidInference/...` on first use
+**How it works.** Morse downloads Parakeet Unified, the default (`ModelDownload` in MorseModels): one
+file (731 MB) from `huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf` at a pinned commit, on
+first launch, or once in the background where dictation still uses the old default. FluidAudio downloads
+the other Parakeets (about 400 MB) and the CTC vocabulary model
+from `huggingface.co/FluidInference/...` when they're picked
 (`Packages/MorseKit/Sources/MorseSpeech/ParakeetSpeech.swift`). Cohere Nano (about 570 MB,
 only on request) is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
@@ -363,9 +366,9 @@ deletes the folder and says so in the pill. Tests: `PinnedModelTests`, and the o
 still sent to Hugging Face if set.
 
 **Threats.**
-- **A poisoned model.** Someone who takes over the FluidInference, TelegramMessenger or
+- **A poisoned model.** Someone who takes over the handy-computer, FluidInference, TelegramMessenger or
   mlx-community Hugging Face org, or one of its maintainers, pushes a new model. Every new Morse install, and every install
-  that re-downloads, gets it. A Core ML model (or Cohere Nano's safetensors and JSON) isn't a
+  that re-downloads, gets it. A Core ML model (or Unified's GGUF, or Cohere Nano's safetensors and JSON) isn't a
   program, but it's a large file parsed in-process, so it could carry an exploit for a parser bug, or simply transcribe badly or
   on purpose wrong ("don't" heard as "do"). Likelihood low, impact high. **Fixed** by the
   pin and the shipped hashes: a changed model fails the check and isn't loaded.
@@ -502,10 +505,12 @@ Two apps hold secure input, the one in front has no password field
 
 ## 9. Dependencies and supply chain
 
-**FluidAudio** (speech, `MorseSpeech` only, checked by `scripts/guards.sh`),
+**transcribe.cpp** (Parakeet Unified, `MorseSpeech` only), **FluidAudio** (the other Parakeets,
+`MorseSpeech` only; `scripts/guards.sh` checks both),
 **mlx-audio-swift** with **mlx-swift** (Cohere Nano on the GPU, `MorseSpeech` only),
 **Sparkle** (updates, the app only) and **KeyboardShortcuts** (hotkeys and the recorder,
-the app only). All are pinned to exact commits in
+the app only). transcribe.cpp is a prebuilt framework from its
+0.6.0 release, which SwiftPM checks against the SHA-256 in `Packages/MorseKit/Package.swift`. The others are pinned to exact commits in
 `Packages/MorseKit/Package.resolved`; every build uses `--force-resolved-versions` or
 `-onlyUsePackageVersionsFromResolvedFile` (`justfile`; `scripts/release.sh` too since this PR: before, a release build could move Sparkle or KeyboardShortcuts to a newer version within `project.yml`'s `from:` range on its own), and `scripts/resolved-guard.sh` fails a
 branch that changes the pins without changing the dependencies. Sparkle's command-line tools
@@ -521,6 +526,10 @@ or the system.
 - **A malicious release of a dependency** reaches Morse only when someone bumps the pin.
   Likelihood low, impact high: FluidAudio runs in-process with the mic and Accessibility;
   Sparkle installs code. Nobody reads the upstream diff before a bump today. Brief 8.
+- **transcribe.cpp is prebuilt C++.** Morse ships the binary its authors built, about 15 MB, rather than
+  building it, and it runs in-process with the audio, the vocabulary and the transcript. It parses only
+  the model file whose hash Morse checked. Its log messages can quote what was said, so Morse drops all
+  of them (`UnifiedSpeech.swift`). Likelihood low, impact high, as for FluidAudio.
 - **FluidAudio is large and young.** It brings TTS, diarization, other ASR models and a CLI
   into the dependency graph; Morse links only the library, but all of it is code that runs
   in Morse. Its logging can carry transcript text at debug level; Morse sets

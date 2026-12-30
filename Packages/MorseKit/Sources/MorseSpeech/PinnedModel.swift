@@ -33,8 +33,11 @@ public struct PinnedModel: Sendable, Equatable {
     public static let all: [PinnedModel] = [
         .clean, .verbatim, .ultra, .wordChecker,
     ]
-    /// Every model Morse downloads itself (`ModelDownload`): the MLX models and TinyASR.
-    public static let own: [PinnedModel] = [.cohereNano, .gemma4Small, .embeddingGemma, .tinyASR]
+    /// Every model Morse downloads itself (`ModelDownload`): Parakeet Unified, the MLX models and TinyASR.
+    public static let own: [PinnedModel] = [.unified, .cohereNano, .gemma4Small, .embeddingGemma, .tinyASR]
+
+    /// The one file in `unified`.
+    static let unifiedFile = "parakeet-unified-en-0.6b-Q8_0.gguf"
 
     /// Cheap inventory for Settings. Loading still verifies each digest off the main actor.
     func isPresent(in directory: URL) -> Bool {

@@ -44,7 +44,7 @@ brew install --cask minor-inventions/tap/morse
    Allow **Microphone** for recording
    and **Accessibility** for automatic paste.
    Without Accessibility, use <kbd>⌘ V</kbd> to paste ordinary dictation yourself.
-2. Let Morse download and prepare its first speech model, Parakeet Clean (about 440 MB).
+2. Let Morse download and prepare its first speech model (about 730 MB, or 440 MB in 0.4.0).
    You can skip polishing and Assistant setup.
 3. Click in a note, hold <kbd>Option</kbd> + <kbd>Space</kbd>, speak and release.
    For hands-free dictation, tap once to start and again to finish. Press <kbd>Esc</kbd> to cancel.
@@ -181,7 +181,13 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
 - [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (Apache-2.0) is an optional
   34 MB download for English dictation with [Silero VAD](https://github.com/snakers4/silero-vad)
   (MIT). See [the native runtime](Packages/TinyASR) for build instructions.
-- [Parakeet](https://huggingface.co/FluidInference/bark-3.0-coreml) speech models in
+- [Parakeet Unified](https://huggingface.co/nvidia/parakeet-unified-en-0.6b), the default speech model, by
+  NVIDIA. Licensed by NVIDIA Corporation under the
+  [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/).
+  Morse downloads [Handy Computer's build](https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf)
+  and runs it through [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (MIT),
+  [shipped with its licences](Packages/MorseKit/Sources/MorseShell/Resources/TRANSCRIBE-NOTICES.txt).
+- Other [Parakeet](https://huggingface.co/FluidInference/bark-3.0-coreml) speech models in
   FluidInference's Core ML builds (CC-BY-4.0), among them Underdog Bark 3.0 Clean by Conway Research, which Morse calls
   Parakeet Clean, run through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).

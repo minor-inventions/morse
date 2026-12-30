@@ -31,7 +31,7 @@ import Testing
         let settings = fixture.providers
         #expect(
             settings.recommended(from: .onDevice, appleAvailable: false) == [
-                .speech(.clean), .localCleanup(.downloaded),
+                .speech(.standard), .localCleanup(.downloaded),
             ])
         #expect(settings.recommended(from: .onDevice, appleAvailable: true)[1] == .localCleanup(.apple))
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)

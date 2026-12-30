@@ -23,6 +23,8 @@ Pairs are synthetic / holdout.
 
 | Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Misheard, names around | WER prose, names around | Fast file names wrong, names around | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.4.1+ Parakeet Unified (M1 Pro) | 10.6 / 17.2 | 3.1 / 4.7 | 9 / 7 | 5 / 8 | 12 of 30 / 12 of 20 | 1.9% | 6 / 7 | 1.9% | 5 of 14 | 2 | not run | not run | not run | not run |
+| 0.4.1+ Parakeet Clean (M1 Pro) | 15.7 / 21.0 | 4.3 / 5.4 | 10 / 6 | 7 / 10 | 16 of 30 / 13 of 20 | 3.2% | 7 / 8 | 3.2% | 2 of 14 | 1 | not run | not run | not run | not run |
 | 0.4.1-beta.674 Parakeet Clean | 13.9 / 20.4 | 3.1 / 5.4 | 8 / 5 | 7 / 10 | 14 of 30 / 13 of 20 | 3.8% | 6 / 8 | 3.8% | 5 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ Parakeet Ultra (trial) | 12.0 / 13.4 | 1.8 / 3.1 | 13 / 8 | 4 / 6 | 15 of 30 / 12 of 20 | 1.9% | 3 / 6 | 1.9% | 2 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ Parakeet, Ultra's branch | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
@@ -33,6 +35,28 @@ Pairs are synthetic / holdout.
 | 0.3.6+ code words | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | pending live run | pending live run | pending live run | pending live run |
+
+The two M1 Pro rows are the branch that makes Parakeet Unified the default, on top of `b992ba8c`, on
+2026-12-30. They come from a MacBook Pro (32 GB, macOS 27.2) with the sets `just scoreboard` runs, so
+compare them with each other and not with the rows below. Unified is over three budgets: fast file names
+(5 of 14, limit 3), gate missed (2, limit 1) and misheard with names around (6, limit 5). Clean is over
+the last one too on that Mac (7). Four of the five fast file names stay wrong with the word list off.
+
+Clean runs on the Neural Engine and Unified on the graphics chip, so other work on that chip slows only
+Unified. Median time for a clip of about 2.5 s, and for one of 102 s, the two models taking turns while
+a test program kept the chip busy for part of every 16.7 ms frame. Where there are two numbers, the
+second is from a run with other work on the Mac too:
+
+| Added graphics work | Clean | Unified | Clean, 102 s | Unified, 102 s |
+|---|---|---|---|---|
+| None | 77 ms | 73 ms | 0.66 s | 1.9 s |
+| 8 ms a frame | 90 / 122 ms | 107 / 217 ms | 0.66 s | 2.7 s |
+| 13 ms a frame | 94 / 108 ms | 205 / 306 ms | 0.68 s | 4.4 s |
+| All of it | 179 ms | 1273 ms | not run | not run |
+
+A silent run when the key goes down, to warm Unified up, didn't fix this: 205 ms with or without it at
+13 ms a frame, and 1218 against 1273 ms with the chip full. After a 10 s pause Unified took 92 ms, and
+91 with the silent run.
 
 On 2026-12-30, `just scoreboard --version 0.4.1-beta.674` at `1c01a5cd` on
 macOS 26.6.2 exceeded three limits. Parakeet Clean misheard 7 synthetic code

@@ -13,6 +13,7 @@ import Testing
         #expect(Set(SpeechModel.all.map(\.id)).count == SpeechModel.all.count)
         for model in SpeechModel.all {
             switch model.engine {
+            case .transcribeCpp: #expect(model == .unified, "\(model.name)")
             case .tinyASR: #expect(model == .tinyASR)
             case .parakeet: #expect(ParakeetSpeech.supports(model), "\(model.name)")
             case .cohere: #expect(model == .cohereNano, "\(model.name)")
@@ -25,6 +26,15 @@ import Testing
     func ultraStyle() {
         #expect(UltraMode.english.style.rules.map(\.id) == TextRules.cohere.rules.map(\.id) + ["ultra-hyphens"])
         #expect(UltraMode.multilingual.style.rules.isEmpty)
+    }
+
+    @Test("Parakeet Unified is the default, listed first, and writes by Ultra's English rules")
+    func unified() {
+        #expect(SpeechModel.standard == .unified)
+        #expect(SpeechModel.all.first == .unified)
+        #expect(SpeechModel(id: "parakeet-unified") == .unified)
+        #expect(PinnedModel.own.contains(.unified))
+        #expect(PinnedModel.unified.files.keys.sorted() == [PinnedModel.unifiedFile])
     }
 
     @Test func findsAModelBySavedID() {
@@ -41,17 +51,23 @@ import Testing
     let defaults = UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)")!
     let loader = FakeLoader()
 
+    /// Someone dictating with Parakeet Clean already.
+    init() { defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key) }
+
     func makeModels() -> SpeechModels {
         SpeechModels(defaults: defaults, loader: loader.load)
     }
 
-    @Test("First launch loads Parakeet Clean")
+    @Test("First launch loads Parakeet Unified")
     func startsWithTheStandardModel() async {
+        defaults.removeObject(forKey: SpeechModels.key)
         let models = makeModels()
         await models.start()
-        #expect(models.engine?.name == "Parakeet Clean")
-        #expect(models.active == .clean)
+        #expect(models.engine?.name == "Parakeet Unified")
+        #expect(models.active == .unified)
         #expect(models.loading == nil)
+        await models.moveFromClean()
+        #expect(models.active == .unified)
     }
 
     @Test("The choice survives a restart")
@@ -66,10 +82,10 @@ import Testing
         #expect(second.engine?.name == "Parakeet Verbatim")
     }
 
-    @Test("A saved model that's no longer listed falls back to Clean")
+    @Test("A saved model that's no longer listed falls back to the default")
     func unknownSavedChoice() {
         defaults.set("parakeet-retired", forKey: SpeechModels.key)
-        #expect(makeModels().chosen == .clean)
+        #expect(makeModels().chosen == .unified)
     }
 
     @Test("While a new model downloads, dictation keeps the old one, then switches")
@@ -246,6 +262,7 @@ import Testing
     func stage(after steps: [LoadStep]) async -> SpeechModels.Loading? {
         await loader.report(steps)
         await loader.hold(.clean)
+        defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key)
         // Its own clock, never moved: a slow test machine can't turn opening into preparing.
         let models = SpeechModels(defaults: defaults, sleeper: ManualClock(), loader: loader.load)
         let start = Task { await models.start() }

@@ -201,8 +201,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--accuracy", action="store_true", help="run the local speech scoreboard")
     mode.add_argument("--scoreboard-dir", type=Path, help="check a saved speech scoreboard")
-    parser.add_argument("--model", default="parakeet-clean",
-                        choices=["parakeet-clean", "parakeet-verbatim", "parakeet-ultra",
+    parser.add_argument("--model", default="parakeet-unified",
+                        choices=["parakeet-unified", "parakeet-clean", "parakeet-verbatim", "parakeet-ultra",
                                  "parakeet-multilingual", "cohere-nano"])
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()

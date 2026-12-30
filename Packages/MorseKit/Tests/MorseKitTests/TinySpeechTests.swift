@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct TinySpeechTests {
     @Test func optionalEnglishPack() {
-        #expect(SpeechModel.standard == .clean)
+        #expect(SpeechModel.standard == .unified)
         #expect(SpeechModel(id: "tinyasr") == .tinyASR)
         #expect(!ParakeetSpeech.supports(.tinyASR))
         let asset = LocalAsset.speech(.tinyASR)

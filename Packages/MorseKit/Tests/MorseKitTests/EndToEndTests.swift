@@ -1,11 +1,12 @@
 import Foundation
 import MorseEval
+import MorseText
 import Testing
 
 @testable import MorseSpeech
 
 /// Has macOS `say` speak a prompt, then transcribes it with the real models.
-/// Slow (downloads ~400 MB, and ~570 MB for Cohere Nano, the first time), so it only runs with MORSE_E2E=1:
+/// Slow (downloads ~730 MB for the default, ~400 MB for Parakeet Clean and ~570 MB for Cohere Nano, the first time), so it only runs with MORSE_E2E=1:
 /// `just test-e2e`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_E2E"] == "1"), .serialized)
 struct EndToEndTests {
@@ -56,7 +57,7 @@ struct EndToEndTests {
         let samples = try spokenSamples(said)
 
         let speech = try await SpeechEngines.loader(.standard) { _ in }
-        _ = try await speech.transcribe(samples)  // first run warms up the Neural Engine
+        _ = try await speech.transcribe(samples)  // first run warms up
         let started = ContinuousClock.now
         let heard = try await speech.transcribe(samples)
         let took = started.duration(to: .now)
@@ -65,6 +66,17 @@ struct EndToEndTests {
         let lower = heard.lowercased()
         #expect(lower.contains("react") && lower.contains("github"))
         #expect(took < .seconds(1))
+    }
+
+    @Test("Parakeet Unified drops “um”s, and an abrupt or very short take keeps its last word")
+    func unified() async throws {
+        let speech = try await UnifiedSpeech.load { _ in }
+        let ums = try await speech.transcribe(spokenSamples("So, um, I think we should, um, ship it today."))
+        #expect(!words(ums).contains("um") && words(ums).contains("today"))
+        let short = try spokenSamples("Push the branch.")
+        let end = short.lastIndex { abs($0) > 0.01 } ?? short.endIndex
+        #expect(words(try await speech.transcribe(Array(short[..<end]))) == ["push", "the", "branch"])
+        #expect(Hesitations.removed(from: ums) == ums)
     }
 
     @Test("Verbatim keeps the \"um\"s that Clean drops")

@@ -23,11 +23,16 @@ bottom of every screen.
 With **Top**, a screen without a notch gets one too: bring the pointer up close below the middle of the
 menu bar and he slides out there. In full screen, pause at the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse
-downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
-macOS then compiles the model for your Mac's Neural Engine: up to two minutes
-on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
-space on a nearly full disk, and the pill says "Preparing the speech model" until you can
-dictate. Updating Morse usually doesn't repeat this step.
+downloads its speech model (Parakeet Unified, about 730 MB) and walks you through setup.
+
+If you already dictate with Parakeet Clean, the old default, Morse downloads Parakeet Unified in the
+background and changes over when it's ready. Until then Clean keeps working. If the download fails,
+you stay on Clean, and Morse tries again on your next two launches at most. To keep Clean after the change, pick it again in **Settings → Dictation → Speech recognition**.
+
+The other Parakeet models run on your Mac's Neural Engine, and macOS compiles one before its first
+use: up to two minutes on an M1 Pro. It compiles it again after a macOS update, or after it clears
+caches to free space on a nearly full disk, and the pill says "Preparing the speech model" until you
+can dictate. Updating Morse usually doesn't repeat this step.
 
 Choose **Take meeting notes** to start notes manually or have Morse ask when a call starts.
 The preview button does not record. **Ask Morse** previews two questions before opening
@@ -77,6 +82,11 @@ to see a smile. With Reduce Motion on in macOS, Morse shows still expressions.
 The window picks up a soft tint from the desktop. Reduce Transparency or Increase
 Contrast in macOS gives you a solid background.
 
+**Parakeet Unified** hears English. It favors the words in your vocabulary, leaves out “um”s and keeps
+words you repeat. It runs on the graphics chip, so while a game or a video export keeps that chip busy,
+your text takes longer to appear. If the chip fails, Morse finishes on the processor, which is slower, and stays there until you
+reopen Morse. **Parakeet Clean** also skips repeated words and doesn't use the graphics chip.
+
 **Settings → Dictation → Speech recognition** also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
 this Mac like Parakeet. It listens for English unless you pick one of 13 other languages beside it: Arabic,
@@ -88,7 +98,7 @@ Parakeet Multilingual, Morse keeps that selection as Ultra’s Multilingual mode
 
 **TinyASR** is a smaller English option (about 34 MB). It runs on this Mac and listens for
 words from your vocabulary. It made more mistakes than Parakeet Clean in our English tests,
-especially on names. Parakeet Clean remains the default. Choose TinyASR in **Speech recognition**
+especially on names. Choose TinyASR in **Speech recognition**
 or download it first in **Local models**.
 
 ## Development updates
@@ -121,7 +131,7 @@ build older than your beta keeps your words, keys and permissions, but:
 
 - Cleanup set to on-device or ChatGPT stops cleaning until you update again (your text still
   pastes).
-- Cohere Nano, TinyASR or Parakeet Ultra is replaced by Parakeet Clean.
+- Parakeet Unified, Cohere Nano, TinyASR or Parakeet Ultra is replaced by Parakeet Clean.
 
 ## Switches and shortcuts
 
@@ -314,10 +324,10 @@ near the cursor. In T3, a project label can match a different checkout with
 the same name. Morse skips hidden folders and symbolic links for this lookup.
 In large projects, when the filename list fills up, Morse gives source files
 priority over other files. This can leave out some asset and document names.
-When space in the Parakeet word checker is limited, your own spellings get
+Morse can listen for a limited number of words at once. Your own spellings get
 priority, then nearby identifiers, then other project names. When the speech model nearly hears one of those names ("app modal dot
 switch", or "app model docs work" said fast), Morse writes the real name
-(`AppModel.swift`). If Parakeet hears a listed filename like “core tests dot swift”,
+(`AppModel.swift`). If Parakeet Clean, Verbatim or Ultra hears a listed filename like “core tests dot swift”,
 its word checker keeps it even if another file sounds similar. It also keeps
 matched dictionary names written as two or more capitalized words, such as
 “Jordan Blake”, when checking a similar spelling. The list of names stays
@@ -465,7 +475,7 @@ A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
 If another model is in use, Morse saves the mode for the next time you use Ultra.
 
-If your connection drops while TinyASR, Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
+If your connection drops while Parakeet Unified, TinyASR, Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
 picks the file up where it stopped. If the connection stays down for about ten seconds, or
 goes silent for a minute, the download fails. **Retry**, or **Download** after you quit Morse,
 continues from what arrived. That part waits in macOS’s temporary folder. **Cancel** deletes it,
@@ -1554,8 +1564,8 @@ When it isn't clear, the transcript says “Them”: when people talk at once, s
 device, or the call is minimized or behind another tab. Names need the meeting app in
 English. Opening its list of people helps.
 
-**Better transcripts.** Parakeet Clean and Verbatim miss more when people talk over each other, and TinyASR is
-less accurate than Clean. If dictation uses one of them, **Meetings** offers Parakeet Ultra (about 630 MB).
+**Better transcripts.** Parakeet Clean and Verbatim miss more when people talk over each other, TinyASR is
+less accurate than Clean, and Parakeet Unified hasn’t been measured on meetings. If dictation uses one of them, **Meetings** offers Parakeet Ultra (about 630 MB).
 Once it's downloaded, Morse writes meetings up with it and dictation keeps its own model. The first write-up
 can take a few minutes longer while macOS gets it ready. If dictation uses Parakeet Ultra or Cohere Nano,
 meetings use that too.
@@ -1800,7 +1810,8 @@ Morse goes online for these purposes:
   rejects unexpected capabilities but cannot verify which plugins ran or what the CLI
   or its provider logs, retains or shares. Check the [Claude Code data
   policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
-- Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
+- Downloading models: the speech models (Parakeet Unified by itself if dictation still uses
+  Parakeet Clean, the old default), Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
   Hugging Face, checked against hashes built into Morse. After a dropped connection, Morse asks
   for the rest of the file by position. Choosing or downloading TinyASR requests the English

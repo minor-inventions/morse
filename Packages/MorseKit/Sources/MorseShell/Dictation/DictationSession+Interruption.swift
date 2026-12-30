@@ -26,7 +26,7 @@ extension DictationSession {
         guard isCurrent(job) else { return }
         guard job.practice == nil, !job.privacy.refresh(field: false),
             let speech = speechModels.engine, let engine = speechModels.active?.engine,
-            engine == .parakeet || engine == .cohere || engine == .tinyASR
+            engine == .transcribeCpp || engine == .parakeet || engine == .cohere || engine == .tinyASR
         else { return showResult(problem: .micInterrupted(copied: false)) }
 
         let local = pipeline(speech: speech)

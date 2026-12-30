@@ -214,9 +214,11 @@ its options.
 ```
 key down  → record (16 kHz mono, MorseAudio)
 key up    → too quiet? stop here: silence never reaches a model
-          → Parakeet on the Neural Engine, listening for your words (MorseSpeech, FluidAudio),
-            or Cohere Nano on the GPU if you picked it (MorseSpeech, MLX), its numbers
-            written back the way you said them ("2 minutes" → "two minutes")
+          → Parakeet Unified on the GPU, favoring your words (MorseSpeech, transcribe.cpp), without
+            its "um"s, or the model you picked: another Parakeet on the Neural Engine (FluidAudio)
+            or Cohere Nano on the GPU (MLX)
+          → numbers written back the way you said them ("2 minutes" → "two minutes"), for models
+            that write digits
           → spelling (MorseText): starter words, project names, learned fixes, your words
           → text rules like localhost:3000 (terminals, editors, AI chats only)
           → optional cleanup and reply checks
@@ -1099,7 +1101,7 @@ real-world task completion rate.
 ```sh
 just quality --json
 just quality --accuracy
-just quality --scoreboard-dir .build/scoreboard/RUN --model parakeet-clean
+just quality --scoreboard-dir .build/scoreboard/RUN --model parakeet-unified
 just quality --visual-results .context/visual-eval/results.txt
 just quality --dev
 just quality after.zip --baseline before.zip --json
