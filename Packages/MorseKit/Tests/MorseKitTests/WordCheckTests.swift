@@ -19,6 +19,8 @@ import Testing
         }
         let check = try await Self.check(terms)
         for _ in 0..<60 {
+            // Give timer-driven tests a turn between comparisons across the 24 parallel seeds.
+            await Task.yield()
             let timings = Self.transcript(near: terms, using: &random)
             let text = timings.map(\.token).joined()
             let expected = check.session.hasCTCRescoringCandidates(text: text, tokenTimings: timings)
