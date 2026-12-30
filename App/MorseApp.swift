@@ -188,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard let model else { return .terminateNow }
         model.meetings.notes.saveProgress()
+        model.dictation.quiet?.end()
         Task {
             await model.doing.stop()
             while !(await model.history.flush()) {

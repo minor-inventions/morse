@@ -1,3 +1,4 @@
+import MorseAudio
 import MorseModels
 import MorseShell
 import MorseSpeech
@@ -113,6 +114,7 @@ struct DictationSettings: View {
     let model: AppModel
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
+    @AppStorage(QuietSound.key, store: AppDefaults.shared) private var quiet = false
 
     var body: some View {
         Text("Speech recognition runs on this Mac. Online polishing sends text to the service you choose.")
@@ -136,6 +138,10 @@ struct DictationSettings: View {
                 Spacer()
                 Text("Manage downloads").foregroundStyle(Look.windowHint)
             }
+            SwitchRow("Turn other sound down while I dictate", isOn: $quiet)
+                .labeledContentStyle(RowLabeledContentStyle())
+                .font(Look.rowTitle)
+                .frame(minHeight: Look.Row.regular)
         }
         if let failure = model.speechModels.failure { Text(failure).settingsNote() }
     }

@@ -210,6 +210,7 @@ final class AppModel {
             if !enabled { self?.fileWindow.close() }
         }
         if active { localFiles.startWatching() }
+        if active { dictation.quiet = QuietSound(defaults: AppDefaults.shared) }
         if active { listenForAgents() }
         localFiles.refreshIfIdle()
         Task { await library.refresh() }

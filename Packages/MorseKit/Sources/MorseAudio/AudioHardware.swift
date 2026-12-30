@@ -35,6 +35,10 @@ public enum AudioHardware {
         device == kAudioObjectUnknown ? nil : string(device, kAudioDevicePropertyDeviceUID)
     }
 
+    static func device(_ uid: String) -> AudioObjectID? {
+        objects(kAudioHardwarePropertyDevices).first { self.uid(of: $0) == uid }
+    }
+
     static func inputs() -> [AudioObjectID] {
         objects(kAudioHardwarePropertyDevices).filter { device in
             var address = address(kAudioDevicePropertyStreams, scope: kAudioObjectPropertyScopeInput)
