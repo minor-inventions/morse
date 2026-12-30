@@ -152,7 +152,8 @@ and [contribution guide](CONTRIBUTING.md).
 
 Morse’s code uses the [MIT license](LICENSE). Provider marks belong to their
 respective owners and are excluded from the MIT license. Morse bundles the icons
-locally for identification.
+locally for identification. The Mac app includes
+[license notices for its Swift packages](App/SwiftPackageNotices.txt).
 
 Morse includes [Allo 1.2.5](https://github.com/joshpuckett/allo/releases/tag/v1.2.5)
 by Josh Puckett under the [SIL Open Font License 1.1](App/Fonts/OFL.txt).
