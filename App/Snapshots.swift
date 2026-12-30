@@ -124,6 +124,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
             )
             await shootSections(window, into: folder)
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SETTINGS"] == "1" {
+                return log.notice("snapshots done")
+            }
             await shootUpdates(window, into: folder)
 
             MainWindow.settings.show(.shortcuts)

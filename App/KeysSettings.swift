@@ -26,7 +26,9 @@ struct ShortcutsSettings: View {
                     Text(AppDefaults.companionStatus).settingsNote()
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
-                        if !model.dictationEnabled { Text("Turn on Dictation in its tab to use these keys.") }
+                        if !model.dictationEnabled {
+                            Button("Turn on Dictation") { model.dictationEnabled = true }.settingsLink()
+                        }
                         Text(
                             model.keys.separate
                                 ? "Hold one key to talk until you let go. Tap the other to talk hands-free until you tap it again."
@@ -45,7 +47,7 @@ struct ShortcutsSettings: View {
                 }
             }
             Section {
-                LabeledContent("Do it") {
+                LabeledContent("Ask Morse") {
                     ShortcutField(
                         shortcut: $doing.shortcut, monitor: model.keyMonitor,
                         refuse: model.doing.refused
@@ -53,10 +55,14 @@ struct ShortcutsSettings: View {
                     .disabled(model.shortcutEditorBusy)
                 }
             } header: {
-                Text("Do it")
+                Text("Assistant")
             } footer: {
                 if AppDefaults.launch != .companion {
-                    Text(model.assistantKeyHint).settingsNote()
+                    if model.assistant.isOn {
+                        Text(model.assistantKeyHint).settingsNote()
+                    } else {
+                        Button("Set up Assistant") { MainWindow.settings.push(.task(.assistant)) }.settingsLink()
+                    }
                 }
             }
         }

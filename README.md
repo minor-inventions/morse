@@ -99,7 +99,7 @@ three-second countdown to cancel. [How computer tasks work](docs/guide.md#do-it)
 
 ## Meeting notes
 
-Open **Meetings** and turn on the offer to take notes. When a Zoom, Google Meet or Microsoft Teams
+Choose **Settings → Meetings → Ask when a call starts**. When a Zoom, Google Meet or Microsoft Teams
 call starts, Morse asks (or just starts, if you prefer), then records your microphone and what your Mac plays. Nothing joins the call.
 You get a transcript, a summary and to-dos, all written on your Mac, and the audio is deleted.
 For any other app, choose **Take notes now**, or hold ⌃⇧Space and say "take notes on this meeting". [How meeting notes work](docs/guide.md#meetings)

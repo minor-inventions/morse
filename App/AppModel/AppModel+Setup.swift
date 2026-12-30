@@ -30,6 +30,9 @@ extension AppModel {
             diagnostics.signal(
                 .onboarding, resumed.recovered == .screenRecording ? .screen : .accessibility,
                 .resumed, outcome: .passedThrough)
+            if AppDefaults.shared.string(forKey: MainWindow.pageKey) == MainView.Page.settings.rawValue {
+                MainWindow.settings.presentSetup()
+            }
             beginSetup(resumed)
             return true
         }

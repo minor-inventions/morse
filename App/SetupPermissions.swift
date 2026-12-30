@@ -18,7 +18,8 @@ struct SetupPermissions: View {
                 model.setupStart = .welcome
             } label: {
                 Label("Back", systemImage: "chevron.left")
-            }.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading)
+            }.buttonStyle(.plain).keyboardShortcut("[", modifiers: .command).frame(
+                maxWidth: .infinity, alignment: .leading)
             SetupIntro(
                 title: computer ? "Use Morse with your Mac" : "Dictate with Morse",
                 detail: computer
@@ -44,9 +45,11 @@ struct SetupPermissions: View {
                     Button("Try Morse", action: practice).buttonStyle(SetupCapsule())
                 } else {
                     if computer { Button("Try Morse", action: practice).buttonStyle(SetupCapsule()) }
-                    Button("Set up later") { model.setupOpen = false }
-                        .buttonStyle(.plain).foregroundStyle(Look.windowHint)
-                        .help("Return in Settings → Set up Morse")
+                    Button(MainWindow.settings.presentingSetup ? "Back to Settings" : "Set up later") {
+                        model.setupOpen = false
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Look.windowHint)
+                    .help("Return in Settings → Set up Morse")
                 }
             }.font(Look.readingMedium)
         }.frame(maxWidth: 540)

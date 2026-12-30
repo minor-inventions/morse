@@ -9,7 +9,7 @@ struct MainView: View {
 
     var body: some View {
         Group {
-            if model.setupOpen && page != .settings {
+            if model.setupOpen && (page != .settings || MainWindow.settings.presentingSetup) {
                 SetupView(model: model)
             } else {
                 pages

@@ -1,3 +1,4 @@
+import MorseMeetings
 import MorseModels
 import MorseShell
 import MorseSpeech
@@ -6,7 +7,8 @@ import SwiftUI
 struct SettingsOverview: View {
     let model: AppModel
     let updates: Updates
-    @Environment(\.openWindow) private var openWindow
+    @AppStorage(PillPosition.key, store: AppDefaults.shared) private var position = PillPosition.automatic
+    @FocusState private var setupFocused: Bool
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
 
@@ -20,8 +22,12 @@ struct SettingsOverview: View {
                     ? "Mac commands"
                     : settings.problem(for: .assistant) ?? settings.title(model.assistant.selectedItem),
                 page: .task(.assistant))
+            feature(
+                "Meetings", detail: "Call detection and recording",
+                status: model.meetings.notes.startMode.rawValue, page: .meetings)
         }
         general
+        connections
         if let active = model.library.active {
             Button {
                 navigation.push(.local)
@@ -44,7 +50,7 @@ struct SettingsOverview: View {
     }
 
     private var assistantDetail: String {
-        if model.assistant.isOn { return "Model and Mac access" }
+        if model.assistant.isOn { return "Model, memory and Mac access" }
         return "Use Mac commands or choose a model"
     }
 
@@ -70,17 +76,29 @@ struct SettingsOverview: View {
             } label: {
                 Text("Shortcuts").font(Look.rowTitle)
                 Spacer()
-                let dictation = model.activeKeys
-                if let key = dictation.holdKey ?? dictation.tapKey { KeyCap(label: key.label).font(Look.label) }
+                Text("Dictation and Assistant").foregroundStyle(Look.windowHint)
             }
-            PositionRow()
             SettingsRow {
+                navigation.push(.position)
+            } label: {
+                Text("Morse position").font(Look.rowTitle)
+                Spacer()
+                Text(position.title).foregroundStyle(Look.windowHint)
+            }
+            SettingsRow {
+                navigation.presentSetup()
                 model.beginSetup()
-                MainWindow.open(with: openWindow, at: .home)
             } label: {
                 Text("Set up Morse").font(Look.rowTitle)
                 Spacer()
-                Text("Permissions and practice").foregroundStyle(Look.windowHint)
+                Text("Guided setup and practice").foregroundStyle(Look.windowHint)
+            }
+            .focused($setupFocused)
+            .onAppear {
+                if navigation.restoreSetupFocus {
+                    setupFocused = true
+                    navigation.restoreSetupFocus = false
+                }
             }
             SettingsRow {
                 navigation.push(.updates)
@@ -89,13 +107,12 @@ struct SettingsOverview: View {
                 Spacer()
                 Text(updates.status.summary).font(Look.body, tabular: true).foregroundStyle(Look.windowHint)
             }
-            SettingsRow {
-                navigation.push(.agents)
-            } label: {
-                Text("Coding agents").font(Look.rowTitle)
-                Spacer()
-                Text(model.agentHooks.summary).foregroundStyle(Look.windowHint)
-            }
+        }
+    }
+
+    private var connections: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Models and connections").font(Look.section).accessibilityAddTraits(.isHeader)
             SettingsRow {
                 navigation.push(.accounts)
             } label: {
@@ -103,6 +120,20 @@ struct SettingsOverview: View {
                 Spacer()
                 let count = settings.configured.count
                 Text(count == 0 ? "Add account" : "\(count) saved").foregroundStyle(Look.windowHint)
+            }
+            SettingsRow {
+                navigation.push(.local)
+            } label: {
+                Text("Local models").font(Look.rowTitle)
+                Spacer()
+                Text(model.localDownloadSummary).foregroundStyle(Look.windowHint)
+            }
+            SettingsRow {
+                navigation.push(.agents)
+            } label: {
+                Text("Coding agents").font(Look.rowTitle)
+                Spacer()
+                Text(model.agentHooks.summary).foregroundStyle(Look.windowHint)
             }
         }
         .onAppear { model.agentHooks.refresh() }
@@ -115,6 +146,9 @@ struct DictationSettings: View {
     private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
+        if !model.dictationEnabled {
+            Button("Turn on Dictation") { model.dictationEnabled = true }.morseButton()
+        }
         Text("Speech recognition runs on this Mac. Online polishing sends text to the service you choose.")
             .settingsNote()
         VStack(spacing: 0) {
@@ -217,15 +251,6 @@ struct ProvidersSettingsView: View {
 }
 
 /// Where Morse shows, saved as it's picked.
-private struct PositionRow: View {
-    @AppStorage(PillPosition.key, store: AppDefaults.shared) private var position = PillPosition.automatic
-
-    var body: some View {
-        PositionChoice(position: $position)
-        Hairline()
-    }
-}
-
 struct SettingsRow<Label: View>: View {
     let action: () -> Void
     @ViewBuilder let label: Label
