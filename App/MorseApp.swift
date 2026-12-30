@@ -200,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if alert.runModal() == .alertSecondButtonReturn { break }
                 model.history.save()
             }
+            await model.dictation.quiet?.finish()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

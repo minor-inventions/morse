@@ -23,7 +23,7 @@ public final class QuietSound: @unchecked Sendable {
     static let wait = 0.3
     private static let share: Float = 0.2
     /// How far off a level can read back.
-    private static let slack: Float = 0.03
+    private static let slack: Float = 0.01
 
     private let queue = DispatchQueue(label: "fyi.savi.morse.quiet", qos: .userInitiated)
     private let defaults: UserDefaults
@@ -60,34 +60,60 @@ public final class QuietSound: @unchecked Sendable {
         }
     }
 
+    /// Returns once the sound is back up. For quitting.
+    public func finish() async {
+        end()
+        await withCheckedContinuation { done in queue.async { done.resume() } }
+    }
+
     private func quiet() {
         restore()
-        guard defaults.dictionary(forKey: Self.savedKey) == nil, sound.mayQuiet, let output = sound.output,
-            let was = sound.level(of: output), was > Self.slack
+        guard sound.mayQuiet, let output = sound.output, saved[output] == nil, let was = sound.level(of: output),
+            was > Self.slack
         else { return }
-        let level = was * Self.share
-        // Saved first, so a crash can't leave the Mac quiet.
-        defaults.set(["output": output, "was": was, "level": level], forKey: Self.savedKey)
-        if !fade(from: was, to: level, on: output) { restore() }
+        if !fade(to: was * Self.share, on: output, was: was) { restore() }
     }
 
+    /// An unplugged output keeps its entry, and is put right once it's back.
     private func restore() {
-        guard let saved = defaults.dictionary(forKey: Self.savedKey), let output = saved["output"] as? String,
-            let was = saved["was"] as? Float, let level = saved["level"] as? Float
-        else { return defaults.removeObject(forKey: Self.savedKey) }
-        // Unplugged: it comes back as quiet as it left, so this waits for it.
-        guard let now = sound.level(of: output) else { return }
-        // The user moved it since: theirs wins.
-        if abs(now - level) <= Self.slack { guard fade(from: now, to: was, on: output) else { return } }
-        defaults.removeObject(forKey: Self.savedKey)
+        for (output, entry) in saved {
+            guard let was = entry["was"], let low = entry["low"], let high = entry["high"] else {
+                saved[output] = nil
+                continue
+            }
+            guard let now = sound.level(of: output) else { continue }
+            // Anywhere else, the user moved it since: theirs wins.
+            if now > low - Self.slack, now < high + Self.slack, !fade(to: was, on: output, was: was) { continue }
+            saved[output] = nil
+        }
     }
 
-    private func fade(from: Float, to: Float, on output: String) -> Bool {
+    /// Notes where each step can leave the output before taking it, so a crash on the way can't leave the Mac
+    /// quiet. Some outputs settle on a level near the one asked for.
+    private func fade(to: Float, on output: String, was: Float) -> Bool {
+        guard let from = sound.level(of: output) else { return false }
+        var now = from
         for step in 1...6 {
-            guard sound.set(from + (to - from) * Float(step) / 6, on: output) else { return false }
+            let next = from + (to - from) * Float(step) / 6
+            saved[output] = ["was": was, "low": min(now, next), "high": max(now, next)]
+            guard sound.set(next, on: output) else { return false }
+            now = sound.level(of: output) ?? next
+            saved[output] = ["was": was, "low": min(now, next), "high": max(now, next)]
             if step < 6 { usleep(15_000) }
         }
         return true
+    }
+
+    /// The outputs turned down: the level each had, and between which two Morse left it.
+    private var saved: [String: [String: Float]] {
+        get { defaults.dictionary(forKey: Self.savedKey) as? [String: [String: Float]] ?? [:] }
+        set {
+            if newValue.isEmpty {
+                defaults.removeObject(forKey: Self.savedKey)
+            } else {
+                defaults.set(newValue, forKey: Self.savedKey)
+            }
+        }
     }
 
     /// Waits for what was asked so far.
