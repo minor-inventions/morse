@@ -101,9 +101,14 @@ notices=$(mktemp) && python3 scripts/package-notices.py > "$notices" &&
 Every build made here is **Morse Dev** (`Morse Dev.app`, bundle id `fyi.savi.morse.dev`,
 process `Morse Dev`), a separate app from the downloaded Morse (`fyi.savi.morse`), so each
 keeps its own privacy switches (ADR 0088). It has its own preferences, Keychain items and
-`~/Library/Application Support/Morse Dev` folder. On its first start it copies Morse's
-settings, history and words, once; API keys and ChatGPT sign-ins don't come over, so enter
-them again in Settings. When Morse is running, Dev opens without global shortcuts,
+`~/Library/Application Support/Morse Dev` folder. A normal launch leaves Morse's settings, history
+and dictionary alone. To copy those and usage totals once, run
+`just run --here MORSE_IMPORT_RELEASE=1` on the Mac with your data. Use this only
+with code you trust. Existing Dev settings and files win, so opt in on the first
+run if you want the full copy. Earlier imports stay in Dev. API keys and ChatGPT
+sign-ins stay separate.
+
+When Morse is running, Dev opens without global shortcuts,
 a key listener or a pill. To use Dev’s shortcuts again, start it with Morse closed.
 Opening Morse still quits Dev. Snapshots and films draw the pill and key labels with
 input and the mic off, including the hands-free example. The live runners

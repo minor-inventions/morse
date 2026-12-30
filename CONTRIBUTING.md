@@ -25,13 +25,16 @@ To launch **Morse Dev**, set up an Apple Development signing identity and put
 `DEVELOPMENT_TEAM = YOUR_TEAM_ID` in `~/.config/morse/signing.xcconfig` on the Mac
 that builds the app. See the [build guide](docs/development.md#build-it) for details.
 
-**On first launch, Morse Dev copies data from Morse.** This includes your settings,
-history, usage totals and dictionary. The copy stays on your Mac. Keychain items stay
-separate. To start with empty data, use a separate macOS account that hasn't run Morse.
+Start **Morse Dev** with its own settings, history and dictionary.
 
 ```bash
 just run
 ```
+
+To import settings, history, usage totals and words from the downloaded app, use
+`just run --here MORSE_IMPORT_RELEASE=1` instead. Only do this with code you trust.
+The [one-time import](docs/development.md#build-it) skips existing files, settings
+and Keychain items. Previously imported data stays in Morse Dev.
 
 ## Opening a pull request
 

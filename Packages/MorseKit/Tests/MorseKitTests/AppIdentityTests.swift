@@ -60,7 +60,35 @@ struct AppIdentityTests {
         }
     }
 
-    @Test("Morse Dev's first start copies Morse's settings, history and words, once")
+    private let optIn = ["MORSE_IMPORT_RELEASE": "1"]
+
+    @Test("A normal Dev launch leaves installed data alone and allows a later import")
+    func importRequiresConsent() throws {
+        let (defaults, suite) = try fresh()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (from, to) = try folders()
+        defer { try? FileManager.default.removeItem(at: from.deletingLastPathComponent()) }
+        try Data("[]".utf8).write(to: from.appending(path: "history.json"))
+        var reads = 0
+        func preferences() -> [String: Any] {
+            reads += 1
+            return ["testSetting": true]
+        }
+        for environment in [[:], ["MORSE_IMPORT_RELEASE": "0"]] {
+            let result = AppIdentity.dev.adoptRelease(
+                preferences(), into: defaults, environment: environment, from: from, to: to)
+            #expect(result == nil)
+        }
+        #expect(reads == 0)
+        #expect(defaults.object(forKey: "testSetting") == nil)
+        #expect(!FileManager.default.fileExists(atPath: to.appending(path: "history.json").path))
+        let imported = AppIdentity.dev.adoptRelease(
+            preferences(), into: defaults, environment: optIn, from: from, to: to)
+        #expect(reads == 1)
+        #expect(imported == .init(settings: 1, files: ["history.json"]))
+    }
+
+    @Test("Morse Dev imports Morse's settings, history and words once when requested")
     func adopts() throws {
         let (defaults, suite) = try fresh()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -74,7 +102,7 @@ struct AppIdentityTests {
         ]
 
         let first = AppIdentity.dev.adoptRelease(
-            release, into: defaults, skipping: ["askedForAccessibility"], from: from, to: to)
+            release, into: defaults, environment: optIn, skipping: ["askedForAccessibility"], from: from, to: to)
         #expect(first == .init(settings: 2, files: ["history.json", "words.txt"]))
         #expect(defaults.bool(forKey: "cleanupEnabled"))
         #expect(defaults.data(forKey: "dictateKeys") == Data("leftOption".utf8))
@@ -88,7 +116,7 @@ struct AppIdentityTests {
 
         // A later change in Morse never overwrites Morse Dev's own.
         defaults.set(false, forKey: "cleanupEnabled")
-        let again = AppIdentity.dev.adoptRelease(release, into: defaults, from: from, to: to)
+        let again = AppIdentity.dev.adoptRelease(release, into: defaults, environment: optIn, from: from, to: to)
         #expect(again == nil)
         #expect(!defaults.bool(forKey: "cleanupEnabled"))
     }
@@ -105,7 +133,7 @@ struct AppIdentityTests {
         defaults.set("onDevice", forKey: "assistantBrain")
 
         let done = AppIdentity.dev.adoptRelease(
-            ["assistantBrain": "cloud", "cleanupEnabled": true], into: defaults, from: from, to: to)
+            ["assistantBrain": "cloud", "cleanupEnabled": true], into: defaults, environment: optIn, from: from, to: to)
         #expect(done == .init(settings: 1, files: []))
         #expect(defaults.string(forKey: "assistantBrain") == "onDevice")
         #expect(try String(contentsOf: to.appending(path: "words.txt"), encoding: .utf8) == "mine\n")
@@ -117,12 +145,13 @@ struct AppIdentityTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let (from, to) = try folders()
         defer { try? FileManager.default.removeItem(at: from.deletingLastPathComponent()) }
-        #expect(AppIdentity.release.adoptRelease(["a": 1], into: defaults, from: from, to: to) == nil)
+        #expect(
+            AppIdentity.release.adoptRelease(["a": 1], into: defaults, environment: optIn, from: from, to: to) == nil)
         #expect(defaults.object(forKey: "a") == nil)
-        let none = AppIdentity.dev.adoptRelease(nil, into: defaults, from: from, to: to)
+        let none = AppIdentity.dev.adoptRelease(nil, into: defaults, environment: optIn, from: from, to: to)
         #expect(none == .init(settings: 0, files: []))
         // Marked done: a Morse installed later doesn't pour into a Morse Dev already in use.
-        #expect(AppIdentity.dev.adoptRelease(["a": 1], into: defaults, from: from, to: to) == nil)
+        #expect(AppIdentity.dev.adoptRelease(["a": 1], into: defaults, environment: optIn, from: from, to: to) == nil)
     }
 
     private func fresh() throws -> (UserDefaults, String) {

@@ -145,8 +145,9 @@ just test
 ```
 
 To launch **Morse Dev**, follow the [signing instructions](docs/development.md#build-it)
-for your Apple Development team. Before running `just run`, read
-[what Morse Dev copies on first launch](CONTRIBUTING.md#working-on-the-code).
+for your Apple Development team, then run `just run`. Morse Dev keeps its own
+history and dictionary. [Importing data from Morse](CONTRIBUTING.md#working-on-the-code)
+is optional.
 The SwiftUI app lives in
 [App](App/). [MorseKit](Packages/MorseKit/Sources/) handles speech, text insertion
 and assistant tasks.
