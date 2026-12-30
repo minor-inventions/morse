@@ -28,8 +28,9 @@ downloads its speech model (Cohere Nano, about 570 MB) and walks you through set
 Morse no longer has Parakeet Clean and Parakeet Verbatim. If you dictated with one, Morse starts on
 Parakeet Ultra if it's already on your Mac. Otherwise it downloads Cohere Nano, set to English, and you
 can dictate once that's ready. If the download fails, Morse says so, and **Retry** in
-**Settings → Dictation → Speech recognition** tries again. Once another speech model has loaded, Morse
-deletes its downloads of the two, up to about 880 MB. Another app that uses the same copy, or another
+**Settings → Dictation → Speech recognition** or **Settings → Local models** downloads and loads it. Once
+another speech model has loaded at launch, Morse deletes its downloads of the two, up to about 880 MB. If
+you needed **Retry**, that waits until the next time you open Morse. Another app that uses the same copy, or another
 copy of Morse, has to download it again.
 
 Parakeet Ultra runs on your Mac's Neural Engine, and macOS compiles it before its first

@@ -155,7 +155,7 @@ public final class SpeechModels {
     }
 
     /// Parakeet Clean and Verbatim, which Morse no longer has.
-    nonisolated static let retired = ["parakeet-clean", "parakeet-verbatim"]
+    public nonisolated static let retired = ["parakeet-clean", "parakeet-verbatim"]
 
     /// A Mac that saved one starts on Parakeet Ultra if it's all here, so nothing downloads and meetings
     /// keep their 25 languages, else on the default. Loading saves the choice, so this happens once.
@@ -171,6 +171,12 @@ public final class SpeechModels {
             // Both heard English only, so a language left from trying Nano before isn't theirs now.
             cohereLanguage = .english
         }
+    }
+
+    /// `model` is picked, but nothing has loaded it or is loading it: its load failed. Only `choose` gets
+    /// dictation going again. Downloading its files alone doesn't.
+    public func needsLoad(_ model: SpeechModel) -> Bool {
+        model == chosen && model != active && loading == nil
     }
 
     /// Switches to `model`. Returns once it's loaded, failed, or was replaced

@@ -125,11 +125,8 @@ struct ModelPicker: View {
                     picker
                     if isLoading(choice) {
                         ProgressView().controlSize(.small).accessibilityLabel("Preparing " + title)
-                    } else if let missing {
-                        DownloadControl(model: model, asset: missing)
-                    } else if case .speech(let speech) = choice, selected, model.speechModels.active != speech {
-                        Button("Retry") { Task { await model.speechModels.choose(speech) } }.morseButton()
-                            .accessibilityLabel("Retry loading " + title)
+                    } else if let asset = missing ?? unloaded(choice) {
+                        DownloadControl(model: model, asset: asset)
                     }
                 }
             }
@@ -149,6 +146,12 @@ struct ModelPicker: View {
     private func isLoading(_ choice: ProviderChoice) -> Bool {
         if case .speech(let speech) = choice { return model.speechModels.loading?.model == speech }
         return false
+    }
+
+    /// The picked speech model, downloaded, when its load failed.
+    private func unloaded(_ choice: ProviderChoice) -> LocalAsset? {
+        guard case .speech(let speech) = choice, model.speechModels.needsLoad(speech) else { return nil }
+        return choice.asset
     }
 
     private func detail(_ choice: ProviderChoice) -> String {

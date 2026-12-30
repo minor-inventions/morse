@@ -97,8 +97,10 @@ public enum Leftovers {
                 let revision = try? String(contentsOf: marker, encoding: .utf8),
                 revision.trimmingCharacters(in: .whitespacesAndNewlines) == parakeetRevision
             else { continue }
+            // With what an interrupted download leaves beside a file.
+            let listed = parakeetFiles.flatMap { [$0, $0 + ".partial", $0 + ".partial.etag"] }
             do {
-                try ModelRemoval.delete([(parakeetFiles, folder)])
+                try ModelRemoval.delete([(listed, folder)])
                 try tidy(folder, alsoIfAlone: [PinnedModel.revisionMarker], below: models, files: files)
                 outcome.removed += 1
             } catch {

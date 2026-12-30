@@ -258,6 +258,11 @@ struct DownloadControl: View {
             }
         } else if asset == .text(.apple) {
             Text("Unavailable").font(Look.callout)
+        } else if case .speech(let speech) = asset, model.speechModels.needsLoad(speech) {
+            Button("Retry") { Task { await model.speechModels.choose(speech) } }
+                .morseButton()
+                .disabled(AppDefaults.snapshotting)
+                .accessibilityLabel("Retry loading " + asset.name)
         } else {
             Button(library.failure == asset ? "Retry" : "Download") {
                 library.download(asset)

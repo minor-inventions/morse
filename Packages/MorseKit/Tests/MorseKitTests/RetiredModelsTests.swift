@@ -64,6 +64,7 @@ import Testing
         #expect(models.engine == nil && models.loading == nil)
         #expect(models.failure?.hasPrefix("Couldn't load Cohere Nano") == true)
         #expect(results == [.failed])
+        #expect(SpeechModel.all.filter(models.needsLoad) == [.cohereNano])
         #expect(await remove(after: models) == .init())
         #expect(old.allSatisfy(exists))
 
@@ -122,6 +123,36 @@ import Testing
         #expect(again.allSatisfy(exists))
     }
 
+    @Test("An interrupted download's partial files go too, but not another file's")
+    func partialDownload() async throws {
+        let weights = "Models/bark-3.0-clean/Encoder.mlmodelc/weights/weight.bin"
+        try folder.write("Models/bark-3.0-clean/.fluidaudio-revision", Leftovers.parakeetRevision)
+        try folder.write(weights + ".partial", "x")
+        try folder.write(weights + ".partial.etag", "x")
+        try download(only: "bark-3.0")
+        let other = try folder.write("Models/bark-3.0/Encoder_lut3.mlmodelc/weights/weight.bin.partial", "x")
+        #expect(await removeOld() == .init(removed: 2, complete: true))
+        #expect(!exists(cache.appending(path: "bark-3.0-clean")))
+        #expect(exists(other))
+    }
+
+    @Test("Retry after a failed load loads the picked model, and isn't offered while one loads or runs")
+    func retry() async {
+        defaults.set("parakeet-clean", forKey: SpeechModels.key)
+        await loader.fail(.cohereNano)
+        let models = models(ultra: false)
+        await models.start()
+        #expect(models.needsLoad(.cohereNano))
+        await loader.recover(.cohereNano)
+        await loader.hold(.cohereNano)
+        let retry = Task { await models.choose(.cohereNano) }
+        await loader.waitUntilStarted(.cohereNano)
+        #expect(!models.needsLoad(.cohereNano))
+        await loader.release(.cohereNano)
+        await retry.value
+        #expect(models.active == .cohereNano && models.failure == nil && !models.needsLoad(.cohereNano))
+    }
+
     @Test("Files Morse never listed stay, with the folder's revision marker")
     func keepsUnlisted() async throws {
         try download()
@@ -171,8 +202,10 @@ import Testing
 
     /// Both models as Morse left them, with small stand-ins for the files.
     @discardableResult
-    private func download(revision: String? = Leftovers.parakeetRevision) throws -> [URL] {
-        try Leftovers.parakeetFolders.flatMap { name in
+    private func download(
+        only names: String..., revision: String? = Leftovers.parakeetRevision
+    ) throws -> [URL] {
+        try (names.isEmpty ? Leftovers.parakeetFolders : names).flatMap { name in
             if let revision { try folder.write("Models/\(name)/.fluidaudio-revision", revision + "\n") }
             return try Leftovers.parakeetFiles.map { try folder.write("Models/\(name)/\($0)", "x") }
         }

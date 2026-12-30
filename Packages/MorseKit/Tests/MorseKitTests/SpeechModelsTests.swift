@@ -323,6 +323,7 @@ actor FakeLoader {
 
     func hold(_ model: SpeechModel) { holding.insert(model.id) }
     func fail(_ model: SpeechModel) { failing.insert(model.id) }
+    func recover(_ model: SpeechModel) { failing.remove(model.id) }
     func failCheck(_ model: SpeechModel) { mismatched.insert(model.id) }
 
     func release(_ model: SpeechModel) {
