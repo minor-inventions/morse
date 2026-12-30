@@ -148,7 +148,7 @@ priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>) -> 
 
 priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
     let home = std.sys.Env.var("HOME") ?? ""
-    let model = std.sys.Env.var("MORSE_MODEL") ?? "$home/.local/share/morse/parakeet-unified-en.gguf"
+    let model = std.sys.Env.var("MORSE_MODEL") ?? "$home/.local/share/morse/cohere-nano.gguf"
     if std.sys.Env.arg(0) is .Some(a) && a == "--write-down" {
         let .Some(ears) = open_ears(model) else { return 5 }
         return write_down_files(ears, std.sys.Env.arg(1) ?? "")

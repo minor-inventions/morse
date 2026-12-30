@@ -59,6 +59,8 @@ int64_t morse_ears_hear(struct ears *ears, const float *sound, size_t count, con
     for (char *word = strtok(list, "\n"); word && run.n_vocabulary < MOST_WORDS; word = strtok(NULL, "\n"))
         terms[run.n_vocabulary++] = word;
     run.vocabulary = terms;
+    // Told nothing, Cohere guesses the language, and a few words can be too little to guess from.
+    run.language = "en";
     transcribe_status status = TRANSCRIBE_ERR_BACKEND;
     if (ears->session || load(ears)) status = transcribe_run(ears->session, sound, (int)count, &run);
     // A word the engine refuses, such as one with its own "<blank>" in it, must not cost the take.
