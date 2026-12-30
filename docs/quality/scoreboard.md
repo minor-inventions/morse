@@ -41,6 +41,13 @@ prompts (limit 3). See [#668](https://github.com/minor-inventions/morse/issues/6
 The [short paste test](../qa/compat-matrix.md#matrix) is separate from a full
 release speed run with cleanup.
 
+On the same Mac, the #668 fix on top of `4fe312ec` passed all 18 budgets
+measured by `just scoreboard`. Synthetic code terms misheard fell from 7 to 6
+and from 6 to 5 with project names. Fast filename misses fell from 5 to 2
+of 14. Holdout misses stayed at 10 without names and 8 with names, and prose
+word error stayed at 3.8% both ways. This was a development check without
+the live or optional cleanup runs.
+
 The two Ultra rows are the branch that adds Parakeet Ultra as an English trial,
 on `7250e90`, with `just scoreboard --model parakeet-ultra` and `just scoreboard`; model open
 599 against 682 ms. Parakeet Clean's row is unchanged. Ultra hears better (WER, misheard code

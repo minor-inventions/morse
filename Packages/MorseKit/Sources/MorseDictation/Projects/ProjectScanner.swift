@@ -91,6 +91,9 @@ public struct ProjectScanner: Sendable {
 
         let deadline = ContinuousClock.now.advanced(by: timeLimit)
         var seen = (files: Set<String>(), folders: Set<String>(), symbols: Set<String>(), modules: Set<String>())
+        // A wide tree of assets can fill the filename budget before we reach
+        // nested source directories. Reuse the last non-source slots first.
+        var spareSlots: [Int] = []
         var looked = 0
         var sourcesRead = 0
         // Breadth first, so a capped scan keeps the names nearest the top.
@@ -135,9 +138,20 @@ public struct ProjectScanner: Sendable {
                     if folder.depth + 1 < maxDepth { queue.append((item, path, folder.depth + 1, ignores)) }
                     continue
                 }
-                if seen.files.count < maxNames, seen.files.insert(name).inserted { names.files.append(name) }
-                guard sourcesRead < maxSourceFiles, seen.symbols.count < maxNames || seen.modules.count < maxNames,
-                    Self.sourceExtensions.contains(item.pathExtension.lowercased())
+                let source = Self.sourceExtensions.contains(item.pathExtension.lowercased())
+                if names.files.count < maxNames {
+                    if seen.files.insert(name).inserted {
+                        if !source { spareSlots.append(names.files.count) }
+                        names.files.append(name)
+                    }
+                } else if source, !spareSlots.isEmpty, seen.files.insert(name).inserted,
+                    let slot = spareSlots.popLast()
+                {
+                    seen.files.remove(names.files[slot])
+                    names.files[slot] = name
+                }
+                guard source, sourcesRead < maxSourceFiles,
+                    seen.symbols.count < maxNames || seen.modules.count < maxNames
                 else { continue }
                 sourcesRead += 1
                 guard let data = Self.head(of: item, bytes: maxBytesPerFile) else { continue }

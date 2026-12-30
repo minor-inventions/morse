@@ -68,6 +68,11 @@ TextEdit. Hold took 110–220 ms and tap took 103–233 ms. These small samples 
 synthetic speech without optional cleanup. See [#668](https://github.com/minor-inventions/morse/issues/668)
 for the separate code accuracy results.
 
+On 2026-12-30, the #668 candidate on top of `4fe312ec` kept all eight endings
+in the same optimized TextEdit test. With four samples per mode, hold median
+went from 129 to 204 ms and tap median from 157 to 170 ms. The slowest pastes
+were 228 ms for hold and 243 ms for tap, both within 300 ms.
+
 ## What #77 changed, per app
 
 The security review (#77, a5484db) changed paste in three ways. They hold in every app

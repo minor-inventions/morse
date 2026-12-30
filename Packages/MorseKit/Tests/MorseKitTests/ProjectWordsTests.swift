@@ -206,6 +206,24 @@ import Testing
         #expect(names.files.contains("Mine.swift"))
     }
 
+    @Test("Nested source files displace late assets within the filename limit")
+    func sourceNamesAtCapacity() throws {
+        for path in ["A.md", "B.png", "C.png", "D.swift", "Sources/D.swift", "Sources/Deep/LeafNode.swift"] {
+            try folder.write(path)
+        }
+        var scanner = ProjectScanner()
+        scanner.maxNames = 3
+        scanner.maxSourceFiles = 0
+        let names = scanner.scan(folder.url)
+        #expect(Set(names.files) == ["A.md", "D.swift", "LeafNode.swift"])
+        #expect(names.words.spell("leaf node dot swift") == "LeafNode.swift")
+
+        scanner.maxNames = 1
+        #expect(scanner.scan(folder.url).files == ["D.swift"])
+        scanner.maxNames = 0
+        #expect(scanner.scan(folder.url).files.isEmpty)
+    }
+
     @Test("The number of files looked at is capped")
     func capsFiles() throws {
         for index in 0..<30 { try folder.write("File\(index).swift") }
