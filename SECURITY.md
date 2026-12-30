@@ -1,7 +1,8 @@
 # Security
 
-Morse hears your voice and can press keys in other apps, so security reports matter. Please
-don't open a public issue. Use GitHub's private vulnerability reporting on this repo
-(Security → Report a vulnerability).
+[Report a vulnerability privately](https://github.com/minor-inventions/morse/security/advisories/new)
+through GitHub. Please keep security reports out of public issues. Include the Morse
+version and steps to reproduce with made-up data. Leave out credentials and private recordings.
 
-What Morse defends against, and what it doesn't yet: `docs/security/threat-model.md`.
+See the [threat model](docs/security/threat-model.md) for what Morse defends against
+and where its limits are.
