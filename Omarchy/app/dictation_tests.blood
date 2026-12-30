@@ -30,6 +30,7 @@ test "text is tidied like on the Mac" {
     assert tidy("Um, so I think, uh, we should go.") == "So I think, we should go."
     assert tidy(" Café — naïve um 你好 ") == "Café — naïve 你好"
     assert tidy("") == ""
+    assert tidy("Um.") == ""
 }
 
 test "terminals paste with Shift" {

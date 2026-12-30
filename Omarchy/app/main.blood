@@ -106,8 +106,10 @@ priv struct Written { text: str, clip: Option<Clip> }
 /// Hears `sound` on another thread, so Morse keeps moving, and meanwhile looks at the clipboard.
 priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Owed>) -> Written
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.tasks.Tasks, Engine } {
+    let code = if active() is .Some(window) { window.takes_code() } else { false }
+    let listen = morse.text.listen_for(my_words(code))
     scope {
-        let heard = fork { hear(ears, sound) }
+        let heard = fork { hear(ears, sound, listen) }
         let clip = before(owed)
         while !heard.is_finished() {
             if !screen.turn(5) { break }
@@ -121,11 +123,11 @@ priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>) -> 
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     owed = .None
     let .Some(window) = active() else {
-        let copied = copy(text_clip(spell(w.text, false), false))
+        let copied = copy(text_clip(morse.text.spell(w.text, my_words(false)).text, false))
         return (if copied { .Copied } else { .Stuck }, std.sys.Clock.now())
     }
     let Written { text: said, clip } = move w
-    let text = spell(said, window.takes_code())
+    let text = morse.text.spell(said, my_words(window.takes_code())).text
     // Without the copy, pasting would paste whatever was there before.
     if !copy(text_clip(text, true)) { return (.Stuck, std.sys.Clock.now()) }
     let mods = window.paste_mods()
