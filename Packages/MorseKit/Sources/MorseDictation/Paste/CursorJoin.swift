@@ -2,7 +2,7 @@ import Foundation
 
 /// Fits a dictation to the text just before the cursor: the space it needs, and no capital in the middle of
 /// a sentence. After Hex's `continuation.blood` (MIT), but a name keeps its capital: only words that never
-/// need one lose it.
+/// need one lose it. Where it can't tell, the dictation goes in as it is.
 public struct CursorJoin: Equatable, Sendable {
     public let prefix: String
     public let body: String
@@ -11,31 +11,58 @@ public struct CursorJoin: Equatable, Sendable {
     public static let reach = 64
 
     public init(after before: String, _ spoken: String) {
-        let seen = before.last.map { !$0.isNewline } == true
-        let line = before.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).last ?? ""
+        // Some editors keep invisible characters in an empty line.
+        let before = String(String.UnicodeScalarView(before.unicodeScalars.filter { !Self.invisible.contains($0) }))
+        let line = before.last?.isNewline == false ? before.split(whereSeparator: \.isNewline).last ?? "" : ""
         let text = line.reversed().drop(while: \.isWhitespace)
-        guard seen, let last = text.first else {
+        guard let last = text.first else {
             (prefix, body) = ("", spoken)
             return
         }
-        let opens = Self.opens(last, before: text.dropFirst().first)
-        prefix = opens ? "" : FollowUp.separator(after: before, before: spoken)
-        let midSentence = !opens && (last.isLetter || last.isNumber || ",;)]”’\"'".contains(last))
-        body = midSentence ? Self.uncapitalized(spoken) : spoken
+        let closes = Self.closes(last, before: text.dropFirst().first)
+        // Before a small letter these are inside code or an address: "self." and "http:".
+        let ends = ".:!?".contains(last) && spoken.first?.isLowercase != true && !line.hasAddressAtEnd
+        let takesSpace = last.isLetter || last.isNumber || closes || ends || ",;…%".contains(last) || last.isEmoji
+        prefix = takesSpace ? FollowUp.separator(after: before, before: spoken) : ""
+        // A sentence can end inside its quotes or brackets.
+        let said = text.drop { ")]}\"'”’»".contains($0) }.first
+        let goesOn =
+            (closes || last.isLetter || last.isNumber || ",;".contains(last))
+            && said.map { $0.isLetter || $0.isNumber || ",;".contains($0) } == true && !Self.isListMarker(line)
+        body = goesOn ? Self.uncapitalized(spoken) : spoken
     }
 
-    /// Straight quotes look the same on both sides. An opening one follows a space or another opening mark.
-    private static func opens(_ mark: Character, before: Character?) -> Bool {
-        if "([{“‘/@#-_".contains(mark) { return true }
-        guard mark == "\"" || mark == "'" else { return false }
-        return before.map { $0.isWhitespace || "([{“‘".contains($0) } ?? true
+    private static let invisible: Set<Unicode.Scalar> = ["\u{200B}", "\u{2060}", "\u{FEFF}"]
+
+    /// Straight quotes look the same on both sides. A closing one follows a word or its punctuation.
+    private static func closes(_ mark: Character, before: Character?) -> Bool {
+        if ")]}”’»".contains(mark) { return true }
+        guard mark == "\"" || mark == "'", let before else { return false }
+        return before.isLetter || before.isNumber || ".,!?…)]}”’".contains(before)
+    }
+
+    /// "1)", "b)" and "- [ ]" start a line of their own.
+    private static func isListMarker(_ line: Substring) -> Bool {
+        line.split(whereSeparator: \.isWhitespace).allSatisfy { piece in
+            ["-", "*", "+", "•", ">", "[", "]", "[]", "[x]", "[X]"].contains(piece)
+                || piece.last == ")" && piece.count <= 4
+                    && (piece.dropLast().allSatisfy(\.isNumber) || piece.dropLast().drop { $0 == "(" }.count == 1)
+        }
     }
 
     private static func uncapitalized(_ text: String) -> String {
         let word = text.prefix { $0.isLetter || $0 == "'" || $0 == "’" }
+        let rest = text.dropFirst(word.count)
         let lower = word.lowercased()
         // "IT" and "US" aren't "it" and "us".
         guard word.dropFirst() == lower.dropFirst(), let first = word.first, first.isUppercase else { return text }
+        // "Next.js" and "A/B" are names.
+        guard rest.drop(while: { ".,;:!?…".contains($0) }).first?.isWhitespace != false else { return text }
+        // So may "The Great Gatsby" and "Plan A" be.
+        if ["the", "a", "an"].contains(lower) {
+            let next = rest.drop { $0.isWhitespace }
+            guard rest.first?.isWhitespace == true, next.first?.isUppercase == false else { return text }
+        }
         let stem = lower.replacing("’", with: "'")
         guard
             ordinary.contains(stem)
@@ -43,12 +70,12 @@ public struct CursorJoin: Equatable, Sendable {
                     stem.hasSuffix($0) && ordinary.contains(String(stem.dropLast($0.count)))
                 })
         else { return text }
-        return lower + text.dropFirst(word.count)
+        return lower + rest
     }
 
     private static let contractions = ["'s", "'re", "'ll", "'ve", "'d", "n't"]
 
-    /// Common words a sentence starts with. None is also a name, a month or a product: "will", "may", "mark"
+    /// Common words a sentence starts with. None is also a name, a month or a product: "will", "may", "go", "next"
     /// and "I" are left out.
     private static let ordinary = Set(
         """
@@ -58,10 +85,10 @@ public struct CursorJoin: Equatable, Sendable {
         check clearly close come could create currently definitely delete did different do does doing done down
         during each earlier early easily either else email enough especially even eventually ever every everyone
         everything everywhere exactly except explain few finally find first fix for from generally get getting give
-        go going good got had hardly has have having he hello help her here hers him his hopefully how however if
+        going good got had hardly has have having he hello help her here hers him his hopefully how however if
         in including instead into is it its just keep know last later least less let like likely look looking lots
         made make making many maybe me meanwhile might mine more moreover most mostly move much must my near nearly
-        need neither never next no nobody none nor not nothing now of off often oh ok okay on once one only open or
+        need neither never no nobody none nor not nothing now of off often oh ok okay on once one only open or
         other others otherwise our ours out over own people perhaps please possibly probably put quite rather read
         ready really remove run said same say second see seems send several shall she should show similar simply
         since so some somehow someone something sometimes soon start still stop such sure take tell than thank
@@ -71,4 +98,18 @@ public struct CursorJoin: Equatable, Sendable {
         where wherever whether which whichever while who whoever whole whom whose why with within without wo work
         would write yes yesterday yet you your yours
         """.split(whereSeparator: \.isWhitespace).map(String.init))
+}
+
+extension Character {
+    fileprivate var isEmoji: Bool {
+        unicodeScalars.contains { $0.properties.isEmojiPresentation || $0 == "\u{FE0F}" }
+    }
+}
+
+extension Substring {
+    /// "https://example." or "name@example.": what follows may belong to it.
+    fileprivate var hasAddressAtEnd: Bool {
+        let word = split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).last ?? ""
+        return word.contains("://") || word.contains("@") || word.hasPrefix("www.")
+    }
 }

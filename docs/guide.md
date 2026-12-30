@@ -205,7 +205,7 @@ corrections skip terminals, private fields and the assistant draft.
 
 **Add to what’s there.** Put the cursor anywhere in your text and dictate. Morse adds a space if one is
 missing, and in the middle of a sentence starts common English words small: “I went to” and “The store”
-become “I went to the store”. Names keep their capital. This needs a text field that tells Morse
+become “I went to the store”. Names keep their capital, and nothing is added inside code or a web address. This needs a text field that tells Morse
 where its cursor is, so some editors and web apps leave it out. Terminals do too.
 
 **Continue or correct a thought.** In a supported text field, leave the cursor
