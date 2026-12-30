@@ -203,6 +203,11 @@ the speech model hearing individual letters. When a spelling changes, the
 menu bar can offer to save it in Dictionary. Saving is optional. These
 corrections skip terminals, private fields and the assistant draft.
 
+**Fix a name by typing.** Correct a name in the text you just dictated, and Morse offers in the menu bar to
+save the spelling in Dictionary. He looks at that text for up to half a minute, or until your next
+dictation, in text fields that let him read it. Nothing is saved unless you choose **Save**. He ignores
+ordinary words and changes of mind, like another day or person.
+
 **Continue or correct a thought.** In a supported text field, leave the cursor
 at the end of your last dictation and dictate again within 45 seconds. Morse
 adds a space between takes where needed. In recognized code editors (including T3 Code)
@@ -1549,6 +1554,10 @@ draft to your chosen assistant only when you send it.
 When it isn't clear what a request needs, Morse checks on your Mac first. If every possible outcome is a
 text reply, it asks your assistant's provider for that reply during the check, which takes up to three
 seconds. If you stop during the check, your words may already have been sent.
+
+After pasting a dictation, Morse looks at that text again for up to half a minute, to offer to save a name you
+fix there. He reads only as far as the dictation reached and a few characters more, never in a password field
+or a terminal. The text stays in memory, isn't logged and isn't sent anywhere.
 
 To light the window a task works in, Morse reads where windows sit on screen, and while it
 types, where the caret is in the field. It reads no window contents for this, and none of it

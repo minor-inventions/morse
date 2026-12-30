@@ -28,7 +28,7 @@ final class DraftHost: DictationHost {
     func showPill() {}
     func fail(_ problem: Problem, detail: String?) { Issue.record("Unexpected failure") }
     var suggestedSpelling: FollowUp.Spelling?
-    func suggestSpelling(_ spelling: FollowUp.Spelling?) {}
+    func suggestSpelling(_ spelling: FollowUp.Spelling?) { suggestedSpelling = spelling }
     func showCopied(_ text: String, revision: Bool) { Issue.record("Unexpected clipboard preview") }
     var expectedProblem: Problem?
     var reportedProblem: Problem?

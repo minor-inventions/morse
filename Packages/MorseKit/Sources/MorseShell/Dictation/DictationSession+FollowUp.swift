@@ -17,6 +17,8 @@ extension DictationSession {
         previous = nil
         expiry?.cancel()
         expiry = nil
+        typedFix?.cancel()
+        typedFix = nil
     }
 
     private func remember(_ text: String, at start: DictationCursor?, app: FrontApp, take: Int, original: String? = nil)
@@ -26,6 +28,28 @@ extension DictationSession {
         expiry = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(45)) } catch { return }
             self?.forgetPrevious()
+        }
+    }
+
+    /// Looks at the text just pasted, and nothing else in the field, until the next take or for half a minute.
+    /// A name the user fixes there by hand is offered for the Dictionary, never saved unasked.
+    func watchForTypedFix(
+        in pasted: String, every pause: Duration = .seconds(3), look: @escaping @MainActor () -> String?
+    ) {
+        typedFix?.cancel()
+        typedFix = Task { [weak self] in
+            var seen: FollowUp.Spelling?
+            for _ in 0..<10 {
+                do { try await Task.sleep(for: pause) } catch { return }
+                guard let self, host?.suggestedSpelling == nil else { return }
+                let fix = look().flatMap { FollowUp.typedFix(pasted: pasted, now: $0) }
+                // Twice the same: the user is done typing it.
+                if let fix, fix == seen {
+                    host?.suggestSpelling(fix)
+                    return
+                }
+                seen = fix
+            }
         }
     }
 
@@ -135,6 +159,11 @@ extension DictationSession {
             // T3 can expose only a web area. Keep the last take for clipboard-only edits.
             if case .paste(_, false) = result, cursor != nil || app.bundleID == "com.t3tools.t3code" {
                 remember(prefix + body, at: cursor, app: app, take: job.id, original: original.map { prefix + $0 })
+                if let cursor {
+                    let pasted = prefix + body
+                    // Room for a longer spelling.
+                    watchForTypedFix(in: pasted) { cursor.textAfter(pasted.utf16.count + 40, app: app) }
+                }
             }
             return Delivery(result: result, text: body)
         case .copy(let revised):
