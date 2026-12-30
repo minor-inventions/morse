@@ -182,7 +182,8 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
   34 MB download for English dictation with [Silero VAD](https://github.com/snakers4/silero-vad)
   (MIT). See [the native runtime](Packages/TinyASR) for build instructions.
 - [Parakeet](https://huggingface.co/FluidInference/bark-3.0-coreml) speech models in
-  FluidInference's Core ML builds (CC-BY-4.0), run through
+  FluidInference's Core ML builds (CC-BY-4.0), among them Underdog Bark 3.0 Clean by Conway Research, which Morse calls
+  Parakeet Clean, run through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).
 - [Google BERT uncased L-4 H-256 A-4](https://huggingface.co/google/bert_uncased_L-4_H-256_A-4)
   (Apache-2.0), [fine-tuned for local intent routing](Tools/intent/README.md).

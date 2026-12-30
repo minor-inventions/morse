@@ -4,14 +4,15 @@ Dictation on Omarchy, on this machine only: hold the key, talk, and the words la
 Not released, and there's no package yet.
 
 `app/` is all of it, in Blood: the pill, the microphone, pasting, and Morse's shared text rules from
-`Core/`. `ears.c` passes sound to the speech engine, sherpa-onnx, which runs Parakeet v3.
+`Core/`. `ears.c` passes sound to the speech engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp),
+which runs Parakeet Unified English on the graphics chip, or on the processor without one.
 `desktop/` is how it joins Omarchy.
 
 ## Install
 
 ```sh
 ./build.sh                          # needs clang: `mise use -g conda:clang`. ./build.sh test runs the tests
-./install.sh                        # downloads the 670 MB speech model once
+./install.sh                        # downloads the 730 MB speech model once
 omarchy default dictation morse     # or Setup > Defaults > Dictation
 ```
 
@@ -29,15 +30,26 @@ starts it at login. `omarchy default dictation superwhisper` goes back, then
 ## Not here yet
 
 AI cleanup, project names, the Mac's other code rules, history, and transcribing while you talk: a take of
-100 seconds took about 6 seconds to write down on a busy laptop. After a paste you get back your clipboard's
+100 seconds took about 3 seconds to write down on a busy laptop. English only. After a paste you get back your clipboard's
 plain text or picture, but not its formatting or copied files.
 
 ## Choices
 
-- **Speech model.** Cohere Nano, which the Mac app offers, was measured against Parakeet v3 on 2026-12-30:
-  130 synthetic clips made from `evals/`, on a Ryzen laptop with other work running. It misheard slightly
-  fewer code words (16 against 19 of 74, or 24 against 30 when spoken fast), took 2.6 times as long
-  (199 ms a clip against 78), got more wrong in everyday sentences, and needs a sherpa-onnx newer than 2.0.4.
+- **Speech.** The model is the one [Hex](https://github.com/anomalyco/hex) uses for English, on the same engine
+  without Hex's own patches: transcribe.cpp (MIT) and NVIDIA's Parakeet Unified English (NVIDIA Open Model License). Measured on
+  2026-12-30 with 130 synthetic clips made from `evals/`, on a Ryzen laptop with other work running. Code
+  words misheard, of 74 at normal speed and 74 spoken fast; typical time for a clip:
+
+  | Model | Normal | Fast | Time |
+  |---|---|---|---|
+  | **Parakeet Unified English** | 15 | 28 | 112 ms |
+  | Parakeet Ultra, more languages | 14 | 26 | 117 ms |
+  | Cohere Transcribe 2 | 13 | 20 | 236 ms |
+
+  On recorded people (LibriSpeech), transcribe.cpp's own figures put Unified ahead of Ultra, 1.60% of words
+  wrong against 1.80%. Unified can also write while you talk; Ultra can't.
+- **No listening for your words.** The engine can favor a list of spellings. It fixed one more code word of
+  74 and turned OMARCHY into "OMARC", so your words are only applied to the text afterwards.
 - **Graphics memory.** The released wgpu-native keeps about 200 MB of graphics memory for the pill. One
   line changed in its source brings that to about 30 MB; Blood UI's README says which. A build of your
   own can replace `~/.local/share/morse/lib/libwgpu_native.so`.

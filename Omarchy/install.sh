@@ -30,31 +30,32 @@ if [[ ${1:-} == --remove ]]; then
     echo "Removed. Your words are still in $config/morse."
     exit
 fi
-mkdir -p "$home/lib" "$home/parakeet-v3" "$bin" "$config/morse" "${unit%/*}"
+[[ -x .build/out/morse && -f .build/out/lib/libtranscribe.so ]] || { echo "Run build.sh first." >&2; exit 1; }
+mkdir -p "$home" "$bin" "$config/morse" "${unit%/*}"
 
 # The speech model, checked every time: a half-finished download must not look installed.
-model=https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0
-while read -r sum name; do
-    file=$home/parakeet-v3/$name
-    if ! echo "$sum  $file" | sha256sum --check --status 2>/dev/null; then
-        echo "Downloading $name"
-        curl --proto '=https' -fL --retry 2 -o "$file.part" "$model/$name"
-        echo "$sum  $file.part" | sha256sum --check --quiet
-        mv "$file.part" "$file"
-    fi
-done <<'SUMS'
-75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f encoder.int8.onnx
-0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5 decoder.int8.onnx
-cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98 joiner.int8.onnx
-d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d tokens.txt
-SUMS
+model=$home/parakeet-unified-en.gguf
+sum=4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795
+if ! echo "$sum  $model" | sha256sum --check --status 2>/dev/null; then
+    echo "Downloading the speech model (730 MB)"
+    curl --proto '=https' -fL --retry 2 -o "$model.part" \
+        https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/7e948f21b7bdbac698d3318db9d350f1096f3b6c/parakeet-unified-en-0.6b-Q8_0.gguf
+    echo "$sum  $model.part" | sha256sum --check --quiet
+    mv "$model.part" "$model"
+fi
 
+# Copied whole before the old ones go, so a failed copy leaves a working Morse.
+rm -rf "$home/lib.new"
+cp -r .build/out/lib "$home/lib.new"
+rm -rf "$home/lib"
+mv "$home/lib.new" "$home/lib"
 install -m 755 .build/out/morse "$home/"
-install -m 755 .build/out/lib/*.so "$home/lib/"
 install -m 644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{words,code-only}.txt "$home/"
 install -m 755 desktop/morse desktop/omarchy-dictation-morse desktop/omarchy-install-dictation-morse "$bin/"
 install -m 644 desktop/shortcuts.lua "$config/morse/"
 install -m 644 desktop/morse-dictation.service "$unit"
+# The model of the first version.
+rm -rf "$home/parakeet-v3"
 systemctl --user daemon-reload
 
 # Beside Superwhisper and Voxtype in Setup > Defaults > Dictation.

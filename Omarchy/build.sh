@@ -28,11 +28,11 @@ get() {
     echo "$3  $cache/$1" | sha256sum --check --quiet
 }
 mkdir -p "$cache"
-engine=sherpa-onnx-v2.0.4-linux-x64-shared-no-tts-lib
-get "$engine.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$engine.tar.bz2" \
-    dcf27991f0c4becbc631087df6bb7459ebd9a87cbf7d92d5fbd4c77a7ba61293
-get sherpa-onnx-2.0.4-c-api.h https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v2.0.4/sherpa-onnx/c-api/c-api.h \
-    584fab7e0a2e5efc2655fcf181f5949bf2fb506fbec0994c042cdf57b3ed277b
+engine=transcribe-native-0.6.0-linux-x86_64-cpu-vulkan
+get "$engine.tar.gz" "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/$engine.tar.gz" \
+    6c5825c73f98f7413c66450fabb31e9c3213434f9491356aa78e09ea8964da6d
+get transcribe-0.6.0.h https://raw.githubusercontent.com/handy-computer/transcribe.cpp/v0.6.0/include/transcribe.h \
+    0805c6208f32446bb9fea011861062c6557ca035c9d939146dd42b0c0a5b7312
 [[ ${1:-} == test ]] || get wgpu-native-29.0.1.1.zip https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip \
     95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a
 
@@ -40,14 +40,15 @@ get sherpa-onnx-2.0.4-c-api.h https://raw.githubusercontent.com/k2-fsa/sherpa-on
 work=$PWD/Omarchy/.build/work out=$PWD/Omarchy/.build/out
 vendor=$work/app/vendor
 rm -rf "$work/morse" "$work/app"
-mkdir -p "$vendor/include/sherpa-onnx/c-api" "$vendor/lib" "$out/lib"
+mkdir -p "$vendor/include" "$vendor/lib"
 cp Omarchy/app/*.* "$work/app/"
 cp -r Core "$work/morse"
 sed -i '/toolchain:/d' "$work/morse/package.blood"
 echo "Workspace { members: [\"app\", \"morse\"], toolchain: \"$version\" }" >"$work/workspace.blood"
 mv "$work/app/package.lock" "$work/package.lock"
-cp "$cache/sherpa-onnx-2.0.4-c-api.h" "$vendor/include/sherpa-onnx/c-api/c-api.h"
-tar -xjf "$cache/$engine.tar.bz2" -C "$vendor/lib" --strip-components=2 "$engine/lib/libsherpa-onnx-c-api.so" "$engine/lib/libonnxruntime.so"
+cp "$cache/transcribe-0.6.0.h" "$vendor/include/transcribe.h"
+tar -xzf "$cache/$engine.tar.gz" -C "$vendor/lib" --strip-components=1
+rm "$vendor/lib/contract.json"
 
 # Blood UI finds wgpu-native through the compiler, so it gets a wrapper, with the compiler's own
 # headers beside it: Blood refuses any others. A bare "-v" only asks which compiler this is. The
@@ -73,13 +74,15 @@ env -u BLOOD_OFFLINE "$blood" pkg fetch
 case "${1:-}" in
 test)
     # The tests run neither the C nor much of the app, so at least check that they compile.
-    cc -fsyntax-only -std=c11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c
+    cc -fsyntax-only -std=gnu11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c
     "$blood" check app
     "$blood" test app --engine vm
     ;;
 "")
     "$blood" build morse_omarchy.main -o "$out/morse"
-    cp "$vendor"/lib/*.so wgpu/lib/libwgpu_native.so "$out/lib/"
+    rm -rf "$out/lib"
+    mkdir -p "$out/lib"
+    cp -r "$vendor"/lib/* wgpu/lib/libwgpu_native.so "$out/lib/"
     ;;
 *) echo "usage: build.sh [test]" >&2; exit 2 ;;
 esac
