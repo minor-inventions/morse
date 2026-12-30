@@ -19,6 +19,9 @@ struct SetupView: View {
     @State var polished = ""
     @State var comparing = false
     @State var polishing = false
+    @State var holding = false
+    @GestureState var touching = false
+    @State var blink = false
     @State var failure: String?
 
     var page: Setup.Page {
@@ -28,44 +31,55 @@ struct SetupView: View {
         return step
     }
 
-    private var download: Pill.Download? {
+    var download: Pill.Download? {
         #if DEBUG
             if model.snapshotSetup != nil { return model.snapshotDownload }
         #endif
         return model.download
     }
 
-    private var tapKey: String? { model.activeKeys.tapKey?.label }
+    var tapKey: String? { model.activeKeys.tapKey?.label }
     var listening: Bool { page == .practice && model.phase == .listening }
     private var hasFooter: Bool { page != .goodbye && page != .welcome && page != .macPractice }
 
     var body: some View {
         GeometryReader { window in
-            let compact = window.size.width < 780
-            let inset: CGFloat = compact ? 24 : 64
-            VStack(spacing: 0) {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        content(compact)
-                            .padding(.vertical, 24)
-                            .frame(
-                                maxWidth: .infinity,
-                                minHeight: max(0, window.size.height - (hasFooter ? 124 : 48)),
-                                alignment: .center
-                            )
-                            .id("start")
+            if let start = model.setupStart {
+                SetupStart(model: model, path: start) {
+                    model.setupStart = nil
+                    model.setupAccess.select(.dictation)
+                    model.refreshSetup()
+                    if model.setupAccess.missing == nil { go(.practice) }
+                }.id(start)
+            } else if inkPage {
+                ink(window.size)
+            } else {
+                let compact = window.size.width < 780
+                let inset: CGFloat = compact ? 24 : 64
+                VStack(spacing: 0) {
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            content(compact)
+                                .padding(.vertical, 24)
+                                .frame(
+                                    maxWidth: .infinity,
+                                    minHeight: max(0, window.size.height - (hasFooter ? 124 : 48)),
+                                    alignment: .center
+                                )
+                                .id("start")
+                        }
+                        .onChange(of: page) { proxy.scrollTo("start", anchor: .top) }
                     }
-                    .onChange(of: page) { proxy.scrollTo("start", anchor: .top) }
+                    if hasFooter {
+                        Hairline()
+                        footer.frame(minHeight: 70)
+                    }
                 }
-                if hasFooter {
-                    Hairline()
-                    footer.frame(minHeight: 70)
-                }
+                .padding(.top, 46)
+                .padding(.horizontal, inset)
+                .frame(maxWidth: 1040)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.top, 46)
-            .padding(.horizontal, inset)
-            .frame(maxWidth: 1040)
-            .frame(maxWidth: .infinity)
         }
         .background(Look.setupPaper)
         .foregroundStyle(Look.ink)
@@ -74,7 +88,7 @@ struct SetupView: View {
         .task {
             guard !AppDefaults.snapshotting else { return }
             while !Task.isCancelled {
-                if page == .practice || page == .macPractice || page == .welcome {
+                if model.setupStart == nil && (page == .practice || page == .macPractice || page == .welcome) {
                     model.refreshSetup()
                     if page == .practice && model.setupAccess.missing != nil { go(.welcome, backwards: true) }
                 }
@@ -83,7 +97,9 @@ struct SetupView: View {
         }
         .task(id: model.setupAccess) {
             let access = model.setupAccess
-            guard !AppDefaults.snapshotting, page == .welcome, access.justCompleted else { return }
+            guard !AppDefaults.snapshotting, model.setupStart == nil, page == .welcome, access.justCompleted else {
+                return
+            }
             do { try await Task.sleep(for: .milliseconds(850)) } catch { return }
             if page == .welcome && model.setupAccess == access { go(access.nextPermission) }
         }
@@ -217,48 +233,11 @@ struct SetupView: View {
     }
 
     func primary(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(Look.setupButton).padding(.horizontal, 24).padding(.vertical, 12)
-                .foregroundStyle(Look.paper).background(Look.ink, in: Capsule())
-        }.buttonStyle(.plain)
+        Button(title, action: action).buttonStyle(SetupCapsule())
     }
 
     @ViewBuilder private func panel(_ compact: Bool) -> some View {
         switch page {
-        case .practice:
-            heading(listening ? "I’m listening." : "Your turn.", compact)
-            if !model.dictationEnabled {
-                primary("Turn on dictation") { model.dictationEnabled = true }
-            } else if let issue = model.speechModels.failure {
-                note(issue)
-                primary("Retry") { Task { await model.speechModels.choose(model.speechModels.chosen) } }
-            } else if let key = tapKey ?? model.holdKey {
-                if model.phase == .working {
-                    note("Writing your words…")
-                } else if listening {
-                    note(Setup.listening(tap: tapKey, handsFree: model.trigger.isHandsFree))
-                    Text("Esc to cancel").font(Look.reading)
-                } else if model.phase == .problem {
-                    note(model.status)
-                } else if download == nil && model.speechModels.engine == nil {
-                    note("Preparing speech recognition…")
-                } else {
-                    note(Setup.tryIt(tap: tapKey, hold: model.holdKey, download: download))
-                    note(
-                        model.pill.atTop
-                            ? "Watch the top of your screen: bars open there and move with your voice."
-                            : "Watch the dot at the bottom of your screen turn into bars that move with your voice.")
-                }
-                let activeKey = listening && !model.trigger.isHandsFree ? model.holdKey ?? key : key
-                Text(activeKey).font(Look.pageTitle).padding(12)
-                    .modifier(KeySurface(highlighted: listening)).offset(y: listening && !reduced ? 3 : 0)
-                    .animation(reduced ? nil : .easeOut(duration: 0.1), value: listening)
-            } else {
-                note("Choose your dictation shortcut.")
-                ShortcutField(
-                    shortcut: model.keys.separate ? $model.keys.hold : $model.keys.one, monitor: model.keyMonitor,
-                    refuse: model.refusal(for: .dictate))
-            }
         case .confirm:
             heading("For future dictations", compact)
             note(disclosure)
@@ -266,8 +245,8 @@ struct SetupView: View {
             Button("Just this once") { go(.finish) }.buttonStyle(.plain)
             if let failure { note(failure); Button("Choose again", action: providers) }
         case .finish:
-            heading("Try it in Notes.", compact)
-            note("Click in a note where you want your words to go.")
+            heading("Dictation is ready", compact)
+            note("Place your cursor where you want your words to go.")
             VStack(alignment: .leading, spacing: 12) {
                 if let tap = tapKey {
                     HStack {
@@ -290,6 +269,9 @@ struct SetupView: View {
                     Look.reading)
             HStack(spacing: 16) {
                 primary("Done") { go(.goodbye) }
+                if choice == nil && !draft.text.isEmpty {
+                    Button("Try polishing…", action: providers).buttonStyle(.plain)
+                }
                 Button("Practice again") { go(.practice, backwards: true) }.buttonStyle(.plain)
             }
         default: EmptyView()

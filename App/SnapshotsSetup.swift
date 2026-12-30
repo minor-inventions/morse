@@ -9,6 +9,8 @@
             defer {
                 model.setupOpen = false
                 model.snapshotSetup = nil
+                model.snapshotStart = ""
+                model.setupStart = nil
                 model.setupAccess = Setup(mode: .computer)
                 model.snapshotTried = nil
                 model.snapshotDownload = nil
@@ -16,7 +18,11 @@
             }
             let draft = "Hey Sam um can we move dinner to seven I’m running late"
             let states: [(String, Setup.Page, String?, Pill.Download?)] = [
-                ("new", .welcome, nil, nil), ("dictation", .welcome, nil, nil),
+                ("new", .welcome, nil, nil), ("meetings", .welcome, nil, nil), ("offer", .welcome, nil, nil),
+                ("consent", .welcome, nil, nil), ("practiceCall", .welcome, nil, nil),
+                ("recording", .welcome, nil, nil), ("notes", .welcome, nil, nil),
+                ("ask", .welcome, nil, nil), ("answer", .welcome, nil, nil),
+                ("control", .welcome, nil, nil), ("dictation", .welcome, nil, nil),
                 ("mic-denied", .welcome, nil, nil), ("access-waiting", .welcome, nil, nil),
                 ("access", .welcome, nil, nil), ("restart", .welcome, nil, nil),
                 ("screen-retry", .welcome, nil, nil),
@@ -70,6 +76,13 @@
                     default: break
                     }
                     model.setupAccess = access
+                    model.setupStart =
+                        [
+                            "new": SetupStart.Path.welcome, "meetings": .meetings, "offer": .meetings,
+                            "consent": .meetings, "practiceCall": .meetings, "recording": .meetings,
+                            "notes": .meetings, "ask": .assistant, "answer": .assistant,
+                        ][state]
+                    model.snapshotStart = state
                     model.snapshotSetup = setup
                     model.snapshotTried = tried
                     model.snapshotDownload = download
