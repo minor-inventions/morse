@@ -7,30 +7,6 @@ import Testing
 @testable import MorseDo
 
 @Suite struct AgentPromptTests {
-    @Test("The calculation reminder follows an empty amount field and ignores unrelated or private inputs")
-    func basisCheck() {
-        func prompt(_ label: String, value: String? = nil, secure: Bool = false) -> String {
-            let control = AppControl(
-                number: 7, role: "text field", label: label, value: value, frame: .zero, secure: secure)
-            return PlannerPrompt.turn(
-                task: "Fill the form", observation: Sight(app: "Forms", controls: [control]), steps: [])
-        }
-        #expect(prompt("Estimated TOTAL ($)").contains("Before filling #7"))
-        #expect(prompt("Hours", value: "").contains("Before filling #7"))
-        #expect(!prompt("Gross amount", value: "172").contains("Before filling"))
-        #expect(!prompt("Balance", secure: true).contains("Before filling"))
-        #expect(!prompt("Street address").contains("Before filling"))
-    }
-
-    @Test("The clarification cue covers all relevant fields")
-    func multipleAmounts() {
-        let fields = ["Total", "City", "Estimated hours"].enumerated().map { i, label in
-            AppControl(number: i + 1, role: "text field", label: label, value: "", frame: .zero)
-        }
-        let prompt = PlannerPrompt.turn(task: "Fill both", observation: Sight(app: "Test", controls: fields), steps: [])
-        #expect(prompt.contains("Before filling #1, #3"))
-    }
-
     @Test("The planner gets the instructions, the frame, and the controls in picture pixels")
     func turn() async throws {
         let planner = ScriptedPlanner(pieces: ["done\n"])

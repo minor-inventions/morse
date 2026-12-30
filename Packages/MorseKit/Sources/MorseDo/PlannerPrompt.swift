@@ -57,10 +57,8 @@ public enum PlannerPrompt {
         first. If two reasonable interpretations still lead to materially different results, \
         use ask before the first action that depends on the choice, even in a draft. When the \
         task means one thing and more than one on screen fits its words, that is such a choice: \
-        ask which before opening or pressing any of them, and never settle it by order. For a \
-        calculated field, check what the value represents: a raw total and a total adjusted \
-        under a rule can both be valid. Knowing the rule alone doesn't say which value belongs \
-        in the field. If the intended value is clear, proceed without asking. Also ask if \
+        ask which before opening or pressing any of them, and never settle it by order. If the \
+        intended choice is clear, proceed without asking. Also ask if \
         another look cannot make it safe to continue. Ask one short question with concrete \
         choices when possible. End the reply there and use the answer on the next task.
 
@@ -82,9 +80,6 @@ public enum PlannerPrompt {
 
         Task: email Priya the notes (two contacts named Priya on screen)
         ask "Which Priya?" "Priya Raman" "Priya Shah"
-
-        Task: enter the order value (both list and discounted prices shown, no definition)
-        ask "Which order value should I enter?" "Before discount" "After discount"
 
         \(plainStyle)
 
@@ -271,27 +266,7 @@ public enum PlannerPrompt {
                 opening or selecting something on the way.
                 """)
         }
-        let fields = observation.controls.filter(needsBasisCheck).map { "#\($0.number)" }
-        if !fields.isEmpty {
-            lines.append(
-                """
-
-                Before filling \(fields.joined(separator: ", ")): if the full total and the eligible or adjusted total differ, \
-                which did the user request? Repeating the field label or specifying the stage (original, initial) \
-                alone leaves both possible. Unless the request, prior answer or field definition selects one, \
-                ask now, before typing. Example: ask "Which amount?" "Full total" "Policy-eligible total"
-                """)
-        }
         return lines.joined(separator: "\n")
-    }
-
-    private static func needsBasisCheck(_ control: AppControl) -> Bool {
-        guard control.role == "text field", !control.secure, control.value?.isEmpty != false,
-            let label = control.label
-        else { return false }
-        return label.lowercased().split(whereSeparator: { !$0.isLetter }).contains {
-            ["amount", "total", "balance", "price", "value", "hours"].contains($0)
-        }
     }
 
     /// A missing acknowledgement doesn't mean the app rejected the input.
