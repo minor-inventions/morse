@@ -73,7 +73,10 @@ priv fn idle(mut screen: Screen, signals: std.sys.SignalWatcher, mut owed: Optio
         if next_key(signals) is .Some(key) && (key == .Down || key == .Quit) { return key }
         if !screen.turn(if owed is .Some(_) { 50 } else { 60_000 }) { return .Quit }
         let due = if owed is .Some(o) { std.sys.Clock.now() >= o.at_ns } else { false }
-        if due { put_back(mut owed) }
+        if due {
+            put_back(mut owed)
+            if !forget_keys(signals) { return .Quit }
+        }
     }
 }
 
@@ -126,7 +129,11 @@ priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>) -> 
     // Without the copy, pasting would paste whatever was there before.
     if !copy(text_clip(text, true)) { return (.Stuck, std.sys.Clock.now()) }
     let mods = window.paste_mods()
-    if !press_v(mods, "down") { return (.Copied, std.sys.Clock.now()) }
+    if !press_v(mods, "down") {
+        // It may have been pressed all the same.
+        let _ = press_v(mods, "up")
+        return (.Copied, std.sys.Clock.now())
+    }
     let pasted_ns = std.sys.Clock.now()
     let up_ns = pasted_ns + 30_000_000
     while std.sys.Clock.now() < up_ns {

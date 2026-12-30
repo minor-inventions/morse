@@ -8,12 +8,11 @@ home=$HOME/.local/share/morse bin=$HOME/.local/bin config=${XDG_CONFIG_HOME:-$HO
 unit=$config/systemd/user/morse-dictation.service
 menu=$config/omarchy/extensions/omarchy-menu.jsonc
 row='  "setup.default.dictation.morse": {"icon":"󰍬","label":"Morse","checked":"[[ \"$(omarchy-default-dictation)\" == \"morse\" ]]","action":"omarchy-default-dictation morse"},'
-# Rewrites the menu file from stdin, in place so a link stays a link, after keeping a copy.
+# new_menu TEXT: rewrites the menu file, in place so a link stays a link, after keeping a copy.
 new_menu() {
-    local text
-    text=$(cat)
+    [[ $1 != "$(cat "$menu")" ]] || return 0
     cp "$menu" "$menu.bak.$(date +%s)"
-    printf '%s\n' "$text" >"$menu"
+    printf '%s\n' "$1" >"$menu"
 }
 [[ $# -eq 0 || $* == --remove ]] || { echo "usage: install.sh [--remove]" >&2; exit 2; }
 if [[ ${1:-} == --remove ]]; then
@@ -22,7 +21,10 @@ if [[ ${1:-} == --remove ]]; then
         exit 1
     fi
     systemctl --user disable --now morse-dictation 2>/dev/null || true
-    if [[ -f $menu ]] && grep -qxF -- "$row" "$menu"; then { grep -vxF -- "$row" "$menu" || true; } | new_menu; fi
+    if [[ -f $menu ]] && grep -qxF -- "$row" "$menu"; then
+        text=$(grep -vxF -- "$row" "$menu")
+        new_menu "$text"
+    fi
     rm -rf "$unit" "$home" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
     systemctl --user daemon-reload
     echo "Removed. Your words are still in $config/morse."
@@ -57,7 +59,8 @@ systemctl --user daemon-reload
 
 # Beside Superwhisper and Voxtype in Setup > Defaults > Dictation.
 if [[ -f $menu ]] && ! grep -q '"setup.default.dictation.morse"' "$menu"; then
-    ROW=$row awk '{ print } !done && /^\{[[:space:]]*$/ { print ENVIRON["ROW"]; done = 1 }' "$menu" | new_menu
+    text=$(ROW=$row awk '{ print } !done && /^\{[[:space:]]*$/ { print ENVIRON["ROW"]; done = 1 }' "$menu")
+    new_menu "$text"
 fi
 echo "Installed. Choose it with: omarchy-install-dictation-morse"
 grep -qs '"setup.default.dictation.morse"' "$menu" || echo "Setup > Defaults > Dictation won't list it: $menu has a layout this script leaves alone."

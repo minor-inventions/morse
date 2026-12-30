@@ -29,7 +29,8 @@ starts it at login. `omarchy default dictation superwhisper` goes back, then
 ## Not here yet
 
 AI cleanup, project names, the Mac's other code rules, history, and transcribing while you talk: a take of
-100 seconds took about 6 seconds to write down on a busy laptop.
+100 seconds took about 6 seconds to write down on a busy laptop. After a paste you get back your clipboard's
+plain text or picture, but not its formatting or copied files.
 
 ## Choices
 
