@@ -52,6 +52,21 @@ import Testing
         #expect(models.active == .clean && models.chosen == .clean)
     }
 
+    @Test("Someone who gets Ultra while Nano is on its way stays, and keeps Nano's language")
+    func ultraMeanwhile() async {
+        defaults.set(SpokenLanguage.japanese.rawValue, forKey: "cohereNanoLanguage")
+        let models = await launch()
+        var asked = 0
+        await models.moveFromClean {
+            asked += 1
+            return asked > 1
+        }
+        #expect(asked == 2)
+        #expect(models.active == .clean && models.chosen == .clean && models.loading == nil && !models.moving)
+        #expect(models.cohereLanguage == .japanese)
+        #expect(await launch().active == .clean)
+    }
+
     @Test("Someone who picks Clean again afterwards keeps it")
     func pickedAgain() async {
         let models = await launch()

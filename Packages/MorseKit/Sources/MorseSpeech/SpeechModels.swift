@@ -165,25 +165,24 @@ public final class SpeechModels {
     /// Parakeet Clean was the default until Cohere Nano, and Morse saves the default as if it had
     /// been picked. So a Mac on Clean moves to the new default once, downloading it while Clean keeps
     /// dictating. A failed try says nothing and waits for the next launch, for up to `moveTries`
-    /// launches. Picking a model, Clean included, ends it. With Clean,
-    /// Parakeet Ultra writes up meetings in 25 languages if it's on this Mac. Nano would take that over and
-    /// hear only English, so those Macs stay on Clean.
-    public func moveFromClean(
-        ultraInstalled: @escaping @Sendable () -> Bool = { LocalAsset.speech(.ultra).installed }
-    ) async {
-        guard !(await Task.detached(priority: .utility, operation: ultraInstalled).value) else { return }
+    /// launches. Picking a model, Clean included, ends it.
+    ///
+    /// With Clean, Parakeet Ultra writes up meetings in 25 languages. Nano would take that over and hear only
+    /// English, so a Mac that `hasUltra`, or is downloading it, stays. Asked again once Nano is ready.
+    public func moveFromClean(hasUltra: @escaping @MainActor () async -> Bool) async {
+        guard !(await hasUltra()) else { return }
         let tries = defaults.integer(forKey: Self.moveTriesKey)
         guard chosen == .clean, active == .clean, loading == nil, !defaults.bool(forKey: Self.movedKey),
             tries < Self.moveTries
         else { return }
         defaults.set(tries + 1, forKey: Self.moveTriesKey)
-        // Clean hears English only, so a language left from trying Nano before isn't theirs now.
-        cohereLanguage = .english
-        await load(.standard, moving: true)
+        await load(.standard, movingUnless: hasUltra)
     }
 
-    /// `moving` saves the choice only once the model is ready, so quitting halfway starts on Clean again.
-    private func load(_ model: SpeechModel, moving: Bool = false) async {
+    /// A move saves the choice only once the model is ready, so quitting halfway starts on Clean again.
+    private func load(_ model: SpeechModel, movingUnless stays: (@MainActor () async -> Bool)? = nil) async {
+        let moving = stays != nil
+        let language = cohereLanguage
         guard model != loading?.model else {
             // Picked while it was already on its way.
             if self.moving, !moving {
@@ -229,9 +228,22 @@ public final class SpeechModels {
         do {
             let engine = try await task.value
             guard generation == mine else { return }
+            let stay = await stays?() ?? false
+            guard generation == mine else { return }
+            if self.moving, stay {
+                self.moving = false
+                loading = nil
+                self.task = nil
+                slow?.cancel()
+                slow = nil
+                settle()
+                return
+            }
             result = .ready
             if self.moving {
                 defaults.set(true, forKey: Self.movedKey)
+                // Clean hears English only, so a language left from trying Nano before isn't theirs now.
+                if cohereLanguage == language { cohereLanguage = .english }
                 save(model)
             }
             self.moving = false

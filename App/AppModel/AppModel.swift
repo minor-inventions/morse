@@ -307,9 +307,16 @@ final class AppModel {
             if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {
                 library.replaceDownloadedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared)
                 // Not while the user is downloading it themselves.
-                if library.active != .speech(.cohereNano) { Task { await speechModels.moveFromClean() } }
+                if library.active != .speech(.cohereNano) { Task { await speechModels.moveFromClean(hasUltra: hasUltra) } }
             }
         }
+    }
+
+    /// Whether Parakeet Ultra is on this Mac or on its way.
+    private func hasUltra() async -> Bool {
+        let ultra = LocalAsset.speech(.ultra)
+        if library.active == ultra { return true }
+        return await Task.detached(priority: .utility) { ultra.installed }.value
     }
 
     /// The cleanup model on this Mac, when it's the one picked, loads now rather than on the
