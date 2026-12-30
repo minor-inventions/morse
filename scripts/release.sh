@@ -148,6 +148,7 @@ if [[ "$phase" != sign ]]; then
     # otherwise: this is the one place that says Morse (ADR 0088).
     # A build, not `xcodebuild archive`, which compiles everything again every time: a build
     # reuses what an earlier one left in $derived (beta.yml caches the packages' part).
+    # Apple silicon only, as Morse is: TinyASR and the core have no Intel build to link.
     # DEPLOYMENT_POSTPROCESSING strips the app as an archive does, and the archive folder
     # holds what an archive would: the app, which is all the signing reads, and its dSYMs.
     built="$derived/Build/Products/Release"
@@ -155,7 +156,7 @@ if [[ "$phase" != sign ]]; then
     rm -rf "$built/Morse.app" "$built/Morse.app.dSYM"
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -destination generic/platform=macOS -derivedDataPath "$derived" -quiet build \
-        -onlyUsePackageVersionsFromResolvedFile DEPLOYMENT_POSTPROCESSING=YES \
+        -onlyUsePackageVersionsFromResolvedFile DEPLOYMENT_POSTPROCESSING=YES ARCHS=arm64 \
         MARKETING_VERSION="$short_version" CURRENT_PROJECT_VERSION="$build" \
         MORSE_UPDATE_FEED="$FEED_URL" MORSE_BETA_UPDATE_FEED="$BETA_FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
         MORSE_DEVELOPMENT_UPDATE_FEED="$DEVELOPMENT_FEED_URL" \
