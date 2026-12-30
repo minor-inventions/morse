@@ -37,18 +37,19 @@ plain text or picture, but not its formatting or copied files.
 
 - **Speech.** Cohere Transcribe 2 Nano (Apache 2.0), on transcribe.cpp (MIT), the engine
   [Hex](https://github.com/anomalyco/hex) uses. It made the fewest mistakes on real people's dictation
-  (`just dictation-eval`, 2026-12-30, on a Ryzen laptop with other work running):
+  (`just dictation-eval`, 2026-12-30). Times are the engine alone on a Ryzen laptop, the three taking turns:
 
   | Model | Everyday dictation, words wrong | Exact values misheard, of 225 | Clip under 6 s |
   |---|---|---|---|
-  | **Cohere Nano** | 2.1% | 31 | 209 ms |
-  | Parakeet Unified English | 2.7% | 45 | 126 ms |
-  | Parakeet Ultra | 2.7% | 36 | 232 ms |
+  | **Cohere Nano** | 2.1% | 31 | 79 ms |
+  | Parakeet Unified English | 2.7% | 45 | 71 ms |
+  | Parakeet Ultra | 2.7% | 36 | 72 ms |
 
   The Mac app has it too. It knows 14 languages, but Morse only asks it for English here.
-- **Your words.** Cohere Nano can't listen for them, so Morse corrects how they're written afterwards. On
-  those recordings 13 of 76 names were still wrong, against 9 with Parakeet Unified, which can listen.
-  `MORSE_MODEL` takes the path of another transcribe.cpp model, and one that can listen for them does.
+- **Your words.** Cohere Nano can't listen for them, so Morse corrects how they're written afterwards. With
+  the names in 47 of those recordings as the word list, 13 of 76 were still wrong, against 9 with Parakeet
+  Unified, which can listen. `MORSE_MODEL` takes the path of another transcribe.cpp model, and one that can
+  listen for your words does. Keep it outside `~/.local/share/morse`, which `install.sh` tidies.
 - **Graphics memory.** The released wgpu-native keeps about 200 MB of graphics memory for the pill. One
   line changed in its source brings that to about 30 MB; Blood UI's README says which. A build of your
   own can replace `~/.local/share/morse/lib/libwgpu_native.so`.
