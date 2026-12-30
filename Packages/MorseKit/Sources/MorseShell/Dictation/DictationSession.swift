@@ -114,6 +114,7 @@ public final class DictationSession {
         chatTake = host.beginDictation()
         practiceTake = chatTake == nil ? practice : nil
         host.phase = .listening
+        typedFix?.cancel()
         lookUpContext(front)
         if !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
             Task { await cleanup.prewarmLocal() }

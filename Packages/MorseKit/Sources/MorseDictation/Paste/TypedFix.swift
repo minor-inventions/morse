@@ -32,14 +32,19 @@ extension FollowUp {
     }
 
     private static func words(_ text: String) -> [Word] {
-        text.split(whereSeparator: \.isWhitespace).compactMap { piece in
-            func inWord(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
-            guard let first = piece.firstIndex(where: inWord), let last = piece.lastIndex(where: inWord) else {
-                return nil
+        text.split(whereSeparator: \.isNewline).flatMap { line in
+            var words = line.split(whereSeparator: \.isWhitespace).compactMap { piece -> Word? in
+                func inWord(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
+                guard let first = piece.firstIndex(where: inWord), let last = piece.lastIndex(where: inWord) else {
+                    return nil
+                }
+                return Word(
+                    core: String(piece[first...last]),
+                    endsSentence: piece[piece.index(after: last)...].contains { ".!?:".contains($0) })
             }
-            return Word(
-                core: String(piece[first...last]),
-                endsSentence: piece[piece.index(after: last)...].contains { ".!?:".contains($0) })
+            // A new line opens a sentence too.
+            if let last = words.popLast() { words.append(Word(core: last.core, endsSentence: true)) }
+            return words
         }
     }
 
@@ -62,29 +67,26 @@ extension FollowUp {
         {
             return false
         }
-        func plain(_ text: String) -> [Character] { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+        let compound = isCompound(heard) || isCompound(written)
+        // "eggs" to "Eggs" and "can" to "CAN" say nothing about a name. "live kit" to "LiveKit" does.
+        if heard.lowercased() == written.lowercased(), !isCompound(written) || written.contains(" ") { return false }
+        func plain(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
         let (a, b) = (plain(heard), plain(written))
         // "3pm" to "4pm", "Friday" to "Monday": another meaning, not another spelling.
-        if a != b, a.filter({ !$0.isNumber }) == b.filter({ !$0.isNumber }) { return false }
-        guard dates.isDisjoint(with: [String(a), String(b)]) else { return false }
-        return distance(a, b) <= max(1, max(a.count, b.count) / 2)
+        guard a.filter(\.isNumber) == b.filter(\.isNumber), dates.isDisjoint(with: [a, b]) else { return false }
+        let (x, y) = (NameSound(a), NameSound(b))
+        // A longer name leaves room for a vowel heard wrong: "blood hacks" is Blood Hex. In a short one
+        // it's another person: "Tim" and "Tom".
+        return x == y || compound && x.consonants == y.consonants && x.consonants.count >= 4
+    }
+
+    /// Two words, or two run together: "Blood Hex", "AppModel".
+    private static func isCompound(_ text: String) -> Bool {
+        text.contains(" ") || zip(text, text.dropFirst()).contains { $0.isLowercase && $1.isUppercase }
     }
 
     private static let dates: Set<String> = [
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march",
         "april", "may", "june", "july", "august", "september", "october", "november", "december",
     ]
-
-    private static func distance(_ a: [Character], _ b: [Character]) -> Int {
-        var row = Array(0...b.count)
-        for (i, x) in a.enumerated() {
-            var corner = row[0]
-            row[0] = i + 1
-            for (j, y) in b.enumerated() {
-                let next = x == y ? corner : min(corner, row[j], row[j + 1]) + 1
-                (corner, row[j + 1]) = (row[j + 1], next)
-            }
-        }
-        return row[b.count]
-    }
 }

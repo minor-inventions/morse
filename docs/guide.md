@@ -205,8 +205,9 @@ corrections skip terminals, private fields and the assistant draft.
 
 **Fix a name by typing.** Correct a name in the text you just dictated, and Morse offers in the menu bar to
 save the spelling in Dictionary. He looks at that text for up to half a minute, or until your next
-dictation, in text fields that let him read it. Nothing is saved unless you choose **Save**. He ignores
-ordinary words and changes of mind, like another day or person.
+dictation, in text fields that let him read it. Nothing is saved unless you choose **Save**. He offers
+only another spelling of what sounds the same, like “Sara” and “Sarah”, or a longer name that’s close, like
+“blood hacks” and “Blood Hex”. Another day or person, or just a capital, isn’t offered.
 
 **Continue or correct a thought.** In a supported text field, leave the cursor
 at the end of your last dictation and dictate again within 45 seconds. Morse

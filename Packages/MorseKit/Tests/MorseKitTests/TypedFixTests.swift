@@ -10,7 +10,12 @@ import Testing
             ("Open the app modal file", "Open the AppModel file", "app modal", "AppModel"),
             ("We run live kit here", "We run LiveKit here and more", "live kit", "LiveKit"),
             ("Send it to sree", "Send it to Sri", "sree", "Sri"),
-            (" and tell priya now", " and tell Priya now", "priya", "Priya"),
+            ("Ask Jon about it", "Ask John about it", "Jon", "John"),
+            ("Ask Catherine about it", "Ask Katherine about it", "Catherine", "Katherine"),
+            ("Ask Steven about it", "Ask Stephen about it", "Steven", "Stephen"),
+            ("Ask Ann about it", "Ask Anne about it", "Ann", "Anne"),
+            ("Ask Jose about it", "Ask José about it", "Jose", "José"),
+            ("Ask Brian about it", "Ask Bryan about it", "Brian", "Bryan"),
         ])
     func found(pasted: String, now: String, heard: String, written: String) {
         let fix = FollowUp.typedFix(pasted: pasted, now: now)
@@ -34,6 +39,28 @@ import Testing
             ("Ask Sara about the release", ""),
             ("Send it to sree", "Send it to Sri tomorrow"),
             ("Sara", "Sarah"),
+            // Another person, place or meaning.
+            ("Ask Tim about it", "Ask Tom about it"),
+            ("Ask Mary about it", "Ask Gary about it"),
+            ("Ask Kate about it", "Ask Nate about it"),
+            ("Ask John about it", "Ask Joan about it"),
+            ("Ask Eric about it", "Ask Erica about it"),
+            ("Ask Christian about it", "Ask Christine about it"),
+            ("We fly to London soon", "We fly to Boston soon"),
+            ("We fly to Austria soon", "We fly to Australia soon"),
+            ("Meet at two PM today", "Meet at two AM today"),
+            ("Dear Mr Lee today", "Dear Ms Lee today"),
+            ("Made in USA today", "Made in USB today"),
+            // Only the capital, or half typed.
+            ("Go to the store today", "Go to The store today"),
+            ("I will go today", "I Will go today"),
+            ("Yes we can do it", "Yes we CAN do it"),
+            ("milk\neggs\nbread", "milk\nEggs\nbread"),
+            ("tell priya now", "tell Priya now"),
+            ("the red house here", "the Red House here"),
+            ("Ask Sara about it", "Ask Sar about it"),
+            ("Ask Jane about it", "Ask Jan about it"),
+            ("Ask Sara about it", "Ask Sara H about it"),
         ])
     func left(pasted: String, now: String) {
         #expect(FollowUp.typedFix(pasted: pasted, now: now) == nil)
