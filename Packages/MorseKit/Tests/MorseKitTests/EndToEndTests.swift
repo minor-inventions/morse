@@ -77,6 +77,9 @@ struct EndToEndTests {
         let end = short.lastIndex { abs($0) > 0.01 } ?? short.endIndex
         #expect(words(try await speech.transcribe(Array(short[..<end]))) == ["push", "the", "branch"])
         #expect(Hesitations.removed(from: ums) == ums)
+        // The engine refuses this word, and the take still arrives.
+        let refused = WordList(parsing: "the <blank> token -> BLANK")
+        #expect(words(try await speech.transcribe(short, words: refused)) == ["push", "the", "branch"])
     }
 
     @Test("Verbatim keeps the \"um\"s that Clean drops")

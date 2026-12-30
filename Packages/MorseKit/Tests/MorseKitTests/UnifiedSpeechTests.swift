@@ -16,6 +16,8 @@ import Testing
             var open: Set<Int> = []
             var audio: [Float] = []
             var vocabulary: [String] = []
+            /// Refuses a take that comes with any words, as the engine does for one like "<blank>".
+            var refusesWords = false
         }
         let state = Mutex(State())
         /// What the graphics chip, then the processor, hears. Nil can't be opened.
@@ -45,6 +47,7 @@ import Testing
                             let onProcessor = Int(bitPattern: session) == 2
                             state.asked.append(onProcessor ? "run processor" : "run chip")
                             (state.audio, state.vocabulary) = (audio, vocabulary)
+                            if state.refusesWords, !vocabulary.isEmpty { return .refused }
                             return (onProcessor ? self.processor : self.chip) ?? .failed
                         }
                     },
@@ -100,6 +103,22 @@ import Testing
             engine.asked == ["open chip", "run chip", "close chip", "open processor", "run processor", "run processor"])
     }
 
+    @Test("A word the engine refuses costs the word list, not the take, on the processor too")
+    func refusedWord() async throws {
+        let words = WordList(parsing: "the <blank> token -> BLANK")
+        let engine = Engine(chip: .text("Ship it."))
+        engine.state.withLock { $0.refusesWords = true }
+        let speech = try UnifiedSpeech(model: "", runtime: engine.runtime)
+        #expect(try await speech.transcribe(second, words: words) == "Ship it.")
+        #expect(engine.asked == ["open chip", "run chip", "run chip"])
+
+        let failing = Engine(chip: .chipFailed, processor: .text("Ship it."))
+        failing.state.withLock { $0.refusesWords = true }
+        let moved = try UnifiedSpeech(model: "", runtime: failing.runtime)
+        #expect(try await moved.transcribe(second, words: words) == "Ship it.")
+        #expect(failing.asked.suffix(2) == ["open processor", "run processor"])
+    }
+
     @Test("Without a graphics chip it opens on the processor, and says so when neither works")
     func opens() async throws {
         let engine = Engine(chip: nil, processor: .text("Ship it."))
@@ -110,7 +129,8 @@ import Testing
     @Test("Any other failure, or one on the processor too, is a failed take, not lost silently")
     func fails() async throws {
         for engine in [
-            Engine(chip: .failed), Engine(chip: .chipFailed, processor: .chipFailed), Engine(chip: .chipFailed),
+            Engine(chip: .failed), Engine(chip: .refused), Engine(chip: .chipFailed, processor: .chipFailed),
+            Engine(chip: .chipFailed),
         ] {
             let speech = try UnifiedSpeech(model: "", runtime: engine.runtime)
             await #expect(throws: UnifiedSpeech.Failure.decode) { try await speech.transcribe(second) }

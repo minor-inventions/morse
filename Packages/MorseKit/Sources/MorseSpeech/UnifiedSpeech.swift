@@ -7,7 +7,7 @@ import MorseText
 /// Morse for Omarchy (`Omarchy/app/ears.c`).
 ///
 /// It writes numbers and hyphens the way Parakeet Ultra does, so `style` is Ultra's. It also writes
-/// "um"s, which go here: every stage after, and cleanup's gate, then sees text without them.
+/// "um"s and stutters, which go here: every stage after, and cleanup's gate, then sees text without them.
 public actor UnifiedSpeech: SpeechToText {
     public nonisolated let name = SpeechModel.unified.name
     public nonisolated var style: TextRules { .ultra }
@@ -90,7 +90,14 @@ public actor UnifiedSpeech: SpeechToText {
     /// The graphics chip can fail, be reset or run out of memory. What was said matters more than
     /// speed, so the same take goes to the processor, and so do the ones after it.
     private func hear(_ audio: [Float], vocabulary: [String]) throws -> String {
+        var vocabulary = vocabulary
         var heard = run(audio, vocabulary)
+        // A word the engine refuses, such as one with its own "<blank>" in it, must not cost the take.
+        if case .refused = heard, !vocabulary.isEmpty {
+            Self.log.error("the engine refused the word list, so this take goes without it")
+            vocabulary = []
+            heard = run(audio, vocabulary)
+        }
         if case .chipFailed = heard, !onProcessor {
             Self.log.error("the graphics chip failed, so speech moves to the processor")
             session = nil
@@ -126,6 +133,8 @@ final class TranscribeRuntime: @unchecked Sendable {
         case text(String)
         /// Worth trying again on the processor.
         case chipFailed
+        /// Something it was given isn't allowed.
+        case refused
         case failed
     }
 
@@ -215,6 +224,7 @@ final class TranscribeRuntime: @unchecked Sendable {
             // Most of what was said beats an error and none of it.
             Log.make("speech").error("the transcript stopped early, status \(status.rawValue, privacy: .public)")
         case TRANSCRIBE_ERR_BACKEND, TRANSCRIBE_ERR_OOM: return .chipFailed
+        case TRANSCRIBE_ERR_INVALID_ARG: return .refused
         default: return .failed
         }
         return .text(transcribe_full_text(session).map { String(cString: $0) } ?? "")

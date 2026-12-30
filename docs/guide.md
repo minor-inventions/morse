@@ -82,8 +82,8 @@ to see a smile. With Reduce Motion on in macOS, Morse shows still expressions.
 The window picks up a soft tint from the desktop. Reduce Transparency or Increase
 Contrast in macOS gives you a solid background.
 
-**Parakeet Unified** hears English. It favors the words in your vocabulary, leaves out “um”s and keeps
-words you repeat. It runs on the graphics chip, so while a game or a video export keeps that chip busy,
+**Parakeet Unified** hears English. It favors the words in your vocabulary, leaves out “um”s and a few
+small words said twice (“the, the plan”), and keeps other repeats. It runs on the graphics chip, so while a game or a video export keeps that chip busy,
 your text takes longer to appear. If the chip fails, Morse finishes on the processor, which is slower, and stays there until you
 reopen Morse. **Parakeet Clean** also skips repeated words and doesn't use the graphics chip.
 
