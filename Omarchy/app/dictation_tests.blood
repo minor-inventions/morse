@@ -59,6 +59,14 @@ test "your words win, and code words stay out of prose" {
     assert all_words("", "", "", true).is_empty()
 }
 
+test "reads 16-bit recordings" {
+    let sound = from_s16([0, 0, 0, 64, 0, 128, 255, 255])
+    assert sound.len() == 4
+    assert sound[1] == 0.5
+    assert sound[2] == -1.0
+    assert sound[3] < 0.0
+}
+
 test "a take ends in silence, so its last words are heard" {
     assert padded(Vec.filled<f32>(1600, 0.5)).len() == 30400
     let long = padded(Vec.filled<f32>(32000, 0.5))

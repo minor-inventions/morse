@@ -359,6 +359,13 @@ meeting-eval: _core
     $eval run --tool "$tool" --cases "$cache/cases" --results "$results"
     $eval score --cases "$cache/cases" "$results"/*.json | tee "$results/report.md"
 
+# Score dictation on public recordings of real people, two hours of them: words wrong, exact values lost,
+# "um"s left in, noise, whispering, silence and speed. The first model is what the others are compared
+# with: `just dictation-eval parakeet-clean cohere-nano` on a Mac, or model files on Omarchy. Also takes
+# an earlier run's .json. Needs uv. Downloads about 480 MB once, outside the repo.
+dictation-eval *models:
+    scripts/dictation-eval.sh {{models}}
+
 # Score how well the assistant hears app names and your own words: how many it gets right plainly and
 # then listening for them, and whether everyday sentences stay as they were. `--all` prints each change,
 # `--assistant mac` uses the apps on this Mac, `--mine apps` your own recordings.
