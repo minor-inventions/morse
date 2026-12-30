@@ -50,9 +50,9 @@ int64_t morse_ears_hear(struct ears *ears, const float *sound, size_t count, uin
     struct transcribe_run_params run;
     transcribe_run_params_init(&run);
     transcribe_status status = TRANSCRIBE_ERR_BACKEND;
-    if (ears->session) status = transcribe_run(ears->session, sound, (int)count, &run);
-    // A graphics driver can fail or be reset under us. What was said matters more than speed.
-    if (status == TRANSCRIBE_ERR_BACKEND && !ears->cpu) {
+    if (ears->session || load(ears)) status = transcribe_run(ears->session, sound, (int)count, &run);
+    // The graphics chip can fail, be reset or run out of memory. What was said matters more than speed.
+    if ((status == TRANSCRIBE_ERR_BACKEND || status == TRANSCRIBE_ERR_OOM) && !ears->cpu) {
         transcribe_close(ears->session);
         ears->cpu = true;
         if (load(ears)) status = transcribe_run(ears->session, sound, (int)count, &run);

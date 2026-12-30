@@ -35,8 +35,8 @@ plain text or picture, but not its formatting or copied files.
 
 ## Choices
 
-- **Speech.** The engine and model are the ones [Hex](https://github.com/anomalyco/hex) uses for English:
-  transcribe.cpp (MIT) and NVIDIA's Parakeet Unified English (NVIDIA Open Model License). Measured on
+- **Speech.** The model is the one [Hex](https://github.com/anomalyco/hex) uses for English, on the same engine
+  without Hex's own patches: transcribe.cpp (MIT) and NVIDIA's Parakeet Unified English (NVIDIA Open Model License). Measured on
   2026-12-30 with 130 synthetic clips made from `evals/`, on a Ryzen laptop with other work running. Code
   words misheard, of 74 at normal speed and 74 spoken fast; typical time for a clip:
 

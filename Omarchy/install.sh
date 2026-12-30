@@ -30,6 +30,7 @@ if [[ ${1:-} == --remove ]]; then
     echo "Removed. Your words are still in $config/morse."
     exit
 fi
+[[ -x .build/out/morse && -f .build/out/lib/libtranscribe.so ]] || { echo "Run build.sh first." >&2; exit 1; }
 mkdir -p "$home" "$bin" "$config/morse" "${unit%/*}"
 
 # The speech model, checked every time: a half-finished download must not look installed.
@@ -43,14 +44,18 @@ if ! echo "$sum  $model" | sha256sum --check --status 2>/dev/null; then
     mv "$model.part" "$model"
 fi
 
-# Nothing left over from an older version.
+# Copied whole before the old ones go, so a failed copy leaves a working Morse.
+rm -rf "$home/lib.new"
+cp -r .build/out/lib "$home/lib.new"
 rm -rf "$home/lib"
-cp -r .build/out/lib "$home/lib"
+mv "$home/lib.new" "$home/lib"
 install -m 755 .build/out/morse "$home/"
 install -m 644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{words,code-only}.txt "$home/"
 install -m 755 desktop/morse desktop/omarchy-dictation-morse desktop/omarchy-install-dictation-morse "$bin/"
 install -m 644 desktop/shortcuts.lua "$config/morse/"
 install -m 644 desktop/morse-dictation.service "$unit"
+# The model of the first version.
+rm -rf "$home/parakeet-v3"
 systemctl --user daemon-reload
 
 # Beside Superwhisper and Voxtype in Setup > Defaults > Dictation.
