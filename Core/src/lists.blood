@@ -19,14 +19,38 @@ pub fn read_words(text: str) -> Vec<Entry> {
     latest(found)
 }
 
+/// Two lists as one. `over` wins where both say the same thing.
+pub fn add_words(list: [Entry], over: [Entry]) -> Vec<Entry> {
+    let all: Vec<Entry> = []
+    for e in list { all.push(e.clone()) }
+    for e in over { all.push(e.clone()) }
+    latest(all)
+}
+
 priv fn read_word(line: str) -> Option<Entry> {
-    let line = line.trim()
+    let line = without_edges(line)
     if line == "#" || line.starts_with("# ") { return .None }
     let arrow = if line.contains("->") { "->" } else { "→" }
     let at = std.text.find(line, arrow) catch { _ => return .None }
-    let said = lower(single_spaced(line[0..at].trim()))
-    let written = line[at + arrow.len()..line.len()].trim()
+    let said = lower(single_spaced(without_edges(line[0..at])))
+    let written = without_edges(line[at + arrow.len()..line.len()])
     if said.is_empty() || written.is_empty() { .None } else { .Some(Entry { said, written }) }
+}
+
+/// `text` without the spaces around it, of any kind: lists get pasted from web pages.
+priv fn without_edges(text: str) -> str {
+    let from: Option<u64> = .None
+    let to: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let char = std.text.decode_char(text, at)
+        at = at + char.len
+        // A zero-width space is one to Swift, though not to Unicode.
+        if is_space(char.c) || char.c == 8203 { continue }
+        if from is .None { from = .Some(at - char.len) }
+        to = at
+    }
+    if from is .Some(start) { text[start..to].clone() } else { "" }
 }
 
 /// Only the last entry for each thing said, in order.

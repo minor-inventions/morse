@@ -7,13 +7,22 @@ cd "$(dirname "$0")"
 home=$HOME/.local/share/morse bin=$HOME/.local/bin config=${XDG_CONFIG_HOME:-$HOME/.config}
 unit=$config/systemd/user/morse-dictation.service
 menu=$config/omarchy/extensions/omarchy-menu.jsonc
+row='  "setup.default.dictation.morse": {"icon":"󰍬","label":"Morse","checked":"[[ \"$(omarchy-default-dictation)\" == \"morse\" ]]","action":"omarchy-default-dictation morse"},'
+# Rewrites the menu file from stdin, in place so a link stays a link, after keeping a copy.
+new_menu() {
+    local text
+    text=$(cat)
+    cp "$menu" "$menu.bak.$(date +%s)"
+    printf '%s\n' "$text" >"$menu"
+}
+[[ $# -eq 0 || $* == --remove ]] || { echo "usage: install.sh [--remove]" >&2; exit 2; }
 if [[ ${1:-} == --remove ]]; then
     if [[ $(omarchy-default-dictation 2>/dev/null) == morse ]]; then
         echo "Morse is your dictation app. Pick another in Setup > Defaults > Dictation first." >&2
         exit 1
     fi
     systemctl --user disable --now morse-dictation 2>/dev/null || true
-    [[ ! -f $menu ]] || sed -i --follow-symlinks '/"setup.default.dictation.morse":/d' "$menu"
+    if [[ -f $menu ]] && grep -qxF -- "$row" "$menu"; then { grep -vxF -- "$row" "$menu" || true; } | new_menu; fi
     rm -rf "$unit" "$home" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
     systemctl --user daemon-reload
     echo "Removed. Your words are still in $config/morse."
@@ -40,17 +49,16 @@ SUMS
 
 install -m 755 .build/out/morse "$home/"
 install -m 755 .build/out/lib/*.so "$home/lib/"
-install -m 644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{,code-}words.txt "$home/"
+install -m 644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{words,code-only}.txt "$home/"
 install -m 755 desktop/morse desktop/omarchy-dictation-morse desktop/omarchy-install-dictation-morse "$bin/"
 install -m 644 desktop/shortcuts.lua "$config/morse/"
 install -m 644 desktop/morse-dictation.service "$unit"
 systemctl --user daemon-reload
 
 # Beside Superwhisper and Voxtype in Setup > Defaults > Dictation.
-row='  "setup.default.dictation.morse": {"icon":"󰍬","label":"Morse","checked":"[[ \"$(omarchy-default-dictation)\" == \"morse\" ]]","action":"omarchy-default-dictation morse"},'
 if [[ -f $menu ]] && ! grep -q '"setup.default.dictation.morse"' "$menu"; then
-    cp "$menu" "$menu.bak.$(date +%s)"
-    ROW=$row awk '{ print } !done && /^\{[[:space:]]*$/ { print ENVIRON["ROW"]; done = 1 }' "$menu" >"$menu.new"
-    cat "$menu.new" >"$menu" && rm "$menu.new"
+    ROW=$row awk '{ print } !done && /^\{[[:space:]]*$/ { print ENVIRON["ROW"]; done = 1 }' "$menu" | new_menu
 fi
-echo "Installed. Choose it with: omarchy default dictation morse"
+echo "Installed. Choose it with: omarchy-install-dictation-morse"
+grep -qs '"setup.default.dictation.morse"' "$menu" || echo "Setup > Defaults > Dictation won't list it: $menu has a layout this script leaves alone."
+! systemctl --user is-active --quiet morse-dictation || echo "The old version is still running: systemctl --user restart morse-dictation"

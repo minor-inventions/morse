@@ -4,9 +4,13 @@ namespace morse_omarchy
 
 priv fn read(path: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(path) catch { _ => "" } }
 
-/// Later lists win. `code_starter` is for places where code goes: its phrases are English too.
-pub fn all_words(code_starter: str, starter: str, mine: str, code: bool) -> Vec<morse.text.Entry> {
-    morse.text.read_words("${if code { code_starter } else { "" }}\n$starter\n$mine")
+/// Yours win over the starter list. `code_only` is its phrases that are English too, one per line:
+/// they count only where code goes.
+pub fn all_words(starter: str, code_only: str, mine: str, code: bool) -> Vec<morse.text.Entry> {
+    let skip = Set.new<str>()
+    if !code { for line in code_only.lines() { skip.insert(line.clone()) } }
+    let shipped = morse.text.read_words(starter).filter { e => !skip.contains(e.said) }
+    morse.text.add_words(shipped, morse.text.read_words(mine))
 }
 
 /// `text` with those words written your way. A list that can't be read counts as empty.
@@ -14,6 +18,6 @@ pub fn spell(text: str, code: bool) -> str needs { std.sys.Fs, std.sys.Env } {
     let home = std.sys.Env.var("HOME") ?? ""
     let shipped = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
     let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
-    let list = all_words(read("$shipped/starter-code-words.txt"), read("$shipped/starter-words.txt"), read("$config/morse/words.txt"), code)
+    let list = all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code)
     morse.text.spell(text, list).text
 }

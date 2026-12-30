@@ -89,4 +89,11 @@ test "reads word lists" {
 
 test "later words win, where they stand" {
     assert words("x code -> Xcode\ng h -> gh\nX  Code -> xcode") == "g h=gh;x code=xcode;"
+    let both = add_words(read_words("a -> 1\nb -> 2"), read_words("a -> 3"))
+    assert both == [Entry { said: "b", written: "2" }, Entry { said: "a", written: "3" }]
+}
+
+test "spaces of any kind around a word don't count" {
+    assert words("\u{a0}use effect\u{3000}->\u{a0}useEffect\u{a0}\u{200b}") == "use effect=useEffect;"
+    assert words("\u{a0}# a -> b\n\u{200b}a -> b") == "a=b;"
 }

@@ -9,17 +9,15 @@ extension WordList {
         return WordList(entries: entries.filter { !Self.codeOnly.contains($0.said) })
     }
 
-    private static let codeOnly = Set(starterCode.entries.map(\.said))
-    private static let starterCode = shipped("starter-code-words")
+    private static let codeOnly = Set(
+        shipped("starter-code-only").split(whereSeparator: \.isNewline).map(String.init))
 
     /// Common developer words, shipped with Morse on every platform.
-    public static let starter = starterCode.adding(shipped("starter-words"))
+    public static let starter = WordList(parsing: shipped("starter-words"))
 
-    private static func shipped(_ name: String) -> WordList {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "txt"),
-            let text = try? String(contentsOf: url, encoding: .utf8)
-        else { return .empty }
-        return WordList(parsing: text)
+    private static func shipped(_ name: String) -> String {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "txt") else { return "" }
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
     }
 }
 

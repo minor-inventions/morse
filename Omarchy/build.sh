@@ -71,7 +71,12 @@ cd "$work"
 # Blood UI and what it needs, at the versions and checksums in package.lock.
 env -u BLOOD_OFFLINE "$blood" pkg fetch
 case "${1:-}" in
-test) "$blood" test app --engine vm ;;
+test)
+    # The tests run neither the C nor much of the app, so at least check that they compile.
+    cc -fsyntax-only -std=c11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c
+    "$blood" check app
+    "$blood" test app --engine vm
+    ;;
 "")
     "$blood" build morse_omarchy.main -o "$out/morse"
     cp "$vendor"/lib/*.so wgpu/lib/libwgpu_native.so "$out/lib/"

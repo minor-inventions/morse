@@ -14,6 +14,10 @@ test "silence and very short takes aren't heard" {
     assert !worth_hearing(tone(3, 0.0))
     assert !worth_hearing(tone(3, 0.2)[0..RATE / 10])
     assert worth_hearing(tone(1, 0.2))
+    // A few quiet words in a long take.
+    let long = tone(2, 0.0)
+    for i in RATE..RATE + RATE / 10 { long[i] = 0.004 }
+    assert worth_hearing(long)
 }
 
 test "a long take is cut where it's quietest" {
@@ -66,7 +70,7 @@ test "the clipboard keeps text first, then a picture" {
 }
 
 priv fn written(code: bool) -> str {
-    let list = all_words("use effect -> useEffect", "n p m -> npm", "n p m -> NPM\nMorse Code -> MorseCode", code)
+    let list = all_words("use effect -> useEffect\nn p m -> npm", "# note\nuse effect", "n p m -> NPM\nMorse Code -> MorseCode", code)
     morse.text.spell("Use effect, n p m, morse code.", list).text
 }
 

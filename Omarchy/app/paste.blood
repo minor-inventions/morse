@@ -63,17 +63,20 @@ priv fn out_text(program: str, args: [str]) -> str needs { std.sys.Process } {
 
 pub fn active() -> Option<Front> needs { std.sys.Env, std.sys.Unix, std.sys.Net } { front(hyprland("j/activewindow")) }
 
-pub fn copy(clip: Clip) needs { std.sys.Process } {
+/// Whether the clipboard took it.
+pub fn copy(clip: Clip) -> bool needs { std.sys.Process } {
     let cmd = std.sys.command("wl-copy")
     if clip.private { std.sys.arg(mut cmd, "--sensitive") }
     for a in ["--type", clip.kind.clone()] { std.sys.arg(mut cmd, a) }
     cmd.timeout_ns = RUN_NS
     // wl-copy stays behind to serve the clipboard, so its output isn't ours to wait for.
-    let _ = try {
+    let copied: Option<bool> = try {
         let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Pipe, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true })?
-        let _ = try child.write_all(clip.bytes)
-        let _ = child.close_exit()?
+        let sent: Option<()> = try { let _ = child.write_all(clip.bytes)? }
+        let ended = child.close_exit()?
+        sent is .Some(_) && ended is .Code { code: 0 }
     }
+    copied ?? false
 }
 
 pub fn text_clip(text: str, private: bool) -> Clip {
@@ -84,12 +87,15 @@ pub fn clipboard() -> Option<Clip> needs { std.sys.Process } {
     let kinds = out_text("wl-paste", ["--list-types"])
     let .Some(kind) = keepable(kinds) else { return .None }
     let bytes = out("wl-paste", ["--no-newline", "--type", kind.clone()])
+    // It couldn't be read in time, or it's too large: better left alone than emptied.
+    if bytes.is_empty() { return .None }
     .Some(Clip { kind, bytes: move bytes, private: kinds.contains(PRIVATE) })
 }
 
 /// Whether the clipboard still holds `text`.
 pub fn holds(text: str) -> bool needs { std.sys.Process } { out_text("wl-paste", ["--no-newline"]) == text }
 
-pub fn press_v(mods: str, state: str) needs { std.sys.Env, std.sys.Unix, std.sys.Net } {
-    let _ = hyprland("dispatch hl.dsp.send_key_state({ mods = '$mods', key = 'V', state = '$state' })")
+/// Whether Hyprland pressed it.
+pub fn press_v(mods: str, state: str) -> bool needs { std.sys.Env, std.sys.Unix, std.sys.Net } {
+    hyprland("dispatch hl.dsp.send_key_state({ mods = '$mods', key = 'V', state = '$state' })").trim() == "ok"
 }
