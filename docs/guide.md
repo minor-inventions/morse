@@ -246,8 +246,8 @@ get the literal words. A follow-up edits text only. It doesn't change a calendar
 
 **Add to what’s there.** Put the cursor anywhere in your text and dictate. Morse adds a space if one is
 missing, and in the middle of a sentence starts common English words small: “I went to” and “The store”
-become “I went to the store”. If the next words look like a name or a title, the capital stays. Right after a mark used in
-code or web addresses, as in “self.” and “title”, your words go in as they are. This needs a text field that tells Morse
+become “I went to the store”. If the next words look like a name or a title, the capital stays. A single small word right
+after a full stop or colon gets no space, so “self.” and “title” stay together. This needs a text field that tells Morse
 where its cursor is, so some editors and web apps leave it out. Terminals do too.
 
 **Permissions.** Dictation setup asks for Microphone to hear you and Accessibility to press ⌘V,
