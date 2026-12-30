@@ -109,15 +109,15 @@ struct MorseApp: App {
         }
     }
 
-    /// Morse and Morse Dev can both be installed (ADR 0088). Morse Dev starts from a copy of
-    /// Morse's settings, history and words, once. Only installed Morse may retire Dev.
+    /// Morse and Morse Dev can both be installed (ADR 0088). Import only on request. Only installed Morse may retire Dev.
     private static func settleCopies() -> [NSRunningApplication] {
         let me = AppIdentity.current
         let log = Log.make("launch")
         if Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID, !AppDefaults.snapshotting,
             let adopted = me.adoptRelease(
                 UserDefaults.standard.persistentDomain(forName: AppIdentity.release.bundleID),
-                into: .standard, skipping: [AppModel.askedForAccessibilityKey])
+                into: .standard, environment: ProcessInfo.processInfo.environment,
+                skipping: [AppModel.askedForAccessibilityKey])
         {
             let files = adopted.files.joined(separator: ", ")
             log.notice(
