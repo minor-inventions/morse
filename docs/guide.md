@@ -28,7 +28,7 @@ downloads its speech model (Cohere Nano, about 570 MB) and walks you through set
 If you already dictate with Parakeet Clean, the old default, Morse downloads Cohere Nano in the
 background and changes over when it's ready. Until then Clean keeps working. If the download fails,
 you stay on Clean, and Morse tries again on your next two launches at most. Cohere Nano then listens
-for English, in meetings too. To keep Clean after the change, pick it again in **Settings → Dictation →
+for English, in meetings too, so Morse leaves you on Clean if you set Parakeet Ultra to Multilingual. To keep Clean after the change, pick it again in **Settings → Dictation →
 Speech recognition**.
 
 The Parakeet models run on your Mac's Neural Engine, and macOS compiles one before its first

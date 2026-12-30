@@ -45,6 +45,14 @@ import Testing
         #expect(await launch().cohereLanguage == .english)
     }
 
+    @Test("Someone whose meetings are written up by Ultra in other languages stays")
+    func multilingualMeetings() async {
+        await launch().setUltraMode(.multilingual)
+        let models = await launch()
+        await models.moveFromClean()
+        #expect(models.active == .clean && models.chosen == .clean)
+    }
+
     @Test("Someone who picks Clean again afterwards keeps it")
     func pickedAgain() async {
         let models = await launch()

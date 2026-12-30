@@ -165,11 +165,12 @@ public final class SpeechModels {
     /// Parakeet Clean was the default until Cohere Nano, and Morse saves the default as if it had
     /// been picked. So a Mac on Clean moves to the new default once, downloading it while Clean keeps
     /// dictating. A failed try says nothing and waits for the next launch, for up to `moveTries`
-    /// launches. Picking a model, Clean included, ends it.
+    /// launches. Picking a model, Clean included, ends it. Nano would also write up meetings, and hears one
+    /// language at a time, so whoever set Ultra to Multilingual stays on Clean.
     public func moveFromClean() async {
         let tries = defaults.integer(forKey: Self.moveTriesKey)
-        guard chosen == .clean, active == .clean, loading == nil, !defaults.bool(forKey: Self.movedKey),
-            tries < Self.moveTries
+        guard chosen == .clean, active == .clean, loading == nil, ultraMode == .english,
+            !defaults.bool(forKey: Self.movedKey), tries < Self.moveTries
         else { return }
         defaults.set(tries + 1, forKey: Self.moveTriesKey)
         await load(.standard, moving: true)
