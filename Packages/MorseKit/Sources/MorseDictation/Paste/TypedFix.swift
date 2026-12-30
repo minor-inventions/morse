@@ -67,6 +67,9 @@ extension FollowUp {
         {
             return false
         }
+        // "Johns" to "John's": grammar, not a name.
+        let endings = [heard, written].map(withoutEnding)
+        if endings.contains(where: \.had), endings[0].base == endings[1].base { return false }
         let compound = isCompound(heard) || isCompound(written)
         // "eggs" to "Eggs" and "can" to "CAN" say nothing about a name. "live kit" to "LiveKit" does.
         if heard.lowercased() == written.lowercased(), !isCompound(written) || written.contains(" ") { return false }
@@ -75,14 +78,27 @@ extension FollowUp {
         // "3pm" to "4pm", "Friday" to "Monday": another meaning, not another spelling.
         guard a.filter(\.isNumber) == b.filter(\.isNumber), dates.isDisjoint(with: [a, b]) else { return false }
         let (x, y) = (NameSound(a), NameSound(b))
-        // A longer name leaves room for a vowel heard wrong: "blood hacks" is Blood Hex. In a short one
-        // it's another person: "Tim" and "Tom".
-        return x == y || compound && x.consonants == y.consonants && x.consonants.count >= 4
+        if x == y { return true }
+        // A longer name leaves room for one vowel heard wrong: "blood hacks" is Blood Hex. In a short one it's
+        // another person, "Tim" and "Tom", and in code another thing, "getData" and "getDate".
+        return compound && !hasInnerCapital(heard) && x.consonants == y.consonants && x.consonants.count >= 4
+            && x.vowels.count == y.vowels.count && zip(x.vowels, y.vowels).count { $0 != $1 } == 1
+    }
+
+    private static func withoutEnding(_ text: String) -> (base: String, had: Bool) {
+        let text = text.lowercased().replacing("’", with: "'")
+        let had = ["'", "'s", "'m", "'re", "'ll", "'ve", "'d", "'t"].contains(where: text.hasSuffix)
+        let letters = text.filter { $0 != "'" }
+        return (String(letters.reversed().drop { $0 == "s" }.reversed()), had)
+    }
+
+    private static func hasInnerCapital(_ text: String) -> Bool {
+        zip(text, text.dropFirst()).contains { $0.isLowercase && $1.isUppercase }
     }
 
     /// Two words, or two run together: "Blood Hex", "AppModel".
     private static func isCompound(_ text: String) -> Bool {
-        text.contains(" ") || zip(text, text.dropFirst()).contains { $0.isLowercase && $1.isUppercase }
+        text.contains(" ") || hasInnerCapital(text)
     }
 
     private static let dates: Set<String> = [

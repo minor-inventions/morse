@@ -4,15 +4,16 @@ import Foundation
 /// match, "Kate" and "Nate" don't. Where it's unsure the two differ.
 struct NameSound: Equatable {
     let sounds: String
-    var consonants: String { sounds.filter { !Self.vowels.contains($0) } }
+    var consonants: String { sounds.filter { !Self.vowelSounds.contains($0) } }
+    var vowels: String { sounds.filter { Self.vowelSounds.contains($0) } }
 
-    private static let vowels: Set<Character> = ["a", "e", "i", "o", "u", "E", "O"]
+    private static let vowelSounds: Set<Character> = ["a", "e", "i", "o", "u", "E", "O"]
 
     init(_ name: String) {
         var text = name.lowercased().folding(options: .diacriticInsensitive, locale: nil)
         for (spelled, sound) in [
-            ("ph", "f"), ("th", "t"), ("ck", "k"), ("chr", "kr"), ("sch", "$"), ("sh", "$"), ("ch", "%"),
-            ("ce", "se"), ("ci", "si"), ("cy", "sy"), ("c", "k"), ("q", "k"), ("x", "ks"), ("z", "s"), ("v", "f"),
+            ("ph", "f"), ("th", "&"), ("ck", "k"), ("chr", "kr"), ("sch", "$"), ("sh", "$"), ("ch", "%"),
+            ("ce", "se"), ("ci", "si"), ("cy", "sy"), ("c", "k"), ("q", "k"), ("x", "ks"), ("v", "f"),
         ] { text = text.replacing(spelled, with: sound) }
 
         var sounds = ""
