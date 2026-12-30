@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "numpy==2.3.5", "pyarrow==22.0.0", "soundfile==0.13.1", "soxr==1.0.0",
-#   "rapidfuzz==3.14.3", "whisper-normalizer==0.1.12",
+#   "rapidfuzz==3.14.3", "whisper-normalizer==1.1.1",
 # ]
 # ///
 """Score dictation on recordings of real people: `just dictation-eval` (docs/development.md).
@@ -45,6 +45,7 @@ SETS = {
     "whisper": "Whispered",
     "silence": "Nobody speaking",
 }
+SYMBOLS = {"dash", "hyphen", "dot", "point", "period", "underscore", "slash", "at", "colon", "plus"}
 UM = re.compile(r"\b(?:u+h+m*|u+m+|h+m+|e+r+m*)\b", re.IGNORECASE)
 
 
@@ -126,8 +127,12 @@ def run(tool: str, clips: Path, out: Path, name: str) -> None:
     )
 
 
-def squash(text: str) -> str:
-    return "".join(text.split())
+def letters(text: str) -> str:
+    """Only what tells two values apart, however they're written: "p i a dash m o r" is "pia-mor"."""
+    # "$4,023.93", "July 14th".
+    text = re.sub(r"(?<=\d)(?:,(?=\d{3})|st\b|nd\b|rd\b|th\b)", "", text.lower())
+    words = re.split(r"[^a-z0-9]+", text)
+    return "".join(word for word in words if word not in SYMBOLS)
 
 
 def grade(made: list[dict], result: dict, plain) -> list[dict]:
@@ -139,7 +144,7 @@ def grade(made: list[dict], result: dict, plain) -> list[dict]:
         text = result["clips"][clip["id"]]["text"]
         said, heard = plain(clip["said"]).split(), plain(text).split()
         edits = Levenshtein.editops(said, heard)
-        found = squash(plain(text))
+        found = letters(plain(text))
         graded.append(
             {
                 "set": clip["set"],
@@ -149,7 +154,7 @@ def grade(made: list[dict], result: dict, plain) -> list[dict]:
                 "wrong": len(edits),
                 "missed": sum(edit.tag == "delete" for edit in edits),
                 "values": len(clip.get("values", [])),
-                "lost": sum(not any(squash(plain(way)) in found for way in ways) for ways in clip.get("values", [])),
+                "lost": sum(not any(letters(plain(way)) in found for way in ways) for ways in clip.get("values", [])),
                 "ums": len(UM.findall(text)),
                 "said_ums": len(UM.findall(clip["said"])),
                 "invented": bool(text.strip()) and not said,
@@ -193,14 +198,13 @@ def score(clips: Path, files: list[Path]) -> str:
             cells.append(", ".join(gap(chosen[0], other, part, whole) for other in chosen[1:]))
         lines.append(f"| {title} | " + " | ".join(cells) + " |")
 
-    for kind in ("everyday", "values", "stumbles", "noise", "whisper"):
+    for kind in ("everyday", "stumbles", "noise", "whisper"):
         row(f"{SETS[kind]}: words wrong", lambda c, kind=kind: c["set"] == kind, "wrong", "words")
         if kind == "everyday":
             row("…only code", lambda c: c["set"] == "everyday" and c["about"] == "code", "wrong", "words")
-        if kind == "values":
-            row("…values lost", lambda c: c["set"] == "values", "lost", "values")
         if kind == "stumbles":
             row("…“um”s left in", lambda c: c["set"] == "stumbles", "ums", "said_ums")
+    row(f"{SETS['values']}: lost", lambda c: c["set"] == "values", "lost", "values")
     row("All speech: words missed", lambda c: c["words"] > 0, "missed", "words")
     silent = [[c for c in graded if c["set"] == "silence"] for graded in runs]
     cells = [f"{sum(c['invented'] for c in some)} of {len(some)}" for some in silent]
