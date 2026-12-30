@@ -1,0 +1,49 @@
+name: Dictation accuracy
+description: Report words, punctuation or code that Morse got wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue will be public.** Reproduce the problem with a made-up phrase.
+        Leave out recordings, private text, source code and credentials.
+        For a security concern, [report it privately](https://github.com/minor-inventions/morse/security/advisories/new).
+  - type: input
+    id: spoken
+    attributes:
+      label: What did you say in the made-up example?
+      placeholder: app model dot swift
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What did Morse write?
+      placeholder: App model.swift
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: AppModel.swift
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app were you dictating into?
+      placeholder: Xcode
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Morse version, Mac and macOS version
+  - type: input
+    id: speech
+    attributes:
+      label: Speech model, language and polishing settings
+      placeholder: Parakeet Clean, English, polishing off

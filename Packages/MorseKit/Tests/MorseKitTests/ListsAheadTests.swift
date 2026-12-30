@@ -53,6 +53,8 @@ private final class Wire: HTTP {
 @Suite(.timeLimit(.minutes(5))) struct ListsAheadTests {
     private let fixture = ProviderFixture()
     private let folder = TestFolder()
+    // Use this for route preparation too. These tests check requests, not whether
+    // the runner schedules the fixture before the 500 ms discovery deadline.
     private let clock = ManualClock()
 
     private static let lists = ["GET openrouter.ai/api/v1/endpoints/zdr", "GET openrouter.ai/api/v1/models"]
@@ -109,7 +111,7 @@ private final class Wire: HTTP {
         #expect(wire.sent == Self.lists)
         #expect(
             wire.requests.withLock { $0.allSatisfy { $0.httpBody == nil && $0.allHTTPHeaderFields?.isEmpty ?? true } })
-        _ = try? await session.cleanup.makeCleanup().clean("ship it", backupAfter: nil)
+        _ = try? await session.cleanup.makeCleanup().clean("ship it", backupAfter: nil, sleeper: clock)
         #expect(wire.sent == Self.lists + [Self.post])
     }
 
@@ -189,7 +191,7 @@ private final class Wire: HTTP {
         _ = try press(session)
         try await hold(session)
         await #expect(throws: CleanupError.noZeroRetention) {
-            try await session.cleanup.makeCleanup().clean("ship it", backupAfter: nil)
+            try await session.cleanup.makeCleanup().clean("ship it", backupAfter: nil, sleeper: clock)
         }
         #expect(wire.sent == Self.lists)
     }
@@ -202,8 +204,8 @@ private final class Wire: HTTP {
         try await hold(session)
         #expect(wire.sent == Self.lists)
         wire.fails.withLock { $0 = false }
-        _ = try? await session.cleanup.makeCleanup().clean("ship it", backupAfter: nil)
-        #expect(wire.sent.filter { $0.hasPrefix("GET") }.count == 4 && wire.sent.contains(Self.post))
+        _ = try? await session.cleanup.makeCleanup().clean("ship it", backupAfter: nil, sleeper: clock)
+        #expect(wire.sent == (Self.lists + Self.lists + [Self.post]).sorted())
     }
 
     @Test("An early load still stuck when the cleanup starts is dropped, and the lookup starts fresh")

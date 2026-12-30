@@ -1611,6 +1611,9 @@ away at once. Transcripts and notes are written by models on this Mac, never a p
 about a meeting leaves the Mac or goes into logs. Meetings stay until you delete them. **Clear all Morse
 history…** doesn't delete them.
 
+Morse bundles [Swift package notices](../App/SwiftPackageNotices.txt) as plain text.
+You can read them offline. Morse never contacts the sites listed in that file.
+
 Displaying a formatted chat reply doesn’t contact the websites it links to.
 When you click a link, Morse shows the full HTTPS address. If you choose **Open**,
 Morse passes that address to your default browser, which requests the page from

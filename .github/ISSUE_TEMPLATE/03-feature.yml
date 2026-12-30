@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest a change that would help you use Morse.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [what we're building](https://github.com/minor-inventions/morse/blob/main/SCOPE.md)
+        and [ideas we've declined](https://github.com/minor-inventions/morse/blob/main/.out-of-scope/README.md) first.
+        **This issue will be public.** Use a made-up example and leave out private information.
+        For a security concern, [report it privately](https://github.com/minor-inventions/morse/security/advisories/new).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Where do you get stuck, and how do you handle it today?
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What would you like Morse to do?
+    validations:
+      required: true
