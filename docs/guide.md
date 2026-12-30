@@ -203,11 +203,6 @@ the speech model hearing individual letters. When a spelling changes, the
 menu bar can offer to save it in Dictionary. Saving is optional. These
 corrections skip terminals, private fields and the assistant draft.
 
-**Add to what’s there.** Put the cursor anywhere in your text and dictate. Morse adds a space if one is
-missing, and in the middle of a sentence starts common English words small: “I went to” and “The store”
-become “I went to the store”. Names keep their capital, and nothing is added inside code or a web address. This needs a text field that tells Morse
-where its cursor is, so some editors and web apps leave it out. Terminals do too.
-
 **Continue or correct a thought.** In a supported text field, leave the cursor
 at the end of your last dictation and dictate again within 45 seconds. Morse
 adds a space between takes where needed. In recognized code editors (including T3 Code)
@@ -248,6 +243,12 @@ select the original text before pressing ⌘V. This includes T3 Code when it
 reports only a web view. In terminals, private fields,
 and other editors that never report a cursor, dictation works as usual and you may
 get the literal words. A follow-up edits text only. It doesn't change a calendar.
+
+**Add to what’s there.** Put the cursor anywhere in your text and dictate. Morse adds a space if one is
+missing, and in the middle of a sentence starts common English words small: “I went to” and “The store”
+become “I went to the store”. If the next words look like a name or a title, the capital stays. Right after a mark used in
+code or web addresses, as in “self.” and “title”, your words go in as they are. This needs a text field that tells Morse
+where its cursor is, so some editors and web apps leave it out. Terminals do too.
 
 **Permissions.** Dictation setup asks for Microphone to hear you and Accessibility to press ⌘V,
 detect a modifier used alone and work with controls you request. Without Accessibility, paste ordinary dictation
@@ -1555,13 +1556,13 @@ When it isn't clear what a request needs, Morse checks on your Mac first. If eve
 text reply, it asks your assistant's provider for that reply during the check, which takes up to three
 seconds. If you stop during the check, your words may already have been sent.
 
-Before pasting a dictation, Morse reads up to 64 characters before your cursor, to fit the text to them. He
-doesn't do this in a password field or a terminal. They stay in memory, aren't logged and aren't sent anywhere.
-
 To light the window a task works in, Morse reads where windows sit on screen, and while it
 types, where the caret is in the field. It reads no window contents for this, and none of it
 leaves the Mac or goes into logs. The edge and Morse’s cursor are left out of the pictures
 Morse takes, like its other windows.
+
+Before pasting a dictation, Morse reads up to 64 characters before your cursor, to fit the text to them. He
+doesn't do this in a password field or a terminal. They stay in memory, aren't logged and aren't sent anywhere.
 
 When that window is hidden, the live picture in the corner is a capture of that one window
 and nothing else, taken only while a Background task runs in it and stopped the moment the

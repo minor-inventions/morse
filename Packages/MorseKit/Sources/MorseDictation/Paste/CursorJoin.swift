@@ -10,20 +10,21 @@ public struct CursorJoin: Equatable, Sendable {
     /// How much of the text before the cursor it needs, in UTF-16 units.
     public static let reach = 64
 
-    public init(after before: String, _ spoken: String) {
+    /// `space` is what's already known to belong between the two, after the user's own last dictation.
+    public init(after before: String, _ spoken: String, space: String = "") {
         // Some editors keep invisible characters in an empty line.
         let before = String(String.UnicodeScalarView(before.unicodeScalars.filter { !Self.invisible.contains($0) }))
         let line = before.last?.isNewline == false ? before.split(whereSeparator: \.isNewline).last ?? "" : ""
         let text = line.reversed().drop(while: \.isWhitespace)
         guard let last = text.first else {
-            (prefix, body) = ("", spoken)
+            (prefix, body) = (space, spoken)
             return
         }
         let closes = Self.closes(last, before: text.dropFirst().first)
         // Before a small letter these are inside code or an address: "self." and "http:".
         let ends = ".:!?".contains(last) && spoken.first?.isLowercase != true && !line.hasAddressAtEnd
         let takesSpace = last.isLetter || last.isNumber || closes || ends || ",;…%".contains(last) || last.isEmoji
-        prefix = takesSpace ? FollowUp.separator(after: before, before: spoken) : ""
+        prefix = space.isEmpty && takesSpace ? FollowUp.separator(after: before, before: spoken) : space
         // A sentence can end inside its quotes or brackets.
         let said = text.drop { ")]}\"'”’»".contains($0) }.first
         let goesOn =
@@ -58,11 +59,11 @@ public struct CursorJoin: Equatable, Sendable {
         guard word.dropFirst() == lower.dropFirst(), let first = word.first, first.isUppercase else { return text }
         // "Next.js" and "A/B" are names.
         guard rest.drop(while: { ".,;:!?…".contains($0) }).first?.isWhitespace != false else { return text }
-        // So may "The Great Gatsby" and "Plan A" be.
-        if ["the", "a", "an"].contains(lower) {
-            let next = rest.drop { $0.isWhitespace }
-            guard rest.first?.isWhitespace == true, next.first?.isUppercase == false else { return text }
-        }
+        // So are "Best Buy" and "The Great Gatsby", and "Plan A" may be.
+        let next = rest.drop { !$0.isLetter && !$0.isNumber }.prefix { $0.isLetter || $0 == "'" || $0 == "’" }
+        if lower == "a" || lower == "an", next.isEmpty { return text }
+        let isI = next == "I" || next.hasPrefix("I'") || next.hasPrefix("I’")
+        guard next.first?.isUppercase != true || isI || joining.contains(lower) else { return text }
         let stem = lower.replacing("’", with: "'")
         guard
             ordinary.contains(stem)
@@ -73,9 +74,12 @@ public struct CursorJoin: Equatable, Sendable {
         return lower + rest
     }
 
+    /// Before a name these are still just words: "And Sarah".
+    private static let joining: Set = ["and", "because", "but", "if", "or"]
+
     private static let contractions = ["'s", "'re", "'ll", "'ve", "'d", "n't"]
 
-    /// Common words a sentence starts with. None is also a name, a month or a product: "will", "may", "go", "next"
+    /// Common words a sentence starts with. None is also a name, a month or a product: "will", "may", "go", "keep"
     /// and "I" are left out.
     private static let ordinary = Set(
         """
@@ -86,14 +90,14 @@ public struct CursorJoin: Equatable, Sendable {
         during each earlier early easily either else email enough especially even eventually ever every everyone
         everything everywhere exactly except explain few finally find first fix for from generally get getting give
         going good got had hardly has have having he hello help her here hers him his hopefully how however if
-        in including instead into is it its just keep know last later least less let like likely look looking lots
-        made make making many maybe me meanwhile might mine more moreover most mostly move much must my near nearly
+        in including instead into is it its just know last later least less let like likely look looking lots
+        made making many maybe me meanwhile might mine more moreover most mostly move much must my near nearly
         need neither never no nobody none nor not nothing now of off often oh ok okay on once one only open or
         other others otherwise our ours out over own people perhaps please possibly probably put quite rather read
         ready really remove run said same say second see seems send several shall she should show similar simply
         since so some somehow someone something sometimes soon start still stop such sure take tell than thank
-        thanks that the their theirs them then there therefore these they thing things think this those though
-        through throughout to today together tomorrow tonight too toward towards try turn two under unless unlike
+        thanks that the their theirs them then there therefore these they thing think this those though
+        through throughout to today tomorrow tonight too toward towards try turn two under unless unlike
         until up update upon us use using usually very wait want was watch we well were what whatever when whenever
         where wherever whether which whichever while who whoever whole whom whose why with within without wo work
         would write yes yesterday yet you your yours

@@ -136,7 +136,7 @@ extension DictationSession {
             if prefix != "\n\n",
                 let before = job.trace.measure("cursor", { cursor?.textBefore(CursorJoin.reach) })
             {
-                let join = CursorJoin(after: before, body)
+                let join = CursorJoin(after: before, body, space: prefix)
                 (prefix, body) = (join.prefix, join.body)
                 original = original.map { CursorJoin(after: before, $0).body }
             }

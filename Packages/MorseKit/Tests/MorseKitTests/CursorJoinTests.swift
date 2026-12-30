@@ -34,6 +34,13 @@ import Testing
             ("Plan", "A", " A"),
             ("I read", "The Great Gatsby", " The Great Gatsby"),
             ("this is", "A plan", " a plan"),
+            ("I went to", "Best Buy today", " Best Buy today"),
+            ("I asked", "Open AI", " Open AI"),
+            ("on", "First Avenue", " First Avenue"),
+            ("I saw", "Get Out", " Get Out"),
+            ("It's in", "Keep", " Keep"),
+            ("Thanks,", "And Sarah agrees", " and Sarah agrees"),
+            ("Thanks,", "When I’m back", " when I’m back"),
             // A sentence that ended inside its quotes or brackets, and a list's own mark.
             ("He said \"Stop.\" ", "Then he left", "Then he left"),
             ("He said “Stop.” ", "Then he left", "Then he left"),
@@ -69,6 +76,20 @@ import Testing
         ])
     func joins(before: String, spoken: String, expected: String) {
         let join = CursorJoin(after: before, spoken)
+        #expect(join.prefix + join.body == expected)
+    }
+
+    @Test(
+        "After the user's own last dictation the space it needs stays",
+        arguments: [
+            ("Done.", "npm install fails", " npm install fails"),
+            ("Here's the plan:", "iPhone first", " iPhone first"),
+            ("Write to sam@example.com.", "The next one", " The next one"),
+            ("I waited —", "And then left", " And then left"),
+            ("I went to", "The store", " the store"),
+        ])
+    func continues(before: String, spoken: String, expected: String) {
+        let join = CursorJoin(after: before, spoken, space: " ")
         #expect(join.prefix + join.body == expected)
     }
 }
