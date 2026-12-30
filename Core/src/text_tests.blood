@@ -65,10 +65,13 @@ test "an insertion goes before a replacement at the same place, in either order"
     assert revise("5", [], [remove, insert]) == want
 }
 
-test "ums go, repeats stay" {
+test "ums and stutters go, other repeats stay" {
     assert without_hesitations("Um, so we uh should wait, um.") == "So we should wait."
     assert without_hesitations("Um iPhone sales, um... fell a bit.") == "iPhone sales, fell a bit."
-    for said in ["When I tried it, it worked.", "It was the the plan.", "Uh-huh.", "the ER",
+    assert without_hesitations("It was the the plan.") == "It was the plan."
+    assert without_hesitations("I, um, I think the, the, the plan and, and we we can.") == "I think the plan and we can."
+    assert without_hesitations("We, we should. They, they did, if if.") == "We should. They did, if."
+    for said in ["When I tried it, it worked.", "In the The Hague office.", "So do I, I think.", "I'm used to, to be honest.", "I know that that had had it.", "It ends in the. The next one.", "Uh-huh.", "the ER",
         "So \"um, no\" he said.", "", "🇩🇪 é"] {
         assert without_hesitations(said) == said
     }
@@ -96,4 +99,14 @@ test "later words win, where they stand" {
 test "spaces of any kind around a word don't count" {
     assert words("\u{a0}use effect\u{3000}->\u{a0}useEffect\u{a0}\u{200b}") == "use effect=useEffect;"
     assert words("\u{a0}# a -> b\n\u{200b}a -> b") == "a=b;"
+}
+
+test "listens for plain words as they're said, the last first" {
+    let list = read_words("omar key -> OMARCHY\ng h p r -> gh pr\napp dot swift -> app.swift\nabc -> ABC\nway share -> Wayshare")
+    assert listen_for(list) == ["way share", "omar key"]
+    let many: Vec<Entry> = []
+    for i in 0..150 { many.push(Entry { said: "word ${number_words(i)}", written: "w" }) }
+    let heard = listen_for(many)
+    assert heard.len() == 100
+    assert heard[0] == "word one hundred and forty nine"
 }

@@ -13,11 +13,16 @@ pub fn all_words(starter: str, code_only: str, mine: str, code: bool) -> Vec<mor
     morse.text.add_words(shipped, morse.text.read_words(mine))
 }
 
-/// `text` with those words written your way. A list that can't be read counts as empty.
-pub fn spell(text: str, code: bool) -> str needs { std.sys.Fs, std.sys.Env } {
+/// The words for a take. A list that can't be read counts as empty.
+pub fn my_words(code: bool) -> Vec<morse.text.Entry> needs { std.sys.Fs, std.sys.Env } {
     let home = std.sys.Env.var("HOME") ?? ""
     let shipped = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
     let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
-    let list = all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code)
-    morse.text.spell(text, list).text
+    all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code)
+}
+
+/// What the engine heard, by the rules the Mac app uses, with those words written your way.
+pub fn finish(heard: str, words: [morse.text.Entry]) -> str {
+    let said = morse.text.without_hesitations(morse.text.clean(heard)).trim()
+    morse.text.spell(said, words).text
 }

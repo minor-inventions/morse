@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define MOST_WORDS 100
+
 struct ears {
     char *model;
     int threads;
@@ -12,7 +14,7 @@ struct ears {
     struct transcribe_session *session;
 };
 
-// Its messages would fill the log.
+// Its messages can quote the user's words.
 static void quiet(transcribe_log_level level, const char *text, void *data) { (void)level, (void)text, (void)data; }
 
 static bool load(struct ears *ears) {
@@ -44,11 +46,19 @@ void *morse_ears_open(const char *model, size_t size, int32_t threads) {
     return NULL;
 }
 
-// What was said, as UTF-8 in `out`. Its length, or -1 if it failed or `out` is too small.
-int64_t morse_ears_hear(struct ears *ears, const float *sound, size_t count, uint8_t *out, size_t room) {
+// What was said, as UTF-8 in `out`. Its length, or -1 if it failed or `out` is too small. `words`
+// are what to listen for, a line each, the most important first.
+int64_t morse_ears_hear(struct ears *ears, const float *sound, size_t count, const char *words, size_t words_size,
+                        uint8_t *out, size_t room) {
     if (count > INT32_MAX) return -1;
     struct transcribe_run_params run;
     transcribe_run_params_init(&run);
+    char *list = strndup(words, words_size);
+    if (!list) return -1;
+    const char *terms[MOST_WORDS];
+    for (char *word = strtok(list, "\n"); word && run.n_vocabulary < MOST_WORDS; word = strtok(NULL, "\n"))
+        terms[run.n_vocabulary++] = word;
+    run.vocabulary = terms;
     transcribe_status status = TRANSCRIBE_ERR_BACKEND;
     if (ears->session || load(ears)) status = transcribe_run(ears->session, sound, (int)count, &run);
     // The graphics chip can fail, be reset or run out of memory. What was said matters more than speed.
@@ -57,6 +67,7 @@ int64_t morse_ears_hear(struct ears *ears, const float *sound, size_t count, uin
         ears->cpu = true;
         if (load(ears)) status = transcribe_run(ears->session, sound, (int)count, &run);
     }
+    free(list);
     if (status != TRANSCRIBE_OK) return -1;
     const char *text = transcribe_full_text(ears->session);
     size_t size = text ? strlen(text) : 0;

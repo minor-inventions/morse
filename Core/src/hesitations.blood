@@ -1,7 +1,8 @@
 namespace morse.text
 
-/// A transcript without "um"s. False starts and repeats stay: a rule can't tell them from what
-/// someone meant. `text` must be English: "um" is a word in German, and "er" in Dutch.
+/// A transcript without "um"s, or a few small words said twice ("the, the plan"). Other repeats and
+/// false starts stay: a rule can't tell them from what someone meant ("when I tried it, it worked").
+/// `text` must be English: "um" is a word in German, and "er" in Dutch.
 pub fn without_hesitations(text: str) -> str {
     let kept: Vec<str> = []
     let starts_sentence = false
@@ -16,10 +17,32 @@ pub fn without_hesitations(text: str) -> str {
             }
             continue
         }
+        if stutters(kept, word) {
+            let last = kept.len() - 1
+            kept[last] = "${bare(kept[last])}${word[bare(word).len()..]}"
+            continue
+        }
         kept.push(if starts_sentence { capitalized(word) } else { word.clone() })
         starts_sentence = false
     }
     std.text.join(kept, " ")
+}
+
+/// Whether `word` only says the last of `kept` again: one of a few words nobody doubles on purpose.
+/// Not "it", "that", "had", "you", or "to", "of" and "for" ("I'm used to, to be honest").
+priv fn stutters(kept: [str], word: str) -> bool {
+    if kept.len == 0 { return false }
+    let before = kept[kept.len - 1]
+    let first = bare(before)
+    let again = bare(word)
+    // "In the The Hague office."
+    if again != "I" && again != lower(again) || lower(first) != lower(again) { return false }
+    let comma = before == "$first,"
+    if before != first && !comma { return false }
+    if " the an and but or if ".contains(" $again ") { return true }
+    if !" I we they ".contains(" $again ") { return false }
+    // "I, I think", but not "So do I, I think".
+    !comma || kept.len == 1 || is_mark(kept[kept.len - 2].byte(kept[kept.len - 2].len() - 1).to_u32())
 }
 
 /// "um", "uhh", "hmm", with any punctuation after it. Not "uh-huh" or "mm-hmm", which are
