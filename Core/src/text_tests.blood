@@ -70,8 +70,9 @@ test "ums and stutters go, other repeats stay" {
     assert without_hesitations("Um iPhone sales, um... fell a bit.") == "iPhone sales, fell a bit."
     assert without_hesitations("It was the the plan.") == "It was the plan."
     assert without_hesitations("I, um, I think the, the, the plan and, and we we can.") == "I think the plan and we can."
-    assert without_hesitations("We, we should. They, they did, if if.") == "We should. They did, if."
-    for said in ["When I tried it, it worked.", "In the The Hague office.", "So do I, I think.", "I'm used to, to be honest.", "I know that that had had it.", "It ends in the. The next one.", "Uh-huh.", "the ER",
+    assert without_hesitations("We, we should. They, they did, but but.") == "We should. They did, but."
+    assert without_hesitations("The, Um, the plan works.") == "The plan works."
+    for said in ["When I tried it, it worked.", "In the The Hague office.", "So do I, I think.", "A big if, if it ships.", "Use AND and OR.", "Either or, or both.", "I'm used to, to be honest.", "I know that that had had it.", "It ends in the. The next one.", "Uh-huh.", "the ER",
         "So \"um, no\" he said.", "", "🇩🇪 é"] {
         assert without_hesitations(said) == said
     }

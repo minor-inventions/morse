@@ -53,7 +53,7 @@ int64_t morse_ears_hear(struct ears *ears, const float *sound, size_t count, con
     if (count > INT32_MAX) return -1;
     struct transcribe_run_params run;
     transcribe_run_params_init(&run);
-    char *list = strndup(words, words_size);
+    char *list = strndup(words ? words : "", words_size);
     if (!list) return -1;
     const char *terms[MOST_WORDS];
     for (char *word = strtok(list, "\n"); word && run.n_vocabulary < MOST_WORDS; word = strtok(NULL, "\n"))

@@ -49,8 +49,8 @@ plain text or picture, but not its formatting or copied files.
   On recorded people (LibriSpeech), transcribe.cpp's own figures put Unified ahead of Ultra, 1.60% of words
   wrong against 1.80%. Unified can also write while you talk; Ultra can't.
 - **Your words.** The engine listens for them as you say them ("omar key"), and Morse then writes them your
-  way. Given how they're written, it broke words off ("OMARC"). On an M1 Pro, 156 clips with unusual names
-  went from 102 not written exactly to 57.
+  way. Given how they're written, it broke words off ("OMARC"). With this engine and model on an M1 Pro
+  (2026-12-30, synthetic voices), names not written exactly went from 102 to 57 of 156.
 - **Graphics memory.** The released wgpu-native keeps about 200 MB of graphics memory for the pill. One
   line changed in its source brings that to about 30 MB; Blood UI's README says which. A build of your
   own can replace `~/.local/share/morse/lib/libwgpu_native.so`.

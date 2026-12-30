@@ -20,6 +20,7 @@ pub fn without_hesitations(text: str) -> str {
         if stutters(kept, word) {
             let last = kept.len() - 1
             kept[last] = "${bare(kept[last])}${word[bare(word).len()..]}"
+            starts_sentence = false
             continue
         }
         kept.push(if starts_sentence { capitalized(word) } else { word.clone() })
@@ -28,18 +29,19 @@ pub fn without_hesitations(text: str) -> str {
     std.text.join(kept, " ")
 }
 
-/// Whether `word` only says the last of `kept` again: one of a few words nobody doubles on purpose.
-/// Not "it", "that", "had", "you", or "to", "of" and "for" ("I'm used to, to be honest").
+/// Whether `word` only says the last of `kept` again: one of a few words that are hardly
+/// ever doubled on purpose. Not "it", "that", "to" ("I'm used to, to be honest"), "if" ("a big if, if it
+/// ships") or "or" ("either or, or both").
 priv fn stutters(kept: [str], word: str) -> bool {
     if kept.len == 0 { return false }
     let before = kept[kept.len - 1]
     let first = bare(before)
     let again = bare(word)
-    // "In the The Hague office."
-    if again != "I" && again != lower(again) || lower(first) != lower(again) { return false }
+    // Not "in the The Hague office", or "AND and OR".
+    if again != "I" && again != lower(again) || first != again && first != capitalized(again) { return false }
     let comma = before == "$first,"
     if before != first && !comma { return false }
-    if " the an and but or if ".contains(" $again ") { return true }
+    if " the an and but ".contains(" $again ") { return true }
     if !" I we they ".contains(" $again ") { return false }
     // "I, I think", but not "So do I, I think".
     !comma || kept.len == 1 || is_mark(kept[kept.len - 2].byte(kept[kept.len - 2].len() - 1).to_u32())
