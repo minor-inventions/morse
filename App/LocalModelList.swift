@@ -2,6 +2,14 @@ import MorseModels
 import MorseSpeech
 import SwiftUI
 
+extension AppModel {
+    var localDownloadSummary: String {
+        let bytes = LocalAsset.all.filter(library.ready.contains).reduce(0) { $0 + $1.bytes }
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) + " downloaded"
+    }
+
+}
+
 struct LocalModelList: View {
     let model: AppModel
     @State private var deleting: LocalAsset?
@@ -9,14 +17,9 @@ struct LocalModelList: View {
     @State private var setup = false
 
     private var library: LocalLibrary { model.library }
-    private var total: String {
-        let bytes = LocalAsset.all.filter(library.ready.contains).reduce(0) { $0 + $1.bytes }
-        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
-    }
-
     var body: some View {
         HStack {
-            Text("\(total) downloaded").settingsNote()
+            Text(model.localDownloadSummary).settingsNote()
             Spacer()
             Button("Use local defaults…") { MainWindow.settings.push(.defaults(.onDevice)) }.settingsLink()
         }

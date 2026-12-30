@@ -39,7 +39,7 @@ drag Morse to **Applications** and launch it from there. You can also install wi
 brew install --cask minor-inventions/tap/morse
 ```
 
-1. If prompted, choose **Just set up dictation**. Allow **Microphone** for recording
+1. Choose **Dictate text** and **Continue** in setup. Allow **Microphone** for recording
    and **Accessibility** for automatic paste.
    Without Accessibility, use <kbd>⌘ V</kbd> to paste ordinary dictation yourself.
 2. Let Morse download and prepare its first speech model, Parakeet Clean (about 440 MB).
@@ -99,7 +99,7 @@ three-second countdown to cancel. [How computer tasks work](docs/guide.md#do-it)
 
 ## Meeting notes
 
-Open **Meetings** and turn on the offer to take notes. When a Zoom, Google Meet or Microsoft Teams
+Choose **Settings → Meetings → Ask when a call starts**. When a Zoom, Google Meet or Microsoft Teams
 call starts, Morse asks (or just starts, if you prefer), then records your microphone and what your Mac plays. Nothing joins the call.
 You get a transcript, a summary and to-dos, all written on your Mac, and the audio is deleted.
 For any other app, choose **Take notes now**, or hold ⌃⇧Space and say "take notes on this meeting". [How meeting notes work](docs/guide.md#meetings)

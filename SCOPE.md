@@ -15,6 +15,7 @@ The assistant release hold stays in place.
 - Pick your own models: local by default, your own API keys for cloud.
 - Turn music down while dictating, if asked.
 - Parakeet Clean stays the default. TinyASR is an optional small English speech model on Mac.
+- Dictation stays out of meeting notes.
 - Signed download, auto-update, a landing page.
 
 ## Stage 2, show me

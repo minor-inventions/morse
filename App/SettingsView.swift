@@ -1,5 +1,6 @@
 import MorseCore
 import MorseModels
+import MorseShell
 import MorseSpeech
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct SettingsView: View {
     let model: AppModel
     let updates: Updates
     private var navigation: SettingsNavigation { MainWindow.settings }
+    @AppStorage(PillPosition.key, store: AppDefaults.shared) private var position = PillPosition.automatic
     @State private var welcome = false
     @AppStorage("chatGPTPlanExplained", store: AppDefaults.shared) private var explained = false
 
@@ -79,6 +81,8 @@ struct SettingsView: View {
     @ViewBuilder private func detail(_ screen: SettingsNavigation.Screen) -> some View {
         switch screen {
         case .shortcuts, .defaults, .review: EmptyView()
+        case .position: PositionChoice(position: $position)
+        case .meetings: MeetingPreferences(notes: model.meetings.notes)
         case .dictation: DictationSettings(model: model)
         case .accounts: ProvidersSettingsView(model: model)
         case .assistantModels: ModelPicker(model: model, task: .assistant, changingAssistant: true)

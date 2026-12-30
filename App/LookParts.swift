@@ -333,6 +333,24 @@ extension View {
 }
 
 extension Look {
+    /// The practice sheet and the examples on the welcome screen share the same paper.
+    enum SetupStyle {
+        static let mint = Color(red: 0.89, green: 0.94, blue: 0.91)
+        static let pine = Color(red: 0.14, green: 0.44, blue: 0.34)
+        static let lavender = Color(red: 0.93, green: 0.91, blue: 0.97)
+        static let iris = Color(red: 0.36, green: 0.32, blue: 0.68)
+        static let paperRadius: CGFloat = 22
+        static let optionRadius: CGFloat = 16
+        static let paperInset = Space.x32 + Space.x4
+        static let sectionGap = Space.x24 + Space.x4
+        static let contentGap = Space.x16 + Space.x2
+        static let actionInset = Space.x20 + Space.x2
+        static let actionWidth: CGFloat = 164
+        static let actionHeight: CGFloat = 48
+        static let optionIcon = Font.system(size: 18)
+        static let previewIcon = Font.system(size: 20)
+    }
+
     static let setupPaper = Color(
         nsColor: NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua

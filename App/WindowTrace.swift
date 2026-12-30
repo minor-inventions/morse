@@ -55,6 +55,49 @@
                 let pass = same && !separate && AppDefaults.shared.string(forKey: MainWindow.pageKey) == "settings"
                 results.append("\(section.rawValue) \(pass ? "same window" : "FAILED") \(NSStringFromRect(main.frame))")
             }
+            let nav = MainWindow.settings
+            nav.show(.dictation, returningTo: .home)
+            nav.push(.task(.cleanup))
+            nav.push(.review(.off(.cleanup)))
+            nav.finish()
+            results.append(nav.stack == [.dictation] ? "saved to Dictation" : "FAILED Dictation return")
+            nav.back()
+            results.append(
+                AppDefaults.shared.string(forKey: MainWindow.pageKey) == "home" ? "returned home" : "FAILED origin")
+            MainWindow.openSettings(with: openWindow)
+            nav.push(.task(.assistant))
+            nav.push(.assistantModels)
+            nav.finish()
+            results.append(nav.stack == [.task(.assistant)] ? "saved to Assistant" : "FAILED Assistant return")
+            nav.back()
+            nav.push(.local)
+            nav.push(.defaults(.onDevice))
+            nav.finish()
+            results.append(nav.stack == [.local] ? "saved to Local models" : "FAILED local return")
+            nav.back()
+            nav.push(.accounts)
+            nav.push(.connection(.onDevice))
+            nav.push(.defaults(.onDevice))
+            nav.finish()
+            results.append(nav.screen == .connection(.onDevice) ? "saved to connection" : "FAILED account return")
+            nav.show()
+            nav.push(.shortcuts)
+            nav.push(.task(.assistant))
+            nav.back()
+            results.append(nav.screen == .shortcuts ? "returned to Shortcuts" : "FAILED shortcuts return")
+            nav.back()
+            nav.presentSetup()
+            model.setupStart = .welcome
+            model.setupOpen = true
+            try? await Task.sleep(for: .milliseconds(500))
+            let setupVisible = model.setupOpen && nav.presentingSetup
+            model.setupOpen = false
+            try? await Task.sleep(for: .milliseconds(500))
+            let returned =
+                setupVisible && !nav.presentingSetup && nav.screen == nil && MainWindow.window === main
+                && AppDefaults.shared.string(forKey: MainWindow.pageKey) == "settings"
+            results.append(returned ? "setup returned to Settings" : "FAILED setup return")
+            model.setupStart = nil
             if let close = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items).first(where: {
                 $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command
             }), let menu = close.menu {

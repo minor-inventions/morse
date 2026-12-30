@@ -56,6 +56,34 @@ struct PillMeetingTests {
         }
     }
 
+    @Test func startModeSharesTheMeetingPreferences() throws {
+        let suite = "PillMeetingTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let library = MeetingLibrary(root: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: library.root)
+        }
+        func load() -> Meetings {
+            Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        }
+        let notes = load()
+        #expect(notes.startMode == .manual)
+        notes.watching = true
+        #expect(notes.startMode == .ask)
+        notes.automatic = true
+        #expect(notes.startMode == .automatic)
+        notes.watching = false
+        #expect(notes.startMode == .manual)
+        for mode in [Meetings.Start.ask, .automatic, .manual] {
+            notes.startMode = mode
+            let restored = load()
+            #expect(restored.startMode == mode)
+            #expect(restored.watching == (mode != .manual))
+            #expect(restored.automatic == (mode == .automatic))
+        }
+    }
+
     @Test func aRecordingCutShortIsNeverShownAsFinished() throws {
         let suite = "PillMeetingTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

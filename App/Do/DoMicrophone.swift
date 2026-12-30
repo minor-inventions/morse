@@ -44,13 +44,14 @@ final class DoMicrophone {
         cancel()
         let id = generation
         let recorder = Recorder()
+        let asked = recorder.ask()
         capture = (recorder, queue)
         self.engine = engine
         self.report = report
         let words = AssistantWords.lookUp(user: AppDefaults.dictionary, speech: engine, apps: apps)
         self.words = words
         queue.async { [weak self] in
-            do { try recorder.start(from: source) } catch {
+            do { try recorder.start(from: source, asked: asked) } catch {
                 Task { @MainActor [weak self] in
                     guard let self, generation == id else { return }
                     cancel()

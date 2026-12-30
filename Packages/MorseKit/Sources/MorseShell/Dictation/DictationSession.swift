@@ -111,6 +111,7 @@ public final class DictationSession {
             takes.remove(take)
             return false
         }
+        let asked = recorder.ask()
         chatTake = host.beginDictation()
         practiceTake = chatTake == nil ? practice : nil
         host.phase = .listening
@@ -123,7 +124,7 @@ public final class DictationSession {
         let played = host.dictationSource()
         audio.async { [weak self] in
             do {
-                try recorder.start(from: played)
+                try recorder.start(from: played, asked: asked)
                 Task { @MainActor in await self?.watchForMicStall(take: take) }
             } catch {
                 let message = error.localizedDescription
