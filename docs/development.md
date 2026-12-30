@@ -745,6 +745,27 @@ for model in parakeet-ultra parakeet-multilingual; do
 done
 ```
 
+`just dictation-eval` scores dictation on public recordings of real people, so nobody has to dictate to
+test a change. Name models to compare; the first is the baseline, and an earlier run's `.json` works too:
+`just dictation-eval parakeet-clean cohere-nano` on a Mac, model files on Omarchy. Every clip goes through
+Morse's own code, with the starter list and nobody's own words.
+
+| Set | What it is | Licence |
+|---|---|---|
+| [Voice Arena](https://huggingface.co/datasets/VoiceArena/Dictation_Dataset) | 151 emails, chats, notes, prompts and code requests by 71 people | CC BY-NC 4.0 |
+| [VoiceCodeBench](https://huggingface.co/datasets/besimple-ai/voice-code-bench) | 43 of its 300 work calls full of paths, commands, IDs and addresses | its own: no voice cloning |
+| [DisfluencySpeech](https://huggingface.co/datasets/amaai-lab/DisfluencySpeech) | 84 conversational sentences with “um”s, repeats and false starts, by one person | Apache 2.0 |
+| [Streaming Dictation](https://huggingface.co/datasets/hey-lemon/streaming-dictation-asr) | 33 dictations whispered or beside a fan, and 10 clips where nobody speaks | CC BY 4.0 |
+
+It downloads them once at fixed versions (about 480 MB) and needs `uv`. They're for testing only: never
+add them to the repo or train on them. Case, punctuation, “um”s and how numbers, dates and addresses are
+written don't count as wrong. Exact values count as heard if their letters and digits are right, whatever the symbols.
+
+**Everyday dictation, words wrong, is the row that decides.** The others explain it, and with this many
+rows one will sometimes differ by chance. “Better” and “worse” mean the difference holds when speakers are
+resampled. The stumbles, fan and whisper sets have one speaker each, so there it's clips that are resampled,
+and they say little about other voices. A model takes about four minutes on a laptop's graphics chip.
+
 `just meeting-eval` has each speech model write up the same calls through Morse's own meeting code:
 ten minutes from each of twelve recorded AMI meetings, one person on the mic and the rest on the call,
 four of them again through speakers and in noise, then a call where nobody speaks and read sentences

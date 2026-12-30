@@ -35,6 +35,7 @@ import Synchronization
 // --no-boost  apply word lists as text replacements only, without the word checker.
 // --no-code-words  skip the code-words stage, to see what it adds.
 // --no-near-misses skip matching near misses of the project's and the screen's names.
+// --write-down  after --model: writes down the clips a file lists, for `just dictation-eval`.
 // --mine      your own recordings from `just record-evals` instead (Application Support).
 //             `--mine messy` scores your messy dictations instead.
 // --json      also write the summary as JSON, for `just scoreboard`.
@@ -152,6 +153,7 @@ func main() async throws {
                 throw Failure(description: "--model needs one of: \(ids)")
             }
             modelID = id
+        case "--write-down": return try await writeDown(arguments.popFirst(), model: modelID)
         case "--mine":
             // `--mine messy` or `--mine apps`: those lines from the same sitting. (The questions aren't
             // scored here.)
