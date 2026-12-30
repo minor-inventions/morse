@@ -34,12 +34,12 @@ fi
 mkdir -p "$home" "$bin" "$config/morse" "${unit%/*}"
 
 # The speech model, checked every time: a half-finished download must not look installed.
-model=$home/parakeet-unified-en.gguf
-sum=4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795
+model=$home/cohere-nano.gguf
+sum=2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89
 if ! echo "$sum  $model" | sha256sum --check --status 2>/dev/null; then
-    echo "Downloading the speech model (730 MB)"
+    echo "Downloading the speech model (530 MB)"
     curl --proto '=https' -fL --retry 2 -o "$model.part" \
-        https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/7e948f21b7bdbac698d3318db9d350f1096f3b6c/parakeet-unified-en-0.6b-Q8_0.gguf
+        https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf
     echo "$sum  $model.part" | sha256sum --check --quiet
     mv "$model.part" "$model"
 fi
@@ -54,8 +54,8 @@ install -m 644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{wo
 install -m 755 desktop/morse desktop/omarchy-dictation-morse desktop/omarchy-install-dictation-morse "$bin/"
 install -m 644 desktop/shortcuts.lua "$config/morse/"
 install -m 644 desktop/morse-dictation.service "$unit"
-# The model of the first version.
-rm -rf "$home/parakeet-v3"
+# The models of earlier versions.
+rm -rf "$home/parakeet-v3" "$home/parakeet-unified-en.gguf"
 systemctl --user daemon-reload
 
 # Beside Superwhisper and Voxtype in Setup > Defaults > Dictation.

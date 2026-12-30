@@ -14,7 +14,7 @@ else
     cache=${XDG_CACHE_HOME:-$HOME/.cache}/morse-dictation-eval
     home=$HOME/.local/share/morse built=$PWD/Omarchy/.build/out
     Omarchy/build.sh
-    [[ $# -gt 0 ]] || set -- "$home/parakeet-unified-en.gguf"
+    [[ $# -gt 0 ]] || set -- "$home/cohere-nano.gguf"
     # The repo's word lists and not the user's own, so everyone's score is the same.
     export MORSE_HOME=$PWD/Packages/MorseKit/Sources/MorseDictation/Resources XDG_CONFIG_HOME=/nonexistent LD_LIBRARY_PATH=$built/lib
 fi
