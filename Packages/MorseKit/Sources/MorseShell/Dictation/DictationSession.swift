@@ -119,9 +119,10 @@ public final class DictationSession {
         }
         let recorder = recorder
         let played = host.dictationSource()
+        let asked = mach_absolute_time()
         audio.async { [weak self] in
             do {
-                try recorder.start(from: played)
+                try recorder.start(from: played, asked: asked)
                 Task { @MainActor in await self?.watchForMicStall(take: take) }
             } catch {
                 let message = error.localizedDescription

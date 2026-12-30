@@ -30,13 +30,13 @@ struct MeetingOwnSpeechTests {
         func stop() {}
     }
 
+    private let folder = TestFolder()
     private let began: UInt64 = 1_000_000_000_000
     private func at(_ seconds: Double) -> UInt64 { began + AVAudioTime.hostTime(forSeconds: seconds) }
 
     /// The recording's level at each of `seconds`.
     private func levels(leavingOut own: OwnSpeech?, at seconds: [Double]) throws -> [Bool] {
-        let folder = TestFolder()
-        let url = folder.url.appending(path: "mic")
+        let url = try folder.write("mic")
         let track = try MeetingTrack(to: url, from: began, leavingOut: own) { Tone(start: began) }
         try track.open()
         track.close()
@@ -64,13 +64,14 @@ struct MeetingOwnSpeechTests {
     }
 
     @Test(
-        "A recorder marks its take from before the mic opens until release, and one that can't open marks nothing after"
+        "A recorder marks its take from the key press until release, and one that can't open marks nothing after"
     )
     func recorder() throws {
-        let clock = OSAllocatedUnfairLock(initialState: at(0.3))
+        let clock = OSAllocatedUnfairLock(initialState: at(0.45))
         let own = OwnSpeech()
+        // The key went down at 0.3 s, and the mic opened a little later.
         let recorder = Recorder(mic: { Tone(start: 0) }, hostTime: { clock.withLock { $0 } }, own: own)
-        try recorder.start(from: Tone(start: at(0)))
+        try recorder.start(from: Tone(start: at(0)), asked: at(0.3))
         clock.withLock { $0 = at(0.6) }
         _ = recorder.stop()
         #expect(try levels(leavingOut: own, at: [0.2, 0.3, 0.5, 0.7, 0.9]) == [true, false, false, true, true])

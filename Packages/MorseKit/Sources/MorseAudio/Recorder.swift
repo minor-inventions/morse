@@ -91,12 +91,12 @@ public final class Recorder: @unchecked Sendable {
 
     /// Starts recording from the mic, or from `source` in its place (tests,
     /// and the live test's recorded sentences).
-    public func start(from given: (any AudioSource)? = nil) throws {
+    /// The user can already be talking when they ask, at `asked` in host time, before the mic is free.
+    public func start(from given: (any AudioSource)? = nil, asked: UInt64? = nil) throws {
         lock.lock()
         defer { lock.unlock() }
         guard !running else { return }
-        // Before the mic opens: the user may already be talking.
-        let ownTake = own.begin(at: hostTime())
+        let ownTake = own.begin(at: asked ?? hostTime())
         defer { if !running { own.end(ownTake, at: hostTime()) } }
         let source: any AudioSource
         if let given {

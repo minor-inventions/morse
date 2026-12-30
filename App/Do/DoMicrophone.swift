@@ -49,8 +49,9 @@ final class DoMicrophone {
         self.report = report
         let words = AssistantWords.lookUp(user: AppDefaults.dictionary, speech: engine, apps: apps)
         self.words = words
+        let asked = mach_absolute_time()
         queue.async { [weak self] in
-            do { try recorder.start(from: source) } catch {
+            do { try recorder.start(from: source, asked: asked) } catch {
                 Task { @MainActor [weak self] in
                     guard let self, generation == id else { return }
                     cancel()
