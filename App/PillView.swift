@@ -3,20 +3,16 @@ import MorseDictation
 import MorseShell
 import SwiftUI
 
-/// Draws the pill, bottom-centered in its panel: one capsule whose size and fill change,
-/// with the face for the state inside it. A new face fades in over the old one while the
-/// capsule grows or shrinks to fit it, and the capsule's edge clips both, so the pill
-/// reads as one shape that changes rather than one view swapped for another
-/// (docs/design/pill-motion.md).
+/// One bottom-centered capsule grows or shrinks to fit the incoming face.
+/// Its edge clips both faces as they cross-fade (docs/design/pill-motion.md).
 struct PillView: View {
     let model: PillPanel.Model
     @Environment(\.solidAssistantControls) private var solid
     @State private var light = PillLight()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The capsule's size as drawn; animates to fit each new face.
-    @State private var size = CGSize.zero
-    /// Each face's own size, as last measured.
-    @State private var sizes: [Pill.Face: CGSize] = [:]
+    /// Keep the previous dimensions until the incoming face has been measured.
+    @State private var lastSize = CGSize.zero
+    private var size: CGSize { model.stage.capsuleSize(measured: model.faceSizes, last: lastSize) }
     @State private var chat = ChatLayout(
         size: CGSize(width: ChatCardGlass.width, height: CardInset.chatHeight), hasComposer: false)
     var body: some View {
@@ -110,19 +106,22 @@ struct PillView: View {
                 // cross-fade two transcripts when a Drive question unlocks scrolling.
                 .animation(model.motion.shape?.animation, value: stage)
                 // A face that comes back before it has faded reports no size: it's the same view.
-                .onChange(of: stage.face) { if let known = sizes[stage.face] { fit(known, face: stage.face) } }
+                .onChange(of: stage.face) {
+                    if let known = model.faceSizes[stage.face] { fit(known, face: stage.face) }
+                }
         }
     }
 
-    /// The face for the current state has its size: the capsule moves to fit it.
-    /// A face on its way out may still report; it's ignored.
+    /// Cache even outgoing faces for quick reversals. Only the current face updates the panel.
     private func fit(_ new: CGSize, face: Pill.Face) {
-        sizes[face] = new
-        guard face == model.stage.face else { return }
-        model.drawn = new
-        guard face != .compose, size != new else { return }
-        let still = size == .zero || (model.reduceOverride ?? reduceMotion)  // the first has nothing to grow from
-        withAnimation(still ? nil : model.motion.shape?.animation) { size = new }
+        let current = face == model.stage.face
+        let still = lastSize == .zero || (model.reduceOverride ?? reduceMotion)
+        withAnimation(still ? nil : model.motion.shape?.animation) {
+            if model.faceSizes[face] != new { model.faceSizes[face] = new }
+            if current, face != .compose { lastSize = new }
+        }
+        // This synchronously rechecks the pointer and can change the face again.
+        if current { model.drawn = new }
     }
 }
 

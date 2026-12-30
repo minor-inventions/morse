@@ -7,6 +7,22 @@ import Testing
 
 @Suite("The pill at the bottom of the screen")
 struct PillTests {
+    @Test func hoverReversesDuringMeasurement() {
+        let panel = CGRect(x: 0, y: 0, width: 520, height: 500)
+        let mark = CGSize(width: 46, height: 20)
+        let label = CGSize(width: 162, height: 37)
+        let measured: [Pill.Face: CGSize] = [.mark: mark, .key: label]
+        var stage = PillStage()
+        #expect(stage.capsuleSize(measured: [:], last: label) == label)
+        // Publishing a measurement rechecks the pointer synchronously. The returning
+        // face can still be fading out and won't send another geometry change.
+        for (last, x, expected) in [(mark, 0.0, label), (label, 100.0, mark)] {
+            let point = CGPoint(x: panel.midX + x, y: Pill.shadowRoom + 15)
+            _ = stage.hover(Pill.idleContains(point, panel: panel, drawn: last, expanded: stage.hovering))
+            #expect(stage.capsuleSize(measured: measured, last: last) == expected)
+        }
+    }
+
     @Test func hoverUsesVisibleEndsAndIgnoresStaleMeasurements() {
         for origin in [CGPoint.zero, CGPoint(x: -1440, y: 300)] {
             let panel = CGRect(origin: origin, size: CGSize(width: 520, height: 500))

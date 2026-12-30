@@ -86,7 +86,8 @@ final class BottomPill {
 
     func contains(_ mouse: CGPoint) -> Bool {
         if model.stage.pill == .idle {
-            return Pill.idleContains(mouse, panel: contentFrame, drawn: model.drawn, expanded: model.stage.hovering)
+            let size = model.stage.capsuleSize(measured: model.faceSizes, last: model.drawn)
+            return Pill.idleContains(mouse, panel: contentFrame, drawn: size, expanded: model.stage.hovering)
         }
         return Pill.clickArea(
             model.stage.pill, panel: contentFrame, drawn: model.drawn, canReply: model.replyTo != nil)?
