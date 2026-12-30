@@ -21,8 +21,10 @@ public struct CursorJoin: Equatable, Sendable {
             return
         }
         let closes = Self.closes(last, before: text.dropFirst().first)
-        // Before a small letter these are inside code or an address: "self." and "http:".
-        let ends = ".:!?".contains(last) && spoken.first?.isLowercase != true && !line.hasAddressAtEnd
+        // Before one small word these can be inside code or an address: "self." and "http:". The speech model
+        // starts some sentences small too, but those have more words.
+        let word = spoken.first?.isLowercase == true && !spoken.contains(where: \.isWhitespace)
+        let ends = ".:!?".contains(last) && !word && !line.hasAddressAtEnd
         let takesSpace = last.isLetter || last.isNumber || closes || ends || ",;…%".contains(last) || last.isEmoji
         prefix = space.isEmpty && takesSpace ? FollowUp.separator(after: before, before: spoken) : space
         // A sentence can end inside its quotes or brackets.

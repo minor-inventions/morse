@@ -14,6 +14,8 @@ import Testing
             // A new sentence, line or field.
             ("Done.", "The next one", " The next one"),
             ("Really? ", "The next one", "The next one"),
+            ("The meeting is over.", "the next one starts at noon", " the next one starts at noon"),
+            ("Really?", "that was quick", " that was quick"),
             ("Note:", "The next one", " The next one"),
             ("Hi Priya,\n", "The plan", "The plan"),
             ("Hi Priya,\n  ", "The plan", "The plan"),
