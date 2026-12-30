@@ -23,6 +23,7 @@ Pairs are synthetic / holdout.
 
 | Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Misheard, names around | WER prose, names around | Fast file names wrong, names around | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.4.1-beta.674 Parakeet Clean | 13.9 / 20.4 | 3.1 / 5.4 | 8 / 5 | 7 / 10 | 14 of 30 / 13 of 20 | 3.8% | 6 / 8 | 3.8% | 5 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ Parakeet Ultra (trial) | 12.0 / 13.4 | 1.8 / 3.1 | 13 / 8 | 4 / 6 | 15 of 30 / 12 of 20 | 1.9% | 3 / 6 | 1.9% | 2 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ Parakeet, Ultra's branch | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ Cohere Nano | 11.1 / 16.1 | 4.3 / 4.7 | 10 / 9 | 3 / 5 | 12 of 30 / 11 of 20 | 1.9% | 3 / 4 | 1.9% | 4 of 14 | 2 | not run | not run | not run | not run |
@@ -32,6 +33,13 @@ Pairs are synthetic / holdout.
 | 0.3.6+ code words | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | pending live run | pending live run | pending live run | pending live run |
+
+On 2026-12-30, `just scoreboard --version 0.4.1-beta.674` at `1c01a5cd` on
+macOS 26.6.2 exceeded three limits. Parakeet Clean misheard 7 synthetic code
+terms (limit 6) and 6 with project names (limit 5). It missed 5 fast filename
+prompts (limit 3). See [#668](https://github.com/minor-inventions/morse/issues/668).
+The [short paste test](../qa/compat-matrix.md#matrix) is separate from a full
+release speed run with cleanup.
 
 The two Ultra rows are the branch that adds Parakeet Ultra as an English trial,
 on `7250e90`, with `just scoreboard --model parakeet-ultra` and `just scoreboard`; model open
