@@ -20,6 +20,7 @@ extension PillPanel {
         /// The key to name when hovering, like ⌥Space.
         var key = ""
         var holdKey: String?
+        var faceSizes: [Pill.Face: CGSize] = [:]
         /// The pill's size as drawn, so only it takes clicks.
         @ObservationIgnored var drawn = CGSize.zero {
             // A new size after a state change: re-check whether the pointer is over it.

@@ -154,6 +154,13 @@ public struct PillStage: Equatable, Sendable {
 
     public var face: Pill.Face { pill.face(hovering: hovering) }
 
+    /// A fast reversal can bring back a still-mounted idle face without a new
+    /// measurement. Draw and hit-test it at its own size as soon as it returns.
+    public func capsuleSize(measured: [Pill.Face: CGSize], last: CGSize) -> CGSize {
+        guard pill == .idle else { return last }
+        return measured[face] ?? last
+    }
+
     /// What meeting notes show, opened under the pointer.
     public var meet: Pill.Meet? {
         guard case .meeting(var meet) = pill else { return nil }
