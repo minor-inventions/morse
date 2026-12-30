@@ -16,10 +16,13 @@ score    compares runs with what people said, and with the first run given.
 
 import argparse
 import csv
+import hashlib
+import inspect
 import io
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import urllib.request
 from collections import defaultdict
@@ -45,12 +48,20 @@ SETS = {
     "whisper": "Whispered",
     "silence": "Nobody speaking",
 }
-SYMBOLS = {"dash", "hyphen", "dot", "point", "period", "underscore", "slash", "at", "colon", "plus"}
+# Said for a symbol. Writing the symbol is just as right.
+SPOKEN = {"dash", "hyphen", "dot", "underscore", "slash"}
+SYMBOLS = SPOKEN | {"point", "period", "at", "colon", "plus"}
 UM = re.compile(r"\b(?:u+h+m*|u+m+|h+m+|e+r+m*)\b", re.IGNORECASE)
 
 
+def version() -> str:
+    """Changes with the recordings or how they're prepared, so runs on different clips are never compared."""
+    source = "".join([ARENA, CODE, STUMBLES, HARD, str(RATE), inspect.getsource(prepare)])
+    return hashlib.sha256(source.encode()).hexdigest()[:16]
+
+
 def fetch(cache: Path, name: str, url: str) -> Path:
-    file = cache / name
+    file = cache / hashlib.sha256(url.encode()).hexdigest()[:12] / name
     if not file.exists():
         file.parent.mkdir(parents=True, exist_ok=True)
         print(f"downloading {name}", flush=True)
@@ -66,8 +77,9 @@ def prepare(cache: Path, clips: Path) -> None:
     import soundfile
     import soxr
 
-    if (clips / "clips.json").exists():
+    if (clips / "version").exists() and (clips / "version").read_text() == version():
         return
+    shutil.rmtree(clips, ignore_errors=True)
     clips.mkdir(parents=True, exist_ok=True)
     made = []
 
@@ -108,6 +120,7 @@ def prepare(cache: Path, clips: Path) -> None:
             audio = fetch(cache, f"hard/{kind}-{name}", f"{HARD}/{row['set']}/{name}")
             add(kind, f"{kind}-{Path(name).stem}", audio, who=name, said=row["script"] or "")
     (clips / "clips.json").write_text(json.dumps(made))
+    (clips / "version").write_text(version())
 
 
 def run(tool: str, clips: Path, out: Path, name: str) -> None:
@@ -123,20 +136,24 @@ def run(tool: str, clips: Path, out: Path, name: str) -> None:
     heard = {clip["id"]: line.split("\t", 1) for clip, line in zip(made, lines, strict=True)}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
-        json.dumps({"name": name, "clips": {k: {"ms": int(ms), "text": text} for k, (ms, text) in heard.items()}})
+        json.dumps(
+            {
+                "name": name,
+                "version": version(),
+                "clips": {k: {"ms": int(ms), "text": text} for k, (ms, text) in heard.items()},
+            }
+        )
     )
 
 
 def letters(text: str) -> str:
     """Only what tells two values apart, however they're written: "p i a dash m o r" is "pia-mor"."""
-    # "$4,023.93", "July 14th".
-    text = re.sub(r"(?<=\d)(?:,(?=\d{3})|st\b|nd\b|rd\b|th\b)", "", text.lower())
-    words = re.split(r"[^a-z0-9]+", text)
+    words = re.split(r"[^a-z0-9]+", text.lower())
     return "".join(word for word in words if word not in SYMBOLS)
 
 
 def grade(made: list[dict], result: dict, plain) -> list[dict]:
-    """Each clip's counts. `plain` drops case, punctuation and "um"s, and writes numbers one way."""
+    """Each clip's counts."""
     from rapidfuzz.distance import Levenshtein
 
     graded = []
@@ -181,7 +198,16 @@ def score(clips: Path, files: list[Path]) -> str:
 
     made = json.loads((clips / "clips.json").read_text())
     results = [json.loads(file.read_text()) for file in files]
-    plain = EnglishTextNormalizer()
+    for result, file in zip(results, files, strict=True):
+        if result.get("version") != version():
+            raise SystemExit(f"{file} was scored on other recordings. Run that model again.")
+    normal = EnglishTextNormalizer()
+
+    def plain(text: str) -> str:
+        """Without case, punctuation and "um"s, and with "$62,000", "January 6" and "a.b@c.io" as they're said."""
+        text = re.sub(r"[$£€]|(?<=\d)(?:st|nd|rd|th)\b", "", normal(text.replace("@", " at ")))
+        return " ".join(word for word in text.split() if word not in SPOKEN)
+
     runs = [grade(made, result, plain) for result in results]
     versus = len(runs) > 1
     names = [result["name"] for result in results]
@@ -205,7 +231,7 @@ def score(clips: Path, files: list[Path]) -> str:
         if kind == "stumbles":
             row("…“um”s left in", lambda c: c["set"] == "stumbles", "ums", "said_ums")
     row(f"{SETS['values']}: lost", lambda c: c["set"] == "values", "lost", "values")
-    row("All speech: words missed", lambda c: c["words"] > 0, "missed", "words")
+    row("Words missed, all but exact values", lambda c: c["set"] != "values", "missed", "words")
     silent = [[c for c in graded if c["set"] == "silence"] for graded in runs]
     cells = [f"{sum(c['invented'] for c in some)} of {len(some)}" for some in silent]
     lines.append("| Nobody speaking: clips with words | " + " | ".join(cells) + (" | |" if versus else " |"))

@@ -363,8 +363,9 @@ meeting-eval: _core
 # "um"s left in, noise, whispering, silence and speed. The first model is what the others are compared
 # with: `just dictation-eval parakeet-clean cohere-nano` on a Mac, or model files on Omarchy. Also takes
 # an earlier run's .json. Needs uv. Downloads about 480 MB once, outside the repo.
+[positional-arguments]
 dictation-eval *models:
-    scripts/dictation-eval.sh {{models}}
+    scripts/dictation-eval.sh "$@"
 
 # Score how well the assistant hears app names and your own words: how many it gets right plainly and
 # then listening for them, and whether everyday sentences stay as they were. `--all` prints each change,

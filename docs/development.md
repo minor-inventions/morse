@@ -758,9 +758,13 @@ Morse's own code, with the starter list and nobody's own words.
 | [Streaming Dictation](https://huggingface.co/datasets/hey-lemon/streaming-dictation-asr) | 33 dictations whispered or beside a fan, and 10 clips where nobody speaks | CC BY 4.0 |
 
 It downloads them once at fixed versions (about 480 MB) and needs `uv`. They're for testing only: never
-add them to the repo or train on them. Case, punctuation, “um”s and how a number is written don't count as
-wrong. “Better” and “worse” mean the difference holds when speakers are resampled. Anything else is too
-close to call. Two hours of speech takes a few minutes per model.
+add them to the repo or train on them. Case, punctuation, “um”s and how numbers, dates and addresses are
+written don't count as wrong. Exact values are checked by their letters and digits, not their symbols.
+
+**Everyday dictation, words wrong, is the row that decides.** The others explain it, and with this many
+rows one will sometimes differ by chance. “Better” and “worse” mean the difference holds when speakers are
+resampled. The stumbles, fan and whisper sets have one speaker each, so there it's clips that are resampled,
+and they say little about other voices. A model takes about four minutes on a laptop's graphics chip.
 
 `just meeting-eval` has each speech model write up the same calls through Morse's own meeting code:
 ten minutes from each of twelve recorded AMI meetings, one person on the mic and the rest on the call,

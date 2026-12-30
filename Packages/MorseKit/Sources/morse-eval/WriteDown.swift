@@ -4,13 +4,13 @@ import MorseDictation
 import MorseSpeech
 
 /// For `just dictation-eval` (scripts/dictation_eval.py). `list` names a clip on each line: 16 kHz mono,
-/// 16-bit. Prints how many milliseconds each took and what Morse would paste in a chat, without cleanup
-/// or anyone's own words.
+/// 16-bit. Prints how many milliseconds each took and what Morse would paste in a document, without
+/// cleanup or anyone's own words.
 func writeDown(_ list: String?, model: String) async throws {
     guard let list else { throw Failure(description: "--write-down needs a file that lists clips") }
     let speech = try await SpeechEngines.load(id: model)
     let pipeline = Pipeline(speech: speech, starter: .starter)
-    let context = Context(place: .chat)
+    let context = Context(place: .prose)
     var clips = try String(contentsOfFile: list, encoding: .utf8).split(separator: "\n").map(String.init)[...]
     // The first take after loading is slow, and in the app it's never the user's.
     if let first = clips.first { _ = try await pipeline.run(samples(first), context: context, mode: .dictate) }
