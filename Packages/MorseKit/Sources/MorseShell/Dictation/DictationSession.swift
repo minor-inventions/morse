@@ -110,6 +110,7 @@ public final class DictationSession {
             takes.remove(take)
             return false
         }
+        let asked = recorder.ask()
         chatTake = host.beginDictation()
         practiceTake = chatTake == nil ? practice : nil
         host.phase = .listening
@@ -119,7 +120,6 @@ public final class DictationSession {
         }
         let recorder = recorder
         let played = host.dictationSource()
-        let asked = mach_absolute_time()
         audio.async { [weak self] in
             do {
                 try recorder.start(from: played, asked: asked)

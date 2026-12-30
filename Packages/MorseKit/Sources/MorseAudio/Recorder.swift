@@ -89,15 +89,19 @@ public final class Recorder: @unchecked Sendable {
 
     deinit { if let ownTake { own.end(ownTake, at: hostTime()) } }
 
+    /// Marks the user as talking to Morse from now, for a `start` that must follow. The last take can still be
+    /// closing, and a meeting writes down what it hears as it hears it.
+    public func ask() -> Int { own.begin(at: hostTime()) }
+
     /// Starts recording from the mic, or from `source` in its place (tests,
     /// and the live test's recorded sentences).
-    /// The user can already be talking when they ask, at `asked` in host time, before the mic is free.
-    public func start(from given: (any AudioSource)? = nil, asked: UInt64? = nil) throws {
+    /// `asked` is what `ask()` returned.
+    public func start(from given: (any AudioSource)? = nil, asked: Int? = nil) throws {
         lock.lock()
         defer { lock.unlock() }
+        let ownTake = asked ?? own.begin(at: hostTime())
+        defer { if self.ownTake != ownTake { own.end(ownTake, at: hostTime()) } }
         guard !running else { return }
-        let ownTake = own.begin(at: asked ?? hostTime())
-        defer { if !running { own.end(ownTake, at: hostTime()) } }
         let source: any AudioSource
         if let given {
             source = given

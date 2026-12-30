@@ -67,11 +67,16 @@ struct MeetingOwnSpeechTests {
         "A recorder marks its take from the key press until release, and one that can't open marks nothing after"
     )
     func recorder() throws {
-        let clock = OSAllocatedUnfairLock(initialState: at(0.45))
+        let clock = OSAllocatedUnfairLock(initialState: at(0.3))
         let own = OwnSpeech()
-        // The key went down at 0.3 s, and the mic opened a little later.
         let recorder = Recorder(mic: { Tone(start: 0) }, hostTime: { clock.withLock { $0 } }, own: own)
-        try recorder.start(from: Tone(start: at(0)), asked: at(0.3))
+        let asked = recorder.ask()
+        // The mic isn't free yet, and the meeting is already writing.
+        #expect(try levels(leavingOut: own, at: [0.2, 0.3, 0.9]) == [true, false, false])
+        clock.withLock { $0 = at(0.45) }
+        try recorder.start(from: Tone(start: at(0)), asked: asked)
+        // A second start changes nothing, and leaves nothing marked.
+        try recorder.start(from: Tone(start: at(0)), asked: recorder.ask())
         clock.withLock { $0 = at(0.6) }
         _ = recorder.stop()
         #expect(try levels(leavingOut: own, at: [0.2, 0.3, 0.5, 0.7, 0.9]) == [true, false, false, true, true])
@@ -82,7 +87,7 @@ struct MeetingOwnSpeechTests {
             }
             func stop() {}
         }
-        #expect(throws: RecorderError.self) { try recorder.start(from: Broken()) }
+        #expect(throws: RecorderError.self) { try recorder.start(from: Broken(), asked: recorder.ask()) }
         #expect(try levels(leavingOut: own, at: [0.9]) == [true])
     }
 }
