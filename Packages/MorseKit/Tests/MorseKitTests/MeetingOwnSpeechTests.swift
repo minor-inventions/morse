@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MorseCore
 import Testing
 import os
 
@@ -19,7 +20,8 @@ struct MeetingOwnSpeechTests {
             for index in 1...10 {
                 let chunk = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1_600))
                 chunk.frameLength = 1_600
-                try #require(chunk.floatChannelData?[0]).update(repeating: 0.2, count: 1_600)
+                let samples = try #require(chunk.floatChannelData)
+                samples[0].update(repeating: 0.2, count: 1_600)
                 deliver(chunk, start + AVAudioTime.hostTime(forSeconds: Double(index) / 10))
             }
             return format
