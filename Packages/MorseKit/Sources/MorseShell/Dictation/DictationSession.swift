@@ -51,6 +51,7 @@ public final class DictationSession {
     var privacy = TakePrivacy(front: nil)
     var previous: Previous?
     var expiry: Task<Void, Never>?
+    var typedFix: Task<Void, Never>?
     var practiceTake: SetupDraft?
     var chatTake: Chat.Draft.Recording?
     var preparedContext: Task<PreparedContext, Never>?
@@ -131,6 +132,7 @@ public final class DictationSession {
                 DispatchQueue.main.async { self?.micFailed(message, take: take) }
             }
         }
+        typedFix?.cancel()
         loadListsAhead(for: take)
         return true
     }

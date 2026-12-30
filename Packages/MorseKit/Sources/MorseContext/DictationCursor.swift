@@ -43,6 +43,21 @@ public struct DictationCursor {
         return true
     }
 
+    /// The `count` UTF-16 units after the cursor, fewer near the field's end, while the field still has focus.
+    public func textAfter(_ count: Int, app: FrontApp) -> String? {
+        var total: CFTypeRef?
+        guard safe(app),
+            AXUIElementCopyAttributeValue(field, kAXNumberOfCharactersAttribute as CFString, &total) == .success,
+            let total = total as? Int, total > offset, let wanted = range(offset, min(count, total - offset))
+        else { return nil }
+        var text: CFTypeRef?
+        guard
+            AXUIElementCopyParameterizedAttributeValue(
+                field, kAXStringForRangeParameterizedAttribute as CFString, wanted, &text) == .success
+        else { return nil }
+        return text as? String
+    }
+
     private func safe(_ app: FrontApp) -> Bool {
         var pid: pid_t = 0
         guard AXUIElementGetPid(field, &pid) == .success, pid == app.pid,
