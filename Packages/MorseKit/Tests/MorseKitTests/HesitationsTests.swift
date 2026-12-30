@@ -15,6 +15,7 @@ import Testing
             ("I was, um... thinking.", "I was, thinking."),
             ("Um, iPhone sales fell.", "iPhone sales fell."),
             ("Um.", ""), ("Hmm.", ""),
+            ("It was the the plan.", "It was the plan."), ("I, I think we, uh, we can.", "I think we, we can."),
         ])
     func removes(said: String, written: String) {
         #expect(Hesitations.removed(from: said) == written)
@@ -24,7 +25,7 @@ import Testing
         "Answers, numbers and words meant twice stay",
         arguments: [
             "Uh-huh.", "Mm-hmm, yes.", "She works in the ER.", "I think that that works.", "He had had enough.",
-            "No, no, no.", "It was the the plan.", "It broke in the in the last build.",
+            "No, no, no.", "So do I, I think.", "It broke in the in the last build.",
             "When I tried it, it worked.", "If it's up to you, you should decide.",
             "Whatever it was, it was expensive.", "If you can, you can join.",
             "We can wait if we have to, to be honest.", "Once you have it it works.",

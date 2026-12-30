@@ -27,6 +27,25 @@ pub fn add_words(list: [Entry], over: [Entry]) -> Vec<Entry> {
     latest(all)
 }
 
+/// What a speech engine should listen for, the last in the list first: at most a hundred, as they're
+/// said. Given how they're written, it breaks words off ("OMARC"). Spelled letters ("g h"), "dot" and
+/// "underscore" are left out, since their other words are ordinary ones it would only get wrong.
+pub fn listen_for(list: [Entry]) -> Vec<str> {
+    let found: Vec<str> = []
+    let i = list.len()
+    while i > 0 && found.len() < 100 {
+        i = i - 1
+        let said = list[i].said
+        if scalars(said).len() < 4 { continue }
+        let plain = true
+        for word in std.text.split(said, " ") {
+            if scalars(word).len() < 2 || word == "dot" || word == "underscore" { plain = false }
+        }
+        if plain { found.push(said.clone()) }
+    }
+    found
+}
+
 priv fn read_word(line: str) -> Option<Entry> {
     let line = without_edges(line)
     if line == "#" || line.starts_with("# ") { return .None }
