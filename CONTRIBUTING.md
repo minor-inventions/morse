@@ -1,7 +1,9 @@
 # Contributing
 
-Morse is early. Issues are the best way to help right now: what you said, what Morse typed,
-and which app you were in. If it's about speed, say which Mac and which speech model.
+Morse is early. Issues are the best way to help right now. For a dictation bug, reproduce
+it with a made-up sentence and share the sentence, what Morse typed and the app you used.
+Include your Morse version, macOS version, Mac model and speech model. Issues are public.
+Keep private text, recordings and logs out of them.
 
 Before proposing a feature, check [SCOPE.md](SCOPE.md) for what's being built now, and
 [.out-of-scope/](.out-of-scope/README.md) for ideas we've already said no to, each with the
@@ -9,23 +11,36 @@ reason.
 
 ## Working on the code
 
-You need macOS 15 or later on Apple Silicon, Xcode 27.1 or later, and
-`brew install xcodegen just`. Then:
+You need macOS 15 or later on Apple Silicon and Xcode 27.1 or later. From the root
+of your clone, install the build tools and run the unit tests. You can do this
+without a signing identity.
+
+```bash
+brew install xcodegen just
+xcodebuild -downloadComponent MetalToolchain
+just test
+```
+
+To launch **Morse Dev**, set up an Apple Development signing identity and put
+`DEVELOPMENT_TEAM = YOUR_TEAM_ID` in `~/.config/morse/signing.xcconfig` on the Mac
+that builds the app. See the [build guide](docs/development.md#build-it) for details.
+
+**On first launch, Morse Dev copies data from Morse.** This includes your settings,
+history, usage totals and dictionary. The copy stays on your Mac. Keychain items stay
+separate. To start with empty data, use a separate macOS account that hasn't run Morse.
 
 ```bash
 just run
 ```
 
-Push your branch and open a pull request: GitHub runs the checks on it
+## Opening a pull request
+
+Push your branch and open a pull request. GitHub runs the checks on it
 (`.github/workflows/checks.yml`). Ready PRs from branches in this repository targeting
 `main` default to auto-merge. Keep work in draft until it can ship. A maintainer queues
 fork and Dependabot PRs. Resolve every review thread after addressing it, including Greptile
 findings. The merge queue tests the combined changes before merging. Unless you have write
-access, each run waits until a maintainer approves it. `just test` runs the unit tests
-locally in seconds; `just check --unsigned` runs everything CI runs.
-The project signs with the maintainer's Apple Development team, so to run the app put
-`DEVELOPMENT_TEAM = YOUR_TEAM_ID` in `~/.config/morse/signing.xcconfig`.
-[docs/development.md](docs/development.md) has the rest of the setup and every recipe.
+access, each run waits until a maintainer approves it.
 
 Commit with your GitHub `noreply` address so your personal email stays out of the public
 history: `git config user.email "ID+USERNAME@users.noreply.github.com"` in your clone (your
