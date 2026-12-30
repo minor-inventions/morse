@@ -13,6 +13,7 @@ The assistant release hold stays in place.
 - In prose, recognize paired English paragraph and punctuation cues in a single take.
 - Knows which app you're in; in a code editor, spells the project's file and function names.
 - Pick your own models: local by default, your own API keys for cloud.
+- Turn music down while dictating, if asked.
 - Parakeet Clean stays the default. TinyASR is an optional small English speech model on Mac.
 - Dictation stays out of meeting notes.
 - Signed download, auto-update, a landing page.

@@ -37,6 +37,7 @@ public protocol DictationHost: AnyObject {
 public final class DictationSession {
     public weak var diagnostics: VisualDiagnostics?
     public weak var host: (any DictationHost)?
+    public var quiet: QuietSound?
     let audio: DispatchQueue
     let recorder = Recorder()
     let speechModels: SpeechModels
@@ -114,6 +115,7 @@ public final class DictationSession {
         chatTake = host.beginDictation()
         practiceTake = chatTake == nil ? practice : nil
         host.phase = .listening
+        quiet?.begin()
         lookUpContext(front)
         if !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
             Task { await cleanup.prewarmLocal() }
@@ -175,6 +177,7 @@ public final class DictationSession {
     }
 
     func micFailed(_ message: String, take: Int) {
+        quiet?.end()
         if takes.recording == take {
             startingField = nil
             preparedContext?.cancel()
@@ -193,6 +196,7 @@ public final class DictationSession {
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
     public func cancel() {
         guard let id = takes.recording else { return }
+        quiet?.end()
         takes.remove(id)
         startingField = nil
         stopListsAhead()
@@ -209,6 +213,7 @@ public final class DictationSession {
     public func finish(trimQuiet: Bool, stalled: Bool = false) {
         guard let take = takes.recording else { return }
         guard let host, host.phase == .listening else { return cancel() }
+        quiet?.end()
         let job = ReleasedTake(self)
         startingField = nil
         practiceTake = nil

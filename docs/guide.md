@@ -163,6 +163,11 @@ the same field or doesn’t identify it. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
+**Music while you talk.** Turn on **Settings → Dictation → Turn other sound down while I dictate** and
+Morse lowers what your Mac plays to a fifth of its volume while you talk, then puts it back. If you change the volume
+meanwhile, yours stays. It leaves calls alone, and outputs with no volume of their own, like some
+displays. It’s off unless you turn it on.
+
 **Recovering a dictation.** The bottom pill shows **Partial text copied** only when
 the clipboard accepted the fragment. Press ⌘V and check where the text ends. If
 Morse couldn’t transcribe your words, use the shortcut shown to dictate again.
