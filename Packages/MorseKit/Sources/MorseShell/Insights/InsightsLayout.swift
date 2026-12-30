@@ -1,7 +1,7 @@
 import Foundation
 
-/// How the Insights page sits in a window `columns` cells wide (one cell is one SF Mono
-/// character): a spread, one roomy column, or one narrow column. Every width is in cells.
+/// How the Insights page sits in a window measured in tape cells:
+/// a spread, one roomy column, or one narrow column. Every width is in cells.
 public struct InsightsLayout: Equatable, Sendable {
     /// Narrower than this, the key: value block and the apps go below.
     public static let roomy = 84
@@ -75,10 +75,12 @@ public struct InsightsLayout: Equatable, Sendable {
     /// `pieces` laid along rows `width` cells wide, each after the one before. A piece that
     /// doesn't fit goes on to the next row whole, `indent` cells in; one too long for any row
     /// breaks at its spaces. Nothing is shortened: only a single word wider than a row runs
-    /// past it. A character is `advance` cells wide: the font's own width against the grid's.
-    public static func flow(_ pieces: [Piece], width: Int, indent: Int = 0, advance: Double = 1) -> [[Run]] {
+    /// past it. Measure complete runs in tape cells so proportional glyphs and kerning count.
+    public static func flow(
+        _ pieces: [Piece], width: Int, indent: Int = 0,
+        measure: (Int, String) -> Double = { _, text in Double(text.count) }
+    ) -> [[Run]] {
         let width = Double(width)
-        func cells(_ text: String) -> Double { Double(text.count) * advance }
         var rows: [[Run]] = [[]]
         var end = 0.0
         func newRow() {
@@ -87,9 +89,10 @@ public struct InsightsLayout: Equatable, Sendable {
         }
         func place(_ run: Run) {
             rows[rows.count - 1].append(run)
-            end = run.start + cells(run.text)
+            end = run.start + measure(run.piece, run.text)
         }
         for (index, piece) in pieces.enumerated() {
+            func cells(_ text: String) -> Double { measure(index, text) }
             let words = piece.text.split(separator: " ").map(String.init)
             guard !words.isEmpty else { continue }
             func after() -> Double { max(Double(piece.column), end + Double(piece.gap)) }
@@ -114,14 +117,14 @@ public struct InsightsLayout: Equatable, Sendable {
                                 piece: index, text: piece.joiner + word, start: after(), anchored: anchored,
                                 gap: anchored ? 0 : piece.gap))
                     }
-                } else if end + cells(" " + word) > width {
+                } else if let last = row.last, last.start + cells(last.text + " " + word) > width {
                     newRow()
                     place(Run(piece: index, text: word, start: end))
                 } else if let last = row.last {
                     rows[rows.count - 1][row.count - 1] = Run(
                         piece: index, text: last.text + " " + word, start: last.start, anchored: last.anchored,
                         gap: last.gap)
-                    end += cells(" " + word)
+                    end = last.start + cells(last.text + " " + word)
                 }
             }
         }

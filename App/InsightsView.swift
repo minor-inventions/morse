@@ -2,8 +2,7 @@ import AppKit
 import MorseShell
 import SwiftUI
 
-/// The Insights page (spec #251, board P1–P4): a printout of `% morse stats` on a monospaced
-/// grid. `InsightsPage` prints every number from the daily counts file; this lays them out.
+/// `InsightsPage` supplies the numbers. The tape sets the grid and Allo sets the line breaks.
 /// `InsightsLayout` says how it fits: from `spread` columns a spread (this week on the left page,
 /// every week's tape on the right), narrower one column, never wider than `measure`. At the
 /// narrowest a week's label sits above its marks, and a line too long wraps; none is cut short.
@@ -13,7 +12,6 @@ struct InsightsView: View {
     @State private var taught = 0
     @State private var hovered: Date?
     @Environment(\.calendar) private var calendar
-    @Environment(\.colorScheme) private var scheme
 
     private typealias Page = Look.Print.Page
 
@@ -29,14 +27,14 @@ struct InsightsView: View {
                     gap()
                     if readout.isEmpty {
                         nothingYet(layout)
-                        gap(2)
+                        gap()
                         privacy
                     } else if layout.isSpread {
                         spreadPages(readout, layout: layout)
                     } else {
                         printout(readout, layout: layout)
                         // The privacy line follows the printout: a short week doesn't leave it out on its own.
-                        gap(2)
+                        gap()
                         privacy
                     }
                 }
@@ -95,11 +93,10 @@ struct InsightsView: View {
         }
     }
 
-    /// `% morse stats`, with Share… at the printout's right edge (not the window's).
+    /// Keep Share at the trailing edge of the content.
     private var title: some View {
         HStack(spacing: Page.cell) {
-            Text("%").foregroundStyle(Page.quiet)
-            Text("morse stats").font(Page.strong).accessibilityAddTraits(.isHeader)
+            Text("Insights").font(Look.pageTitle).accessibilityAddTraits(.isHeader)
             Spacer(minLength: Page.cell)
             InsightsShareButton(totals: model.totals)
         }
@@ -115,7 +112,7 @@ struct InsightsView: View {
                 gap()
                 week(readout, width: InsightsLayout.side)
                 if !readout.apps.isEmpty {
-                    gap(2)
+                    gap()
                     InsightsApps(readout: readout, appName: { name(of: $0) })
                 }
             }
@@ -129,7 +126,7 @@ struct InsightsView: View {
                 InsightsTapeBlock(
                     readout: readout, apps: .elsewhere, columns: layout.pane, stacked: false, hovered: $hovered,
                     appName: { name(of: $0) })
-                gap(2)
+                gap()
                 privacy
             }
         }
@@ -141,7 +138,8 @@ struct InsightsView: View {
         return VStack(alignment: .leading, spacing: 0) {
             if layout.isRoomy {
                 HStack(alignment: .top, spacing: 0) {
-                    speed(readout, width: Page.keys).frame(width: cells(Page.keys), alignment: .leading)
+                    speed(readout, width: Page.keys - InsightsLayout.gutter)
+                        .padding(.trailing, cells(InsightsLayout.gutter))
                     week(readout, width: columns - Page.keys)
                 }
             } else {
@@ -163,22 +161,20 @@ struct InsightsView: View {
     /// The hero: words a minute and what they were measured from; before there's a speed,
     /// this week's words, with when the speed shows and how far along it is. `width` cells.
     private func speed(_ readout: InsightsPage, width: Int) -> some View {
-        // A number wider than the column (a big week in the narrowest window) prints smaller.
-        let size = min(
-            readout.wordsPerMinute == nil ? Page.heroWordsSize : Page.heroSize,
-            cells(width) / (CGFloat(readout.hero.count) * CGFloat(Page.advance) * Page.cell / 14))
-        let scale = size / Page.heroSize
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
             Text(readout.hero)
-                .font(Page.hero(dark: scheme == .dark, size: size))
-                .monospacedDigit()
-                .fixedSize()
-                .offset(x: Page.heroNudge.width * scale, y: Page.heroNudge.height * scale)
-                .frame(height: (readout.wordsPerMinute == nil ? 4 : 5.5) * Page.row, alignment: .topLeading)
-            Text(readout.heroLabel).font(Page.subhead).frame(height: 2 * Page.row)
-            gap(0.5)
-            rows(readout.measured, width: width).foregroundStyle(Page.quiet)
+                .font(Page.hero)
+                .tracking(-2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.3)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(readout.heroLabel).font(Look.pageTitle)
+            Text(readout.measured.replacingOccurrences(of: "\n", with: " "))
+                .font(Page.foot)
+                .foregroundStyle(Page.quiet)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(width: cells(width), alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             "\(readout.hero) \(readout.heroLabel). \(readout.measured.replacingOccurrences(of: "\n", with: " "))")
@@ -193,19 +189,19 @@ struct InsightsView: View {
                 [.init("This week"), .init(readout.range, column: Page.key)]
                     + (readout.weekNote.map { [.init($0, joiner: " · ")] } ?? []),
                 width: width, indent: Page.key, inks: [.strong, .quiet, .quiet])
-            gap()
+            Color.clear.frame(height: Look.Space.x8)
             ForEach(readout.rows, id: \.key) { row in
                 printed(
                     [
                         .init(row.key), .init(row.value, column: Page.key),
-                        .init(row.note, column: Page.key + Page.value),
+                        .init(row.note, column: Page.key + Page.value, gap: 2),
                     ],
-                    width: width, indent: Page.key, inks: [.quiet, .ink, .quiet])
+                    width: width, indent: Page.key, inks: [.quiet, .number, .quiet])
             }
             if let todayWords = readout.todayWords {
                 gap()
                 let marked = readout.today.map { $0.cells + 2 } ?? 0
-                let fits = Double(Page.key + marked) + Double(todayWords.count + 7) * Page.advance <= Double(width)
+                let fits = PrintInk.ink.width(todayWords + " so far") <= cells(width - Page.key - marked)
                 let words = Text(todayWords) + Text(" so far").foregroundStyle(Page.quiet)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 0) {
@@ -217,7 +213,7 @@ struct InsightsView: View {
                     }
                     .frame(height: Page.row)
                     // Too long beside the mark: the words go under it, at the value's column.
-                    if !fits { words.fixedSize().padding(.leading, cells(Page.key)).frame(height: Page.row) }
+                    if !fits { words.padding(.leading, cells(Page.key)).frame(minHeight: Page.row) }
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -232,13 +228,10 @@ struct InsightsView: View {
             width: width, inks: [.strong] + (readout.totalWords == nil ? [] : [.ink]) + [.quiet])
     }
 
-    /// The privacy line, printed as the printout's last line: a comment, like the `%` prompt.
     private var privacy: some View {
-        let line = "These numbers stay on this Mac. Clearing Morse history clears them."
-        return Text("# \(line)")
+        Text("These numbers stay on this Mac. Clearing Morse history clears them.")
             .font(Page.foot).foregroundStyle(Page.quiet)
             .frame(minHeight: Page.row)
-            .accessibilityLabel(line)
     }
 
     // MARK: Grid
@@ -247,21 +240,15 @@ struct InsightsView: View {
 
     private func gap(_ rows: CGFloat = 1) -> some View { Color.clear.frame(height: rows * Page.row) }
 
-    /// Text broken where the readout breaks it, a row a line, and wherever `width` makes it.
-    private func rows(_ text: String, width: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(text.split(separator: "\n").enumerated()), id: \.offset) { _, part in
-                printed([.init(String(part))], width: width)
-            }
-        }
-    }
-
     /// `pieces` on the grid, as many rows as `width` cells need (`InsightsLayout.flow`), each
     /// piece in its ink (`inks[piece]`, else the surrounding one). Nothing is shortened.
     private func printed(
         _ pieces: [InsightsLayout.Piece], width: Int, indent: Int = 0, inks: [PrintInk] = []
     ) -> some View {
-        let rows = InsightsLayout.flow(pieces, width: width, indent: indent, advance: Page.advance)
+        func ink(_ index: Int) -> PrintInk { index < inks.count ? inks[index] : .ink }
+        let rows = InsightsLayout.flow(pieces, width: width, indent: indent) { index, text in
+            ink(index).width(text) / Page.cell
+        }
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(rows.indices, id: \.self) { index in
                 // Side by side as the grid sets them: a run fills to the next one's column, or
@@ -271,8 +258,9 @@ struct InsightsView: View {
                     ForEach(row.indices, id: \.self) { at in
                         let run = row[at]
                         let next = at + 1 < row.count ? row[at + 1] : nil
-                        (run.piece < inks.count ? inks[run.piece].text(run.text) : Text(run.text))
+                        ink(run.piece).text(run.text)
                             .fixedSize()
+                            .frame(minWidth: ink(run.piece) == .number ? cells(Page.value) : 0, alignment: .trailing)
                             .frame(
                                 minWidth: next.map { $0.anchored ? CGFloat($0.start - run.start) * Page.cell : 0 },
                                 alignment: .leading
@@ -301,11 +289,20 @@ struct InsightsView: View {
 
 /// How a piece of a printed line is set: bold, in ink, or quiet.
 private enum PrintInk {
-    case strong, ink, quiet
+    case strong, ink, quiet, number
+
+    private typealias Page = Look.Print.Page
+
+    func width(_ string: String) -> CGFloat {
+        let face = self == .strong ? Page.medium : (self == .number ? Page.figures : Page.regular)
+        let measured = ceil((string as NSString).size(withAttributes: [.font: face]).width)
+        return self == .number ? max(measured, CGFloat(Page.value) * Page.cell) : measured
+    }
 
     func text(_ string: String) -> Text {
         switch self {
         case .strong: Text(string).font(Look.Print.Page.strong)
+        case .number: Text(string).font(Font(Page.figures))
         case .ink: Text(string)
         case .quiet: Text(string).foregroundStyle(Look.Print.Page.quiet)
         }

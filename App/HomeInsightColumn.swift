@@ -20,7 +20,7 @@ struct HomeInsightColumn<Tip: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Look.Print.row) {
+            VStack(alignment: .leading, spacing: Look.Space.x20) {
                 if let insights {
                     numbers(insights)
                     HStack {
@@ -36,8 +36,8 @@ struct HomeInsightColumn<Tip: View>: View {
                 }
                 if insights != nil {
                     Text("These numbers stay on this Mac. Clearing Morse history clears them.")
-                        .font(Look.Print.label)
-                        .lineSpacing(Look.Print.row - 15)
+                        .font(Look.callout)
+                        .lineSpacing(Look.Space.x2)
                         .foregroundStyle(Look.windowHint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -67,7 +67,7 @@ struct HomeInsightColumn<Tip: View>: View {
         if let untilSpeed = insights.untilSpeed {
             Text(untilSpeed)
                 .font(Look.Print.label)
-                .lineSpacing(Look.Print.row - 15)
+                .lineSpacing(Look.Space.x2)
                 .foregroundStyle(Look.windowHint)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -84,11 +84,11 @@ struct HomeInsightColumn<Tip: View>: View {
         let days = insights.talkedDays == 1 ? "day" : "days"
         let total = "\(insights.totalWords.formatted()) \(words) on \(insights.talkedDays.formatted()) \(days)"
         return VStack(alignment: .leading, spacing: 0) {
-            Text(since).font(Look.Print.labelStrong).frame(height: Look.Print.row)
-            InsightTape(tape: insights.tape)
+            Text(since).font(Look.Print.labelStrong).frame(minHeight: Look.Print.row)
+            InsightTape(tape: insights.tape).padding(.top, Look.Space.x4)
             if !insights.startedToday {
                 Text(total).font(Look.Print.label).foregroundStyle(Look.windowHint)
-                    .frame(height: Look.Print.row).padding(.top, Look.Print.row)
+                    .frame(minHeight: Look.Print.row).padding(.top, Look.Space.x8)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -103,8 +103,8 @@ struct HomeInsightColumn<Tip: View>: View {
     }
 
     private func number(_ value: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(value, format: .number).font(Look.Print.number).frame(height: 2 * Look.Print.row)
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
+            Text(value, format: .number).font(Look.Print.number).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(Look.Print.label).foregroundStyle(Look.windowHint).frame(minHeight: Look.Print.row)
         }
         .accessibilityElement(children: .combine)

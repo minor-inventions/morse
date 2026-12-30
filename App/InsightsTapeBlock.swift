@@ -85,7 +85,8 @@ struct InsightsTapeBlock: View {
     private func label(_ line: InsightsPage.Line) -> some View {
         HStack(spacing: 0) {
             Text(line.label).frame(width: cells(Page.total), alignment: .leading)
-            Text(line.words).fixedSize().frame(width: cells(Page.totalWidth), alignment: .trailing)
+            Text(line.words).font(Font(Page.figures)).lineLimit(1).minimumScaleFactor(0.65)
+                .frame(width: cells(Page.totalWidth), alignment: .trailing)
         }
         .font(line.isThisWeek ? Page.strong : Page.text)
         .foregroundStyle(line.isThisWeek ? Page.ink : Page.quiet)
@@ -205,7 +206,8 @@ struct InsightsApps: View {
                         Text(appName(app.bundleID)).foregroundStyle(Page.quiet).lineLimit(1)
                             .truncationMode(.middle)
                             .frame(width: cells(Page.appName), alignment: .leading)
-                        Text(app.dictations).frame(width: cells(Page.apps - Page.appName), alignment: .trailing)
+                        Text(app.dictations).font(Font(Page.figures)).lineLimit(1).minimumScaleFactor(0.65)
+                            .frame(width: cells(Page.apps - Page.appName), alignment: .trailing)
                     }
                     .frame(height: Page.row)
                     .accessibilityElement(children: .combine)

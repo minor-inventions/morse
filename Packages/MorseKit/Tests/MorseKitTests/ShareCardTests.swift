@@ -118,7 +118,7 @@ struct ShareCardTests {
         #expect(paper.total == "11,480 words")
         #expect(paper.since == "since 16 December,")
         #expect(paper.talked == "on 3 days")
-        #expect(terminal.title == "% morse stats")
+        #expect(terminal.title == "Insights")
     }
 
     @Test("Under a minute the Paper card counts seconds only, and without a speed its title doesn't promise one")
