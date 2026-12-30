@@ -31,7 +31,7 @@ public struct ShareCard: Equatable, Sendable {
 
     /// The card's words, ready to draw.
     public struct Printout: Equatable, Sendable {
-        /// Top left: "% morse stats", or Paper's "How fast I talk to my Mac".
+        /// Top left: "Insights", or Paper's "How fast I talk to my Mac".
         public let title: String
         /// "Sat 9 – Fri 15 Jan 2027".
         public let range: String
@@ -48,7 +48,6 @@ public struct ShareCard: Equatable, Sendable {
         public let talked: String
     }
 
-    public static let prompt = "morse stats"
     public static let tagline = "Open source. Runs on your Mac."
     public static let link = "github.com/minor-inventions/morse"
     /// Sent beside the picture through the share menu, since the link printed on the card
@@ -131,7 +130,7 @@ public struct ShareCard: Equatable, Sendable {
             format: "\(day: .defaultDigits) \(month: .wide)", locale: locale, timeZone: calendar.timeZone,
             calendar: calendar)
         let title =
-            paper ? (wordsPerMinute == nil ? "What I said to my Mac" : "How fast I talk to my Mac") : "% \(Self.prompt)"
+            paper ? (wordsPerMinute == nil ? "What I said to my Mac" : "How fast I talk to my Mac") : "Insights"
         return Printout(
             title: title,
             range: range,

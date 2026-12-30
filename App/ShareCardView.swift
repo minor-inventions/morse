@@ -15,7 +15,7 @@ struct ShareCardView: View {
         ZStack(alignment: .topLeading) {
             Card.ground
             HStack(spacing: 0) {
-                Text("% ").foregroundStyle(Card.quiet) + Text(ShareCard.prompt)
+                Text(printout.title).font(Card.strong)
                 Spacer()
                 Text(printout.range).foregroundStyle(Card.quiet)
             }
@@ -38,20 +38,13 @@ struct ShareCardView: View {
     /// The speed (or the week's words) and the facts under it.
     private var left: some View {
         ZStack(alignment: .topLeading) {
-            let words = printout.measured == nil
-            Text(printout.hero)
-                .font(words ? Card.heroWords : Card.hero)
-                .monospacedDigit()
-                .fixedSize()
-                .offset(
-                    x: words ? Card.heroWordsNudge : Card.heroNudge, y: words ? Card.heroWordsTop : Card.heroTop)
-            Text(printout.heroLabel).font(Card.subhead).frame(height: 2 * Card.row).offset(y: Card.subheadTop)
+            CardHeadline(printout: printout)
             if let measured = printout.measured {
                 Text(measured).foregroundStyle(Card.quiet).frame(height: Card.row).offset(y: Card.measuredTop)
             }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(printout.facts, id: \.text) { fact in
-                    (Text(fact.number) + Text(" ") + Text(fact.text).foregroundStyle(Card.quiet))
+                    (Text(fact.number).font(Card.strong) + Text(" ") + Text(fact.text).foregroundStyle(Card.quiet))
                         .frame(height: Card.row)
                 }
             }
@@ -178,5 +171,25 @@ enum ShareImage {
         // 1200 × 630 points: apps that read the size paste it at that size, crisp.
         bitmap.size = Look.Print.Card.size
         return bitmap.representation(using: .png, properties: [:])
+    }
+}
+
+/// Keep long weekly totals inside the left column and align both card styles.
+struct CardHeadline: View {
+    let printout: ShareCard.Printout
+    private typealias Card = Look.Print.Card
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(printout.hero)
+                .font(printout.measured == nil ? Card.heroWords : Card.hero)
+                .tracking(-3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.3)
+                .frame(height: Card.subheadTop - Card.heroTop, alignment: .bottomLeading)
+            Text(printout.heroLabel).font(Card.subhead)
+        }
+        .frame(width: Card.right - Card.margin - Card.footGap, alignment: .leading)
+        .offset(y: Card.heroTop)
     }
 }

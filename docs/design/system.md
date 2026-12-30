@@ -42,8 +42,12 @@ is private to Savi.
   fractions. Copy and paste always use the original characters. Source code and
   diffs keep a fixed pitch.
 - **Window**. Dictation, Assistant, Dictionary, Insights and Settings share one window.
-  Insights has no ground of its own: its SF Mono printout sits on the same background as
-  every other page, in `Look.ink` and `Look.quiet`. `InsightsLayout` fits it to the window:
+  Insights shares the window background and Allo with Dictation. Use rounded Allo for
+  speed (84 pt on Insights, 44 pt on Dictation) and the 22 pt totals on Dictation.
+  Set Insights rows at 14 pt on a 22 pt line with tabular digits for aligned counts.
+  Measure each phrase in its own face against the fixed tape cells. Both share cards
+  use the same Allo headline layout at a fixed export size.
+  `InsightsLayout` fits the page to the window:
   from `spread` columns it's a spread (this week left, the tape right, a `VerticalHairline`
   between) and it stops growing at `measure`; narrower, it's one column. At the window's
   least width each week's label and total sit on a row above its marks, and a line too long

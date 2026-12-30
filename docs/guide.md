@@ -382,8 +382,8 @@ dictated this week.
 whole printout: words a minute and how much of your speech they were measured from, this
 week's words, dictations, code names and words taught in the Dictionary, every week of tape
 with its first day and its words, and "Dictations by app" this week. Point at a
-day for its words and dictations. It sits on the window's own background, light or dark, set in
-SF Mono. Before there's a speed, the big number is this week's words, with when the speed shows;
+day for its words and dictations. The page, Dictation summary and both share cards use Allo.
+Before there's a speed, the big number is this week's words, with when the speed shows;
 the week's words aren't repeated in a Words line, and its "first week" (or change against the
 week before) follows the dates.
 A line with nothing in it (no code names, no words taught) is left out rather than printed as

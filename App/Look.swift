@@ -146,14 +146,14 @@ enum Look {
     static let calloutBold = TypeStyle(.callout, 12, .bold)
     static let caption = TypeStyle(.caption, 10, .semibold)
 
-    /// Insights is set in SF Mono like a printout (spec #251): Home's column on a 12 × 18 grid.
+    /// Home and Insights share Allo. Only the activity marks use fixed-width cells.
     enum Print {
         static let row: CGFloat = 18
-        static let speed = Font.system(size: 48, weight: .semibold, design: .monospaced)
-        static let number = Font.system(size: 24, weight: .medium, design: .monospaced)
-        static let label = Font.system(size: 12, design: .monospaced)
-        static let labelStrong = Font.system(size: 12, weight: .medium, design: .monospaced)
-        /// The tape on half the text grid: a cell is half a character, a line half a row.
+        static let speed = TypeStyle(.largeTitle, 44, rounded: 550)
+        static let number = Look.compactTitle
+        static let label = Look.body
+        static let labelStrong = Look.bodyMedium
+
         enum Tape {
             static let cell: CGFloat = 3.6
             static let line: CGFloat = row / 2
@@ -165,25 +165,17 @@ enum Look {
             static let stripCell: CGFloat = 3
             static let stripLine: CGFloat = 16
         }
-        /// The Insights page: SF Mono 14 on a 14 × 20 grid, on the window's own background.
+        /// The page measures text and draws it with the same Allo faces.
         enum Page {
             static let cell: CGFloat = 8.4
-            static let row: CGFloat = 20
-            /// SF Mono 14's width a character (8.65 pt) in cells: what a wrapping line counts.
-            static let advance = Double(
-                NSFont.monospacedSystemFont(ofSize: 14, weight: .regular).maximumAdvancement.width / cell)
-            static let text = Font.system(size: 14, design: .monospaced)
-            static let strong = Font.system(size: 14, weight: .semibold, design: .monospaced)
-            static let foot = Font.system(size: 13, design: .monospaced)
-            /// "words a minute" at twice the cell, and the speed at 9 times it.
-            static let subhead = Font.system(size: 28, weight: .medium, design: .monospaced)
-            /// Before a speed, this week's words take its place at 6 times the text: 6 digits fit.
-            static let heroSize: CGFloat = 126, heroWordsSize: CGFloat = 84
-            static func hero(dark: Bool, size: CGFloat = heroSize) -> Font {
-                Font(NSFont.monospacedSystemFont(ofSize: size, weight: NSFont.Weight(dark ? 0.27 : 0.3)))
-            }
-            /// From the hero's line box to the grid at `heroSize`: its glyphs sit a little left and high.
-            static let heroNudge = CGSize(width: -4.4, height: -31)
+            static let row: CGFloat = 22
+            static var regular: NSFont { MorseTypeface.font(size: 14, weight: .regular) }
+            static var medium: NSFont { MorseTypeface.font(size: 14, weight: .medium) }
+            static var figures: NSFont { MorseTypeface.font(size: 14, weight: .medium, figures: .tabular) }
+            static let text = Font(regular)
+            static let strong = Font(medium)
+            static let foot = Look.body
+            static let hero = TypeStyle(.largeTitle, 84, rounded: 550)
             static let ink = Look.ink, quiet = Look.quiet
             static let thickness: CGFloat = 6
             static let companionCells = 3
@@ -194,18 +186,18 @@ enum Look {
             /// Columns, in cells: the key: value block, a tape line's total and its marks, the
             /// apps table, and the blank line the empty page draws (what fits where: `InsightsLayout`).
             static let keys = 36
-            static let key = 12
-            static let value = 7
+            static let key = 10
+            static let value = 6
             static let total = 10
             static let totalWidth = 6
             static let tape = InsightsLayout.label
             static let apps = InsightsLayout.apps
-            /// An app's name gets 20 characters before it's shortened in the middle.
+            /// An app's name gets 20 cells before it's shortened in the middle.
             static let appName = 20
             static let blankTape = 14
             /// A stacked key's text starts this many cells after its marks.
             static let legend = InsightsPage.Key.legend
-            static let tip = Font.system(size: 11)
+            static let tip = TypeStyle(.caption, 11)
             /// The tooltip hangs under a mark, its right edge this far inside the mark's.
             static let tipInset: CGFloat = 7
         }

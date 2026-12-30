@@ -101,13 +101,22 @@ struct InsightsPageLayoutTests {
         #expect(Layout.flow([], width: 8).isEmpty)
     }
 
-    @Test("Characters wider than the grid's cells wrap sooner")
-    func advance() {
-        // SF Mono 14 is 8.65 pt a character on an 8.4-pt grid: 34 characters take 35 cells.
-        let line = Layout.flow([.init(InsightsSummary.speedShows)], width: narrowest, advance: 8.65 / 8.4)
-        #expect(texts(line) == [["Speed shows after 2 min of"], ["talking"]])
-        for run in line.flatMap({ $0 }) {
-            #expect(run.start + Double(run.text.count) * 8.65 / 8.4 <= Double(narrowest))
+    @Test("Equal character counts can occupy different widths in Allo")
+    func proportional() {
+        func layout(_ label: String) -> [[Layout.Run]] {
+            Layout.flow([.init(label), .init("123", gap: 1)], width: 7) { index, text in
+                index == 0 && text == "WWW" ? 4.5 : Double(text.count)
+            }
         }
+        #expect(texts(layout("iii")) == [["iii", "123"]])
+        #expect(texts(layout("WWW")) == [["WWW"], ["123"]])
+    }
+
+    @Test("Wrapping measures the whole shaped run including spaces")
+    func shapedRun() {
+        let rows = Layout.flow([.init("a b c")], width: 5) { _, text in
+            text == "a b c" ? 5.2 : Double(text.count)
+        }
+        #expect(texts(rows) == [["a b"], ["c"]])
     }
 }
