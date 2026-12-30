@@ -3,11 +3,8 @@ import MorseDictation
 import MorseShell
 import SwiftUI
 
-/// Draws the pill, bottom-centered in its panel: one capsule whose size and fill change,
-/// with the face for the state inside it. A new face fades in over the old one while the
-/// capsule grows or shrinks to fit it, and the capsule's edge clips both, so the pill
-/// reads as one shape that changes rather than one view swapped for another
-/// (docs/design/pill-motion.md).
+/// One bottom-centered capsule grows or shrinks to fit the incoming face.
+/// Its edge clips both faces as they cross-fade (docs/design/pill-motion.md).
 struct PillView: View {
     let model: PillPanel.Model
     @Environment(\.solidAssistantControls) private var solid
@@ -115,8 +112,7 @@ struct PillView: View {
         }
     }
 
-    /// The face for the current state has its size: the capsule moves to fit it.
-    /// A face on its way out may still report; it's ignored.
+    /// Cache even outgoing faces for quick reversals. Only the current face updates the panel.
     private func fit(_ new: CGSize, face: Pill.Face) {
         let current = face == model.stage.face
         let still = lastSize == .zero || (model.reduceOverride ?? reduceMotion)
