@@ -147,6 +147,15 @@ import Testing
         #expect(WordList.starter.spell(heard) == expected)
     }
 
+    @Test("Correct a misheard git command only in code and respect explicit spellings")
+    func gitDiff() {
+        let code = WordList.starter.filteringAmbiguousPhrases(in: .terminal)
+        #expect(code.spell("Show Git div now.") == "Show git diff now.")
+        #expect(code.spell("Git divide") == "Git divide")
+        #expect(WordList.starter.filteringAmbiguousPhrases(in: .prose).spell("Git div") == "Git div")
+        #expect(code.adding(WordList(parsing: "git div -> git div")).spell("git div") == "git div")
+    }
+
     @Test("The starter list fits in the word checker on its own")
     func starterFits() {
         #expect(ParakeetSpeech.boostTerms(for: WordList.starter).count <= ParakeetSpeech.mostBoostTerms)

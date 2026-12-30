@@ -301,6 +301,8 @@ turn it on again.
 **Your words.** Morse knows about 200 common developer words. In terminals, code editors
 and the Claude and ChatGPT apps, “use effect” becomes `useEffect`. In prose, including
 browsers, “use state funds” and “our local host” keep their ordinary spelling.
+If the speech model hears “git div” in a coding app, Morse writes `git diff`.
+If you use a Git alias called `div`, add `git div -> git div` to your dictionary.
 When the terminal in front is in a project (Claude Code is working there,
 or the prompt sits in a git repository), a code editor's window shows a file or workspace in
 a git repository (Cursor, VS Code and Xcode; other editors when their window names the file),
@@ -310,6 +312,8 @@ sessions open, it also learns that project's file and function names (in the Cla
 projects whose sessions worked most recently), and in code apps the code names on screen
 near the cursor. In T3, a project label can match a different checkout with
 the same name. Morse skips hidden folders and symbolic links for this lookup.
+In large projects, when the filename list fills up, Morse gives source files
+priority over other files. This can leave out some asset and document names.
 When space in the Parakeet word checker is limited, your own spellings get
 priority, then nearby identifiers, then other project names. When the speech model nearly hears one of those names ("app modal dot
 switch", or "app model docs work" said fast), Morse writes the real name

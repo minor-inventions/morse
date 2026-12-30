@@ -13,6 +13,9 @@
 # Patterns no list can hold (localhost:3000, API_KEY, "the at published wrapper")
 # are spelled by CodeRules.swift.
 
+# Keep mishearings first so they lose word checker slots before intended words.
+git div -> git diff
+
 # React
 use effect -> useEffect
 use state -> useState
