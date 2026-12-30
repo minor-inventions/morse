@@ -65,7 +65,7 @@ struct PillMeetingTests {
             try? FileManager.default.removeItem(at: library.root)
         }
         func load() -> Meetings {
-            Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+            Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         }
         let notes = load()
         #expect(notes.startMode == .manual)
@@ -95,7 +95,7 @@ struct PillMeetingTests {
         var meeting = Meeting(platform: .zoom, started: .now)
         meeting.cutShort = true
         _ = try library.create(meeting)
-        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         notes.notice = .init(meeting: meeting.id, state: .ready)
         guard case .failed(_, opens: true) = Pill.Meet.State(notes) else {
             Issue.record("a check would say the notes are whole")
@@ -113,7 +113,7 @@ struct PillMeetingTests {
             try? FileManager.default.removeItem(at: root)
         }
         let notes = Meetings(
-            library: MeetingLibrary(root: root), defaults: defaults, transcribe: { _ in "" }, engine: { nil })
+            library: MeetingLibrary(root: root), defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         #expect(Pill.Meet.State(notes) == nil)
         notes.notice = .init(meeting: UUID(), state: .failed)
         #expect(Pill.Meet.State(notes) == .failed("Couldn’t write your notes", opens: true))

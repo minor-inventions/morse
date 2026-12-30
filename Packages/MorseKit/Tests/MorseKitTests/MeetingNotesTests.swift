@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 import MorseModels
 import Testing
 
@@ -12,12 +13,16 @@ struct MeetingNotesTests {
         var prompts: [(instructions: String, prompt: String)] = []
         let answer: @Sendable (String) -> String
         init(_ answer: @escaping @Sendable (String) -> String) { self.answer = answer }
+        /// Every reply from here on runs into its limit, as Gemma's does: the text arrives, then it throws.
+        func stopEarly() { cutsOff = true }
+        private var cutsOff = false
         func prewarm() {}
         func generate(
             instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
         ) throws {
             prompts.append((instructions, prompt))
             try receive(answer(instructions))
+            if cutsOff { throw CleanupError.unusable }
         }
     }
 
@@ -52,6 +57,16 @@ struct MeetingNotesTests {
         let model = Model { $0 == MeetingNotes.write ? Self.reply : String(repeating: "word ", count: 100) }
         #expect(try await MeetingNotes(engine: model, section: 500).write(said(60)) != nil)
         #expect(await model.prompts.count < 10)
+    }
+
+    @Test func aReplyCutOffAtItsLimitKeepsItsWholeLines() async throws {
+        let model = Model { $0 == MeetingNotes.write ? Self.reply + "\n- Sam: wri" : "- shipped\n- half a po" }
+        await model.stopEarly()
+        let written = try await MeetingNotes(engine: model, section: 500).write(said(60))
+        #expect(written?.notes == "## Summary\nWe ship Friday.\n## To-dos\n- Priya: tell sales")
+        let last = try #require(await model.prompts.last)
+        #expect(last.prompt.contains("- shipped"))
+        #expect(!last.prompt.contains("half a po"))
     }
 
     @Test func nothingSaidHasNoNotes() async throws {
