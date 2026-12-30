@@ -19,8 +19,8 @@ import Testing
         library.onDownload = { _ in { results.append($0) } }
         defer { verification.continuation.finish() }
         let job = try #require(library.download(asset))
-        await library.refresh { [asset, .speech(.clean)] }
-        #expect(library.ready == [.speech(.clean)])
+        await library.refresh { [asset, .speech(.ultra)] }
+        #expect(library.ready == [.speech(.ultra)])
         verification.continuation.finish()
         await job.value
         #expect(library.failure == asset)
@@ -174,7 +174,7 @@ import Testing
 
     @Test("Interrupted or failed downloads offer retry and never appear ready")
     func cancelled() async throws {
-        let asset = LocalAsset.speech(.clean)
+        let asset = LocalAsset.speech(.ultra)
         let library = LocalLibrary { _, _ in
             try Task.checkCancellation()
             throw URLError(.notConnectedToInternet)

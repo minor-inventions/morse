@@ -38,7 +38,7 @@
             let clip = folder.appending(path: "request.wav")
             try Clip.synthesize(scenario.request, voice: "Samantha", to: clip)
             let samples = try Clip.read(clip)
-            let speech = try await ParakeetSpeech.load(.clean, boosting: false)
+            let speech = try await SpeechEngines.load(.standard, boosting: false)
             let heard = try await speech.transcribe(samples).lowercased()
             try require(scenario.keywords.allSatisfy { heard.contains($0) })
             let variants: [PlannerTrial]
@@ -94,7 +94,7 @@
         }
 
         @MainActor private func compare(
-            target: CuaWindowRef, runs: Int, helper: CuaHelper, samples: [Float], speech: ParakeetSpeech,
+            target: CuaWindowRef, runs: Int, helper: CuaHelper, samples: [Float], speech: any SpeechToText,
             variants: [PlannerTrial], scenario: PlannerPage
         ) async throws {
             let pid = target.pid
@@ -162,7 +162,7 @@
         }
 
         func trial(
-            _ round: Int, variant: PlannerTrial, samples: [Float], speech: ParakeetSpeech,
+            _ round: Int, variant: PlannerTrial, samples: [Float], speech: any SpeechToText,
             executor: MailExecutor
         ) async throws {
             let watch = variant.watch

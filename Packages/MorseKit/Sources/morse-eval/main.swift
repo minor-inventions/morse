@@ -17,9 +17,9 @@ import Synchronization
 //              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
-// --model     the speech model, by its id in Settings: cohere-nano (default), parakeet-clean,
-//             parakeet-verbatim, parakeet-ultra, parakeet-multilingual or tinyasr. Downloads it the
-//             way the app does if it isn't on the Mac yet.
+// --model     the speech model, by its id in Settings: cohere-nano (default), parakeet-ultra,
+//             parakeet-multilingual or tinyasr. Downloads it the way the app does if it isn't on
+//             the Mac yet.
 // --all       print every prompt, not just the misses.
 // --inline-edits   match the app’s ordinary first take, including spoken corrections.
 // --print-trials   print final text as a JSON line per prompt for local benchmark adapters.

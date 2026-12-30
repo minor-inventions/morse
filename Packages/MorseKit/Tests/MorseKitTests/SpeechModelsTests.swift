@@ -34,7 +34,7 @@ import Testing
     }
 
     @Test func findsAModelBySavedID() {
-        #expect(SpeechModel(id: "parakeet-verbatim") == .verbatim)
+        #expect(SpeechModel(id: "tinyasr") == .tinyASR)
         #expect(SpeechModel(id: "cohere-nano") == .cohereNano)
         #expect(SpeechModel(id: "parakeet-multilingual") == .ultra)
         #expect(SpeechModel(id: "no-such-model") == nil)
@@ -47,8 +47,8 @@ import Testing
     let defaults = UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)")!
     let loader = FakeLoader()
 
-    /// Someone dictating with Parakeet Clean already.
-    init() { defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key) }
+    /// Someone dictating with Parakeet Ultra already.
+    init() { defaults.set(SpeechModel.ultra.id, forKey: SpeechModels.key) }
 
     func makeModels() -> SpeechModels {
         SpeechModels(defaults: defaults, loader: loader.load)
@@ -62,20 +62,18 @@ import Testing
         #expect(models.engine?.name == "Cohere Nano")
         #expect(models.active == .cohereNano)
         #expect(models.loading == nil)
-        await models.moveFromClean { false }
-        #expect(models.active == .cohereNano)
     }
 
     @Test("The choice survives a restart")
     func remembersTheChoice() async {
         let first = makeModels()
         await first.start()
-        await first.choose(.verbatim)
+        await first.choose(.tinyASR)
 
         let second = makeModels()
-        #expect(second.chosen == .verbatim)
+        #expect(second.chosen == .tinyASR)
         await second.start()
-        #expect(second.engine?.name == "Parakeet Verbatim")
+        #expect(second.engine?.name == "TinyASR")
     }
 
     @Test("A saved model that's no longer listed falls back to the default")
@@ -88,19 +86,19 @@ import Testing
     func keepsOldEngineWhileLoading() async throws {
         let models = makeModels()
         await models.start()
-        await loader.hold(.verbatim)
+        await loader.hold(.tinyASR)
 
-        let switching = Task { await models.choose(.verbatim) }
-        await loader.waitUntilStarted(.verbatim)
+        let switching = Task { await models.choose(.tinyASR) }
+        await loader.waitUntilStarted(.tinyASR)
 
-        #expect(models.chosen == .verbatim)
-        #expect(models.engine?.name == "Parakeet Clean")
-        #expect(models.loading == .init(model: .verbatim, progress: 0.5, stage: .downloading))
+        #expect(models.chosen == .tinyASR)
+        #expect(models.engine?.name == "Parakeet Ultra")
+        #expect(models.loading == .init(model: .tinyASR, progress: 0.5, stage: .downloading))
 
-        await loader.release(.verbatim)
+        await loader.release(.tinyASR)
         await switching.value
-        #expect(models.engine?.name == "Parakeet Verbatim")
-        #expect(models.active == .verbatim)
+        #expect(models.engine?.name == "TinyASR")
+        #expect(models.active == .tinyASR)
         #expect(models.loading == nil)
     }
 
@@ -109,18 +107,18 @@ import Testing
             FixedSpeech(name: model.name, text: model.name)
         }
         await models.start()
-        #expect(models.active == .clean)
+        #expect(models.active == .ultra)
         await models.choose(.tinyASR)
         #expect(models.active == .tinyASR)
         #expect(models.engine?.name == "TinyASR")
         #expect(makeModels().chosen == .tinyASR)
-        await models.choose(.clean)
-        #expect(models.active == .clean)
+        await models.choose(.ultra)
+        #expect(models.active == .ultra)
     }
 
     @Test("Switching engines mid-dictation: the dictation finishes on the old one, which is then let go")
     func switchesEnginesMidDictation() async throws {
-        var parakeet = HeldEngine(name: "Parakeet Clean")
+        var parakeet = HeldEngine(name: "Parakeet Ultra")
         weak let released = parakeet
         // Handed over once and forgotten, so only SpeechModels and the dictation hold it.
         let first = Handover(parakeet)
@@ -139,7 +137,7 @@ import Testing
         #expect(models.engine?.name == "Cohere Nano")
 
         await parakeet.finish()
-        #expect(try await dictation.value == "Parakeet Clean")
+        #expect(try await dictation.value == "Parakeet Ultra")
         #expect(try await models.engine?.transcribe([0.1]) == "Cohere Nano")
 
         // Nothing holds the old engine once its dictation is done: its memory goes.
@@ -148,25 +146,25 @@ import Testing
         #expect(released == nil)
 
         // And back again.
-        await models.choose(.clean)
-        #expect(models.engine?.name == "Parakeet Clean")
+        await models.choose(.ultra)
+        #expect(models.engine?.name == "Parakeet Ultra")
     }
 
     @Test("Picking another model mid-download: the last pick wins")
     func lastChoiceWins() async {
         let models = makeModels()
         await models.start()
-        await loader.hold(.verbatim)
+        await loader.hold(.tinyASR)
 
-        let slow = Task { await models.choose(.verbatim) }
-        await loader.waitUntilStarted(.verbatim)
-        await models.choose(.ultra)
-        #expect(models.engine?.name == "Parakeet Ultra")
+        let slow = Task { await models.choose(.tinyASR) }
+        await loader.waitUntilStarted(.tinyASR)
+        await models.choose(.cohereNano)
+        #expect(models.engine?.name == "Cohere Nano")
 
-        await loader.release(.verbatim)
+        await loader.release(.tinyASR)
         await slow.value
-        #expect(models.engine?.name == "Parakeet Ultra")
-        #expect(models.chosen == .ultra)
+        #expect(models.engine?.name == "Cohere Nano")
+        #expect(models.chosen == .cohereNano)
         #expect(models.loading == nil)
     }
 
@@ -174,39 +172,39 @@ import Testing
     func backToActiveCancelsDownload() async {
         let models = makeModels()
         await models.start()
-        await loader.hold(.verbatim)
+        await loader.hold(.tinyASR)
 
-        let slow = Task { await models.choose(.verbatim) }
-        await loader.waitUntilStarted(.verbatim)
-        await models.choose(.clean)
+        let slow = Task { await models.choose(.tinyASR) }
+        await loader.waitUntilStarted(.tinyASR)
+        await models.choose(.ultra)
         #expect(models.loading == nil)
-        #expect(models.chosen == .clean)
+        #expect(models.chosen == .ultra)
 
-        await loader.release(.verbatim)
+        await loader.release(.tinyASR)
         await slow.value
-        #expect(models.engine?.name == "Parakeet Clean")
-        #expect(SpeechModels(defaults: defaults, loader: loader.load).chosen == .clean)
+        #expect(models.engine?.name == "Parakeet Ultra")
+        #expect(SpeechModels(defaults: defaults, loader: loader.load).chosen == .ultra)
     }
 
     @Test("Picking another model while the first is still loading: launch ends ready with the new one")
     func pickDuringLaunch() async throws {
         let models = makeModels()
-        await loader.hold(.clean)
-        await loader.hold(.verbatim)
+        await loader.hold(.ultra)
+        await loader.hold(.tinyASR)
         let launching = Task { () -> String? in
             await models.start()
             return models.engine?.name
         }
-        await loader.waitUntilStarted(.clean)
+        await loader.waitUntilStarted(.ultra)
 
-        let picking = Task { await models.choose(.verbatim) }
-        await loader.waitUntilStarted(.verbatim)
-        await loader.release(.clean)
+        let picking = Task { await models.choose(.tinyASR) }
+        await loader.waitUntilStarted(.tinyASR)
+        await loader.release(.ultra)
         // timing-ok: absence check, can't fail falsely (a premature return from start() would happen here)
         try await Task.sleep(for: .milliseconds(50))
-        await loader.release(.verbatim)
+        await loader.release(.tinyASR)
 
-        #expect(await launching.value == "Parakeet Verbatim")
+        #expect(await launching.value == "TinyASR")
         await picking.value
     }
 
@@ -214,15 +212,15 @@ import Testing
     func failedDownloadKeepsOldModel() async {
         let models = makeModels()
         await models.start()
-        await loader.fail(.ultra)
+        await loader.fail(.cohereNano)
 
-        await models.choose(.ultra)
-        #expect(models.engine?.name == "Parakeet Clean")
-        #expect(models.chosen == .clean)
+        await models.choose(.cohereNano)
+        #expect(models.engine?.name == "Parakeet Ultra")
+        #expect(models.chosen == .ultra)
         #expect(models.loading == nil)
         #expect(models.failure != nil)
 
-        await models.choose(.verbatim)
+        await models.choose(.tinyASR)
         #expect(models.failure == nil)
     }
 
@@ -232,18 +230,18 @@ import Testing
         var results: [SpeechModels.LoadResult] = []
         models.onLoad = { _ in { results.append($0) } }
         await models.start()
-        await loader.fail(.verbatim)
-        await models.choose(.verbatim)
+        await loader.fail(.tinyASR)
+        await models.choose(.tinyASR)
         #expect(!models.failedCheck)
 
-        await loader.failCheck(.ultra)
-        await models.choose(.ultra)
+        await loader.failCheck(.cohereNano)
+        await models.choose(.cohereNano)
         #expect(models.failedCheck)
         #expect(results.suffix(2) == [.failed, .mismatch])
-        #expect(models.engine?.name == "Parakeet Clean")
+        #expect(models.engine?.name == "Parakeet Ultra")
         #expect(
             models.failure
-                == "Couldn't load Parakeet Ultra: The Parakeet Ultra download didn't match the copy Morse expects, so it wasn't used."
+                == "Couldn't load Cohere Nano: The Cohere Nano download didn't match the copy Morse expects, so it wasn't used."
         )
     }
 }
@@ -253,18 +251,18 @@ import Testing
     let defaults = UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)")!
     let loader = FakeLoader()
 
-    /// Starts loading Clean with `steps` reported, and returns what `loading` says
+    /// Starts loading Ultra with `steps` reported, and returns what `loading` says
     /// once they're all in.
     func stage(after steps: [LoadStep]) async -> SpeechModels.Loading? {
         await loader.report(steps)
-        await loader.hold(.clean)
-        defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key)
+        await loader.hold(.ultra)
+        defaults.set(SpeechModel.ultra.id, forKey: SpeechModels.key)
         // Its own clock, never moved: a slow test machine can't turn opening into preparing.
         let models = SpeechModels(defaults: defaults, sleeper: ManualClock(), loader: loader.load)
         let start = Task { await models.start() }
-        await loader.waitUntilStarted(.clean)
+        await loader.waitUntilStarted(.ultra)
         let seen = models.loading
-        await loader.release(.clean)
+        await loader.release(.ultra)
         await start.value
         return seen
     }
@@ -280,7 +278,7 @@ import Testing
         let seen = await stage(after: [
             .init(fraction: 0.4, downloading: first), .init(fraction: 0.8, downloading: last),
         ])
-        #expect(seen == .init(model: .clean, progress: 0.8, stage: expected))
+        #expect(seen == .init(model: .ultra, progress: 0.8, stage: expected))
     }
 
     @Test("Getting the speech model ready before the word checker downloads still counts as downloading")
@@ -297,7 +295,7 @@ import Testing
             .init(fraction: 0.4, downloading: true, last: false), .init(fraction: 0.7, downloading: false, last: false),
             .init(fraction: 0.85, downloading: true), .init(fraction: 0.95, downloading: false),
         ])
-        #expect(seen == .init(model: .clean, progress: 0.95, stage: .preparing))
+        #expect(seen == .init(model: .ultra, progress: 0.95, stage: .preparing))
     }
 
     @Test("A step that arrives late doesn't move progress back or undo preparing")
@@ -306,7 +304,7 @@ import Testing
             .init(fraction: 0.4, downloading: true), .init(fraction: 0.8, downloading: false),
             .init(fraction: 0.39, downloading: true),
         ])
-        #expect(seen == .init(model: .clean, progress: 0.8, stage: .preparing))
+        #expect(seen == .init(model: .ultra, progress: 0.8, stage: .preparing))
     }
 }
 
@@ -367,7 +365,7 @@ actor FakeLoader {
 }
 
 @Suite struct PillDownloadFromLoadingTests {
-    let model = SpeechModel.clean
+    let model = SpeechModel.ultra
 
     @Test("The pill shows a download only while files arrive or the model is made ready")
     func stages() {

@@ -16,7 +16,8 @@ The assistant release hold stays in place.
 - Offer to save a name the user fixes by typing.
 - Pick your own models: local by default, your own API keys for cloud.
 - Turn music down while dictating, if asked.
-- Cohere Nano is the default on Mac. TinyASR is an optional small English speech model on Mac.
+- Cohere Nano is the default on Mac. Parakeet Ultra and TinyASR, a small English model, are optional.
+  Parakeet Clean and Verbatim were removed on 2026-12-30: Nano gets fewer words wrong in everyday dictation.
 - Dictation stays out of meeting notes.
 - Signed download, auto-update, a landing page.
 

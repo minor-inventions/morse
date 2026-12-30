@@ -94,18 +94,12 @@ public final class SpeechModels {
 
     private let defaults: UserDefaults
     private let loader: Loader
+    private let ultraInstalled: @Sendable () -> Bool
     private var task: Task<any SpeechToText, any Error>?
     /// Shows a slow open as preparing (`slowOpen`).
     private var slow: Task<Void, Never>?
     private let sleeper: any Sleeper
     private var generation = 0
-    /// The load in progress is `moveFromClean`, which nobody asked for.
-    public private(set) var moving = false
-    /// Preferences keys: Clean is no longer left behind (it was, or the user picked for themselves), and
-    /// how many launches have tried.
-    static let movedKey = "movedFromClean"
-    static let moveTriesKey = "moveFromCleanTries"
-    static let moveTries = 3
     /// `start()` callers waiting for the latest load to finish or fail.
     private var settled: [CheckedContinuation<Void, Never>] = []
     private let log = Log.make("speech")
@@ -115,8 +109,13 @@ public final class SpeechModels {
     /// second; macOS compiling the model again takes far longer.
     static let slowOpen: Duration = .seconds(5)
 
-    public init(defaults: UserDefaults = .standard, sleeper: any Sleeper = .real, loader: @escaping Loader) {
+    public init(
+        defaults: UserDefaults = .standard, sleeper: any Sleeper = .real,
+        ultraInstalled: @escaping @Sendable () -> Bool = { LocalAsset.speech(.ultra).installed },
+        loader: @escaping Loader
+    ) {
         self.defaults = defaults
+        self.ultraInstalled = ultraInstalled
         self.sleeper = sleeper
         self.loader = loader
         let saved = defaults.string(forKey: Self.key)
@@ -148,51 +147,37 @@ public final class SpeechModels {
     /// model before it's loaded, waits for that one instead, so on return
     /// `engine` is set unless the latest load failed.
     public func start() async {
-        await load(chosen)
+        await replaceRetired()
+        await choose(chosen)
         if engine == nil && loading != nil {
             await withCheckedContinuation { settled.append($0) }
+        }
+    }
+
+    /// Parakeet Clean and Verbatim, which Morse no longer has.
+    nonisolated static let retired = ["parakeet-clean", "parakeet-verbatim"]
+
+    /// A Mac that saved one starts on Parakeet Ultra if it's all here, so nothing downloads and meetings
+    /// keep their 25 languages, else on the default. Loading saves the choice, so this happens once.
+    private func replaceRetired() async {
+        guard let saved = defaults.string(forKey: Self.key), Self.retired.contains(saved) else { return }
+        let before = generation
+        let hasUltra = await Task.detached(priority: .userInitiated, operation: ultraInstalled).value
+        // Unless the user picked a model meanwhile.
+        guard generation == before else { return }
+        if hasUltra {
+            chosen = .ultra
+        } else {
+            // Both heard English only, so a language left from trying Nano before isn't theirs now.
+            cohereLanguage = .english
         }
     }
 
     /// Switches to `model`. Returns once it's loaded, failed, or was replaced
     /// by a later choice.
     public func choose(_ model: SpeechModel) async {
-        // Also for Clean itself, picked while Morse was leaving it.
-        if model != chosen || moving { defaults.set(true, forKey: Self.movedKey) }
-        await load(model)
-    }
-
-    /// Parakeet Clean was the default until Cohere Nano, and Morse saves the default as if it had
-    /// been picked. So a Mac on Clean moves to the new default once, downloading it while Clean keeps
-    /// dictating. A failed try says nothing and waits for the next launch, for up to `moveTries`
-    /// launches. Picking a model, Clean included, ends it.
-    ///
-    /// With Clean, Parakeet Ultra writes up meetings in 25 languages. Nano would take that over and hear only
-    /// English, so a Mac that `hasUltra`, or is downloading it, stays. Asked again once Nano is ready.
-    public func moveFromClean(hasUltra: @escaping @MainActor () async -> Bool) async {
-        guard !(await hasUltra()) else { return }
-        let tries = defaults.integer(forKey: Self.moveTriesKey)
-        guard chosen == .clean, active == .clean, loading == nil, !defaults.bool(forKey: Self.movedKey),
-            tries < Self.moveTries
-        else { return }
-        defaults.set(tries + 1, forKey: Self.moveTriesKey)
-        await load(.standard, movingUnless: hasUltra)
-    }
-
-    /// A move saves the choice only once the model is ready, so quitting halfway starts on Clean again.
-    private func load(_ model: SpeechModel, movingUnless stays: (@MainActor () async -> Bool)? = nil) async {
-        let moving = stays != nil
-        let language = cohereLanguage
-        guard model != loading?.model else {
-            // Picked while it was already on its way.
-            if self.moving, !moving {
-                self.moving = false
-                save(model)
-            }
-            return
-        }
-        self.moving = moving
-        if !moving { save(model) }
+        guard model != loading?.model else { return }
+        save(model)
         failure = nil
         failedCheck = false
         task?.cancel()
@@ -228,25 +213,7 @@ public final class SpeechModels {
         do {
             let engine = try await task.value
             guard generation == mine else { return }
-            let stay = await stays?() ?? false
-            guard generation == mine else { return }
-            if self.moving, stay {
-                self.moving = false
-                loading = nil
-                self.task = nil
-                slow?.cancel()
-                slow = nil
-                settle()
-                return
-            }
             result = .ready
-            if self.moving {
-                defaults.set(true, forKey: Self.movedKey)
-                // Clean hears English only, so a language left from trying Nano before isn't theirs now.
-                if cohereLanguage == language { cohereLanguage = .english }
-                save(model)
-            }
-            self.moving = false
             loaded = engine
             active = model
             loading = nil
@@ -261,12 +228,9 @@ public final class SpeechModels {
             self.task = nil
             slow?.cancel()
             slow = nil
-            result = error is ModelDidntMatch ? .mismatch : .failed
-            if !self.moving {
-                failure = "Couldn't load \(model.name): \(error.localizedDescription)"
-                failedCheck = result == .mismatch
-            }
-            self.moving = false
+            failure = "Couldn't load \(model.name): \(error.localizedDescription)"
+            failedCheck = error is ModelDidntMatch
+            result = failedCheck ? .mismatch : .failed
             log.error("couldn't load \(id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
             settle()

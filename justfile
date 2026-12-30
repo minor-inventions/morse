@@ -335,7 +335,7 @@ check *args:
     @taskpolicy -b scripts/check.sh {{args}}
 
 # Score dictation on the test set: code words right, word accuracy, speed.
-# Downloads ~400 MB once. `just eval --all` prints every prompt.
+# Downloads about 570 MB once. `just eval --all` prints every prompt.
 # `just eval --project .` adds this repo's names, as when Claude Code works here.
 # `just eval --mine` scores your own recordings (`just record-evals`) instead.
 # `--local-cleanup gemma4-e2b|apple` scores the app's local cleanup models;
@@ -361,7 +361,7 @@ meeting-eval: _core
 
 # Score dictation on public recordings of real people, two hours of them: words wrong, exact values lost,
 # "um"s left in, noise, whispering, silence and speed. The first model is what the others are compared
-# with: `just dictation-eval parakeet-clean cohere-nano` on a Mac, or model files on Omarchy. Also takes
+# with: `just dictation-eval cohere-nano parakeet-ultra` on a Mac, or model files on Omarchy. Also takes
 # an earlier run's .json. Needs uv. Downloads about 480 MB once, outside the repo.
 [positional-arguments]
 dictation-eval *models:

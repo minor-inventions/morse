@@ -19,7 +19,7 @@ public struct PinnedModel: Sendable, Equatable {
         }
     }
 
-    /// The Hugging Face repository, as FluidAudio names it ("FluidInference/bark-3.0-coreml").
+    /// The Hugging Face repository, as FluidAudio names it ("FluidInference/parakeet-ultra-coreml").
     public let repo: String
     /// The commit every file comes from.
     public let revision: String
@@ -29,10 +29,8 @@ public struct PinnedModel: Sendable, Equatable {
     /// Every file the folder may hold, by path inside it.
     public let files: [String: File]
 
-    /// Every model FluidAudio downloads: the Parakeet choices and the word checker.
-    public static let all: [PinnedModel] = [
-        .clean, .verbatim, .ultra, .wordChecker,
-    ]
+    /// Every model FluidAudio downloads: Parakeet Ultra and the word checker.
+    public static let all: [PinnedModel] = [.ultra, .wordChecker]
     /// Every model Morse downloads itself (`ModelDownload`): the MLX models and TinyASR.
     public static let own: [PinnedModel] = [.cohereNano, .gemma4Small, .embeddingGemma, .tinyASR]
 

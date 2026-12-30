@@ -276,10 +276,10 @@ retention clears the file (`WorkflowArchive.swift`, `WorkflowLibrary.swift`).
 
 ## 5. Model downloads
 
-**How it works.** FluidAudio downloads Parakeet (about 400 MB) and the CTC vocabulary model
-from `huggingface.co/FluidInference/...` when a Parakeet is picked
+**How it works.** FluidAudio downloads Parakeet Ultra (about 630 MB) and the CTC vocabulary model
+from `huggingface.co/FluidInference/...` when it is picked
 (`Packages/MorseKit/Sources/MorseSpeech/ParakeetSpeech.swift`). Cohere Nano, the default (about 570 MB,
-on first launch, or once in the background where dictation still uses Parakeet Clean, the old default),
+on first launch, or at launch where dictation used a Parakeet that Morse no longer has),
 is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
 commit, into `~/Library/Application Support/Morse/Models`. TinyASR uses the same downloader

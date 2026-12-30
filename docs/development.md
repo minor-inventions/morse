@@ -215,7 +215,7 @@ its options.
 key down  → record (16 kHz mono, MorseAudio)
 key up    → too quiet? stop here: silence never reaches a model
           → Cohere Nano on the GPU (MorseSpeech, MLX), its numbers written back the way you
-            said them ("2 minutes" → "two minutes"), or, if you picked it, Parakeet on the
+            said them ("2 minutes" → "two minutes"), or, if you picked it, Parakeet Ultra on the
             Neural Engine, listening for your words (MorseSpeech, FluidAudio)
           → spelling (MorseText): starter words, project names, learned fixes, your words
           → text rules like localhost:3000 (terminals, editors, AI chats only)
@@ -747,7 +747,7 @@ done
 
 `just dictation-eval` scores dictation on public recordings of real people, so nobody has to dictate to
 test a change. Name models to compare; the first is the baseline, and an earlier run's `.json` works too:
-`just dictation-eval parakeet-clean cohere-nano` on a Mac, model files on Omarchy. Every clip goes through
+`just dictation-eval cohere-nano parakeet-ultra` on a Mac, model files on Omarchy. Every clip goes through
 Morse's own code, with the starter list and nobody's own words.
 
 | Set | What it is | Licence |
@@ -805,7 +805,7 @@ To use a different signing team for benchmarks alone, put `DEVELOPMENT_TEAM = YO
 in the ignored `.build/benchmark-local.xcconfig`. An explicit `XCODE_XCCONFIG_FILE`
 takes precedence. Use the same team for every run to keep Keychain access stable.
 
-`just planner-tasks 6` adds Parakeet Clean and uses Morse Dev’s selected ChatGPT
+`just planner-tasks 6` adds Cohere Nano and uses Morse Dev’s selected ChatGPT
 model and thinking effort. This uses plan quota.
 Only the disposable Chrome window, its test controls and the synthetic request go to the
 planner. Leave Chrome in front. The test opens Reply and drafts the restaurant name that
@@ -848,7 +848,7 @@ rate alongside latency and overall success. Exclude round zero for both commands
 `just workflow-replay` checks nine cases locally with scripted actions. It exercises
 calendar conflict recovery and room selection, flight comparison with baggage fees,
 and invoice selection and dispute arithmetic. Each trial uses synthetic speech,
-Parakeet Clean, the native window watcher and a fresh Chrome profile. Keep the test
+Cohere Nano, the native window watcher and a fresh Chrome profile. Keep the test
 windows in front. The pages use fictional data and have no submission endpoints.
 
 `just planner-workflows` runs all nine cases with live Terra at each of `none`,
