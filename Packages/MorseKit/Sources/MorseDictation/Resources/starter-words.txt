@@ -5,8 +5,8 @@
 #
 # Keep it to words developers say every day, and leave out anything that's also
 # ordinary English ("use context", "make file", "on change", "class name",
-# "main actor", "at published", "tail wind"). WordList.filteringAmbiguousPhrases(in:)
-# keeps ambiguous starter phrases out of prose. Plain words also go to
+# "main actor", "at published", "tail wind"). Phrases that are
+# English too but worth having in code are also listed in starter-code-only.txt. Plain words go to
 # the word checker, which listens for at most 100 terms; the starter list gets
 # whatever room your project's and your own words leave.
 #

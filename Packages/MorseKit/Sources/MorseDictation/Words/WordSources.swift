@@ -9,21 +9,16 @@ extension WordList {
         return WordList(entries: entries.filter { !Self.codeOnly.contains($0.said) })
     }
 
-    private static let codeOnly: Set<String> = [
-        "live kit", "embedding gemma", "embedding gema", "t three code", "t 3 code", "t3 code",
-        "use effect", "use state", "use ref", "use memo", "use callback", "use reducer", "use layout effect",
-        "on click", "on key up", "on key down", "local host", "type script", "sendable", "swift data", "app kit",
-        "pi test", "pie test", "cherry pick", "home brew", "homebrew", "cube control", "pipe line",
-        "dot go", "dot lock", "dot log", "dot pi", "dot pie", "dot swift",
-    ]
+    private static let codeOnly = Set(
+        shipped("starter-code-only").split(whereSeparator: \.isNewline).map(String.init))
 
-    /// Common developer words, shipped with Morse.
-    public static let starter: WordList = {
-        guard let url = Bundle.module.url(forResource: "starter-words", withExtension: "txt"),
-            let text = try? String(contentsOf: url, encoding: .utf8)
-        else { return .empty }
-        return WordList(parsing: text)
-    }()
+    /// Common developer words, shipped with Morse on every platform.
+    public static let starter = WordList(parsing: shipped("starter-words"))
+
+    private static func shipped(_ name: String) -> String {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "txt") else { return "" }
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
 }
 
 /// Somewhere words come from. Read again on every dictation, so edits apply

@@ -1,0 +1,8 @@
+#!/bin/sh
+# omarchy:summary=Use Morse for Omarchy's dictation keys, and start it at login
+# `omarchy default dictation superwhisper` goes back.
+set -e
+omarchy-dictation-use morse
+systemctl --user enable --now morse-dictation
+omarchy-restart-hyprctl
+echo "Morse is your dictation app: Alt+Space, or hold Right Alt. Alt+Shift+Escape cancels."

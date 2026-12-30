@@ -1,0 +1,20 @@
+/// Morse for Omarchy: hold a key, talk, and the words land in the window in front.
+Package {
+    name: "morse_omarchy"
+    entry: "morse_omarchy.main"
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.tokens", source: .Blood }
+        Dep { name: "morse", allow_ffi: true }
+    ]
+    ffi: Ffi {
+        symbols: ["morse_ears_*"]
+        linux: Link {
+            c_sources: ["ears.c"]
+            include_dirs: ["vendor/include"]
+            c_flags: ["-std=c11", "-Wall", "-Wextra", "-O2"]
+            libs: ["sherpa-onnx-c-api"]
+            ld_flags: ["-Lvendor/lib"]
+        }
+    }
+}

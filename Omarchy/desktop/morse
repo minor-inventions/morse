@@ -1,0 +1,26 @@
+#!/bin/sh
+# morse down|up|cancel   the shortcut going down, coming up, or cancel. The first press starts Morse.
+# morse words            opens your words
+case "$1" in
+down) s=USR1 ;; up) s=USR2 ;; cancel) s=HUP ;;
+words)
+    file="${XDG_CONFIG_HOME:-$HOME/.config}/morse/words.txt"
+    if [ ! -e "$file" ]; then
+        mkdir -p "${file%/*}"
+        cat >"$file" <<'WORDS'
+# Your words for Morse. One per line: how you say it, an arrow, how it's written.
+# Spell letters out with spaces ("g h"), and say "dot" for a dot.
+# Changes apply to your next dictation. Lines starting with "# " are notes.
+#
+# use effect -> useEffect
+# app model dot swift -> AppModel.swift
+WORDS
+    fi
+    exec omarchy-launch-editor "$file"
+    ;;
+*) echo "usage: morse down|up|cancel|words" >&2; exit 2 ;;
+esac
+if systemctl --user is-active --quiet morse-dictation; then
+    exec systemctl --user kill --kill-whom=main --signal="$s" morse-dictation
+fi
+[ "$1" != down ] || exec systemctl --user start morse-dictation

@@ -30,13 +30,8 @@ public struct WordList: Hashable, Sendable {
         /// One line of the plain-text format, or nil for comments, blanks and
         /// anything else that isn't an entry.
         public init?(line: some StringProtocol) {
-            let line = line.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty || line == "#" || line.hasPrefix("# ") { return nil }
-            guard let arrow = line.range(of: "->") ?? line.range(of: "→") else { return nil }
-            let said = line[..<arrow.lowerBound].trimmingCharacters(in: .whitespaces)
-            let written = line[arrow.upperBound...].trimmingCharacters(in: .whitespaces)
-            guard !said.isEmpty, !written.isEmpty else { return nil }
-            self.init(said: said, written: written)
+            guard let entry = WordList.read(String(line)).first else { return nil }
+            self = entry
         }
 
         /// The entry as a line of the plain-text format.
@@ -55,7 +50,17 @@ public struct WordList: Hashable, Sendable {
 
     /// Reads the plain-text format. Lines that aren't entries are skipped.
     public init(parsing text: String) {
-        self.init(entries: text.split(whereSeparator: \.isNewline).compactMap(Entry.init(line:)))
+        self.init(entries: Self.read(text))
+    }
+
+    private static func read(_ text: String) -> [Entry] {
+        var made = Core.with(text) { bytes, size in
+            Core.result("words", room: size * 2 + 64) { morse_text_read_words(bytes, size, $0, $1) }
+        }
+        return made?.list { result in
+            let said = result.string()
+            return Entry(said: said, written: result.string())
+        } ?? []
     }
 
     /// This list with `other`'s entries added. `other` wins where both say the same thing.

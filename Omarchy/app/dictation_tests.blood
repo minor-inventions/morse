@@ -1,0 +1,90 @@
+namespace morse_omarchy
+
+priv fn tone(seconds: u64, loud: f32) -> Vec<f32> { Vec.filled<f32>(seconds * RATE, loud) }
+
+test "a tap goes on, a hold ends when you let go" {
+    assert !ends(.Up, 100_000_000)
+    assert ends(.Up, 400_000_000)
+    assert ends(.Down, 100_000_000)
+    assert ends(.Cancel, 0) && ends(.Quit, 0)
+}
+
+test "silence and very short takes aren't heard" {
+    assert !worth_hearing([])
+    assert !worth_hearing(tone(3, 0.0))
+    assert !worth_hearing(tone(3, 0.2)[0..RATE / 10])
+    assert worth_hearing(tone(1, 0.2))
+    // A few quiet words in a long take.
+    let long = tone(2, 0.0)
+    for i in RATE..RATE + RATE / 10 { long[i] = 0.004 }
+    assert worth_hearing(long)
+}
+
+test "a long take is cut where it's quietest" {
+    let short = Vec.filled<f32>(90, 0.2)
+    assert cut(short, 60, 15, 2) == 90
+    let long = Vec.filled<f32>(200, 0.2)
+    for i in 63..66 { long[i] = 0.0 }
+    let at = cut(long, 60, 15, 2)
+    assert at >= 63 && at < 66
+}
+
+test "every sample of a long take is heard once" {
+    let long = Vec.filled<f32>(301, 0.2)
+    let from: u64 = 0
+    let turns: u64 = 0
+    while from < long.len() {
+        let next = cut(long.view_of()[from..long.len()], 60, 15, 2)
+        assert next > 0 && next <= 90
+        from = from + next
+        turns = turns + 1
+    }
+    assert from == long.len() && turns >= 4
+}
+
+test "the bars follow the voice" {
+    assert level(0.0) == 0.0
+    assert level(1.0) == 1.0
+    assert level(0.01) > 0.3 && level(0.01) < 0.6
+}
+
+test "text is tidied like on the Mac" {
+    assert tidy("Um, so I think, uh, we should go.") == "So I think, we should go."
+    assert tidy(" Café — naïve um 你好 ") == "Café — naïve 你好"
+    assert tidy("") == ""
+}
+
+test "terminals paste with Shift" {
+    let .Some(term) = front(r#"{"address":"0x1","class":"foot","at":[1,2],"tags":["terminal*"]}"#) else { assert false; return }
+    assert term.paste_mods() == "CTRL SHIFT"
+    let .Some(page) = front(r#"{"address":"0x2","tags":["chromium-based-browser*"],"grouped":[]}"#) else { assert false; return }
+    assert page.paste_mods() == "CTRL"
+    assert front("{}") is .None
+    assert front("") is .None
+}
+
+test "the clipboard keeps text first, then a picture" {
+    assert keepable("text/html\nimage/png\ntext/plain\n") == .Some("text/plain")
+    assert keepable("image/png\nimage/bmp\n") == .Some("image/png")
+    assert keepable("x-special/files\n") is .None
+}
+
+priv fn written(code: bool) -> str {
+    let list = all_words("use effect -> useEffect\nn p m -> npm", "# note\nuse effect", "n p m -> NPM\nMorse Code -> MorseCode", code)
+    morse.text.spell("Use effect, n p m, morse code.", list).text
+}
+
+test "your words win, and code words stay out of prose" {
+    assert written(true) == "useEffect, NPM, MorseCode."
+    assert written(false) == "Use effect, NPM, MorseCode."
+    assert all_words("", "", "", true).is_empty()
+}
+
+priv fn place(json: str) -> bool { if front(json) is .Some(f) { f.takes_code() } else { false } }
+
+test "code goes in terminals and editors" {
+    assert place(r#"{"address":"0x1","class":"foot","tags":["terminal*"]}"#)
+    assert place(r#"{"address":"0x1","class":"Code","tags":[]}"#)
+    assert place(r#"{"address":"0x1","class":"jetbrains-idea","tags":[]}"#)
+    assert !place(r#"{"address":"0x1","class":"chromium","tags":[]}"#)
+}

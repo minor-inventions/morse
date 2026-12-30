@@ -1,0 +1,17 @@
+/// Hyprland's own socket, as `hyprctl` uses it, without starting a program each time.
+namespace morse_omarchy
+
+/// Hyprland's answer to `request`, or nothing if it couldn't be asked.
+pub fn hyprland(request: str) -> str needs { std.sys.Env, std.sys.Unix, std.sys.Net } {
+    let .Some(run) = std.sys.Env.var("XDG_RUNTIME_DIR") else { return "" }
+    let .Some(session) = std.sys.Env.var("HYPRLAND_INSTANCE_SIGNATURE") else { return "" }
+    let answer = std.bytes.Bytes.new()
+    let asked: Option<()> = try {
+        let fd = std.sys.Unix.connect("$run/hypr/$session/.socket.sock")?
+        defer std.sys.Net.close_quiet(move fd)
+        std.sys.Net.send(fd, std.bytes.of_str(request))?
+        while std.sys.Net.recv(fd, mut answer)? != 0 {}
+    }
+    if asked is .None { return "" }
+    answer.to_str() catch { _ => "" }
+}

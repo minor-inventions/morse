@@ -1,0 +1,68 @@
+namespace morse.text
+
+/// The words in a plain-text list, one per line: "use effect -> useEffect", or with "→". Notes
+/// ("# …"), blanks and lines that aren't words are skipped. A later line wins over an earlier one
+/// that says the same thing.
+pub fn read_words(text: str) -> Vec<Entry> {
+    let found: Vec<Entry> = []
+    let line = ""
+    for c in text.chars() {
+        let scalar: u32 = c
+        if is_newline(scalar) {
+            if read_word(line) is .Some(e) { found.push(e) }
+            line = ""
+        } else {
+            std.text.push_char(mut line, c)
+        }
+    }
+    if read_word(line) is .Some(e) { found.push(e) }
+    latest(found)
+}
+
+/// Two lists as one. `over` wins where both say the same thing.
+pub fn add_words(list: [Entry], over: [Entry]) -> Vec<Entry> {
+    let all: Vec<Entry> = []
+    for e in list { all.push(e.clone()) }
+    for e in over { all.push(e.clone()) }
+    latest(all)
+}
+
+priv fn read_word(line: str) -> Option<Entry> {
+    let line = without_edges(line)
+    if line == "#" || line.starts_with("# ") { return .None }
+    let arrow = if line.contains("->") { "->" } else { "→" }
+    let at = std.text.find(line, arrow) catch { _ => return .None }
+    let said = lower(single_spaced(without_edges(line[0..at])))
+    let written = without_edges(line[at + arrow.len()..line.len()])
+    if said.is_empty() || written.is_empty() { .None } else { .Some(Entry { said, written }) }
+}
+
+/// `text` without the spaces around it, of any kind: lists get pasted from web pages.
+priv fn without_edges(text: str) -> str {
+    let from: Option<u64> = .None
+    let to: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let char = std.text.decode_char(text, at)
+        at = at + char.len
+        // A zero-width space is one to Swift, though not to Unicode.
+        if is_space(char.c) || char.c == 8203 { continue }
+        if from is .None { from = .Some(at - char.len) }
+        to = at
+    }
+    if from is .Some(start) { text[start..to].clone() } else { "" }
+}
+
+/// Only the last entry for each thing said, in order.
+priv fn latest(all: [Entry]) -> Vec<Entry> {
+    let last = Map.new<str, u64>()
+    for i in 0..all.len() { last.insert(canonical(all[i].said), i) }
+    let kept: Vec<Entry> = []
+    for i in 0..all.len() {
+        if last.lookup(canonical(all[i].said)) == .Some(i) { kept.push(all[i].clone()) }
+    }
+    kept
+}
+
+/// What ends a line of text in Swift, "\r\n" included.
+priv fn is_newline(c: u32) -> bool { (c >= 10 && c <= 13) || c == 133 || c == 8232 || c == 8233 }

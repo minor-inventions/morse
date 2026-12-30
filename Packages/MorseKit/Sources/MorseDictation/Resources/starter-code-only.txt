@@ -1,0 +1,37 @@
+# Phrases in starter-words.txt that are also everyday English, one per line. Morse only spells
+# them where code goes, never in prose.
+
+use effect
+use state
+use ref
+use memo
+use callback
+use reducer
+use layout effect
+on click
+on key up
+on key down
+local host
+type script
+sendable
+swift data
+app kit
+pi test
+pie test
+cherry pick
+home brew
+homebrew
+cube control
+pipe line
+dot swift
+dot pi
+dot pie
+dot lock
+dot go
+dot log
+t three code
+t 3 code
+t3 code
+live kit
+embedding gemma
+embedding gema
