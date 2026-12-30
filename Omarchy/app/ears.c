@@ -61,16 +61,16 @@ int64_t morse_ears_hear(struct ears *ears, const float *sound, size_t count, con
     run.vocabulary = terms;
     transcribe_status status = TRANSCRIBE_ERR_BACKEND;
     if (ears->session || load(ears)) status = transcribe_run(ears->session, sound, (int)count, &run);
+    // A word the engine refuses, such as one with its own "<blank>" in it, must not cost the take.
+    if (status == TRANSCRIBE_ERR_INVALID_ARG && run.n_vocabulary) {
+        run.n_vocabulary = 0;
+        status = transcribe_run(ears->session, sound, (int)count, &run);
+    }
     // The graphics chip can fail, be reset or run out of memory. What was said matters more than speed.
     if ((status == TRANSCRIBE_ERR_BACKEND || status == TRANSCRIBE_ERR_OOM) && !ears->cpu) {
         transcribe_close(ears->session);
         ears->cpu = true;
         if (load(ears)) status = transcribe_run(ears->session, sound, (int)count, &run);
-    }
-    // A word the engine refuses, such as one with its own "<blank>" in it, must not cost the take.
-    if (status != TRANSCRIBE_OK && ears->session && run.n_vocabulary) {
-        run.n_vocabulary = 0;
-        status = transcribe_run(ears->session, sound, (int)count, &run);
     }
     free(list);
     if (status != TRANSCRIBE_OK) return -1;
