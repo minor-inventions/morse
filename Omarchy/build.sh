@@ -68,6 +68,8 @@ CC
 fi
 export BLOOD_TOOLCHAIN=local LD_LIBRARY_PATH=$vendor/lib:$work/wgpu/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 cd "$work"
+# Blood UI and what it needs, at the versions and checksums in package.lock.
+env -u BLOOD_OFFLINE "$blood" pkg fetch
 case "${1:-}" in
 test) "$blood" test app --engine vm ;;
 "")
