@@ -2,23 +2,20 @@
 namespace morse_omarchy
 
 pub const RATE: u64 = 16000
+/// For what the graphics chip doesn't do, or all of it on a machine without one.
 priv const THREADS: i32 = 6
-/// Longer takes are cut at their quietest moment near each minute.
-priv const PIECE: u64 = 60 * RATE
-priv const SLACK: u64 = 15 * RATE
-priv const STEP: u64 = RATE / 10
 
 @repr(transparent)
 @derive(Copy)
 pub struct Ears { priv raw: u64 }
 
 pub shareable extern service Engine {
-    fn open(folder: [u8], threads: i32) -> Option<Ears> = "morse_ears_open"
+    fn open(model: [u8], threads: i32) -> Option<Ears> = "morse_ears_open"
     fn hear(ears: Ears, sound: [f32], mut out: [u8]) -> i64 = "morse_ears_hear"
 }
 
-pub fn open_ears(folder: str) -> Option<Ears> needs { Engine } {
-    let .Some(ears) = Engine.open(std.bytes.of_str(folder), THREADS) else { return .None }
+pub fn open_ears(model: str) -> Option<Ears> needs { Engine } {
+    let .Some(ears) = Engine.open(std.bytes.of_str(model), THREADS) else { return .None }
     // The first take is slow, so let it be silence.
     let quiet = Vec.filled<f32>(RATE, 0.0)
     let _ = hear(ears, quiet)
@@ -27,41 +24,25 @@ pub fn open_ears(folder: str) -> Option<Ears> needs { Engine } {
 
 /// What was said, tidied by the rules the Mac app uses. `.None` if the engine failed.
 pub fn hear(ears: Ears, sound: [f32]) -> Option<str> needs { Engine } {
-    let said = ""
-    let from: u64 = 0
-    while from < sound.len {
-        let to = from + cut(sound[from..sound.len], PIECE, SLACK, STEP)
-        // Room for far more than anyone can say in a piece this long.
-        let out = Vec.filled<u8>(65536, 0)
-        let n = Engine.hear(ears, sound[from..to], mut out)
-        if n < 0 { return .None }
-        let words = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()]) catch { _ => return .None }
-        if !said.is_empty() { said.push(" ") }
-        said.push(words)
-        from = to
-    }
+    // Room for far more than anyone can say in the longest take.
+    let out = Vec.filled<u8>(262144, 0)
+    let n = Engine.hear(ears, padded(sound), mut out)
+    if n < 0 { return .None }
+    let said = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()]) catch { _ => return .None }
     .Some(tidy(said))
+}
+
+/// Parakeet Unified loses the last words of a take that ends abruptly or is very short, so every take is
+/// at least 1.5 seconds and then gets 0.4 of silence, as in Hex.
+pub fn padded(sound: [f32]) -> Vec<f32> {
+    let length = (if sound.len > 24000 { sound.len } else { 24000 }) + 6400
+    let out = sound.to_vec()
+    while out.len() < length { out.push(0.0) }
+    out
 }
 
 pub fn tidy(text: str) -> str {
     morse.text.without_hesitations(morse.text.clean(text)).trim()
-}
-
-/// How much of `sound` to hear next: all of it, or up to its quietest `step` within `slack` of `piece`.
-pub fn cut(sound: [f32], piece: u64, slack: u64, step: u64) -> u64 {
-    if sound.len <= piece + piece / 2 { return sound.len }
-    let best = piece - slack
-    let least: f32 = std.f32.INFINITY
-    let at = piece - slack
-    while at + step <= piece + slack {
-        let loud = loudness(sound[at..at + step])
-        if loud < least {
-            least = loud
-            best = at
-        }
-        at = at + step
-    }
-    best + step / 2
 }
 
 /// Root mean square, 0 to 1.

@@ -150,24 +150,24 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.
     let .Some(signals) = move opened else { return 6 }
     let fd = if std.sys.Signals.poll_fd(signals) is .Some(f) { f.raw_fd() } else { -1 }
     let home = std.sys.Env.var("HOME") ?? ""
-    let models = std.sys.Env.var("MORSE_MODELS") ?? "$home/.local/share/morse/parakeet-v3"
-    let code = if Screen.open(home, fd) is .Some(screen) { serve(mut screen, signals, models) } else { 2 }
+    let model = std.sys.Env.var("MORSE_MODEL") ?? "$home/.local/share/morse/parakeet-unified-en.gguf"
+    let code = if Screen.open(home, fd) is .Some(screen) { serve(mut screen, signals, model) } else { 2 }
     let _ = try signals.close()
     code
 }
 
-priv fn serve(mut screen: Screen, signals: std.sys.SignalWatcher, models: str) -> u8
+priv fn serve(mut screen: Screen, signals: std.sys.SignalWatcher, model: str) -> u8
     needs { ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
     if std.sys.Env.arg(0) is .Some(a) && a == "--waking" { screen.show(.Loading) }
     let loaded: Option<Ears> = scope {
-        let opening = fork { open_ears(models) }
+        let opening = fork { open_ears(model) }
         while !opening.is_finished() {
             if !screen.turn(20) { break }
         }
         opening.join_ok()
     }
     let .Some(ears) = loaded else {
-        std.sys.Stdio.eprintln("no speech model in $models")
+        std.sys.Stdio.eprintln("no speech model at $model")
         return 5
     }
     screen.hide()

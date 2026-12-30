@@ -20,28 +20,6 @@ test "silence and very short takes aren't heard" {
     assert worth_hearing(long)
 }
 
-test "a long take is cut where it's quietest" {
-    let short = Vec.filled<f32>(90, 0.2)
-    assert cut(short, 60, 15, 2) == 90
-    let long = Vec.filled<f32>(200, 0.2)
-    for i in 63..66 { long[i] = 0.0 }
-    let at = cut(long, 60, 15, 2)
-    assert at >= 63 && at < 66
-}
-
-test "every sample of a long take is heard once" {
-    let long = Vec.filled<f32>(301, 0.2)
-    let from: u64 = 0
-    let turns: u64 = 0
-    while from < long.len() {
-        let next = cut(long.view_of()[from..long.len()], 60, 15, 2)
-        assert next > 0 && next <= 90
-        from = from + next
-        turns = turns + 1
-    }
-    assert from == long.len() && turns >= 4
-}
-
 test "the bars follow the voice" {
     assert level(0.0) == 0.0
     assert level(1.0) == 1.0
@@ -78,6 +56,14 @@ test "your words win, and code words stay out of prose" {
     assert written(true) == "useEffect, NPM, MorseCode."
     assert written(false) == "Use effect, NPM, MorseCode."
     assert all_words("", "", "", true).is_empty()
+}
+
+test "a take ends in silence, so its last words are heard" {
+    assert padded(Vec.filled<f32>(1600, 0.5)).len() == 30400
+    let long = padded(Vec.filled<f32>(32000, 0.5))
+    assert long.len() == 38400
+    assert long[31999] == 0.5
+    assert long[32000] == 0.0
 }
 
 priv fn place(json: str) -> bool { if front(json) is .Some(f) { f.takes_code() } else { false } }
