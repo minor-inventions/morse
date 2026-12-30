@@ -1,9 +1,10 @@
 # App compatibility
 
-Where dictation works, where it breaks, and how each result was got. First pass
-2026-12-08, Debug build of `main` at 6b1d767, macOS 26, on Savi's Mac. The password rows were
-checked again the same day on `main` at d123ead, after #77. Re-run the
-automated rows with the commands at the bottom before each release (`.agents/skills/qa`).
+On 2026-12-30, we retested TextEdit, Safari and Chrome on an M4 Pro Mac mini
+running macOS 26.6.2, using a Debug build from `1c01a5cd` (0.4.1-beta.674).
+Notes still shows the 2026-12-08 run at `6b1d767`. The other apps have their
+original coverage unless noted. Re-run the automated rows before each release
+(`.agents/skills/qa`).
 
 **Marks.** ✅ checked live with `just live-test --app`: Morse played a `say` recording in
 place of the mic, a script held Left ⌥ and read what landed. 🧪 covered by a unit test
@@ -26,13 +27,14 @@ test Mac.
 
 | App | Bundle ID | Sorted as | Paste | Password field | Cleanup suits it? | Quirks |
 |---|---|---|---|---|---|---|
-| TextEdit | `com.apple.TextEdit` | ✅ prose | ✅ 310–512 ms | n/a | Yes | Baseline for `just live-test` |
+| TextEdit | `com.apple.TextEdit` | ✅ prose | ✅ 203–273 ms | n/a | Yes | Baseline for `just live-test` |
 | Notes | `com.apple.Notes` | ✅ prose | ✅ 281–458 ms | n/a | Yes | Focus lands in the notes list after a note opens; click into the page first |
 | Mail | `com.apple.mail` | 🧪 prose | 🖐 | n/a | Yes | Not driven: the run lost the front to another app and stopped, as it should |
 | Messages | `com.apple.MobileSMS` | 🧪 prose | 🖐 | n/a | Mostly. A full stop on a one-line text reads stiff | Not driven: the box is a real conversation. Paste never sends |
-| Safari text box | `com.apple.Safari` | ✅ prose | ✅ 287–406 ms | ✅ seen: field and secure input both true | Yes | A page opened from a file leaves focus in the address bar, `autofocus` or not |
-| Safari password field | | | ✅ | ✅ | ✅ never sent since #77 (was #79) | |
-| Chrome text box | `com.google.Chrome` | ✅ prose | ✅ 312–464 ms | ✅ seen: field and secure input both true | Yes | Builds its accessibility tree a second after first asked |
+| Safari text box | `com.apple.Safari` | ✅ prose | ✅ 188–299 ms | No, as expected | Yes | A page opened from a file leaves focus in the address bar, `autofocus` or not |
+| Safari password field | | | ✅ 210–232 ms | ✅ field and secure input both true | See #77 below | Clipboard restored twice |
+| Chrome text box | `com.google.Chrome` | ✅ prose | ✅ 229–234 ms | No, as expected | Yes | Builds its accessibility tree a second after first asked |
+| Chrome password field | | | ✅ 242–264 ms | ✅ field and secure input both true | See #77 below | Clipboard restored twice |
 | Google Docs (Chrome) | browser's | 🧪 prose | 🖐 | n/a | Yes | Needs a signed-in Google account |
 | Slack | `com.tinyspeck.slackmacgap` | 🧪 prose | – | 🖐 | Mostly, see Messages | Not installed. Electron |
 | Notion | `notion.id` | 🧪 prose | – | – | Yes | Not installed. Electron; web version is Chrome's row |
@@ -48,9 +50,23 @@ test Mac.
 | ChatGPT desktop | `com.openai.codex` | 🧪 chat (was prose, #81) | 🖐 | n/a | Yes | ChatGPT.app 26.1016 changed its ID from `com.openai.chat`. Codex.app shares it |
 | ChatGPT / claude.ai in a browser | browser's | 🧪 prose | 🖐 | n/a | Code rules off | Limit below |
 
-Speeds are key release → text seen in the app, Debug build, two runs each; the first run
-after launch is the slower one. `just live-test-release` for numbers that match an
-installed Morse.
+Speeds measure key release until the target shows text. Each updated row covers
+two successful attempts. All six ordinary pastes left the text on the clipboard.
+Both browsers reported a password field and secure input on all four private
+pastes. The runner checks only the length of masked text.
+
+Chrome accepted a first paste but the runner couldn’t confirm an empty field
+before the next one. It stopped before sending the second shortcut. The timings
+above use two separate `--runs 1` invocations per field, each with a fresh copy
+of the local HTML fixture. Those runs repeat the first voice.
+
+Keeping the ending doesn’t imply an exact transcript. In all three apps the
+first synthetic voice’s “localhost” came out as “local hist” in a prose field.
+
+The optimized `just live-test-release --runs 4` build kept all eight endings in
+TextEdit. Hold took 110–220 ms and tap took 103–233 ms. These small samples use
+synthetic speech without optional cleanup. See [#668](https://github.com/minor-inventions/morse/issues/668)
+for the separate code accuracy results.
 
 ## What #77 changed, per app
 
