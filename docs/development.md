@@ -759,7 +759,7 @@ Morse's own code, with the starter list and nobody's own words.
 
 It downloads them once at fixed versions (about 480 MB) and needs `uv`. They're for testing only: never
 add them to the repo or train on them. Case, punctuation, “um”s and how numbers, dates and addresses are
-written don't count as wrong. Exact values are checked by their letters and digits, not their symbols.
+written don't count as wrong. Exact values count as heard if their letters and digits are right, whatever the symbols.
 
 **Everyday dictation, words wrong, is the row that decides.** The others explain it, and with this many
 rows one will sometimes differ by chance. “Better” and “worse” mean the difference holds when speakers are

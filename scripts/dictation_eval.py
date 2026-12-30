@@ -161,7 +161,7 @@ def grade(made: list[dict], result: dict, plain) -> list[dict]:
         text = result["clips"][clip["id"]]["text"]
         said, heard = plain(clip["said"]).split(), plain(text).split()
         edits = Levenshtein.editops(said, heard)
-        found = letters(plain(text))
+        found = f"{letters(plain(text))} {letters(text)}"
         graded.append(
             {
                 "set": clip["set"],
@@ -205,8 +205,10 @@ def score(clips: Path, files: list[Path]) -> str:
 
     def plain(text: str) -> str:
         """Without case, punctuation and "um"s, and with "$62,000", "January 6" and "a.b@c.io" as they're said."""
-        text = re.sub(r"[$£€]|(?<=\d)(?:st|nd|rd|th)\b", "", normal(text.replace("@", " at ")))
-        return " ".join(word for word in text.split() if word not in SPOKEN)
+        text = re.sub(
+            r"[$£€]|(?<=\d)(?:st|nd|rd|th)\b", "", normal(re.sub(r"[()\[\]<>]", " ", text.replace("@", " at ")))
+        )
+        return " ".join({"ok": "okay"}.get(word, word) for word in text.split() if word not in SPOKEN)
 
     runs = [grade(made, result, plain) for result in results]
     versus = len(runs) > 1
@@ -230,7 +232,7 @@ def score(clips: Path, files: list[Path]) -> str:
             row("…only code", lambda c: c["set"] == "everyday" and c["about"] == "code", "wrong", "words")
         if kind == "stumbles":
             row("…“um”s left in", lambda c: c["set"] == "stumbles", "ums", "said_ums")
-    row(f"{SETS['values']}: lost", lambda c: c["set"] == "values", "lost", "values")
+    row(f"{SETS['values']}: misheard", lambda c: c["set"] == "values", "lost", "values")
     row("Words missed, all but exact values", lambda c: c["set"] != "values", "missed", "words")
     silent = [[c for c in graded if c["set"] == "silence"] for graded in runs]
     cells = [f"{sum(c['invented'] for c in some)} of {len(some)}" for some in silent]
