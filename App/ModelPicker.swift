@@ -125,6 +125,7 @@ struct ModelPicker: View {
                     picker
                     if isLoading(choice) {
                         ProgressView().controlSize(.small).accessibilityLabel("Preparing " + title)
+                        CancelMove(models: model.speechModels)
                     } else if let missing {
                         DownloadControl(model: model, asset: missing)
                     } else if case .speech(let speech) = choice, selected, model.speechModels.active != speech {

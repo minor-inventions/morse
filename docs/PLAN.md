@@ -63,9 +63,8 @@ stands; update it in the PR that changes it.
   the way they're spelled in code places, using the code names near the cursor too.
   Code words the model misheard ("app modal dot switch") are matched to a real name in the
   project or on screen when one is close (#92), also when a fast "dot swift"
-  blurs into "docs work". Cohere Nano on MLX can be picked
-  in Settings for fast speech and code words. TinyASR offers a smaller English download.
-  Parakeet Clean stays the default.
+  blurs into "docs work". Cohere Nano on MLX is the default. Parakeet Ultra stays quick
+  while the graphics chip is busy, and TinyASR offers a smaller English download.
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
   whether ten testers have it. The assistant release hold stays in place. See
@@ -177,7 +176,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 
 | Slot | Local (no key) | Cloud options (user's own key) |
 |---|---|---|
-| Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
+| Speech to text | Cohere Nano (MLX), Parakeet (FluidAudio), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
 | Language model, per job: cleanup, agent | Cleanup: Apple Intelligence, downloaded Gemma 4 E2B or a local server. Agent: none yet | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
 | Vision / computer use | Same as the language model | Same |
 

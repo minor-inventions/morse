@@ -3,8 +3,7 @@ import Foundation
 import MorseCore
 import MorseText
 
-/// Parakeet on the Neural Engine, through FluidAudio. The default is
-/// Bark 3.0 Clean: English, and it drops "um", false starts and repeats.
+/// Parakeet on the Neural Engine, through FluidAudio: Clean, Verbatim and Ultra.
 /// The choices are listed in `SpeechModel`.
 ///
 /// Word lists are applied with FluidAudio's vocabulary boosting: a second,
@@ -32,7 +31,7 @@ public actor ParakeetSpeech: SpeechToText {
     /// `boosting: false` skips the word checker; word lists are then only
     /// applied as text replacements.
     public static func load(
-        _ model: SpeechModel = .standard,
+        _ model: SpeechModel = .clean,
         boosting: Bool = true,
         progress: @escaping @Sendable (LoadStep) -> Void = { _ in }
     ) async throws -> ParakeetSpeech {

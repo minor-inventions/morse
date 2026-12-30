@@ -54,7 +54,7 @@ public enum LocalAsset: Hashable, Sendable {
         pins.reduce(0) { sum, pair in sum + pair.0.files.values.reduce(0) { $0 + $1.size } }
     }
 
-    var installed: Bool {
+    public var installed: Bool {
         if self == .text(.apple) { return LocalTextModel.appleAvailable }
         return !pins.isEmpty && pins.allSatisfy { $0.isPresent(in: $1) }
     }

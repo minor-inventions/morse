@@ -99,6 +99,13 @@ public final class SpeechModels {
     private var slow: Task<Void, Never>?
     private let sleeper: any Sleeper
     private var generation = 0
+    /// The load in progress is `moveFromClean`, which nobody asked for.
+    public private(set) var moving = false
+    /// Preferences keys: Clean is no longer left behind (it was, or the user picked for themselves), and
+    /// how many launches have tried.
+    static let movedKey = "movedFromClean"
+    static let moveTriesKey = "moveFromCleanTries"
+    static let moveTries = 3
     /// `start()` callers waiting for the latest load to finish or fail.
     private var settled: [CheckedContinuation<Void, Never>] = []
     private let log = Log.make("speech")
@@ -141,7 +148,7 @@ public final class SpeechModels {
     /// model before it's loaded, waits for that one instead, so on return
     /// `engine` is set unless the latest load failed.
     public func start() async {
-        await choose(chosen)
+        await load(chosen)
         if engine == nil && loading != nil {
             await withCheckedContinuation { settled.append($0) }
         }
@@ -150,8 +157,42 @@ public final class SpeechModels {
     /// Switches to `model`. Returns once it's loaded, failed, or was replaced
     /// by a later choice.
     public func choose(_ model: SpeechModel) async {
-        guard model != loading?.model else { return }
-        save(model)
+        // Also for Clean itself, picked while Morse was leaving it.
+        if model != chosen || moving { defaults.set(true, forKey: Self.movedKey) }
+        await load(model)
+    }
+
+    /// Parakeet Clean was the default until Cohere Nano, and Morse saves the default as if it had
+    /// been picked. So a Mac on Clean moves to the new default once, downloading it while Clean keeps
+    /// dictating. A failed try says nothing and waits for the next launch, for up to `moveTries`
+    /// launches. Picking a model, Clean included, ends it.
+    ///
+    /// With Clean, Parakeet Ultra writes up meetings in 25 languages. Nano would take that over and hear only
+    /// English, so a Mac that `hasUltra`, or is downloading it, stays. Asked again once Nano is ready.
+    public func moveFromClean(hasUltra: @escaping @MainActor () async -> Bool) async {
+        guard !(await hasUltra()) else { return }
+        let tries = defaults.integer(forKey: Self.moveTriesKey)
+        guard chosen == .clean, active == .clean, loading == nil, !defaults.bool(forKey: Self.movedKey),
+            tries < Self.moveTries
+        else { return }
+        defaults.set(tries + 1, forKey: Self.moveTriesKey)
+        await load(.standard, movingUnless: hasUltra)
+    }
+
+    /// A move saves the choice only once the model is ready, so quitting halfway starts on Clean again.
+    private func load(_ model: SpeechModel, movingUnless stays: (@MainActor () async -> Bool)? = nil) async {
+        let moving = stays != nil
+        let language = cohereLanguage
+        guard model != loading?.model else {
+            // Picked while it was already on its way.
+            if self.moving, !moving {
+                self.moving = false
+                save(model)
+            }
+            return
+        }
+        self.moving = moving
+        if !moving { save(model) }
         failure = nil
         failedCheck = false
         task?.cancel()
@@ -187,7 +228,25 @@ public final class SpeechModels {
         do {
             let engine = try await task.value
             guard generation == mine else { return }
+            let stay = await stays?() ?? false
+            guard generation == mine else { return }
+            if self.moving, stay {
+                self.moving = false
+                loading = nil
+                self.task = nil
+                slow?.cancel()
+                slow = nil
+                settle()
+                return
+            }
             result = .ready
+            if self.moving {
+                defaults.set(true, forKey: Self.movedKey)
+                // Clean hears English only, so a language left from trying Nano before isn't theirs now.
+                if cohereLanguage == language { cohereLanguage = .english }
+                save(model)
+            }
+            self.moving = false
             loaded = engine
             active = model
             loading = nil
@@ -202,9 +261,12 @@ public final class SpeechModels {
             self.task = nil
             slow?.cancel()
             slow = nil
-            failure = "Couldn't load \(model.name): \(error.localizedDescription)"
-            failedCheck = error is ModelDidntMatch
-            result = failedCheck ? .mismatch : .failed
+            result = error is ModelDidntMatch ? .mismatch : .failed
+            if !self.moving {
+                failure = "Couldn't load \(model.name): \(error.localizedDescription)"
+                failedCheck = result == .mismatch
+            }
+            self.moving = false
             log.error("couldn't load \(id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
             settle()

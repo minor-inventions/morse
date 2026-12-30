@@ -12,6 +12,8 @@ build for the live numbers, with nothing else dictating. Rows from another Mac a
 
 | Version | Date | Commit | Release → paste, skip path (median / p95 ms) | Release → paste, cleanup path (median / p95 ms) | Cold start (ms) | Model open (ms) | Memory idle / dictating (MB) | Idle CPU (%) | Idle energy (mW) | Idle wakeups (/s) |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 0.4.0+ Cohere Nano (M1 Pro) | 2026-12-30 | `99399c8b`+ | not run | not run | not run | 710 | not run | not run | not run | not run |
+| 0.4.0+ Parakeet Clean (M1 Pro) | 2026-12-30 | `99399c8b`+ | not run | not run | not run | 829 | not run | not run | not run | not run |
 | 0.3.6+ Cohere Nano | 2026-12-08 | `719e0fe`+ | not run | not run | not run | 962 | not run | not run | not run | not run |
 | 0.3.6+ Parakeet, same branch | 2026-12-08 | `719e0fe`+ | not run | not run | not run | 638 | not run | not run | not run | not run |
 | 0.3.5 | 2026-12-08 | `efa8859` | 220 / 254 | not measured (secure input was on) | 642 | 547 | 55 / 58 | 0.21 | 0.1 | 0 |
@@ -23,6 +25,8 @@ Pairs are synthetic / holdout.
 
 | Version | WER (%) | WER outside code words (%) | Code words written wrong | Code words misheard | Code-word prompts wrong | WER prose | Misheard, names around | WER prose, names around | Fast file names wrong, names around | Gate missed | Cleanup model | Cleanup vs clean text (before → after) | Meaning guard threw out | Cleanup model time (median / p95 ms) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.4.0+ Cohere Nano (M1 Pro) | 10.2 / 16.1 | 1.8 / 4.7 | 10 / 7 | 3 / 7 | 12 of 30 / 11 of 20 | 2.5% | 3 / 6 | 2.5% | 4 of 14 | 2 | not run | not run | not run | not run |
+| 0.4.0+ Parakeet Clean (M1 Pro) | 15.7 / 21.0 | 4.3 / 5.4 | 10 / 6 | 7 / 10 | 16 of 30 / 13 of 20 | 3.2% | 7 / 8 | 3.2% | 2 of 14 | 1 | not run | not run | not run | not run |
 | 0.4.1-beta.674 Parakeet Clean | 13.9 / 20.4 | 3.1 / 5.4 | 8 / 5 | 7 / 10 | 14 of 30 / 13 of 20 | 3.8% | 6 / 8 | 3.8% | 5 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ Parakeet Ultra (trial) | 12.0 / 13.4 | 1.8 / 3.1 | 13 / 8 | 4 / 6 | 15 of 30 / 12 of 20 | 1.9% | 3 / 6 | 1.9% | 2 of 14 | 1 | not run | not run | not run | not run |
 | 0.3.6+ Parakeet, Ultra's branch | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | 5 / 8 | 3.8% | 3 of 14 | 1 | not run | not run | not run | not run |
@@ -33,6 +37,24 @@ Pairs are synthetic / holdout.
 | 0.3.6+ code words | 13.9 / 20.4 | 3.1 / 5.4 | 9 / 5 | 6 / 10 | 14 of 30 / 13 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.5 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | not run | not run | not run | not run |
 | 0.3.4 | 26.4 / 28.5 | 3.7 / 5.4 | 17 / 10 | 6 / 10 | 20 of 30 / 17 of 20 | 3.8% | not run | not run | not run | 1 | pending live run | pending live run | pending live run | pending live run |
+
+The two M1 Pro rows are the branch that makes Cohere Nano the default, on top of `99399c8b`. They come
+from a MacBook Pro (32 GB, macOS 27.2), so compare them with each other and not with the rows below.
+Nano met all 18 budgets measured, two of them its own (fast file names, gate missed). Clean was over two
+on that Mac: code words misheard (7, limit 6) and with names around (7, limit 5).
+
+Time to text on the same Mac with little else running, for recordings of real people of 3 to 15 s, the two
+models taking turns, and the memory each needs in a process of its own:
+
+| | Parakeet Clean | Cohere Nano |
+|---|---|---|
+| Typical (median / slowest tenth over), 40 clips | 106 / 133 ms | 142 / 176 ms |
+| First clip after 60 s of nothing (median of 5) | 184 ms | 196 ms |
+| The same with builds running (median of 6) | 251 ms | 375 ms |
+| Memory after 40 clips | 60 MB | 678 MB |
+
+A live run with Nano will be over the memory budgets (150 MB idle, 400 MB dictating), which were set for
+Parakeet and haven't been changed.
 
 On 2026-12-30, `just scoreboard --version 0.4.1-beta.674` at `1c01a5cd` on
 macOS 26.6.2 exceeded three limits. Parakeet Clean misheard 7 synthetic code

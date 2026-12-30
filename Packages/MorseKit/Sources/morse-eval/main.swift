@@ -17,8 +17,8 @@ import Synchronization
 //              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
-// --model     the speech model, by its id in Settings: parakeet-clean (default),
-//             parakeet-verbatim, parakeet-multilingual, tinyasr or cohere-nano. Downloads it the
+// --model     the speech model, by its id in Settings: cohere-nano (default), parakeet-clean,
+//             parakeet-verbatim, parakeet-ultra, parakeet-multilingual or tinyasr. Downloads it the
 //             way the app does if it isn't on the Mac yet.
 // --all       print every prompt, not just the misses.
 // --inline-edits   match the app’s ordinary first take, including spoken corrections.
@@ -223,7 +223,7 @@ func main() async throws {
         "Model: \(speech.name), loaded in \(loadMilliseconds) ms, \(listed.entries.count) listed words, \(checked), place: \(runPlace.rawValue)\n"
     )
     let warmup = ContinuousClock.now
-    _ = try await pipeline.run(clips[0], context: context, mode: .dictate)  // warms up the Neural Engine
+    _ = try await pipeline.run(clips[0], context: context, mode: .dictate)  // warms up the model
     print("First run, with the word checker set up for this list: \(warmup.duration(to: .now).milliseconds) ms\n")
 
     var results: [ClipResult] = []

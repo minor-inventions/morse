@@ -91,7 +91,7 @@ import Testing
                 #expect(state.hasModel == (models.engine != nil))
             }
         }
-        await loader.failCheck(.clean)
+        await loader.failCheck(.standard)
         await models.start()
         #expect(state.phase == .problem && state.problem == .modelDidntMatch)
         if dismissed { state = state.after(.dismissed) }
@@ -121,11 +121,11 @@ import Testing
                 if let event = DictationReadiness.Event(result) { events.append(event) }
             }
         }
-        await loader.hold(.clean)
+        await loader.hold(.standard)
         let first = Task { await models.start() }
-        await loader.waitUntilStarted(.clean)
+        await loader.waitUntilStarted(.standard)
         await models.choose(.verbatim)
-        await loader.release(.clean)
+        await loader.release(.standard)
         await first.value
         #expect(events == [.modelReady])
     }

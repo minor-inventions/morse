@@ -52,7 +52,7 @@ def parse_trials(output, ids):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("derby", type=Path, help="Dictation Derby checkout")
-    parser.add_argument("--model", default="parakeet-clean")
+    parser.add_argument("--model", default="cohere-nano")
     parser.add_argument("--gemma", action="store_true", help="enable local Gemma 4 E2B cleanup")
     parser.add_argument("--protocol", choices=MANIFESTS, default="v1")
     vocabulary = parser.add_mutually_exclusive_group()

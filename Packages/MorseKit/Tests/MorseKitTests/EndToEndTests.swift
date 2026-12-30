@@ -5,7 +5,7 @@ import Testing
 @testable import MorseSpeech
 
 /// Has macOS `say` speak a prompt, then transcribes it with the real models.
-/// Slow (downloads ~400 MB, and ~570 MB for Cohere Nano, the first time), so it only runs with MORSE_E2E=1:
+/// Slow (downloads ~570 MB for the default and ~400 MB for Parakeet Clean, the first time), so it only runs with MORSE_E2E=1:
 /// `just test-e2e`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_E2E"] == "1"), .serialized)
 struct EndToEndTests {
@@ -56,7 +56,7 @@ struct EndToEndTests {
         let samples = try spokenSamples(said)
 
         let speech = try await SpeechEngines.loader(.standard) { _ in }
-        _ = try await speech.transcribe(samples)  // first run warms up the Neural Engine
+        _ = try await speech.transcribe(samples)
         let started = ContinuousClock.now
         let heard = try await speech.transcribe(samples)
         let took = started.duration(to: .now)
@@ -65,6 +65,20 @@ struct EndToEndTests {
         let lower = heard.lowercased()
         #expect(lower.contains("react") && lower.contains("github"))
         #expect(took < .seconds(1))
+    }
+
+    @Test("Someone on Clean moves to the default with the real models, and both hear")
+    @MainActor func movesFromClean() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)"))
+        defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key)
+        let samples = try spokenSamples("Push the branch and open a pull request.")
+        let models = SpeechModels(defaults: defaults, loader: SpeechEngines.loader)
+        await models.start()
+        #expect(models.active == .clean)
+        #expect(try await #require(models.engine).transcribe(samples).lowercased().contains("branch"))
+        await models.moveFromClean { false }
+        #expect(models.active == .standard && models.failure == nil)
+        #expect(try await #require(models.engine).transcribe(samples).lowercased().contains("branch"))
     }
 
     @Test("Verbatim keeps the \"um\"s that Clean drops")

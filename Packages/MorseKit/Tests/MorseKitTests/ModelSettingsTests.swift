@@ -12,7 +12,7 @@ import Testing
         let rows = LocalModelOption.speechOptions
         #expect(
             rows.map(\.title) == [
-                "Parakeet Clean", "Parakeet Verbatim", "Parakeet Ultra", "Cohere Nano", "TinyASR",
+                "Cohere Nano", "Parakeet Clean", "Parakeet Verbatim", "Parakeet Ultra", "TinyASR",
             ])
         #expect(ProviderFixture().providers.options(.onDevice, for: .speech) == rows.compactMap(\.choice))
         #expect(Set(rows.map(\.asset)).count == rows.count)
@@ -65,7 +65,7 @@ import Testing
         #expect(fixture.defaults.string(forKey: "speechModel") == "parakeet-multilingual")
     }
 
-    @Test("Setting an inactive Ultra mode leaves Clean running and persists across restarts")
+    @Test("Setting an inactive Ultra mode leaves the default running and persists across restarts")
     func inactiveMode() async {
         let fixture = ProviderFixture()
         let loader = FakeLoader()
@@ -73,11 +73,11 @@ import Testing
         await models.start()
         #expect(models.ultraMode == .english)
         models.setUltraMode(.multilingual)
-        #expect(models.active == .clean)
-        #expect(models.chosen == .clean)
+        #expect(models.active == .standard)
+        #expect(models.chosen == .standard)
         let reopened = SpeechModels(defaults: fixture.defaults, loader: loader.load)
         #expect(reopened.ultraMode == .multilingual)
-        #expect(reopened.chosen == .clean)
+        #expect(reopened.chosen == .standard)
         await reopened.choose(.ultra)
         #expect(reopened.activeID == "parakeet-multilingual")
         #expect(fixture.defaults.string(forKey: "speechModel") == "parakeet-multilingual")
@@ -90,7 +90,7 @@ import Testing
         #expect(models.summary(of: .ultra, ready: true) == "Formats numbers & code")
         models.setUltraMode(.multilingual)
         #expect(models.summary(of: .ultra, ready: true) == "Works with 25 languages")
-        #expect(models.summary(of: .cohereNano, ready: true) == "Fast speech and code terms")
+        #expect(models.summary(of: .cohereNano, ready: true) == "Most accurate")
         models.cohereLanguage = .japanese
         #expect(models.summary(of: .cohereNano, ready: false) == "Listens for Japanese")
         #expect(models.summary(of: .clean, ready: true) == "Skips fillers and repeats")
