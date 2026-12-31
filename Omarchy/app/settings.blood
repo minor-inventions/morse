@@ -310,13 +310,16 @@ priv fn edit_word(mut p: Panel, said: str, written: str, expected: str = "") nee
     p.notice = if written.is_empty() { "Removed" } else { "Saved for the next dictation" }
 }
 
+priv fn changes_preferences(action: Action) -> bool {
+    action is .Remember || action is .Paste || action is .Clean || action is .Pick { .. }
+}
+
 priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
     let action = std.mem.replace(mut p.action, Action.None)
     if action is .None { return }
     p.notice = ""
     if !(action is .Clear) { p.confirm = false }
-    if action is .Add || action is .Remove { .. } || action is .Clear || action is .Pick { .. } ||
-        action is .Remember || action is .Paste || action is .Clean {
+    if action is .Add || action is .Remove { .. } || action is .Clear || changes_preferences(action) {
         let .Some(lock) = local_lock() else { p.notice = "Could not lock settings"; return }
         defer std.sys.Fs.Lock.release(move lock)
         perform(mut p, dir, move action)
@@ -326,7 +329,8 @@ priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.s
 }
 
 priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
-    if action is .Remember || action is .Paste || action is .Clean || action is .Pick { .. } {
+    let editing = changes_preferences(action)
+    if editing {
         let .Some(raw) = local_file("settings") else { p.notice = "Could not read settings"; return }
         let latest = preferences(raw)
         if latest.encode() != p.prefs.encode() {
@@ -393,7 +397,7 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
         }
         _ => {}
     }
-    if previous != p.prefs.encode() {
+    if editing && previous != p.prefs.encode() {
         if save_local("settings", p.prefs.encode()) {
             if p.page == 4 { load_history(mut p) }
             p.notice = "Saved for the next dictation"
@@ -571,5 +575,19 @@ test "settings survive reopening, vocabulary edits keep comments and history nee
         p.action = .Clean
         apply(mut p, root)
         assert local_file("settings") is .None
+        p.prefs = Preferences {}
+        p.action = .Page { index: 4 }
+        apply(mut p, root)
+        assert p.preferences_error && p.history_error
+        assert local_file("settings") is .None
+        p.prefs = Preferences {}
+        for _ in 0..2 {
+            p.action = .Clear
+            apply(mut p, root)
+        }
+        assert p.preferences_error && !p.history_error
+        assert read_local("history").is_empty()
+        let bytes = std.sys.Fs.read("${config_dir()}/settings") catch { _ => { assert false; return } }
+        assert bytes.len() == 1 && bytes[0] == 255
     }
 }
