@@ -118,9 +118,7 @@ final class PillPanel {
             center.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: replace),
             // A new choice in Settings shows at once.
-            center.addObserver(
-                forName: UserDefaults.didChangeNotification, object: AppDefaults.shared, queue: .main,
-                using: { [weak self] _ in MainActor.assumeIsolated { self?.place() } }),
+            AppDefaults.shared.onChange { [weak self] in self?.place() },
             workspace.addObserver(
                 forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main, using: replace),
             workspace.addObserver(

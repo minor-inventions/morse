@@ -5,20 +5,18 @@ import Synchronization
 
 /// Which files may still hold what the user asked to delete. Saved, so no later launch reads one before it's gone.
 private final class OwedDeletions: Sendable {
-    /// The Assistant's files, and its chats in history.json. What `true` from earlier versions reads as.
-    static let assistant = 1
-    static let history = 2, totals = 4
     // UserDefaults is thread-safe. The lock keeps one change from undoing another.
     private nonisolated(unsafe) let defaults: UserDefaults
     private let lock = Mutex(())
 
     init(_ defaults: UserDefaults) { self.defaults = defaults }
 
-    var files: Int { defaults.integer(forKey: "owesHistoryDeletion") }
+    var files: Int { defaults.integer(forKey: OwedHistory.key) }
     func has(_ file: Int) -> Bool { files & file != 0 }
-    func add(_ more: Int) { lock.withLock { _ in defaults.set(files | more, forKey: "owesHistoryDeletion") } }
+    func add(_ more: Int) { lock.withLock { _ in defaults.set(files | more, forKey: OwedHistory.key) } }
     func settle(_ file: Int) {
-        lock.withLock { _ in if has(file) { defaults.set(files & ~file, forKey: "owesHistoryDeletion") } }
+        guard has(file) else { return }
+        lock.withLock { _ in defaults.set(files & ~file, forKey: OwedHistory.key) }
     }
 }
 
@@ -80,11 +78,11 @@ public final class HistoryStore {
             sync()
             return
         }
-        if !owed.has(OwedDeletions.history) {
+        if !owed.has(OwedHistory.history) {
             recent = file.load(chatAge: savedChatAge) { updateFailures += 1 }
         }
         do {
-            if owed.has(OwedDeletions.totals) {
+            if owed.has(OwedHistory.totals) {
                 totals = DailyTotals(backfilling: recent.entries)
             } else if let saved = try totalsFile.load() {
                 totals = saved
@@ -126,7 +124,7 @@ public final class HistoryStore {
     public func clear() {
         // First let a save already going finish: it holds what's being cleared, and mustn't settle this.
         writer.invalidate()
-        owed.add(OwedDeletions.assistant | OwedDeletions.history | OwedDeletions.totals)
+        owed.add(OwedHistory.assistant | OwedHistory.history | OwedHistory.totals)
         recent.removeAll()
         totals = DailyTotals()
         sync(clearTotals: true)
@@ -138,7 +136,7 @@ public final class HistoryStore {
         writer.schedule { [file, recent, owed] in
             try file.save(recent)
             // Here, not back on the main actor: Morse may quit as soon as this is written.
-            owed.settle(OwedDeletions.history)
+            owed.settle(OwedHistory.history)
         } onFailure: { [weak self] in
             self?.updateFailures += 1
             self?.log.error("couldn't save history")
@@ -158,7 +156,7 @@ public final class HistoryStore {
     private func saveTotals() {
         do {
             try totalsFile.save(totals)
-            owed.settle(OwedDeletions.totals)
+            owed.settle(OwedHistory.totals)
         } catch {
             log.error("couldn't save daily counts")
         }
@@ -177,7 +175,7 @@ public final class HistoryStore {
 
     private func sync(clearTotals: Bool = false) {
         writer.invalidate()
-        if !keepHistory { owed.add(OwedDeletions.assistant) }
+        if !keepHistory { owed.add(OwedHistory.assistant) }
         var historyDone = false
         // A failure deleting one file mustn't leave all the others on disk.
         var failed = false
@@ -200,18 +198,18 @@ public final class HistoryStore {
             } else {
                 try totalsFile.clear()
             }
-            owed.settle(OwedDeletions.totals)
+            owed.settle(OwedHistory.totals)
         }
-        if owed.has(OwedDeletions.assistant) {
+        if owed.has(OwedHistory.assistant) {
             // How long the Assistant's drawings took.
             defaults.removeObject(forKey: "visualPacing.v1")
             update {
                 try file.clearOldAssistantFiles()
                 // Chats in a history.json that's owed too are never read again.
-                if historyDone || owed.has(OwedDeletions.history) { owed.settle(OwedDeletions.assistant) }
+                if historyDone || owed.has(OwedHistory.history) { owed.settle(OwedHistory.assistant) }
             }
         }
-        if historyDone { owed.settle(OwedDeletions.history) }
+        if historyDone { owed.settle(OwedHistory.history) }
         if failed {
             updateFailures += 1
             log.error("couldn't update history")

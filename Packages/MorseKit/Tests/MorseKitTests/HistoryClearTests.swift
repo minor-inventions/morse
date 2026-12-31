@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import Testing
 
 @testable import MorseShell
@@ -141,15 +142,14 @@ import Testing
         }
     }
 
-    @Test("A second Clear with the clock moved back clears what came between")
+    @Test("A second Clear also clears what was said since the first")
     func twice() async throws {
         try await with { defaults in
             let store = try await saved(defaults)
             try setLocked(true)
             store.clear()
             try setLocked(false)
-            // From before the first Clear, as far as the clock knows.
-            say("Between", to: store, at: .now - 86_400)
+            say("Between", to: store)
             #expect(await store.flush())
             #expect(texts(open(defaults)) == ["Between"])
             try setLocked(true)
@@ -161,45 +161,148 @@ import Testing
         }
     }
 
-    /// Runs `whenOwed` as Clear records what it's about to delete.
-    private final class WatchedDefaults: UserDefaults {
-        nonisolated(unsafe) var whenOwed: () -> Void = {}
-        override func set(_ value: Any?, forKey key: String) {
-            if key == HistoryClearTests.owed { whenOwed() }
-            super.set(value, forKey: key)
+    @Test("Once the counts can be saved again they survive, though the dictations are still stuck")
+    func totalsFreed() async throws {
+        try await with { defaults in
+            let store = try await saved(defaults)
+            for name in ["history.json", "totals.json"] { try setStuck(name, true) }
+            store.clear()
+            try setStuck("totals.json", false)
+            say("New", 7, to: store)
+            _ = await store.flush()
+            let relaunched = open(defaults)
+            #expect(texts(relaunched).isEmpty)
+            #expect(relaunched.totals.days.map(\.seconds) == [7] && relaunched.totals == store.totals)
+        }
+    }
+
+    /// Holds a save where it has replaced the file and is about to say so, until the main thread says what's
+    /// owed. Not for long: a Clear that waits for the save never will.
+    private final class HeldDefaults: UserDefaults {
+        nonisolated(unsafe) var replaced: (() -> Void)?
+        let arrived = DispatchSemaphore(value: 0), owed = DispatchSemaphore(value: 0)
+        override func integer(forKey key: String) -> Int {
+            if key == HistoryClearTests.owed, !Thread.isMainThread, let replaced {
+                self.replaced = nil
+                replaced()
+                arrived.signal()
+                _ = owed.wait(timeout: .now() + 1)
+            }
+            return super.integer(forKey: key)
         }
         override func set(_ value: Int, forKey key: String) {
-            if key == HistoryClearTests.owed { whenOwed() }
             super.set(value, forKey: key)
+            if key == HistoryClearTests.owed, Thread.isMainThread { owed.signal() }
         }
-        override func set(_ value: Bool, forKey key: String) {
-            if key == HistoryClearTests.owed { whenOwed() }
-            super.set(value, forKey: key)
-        }
+        func forget() { while owed.wait(timeout: .now()) == .success {} }
+        func waitForSave() -> Bool { arrived.wait(timeout: .now() + 10) == .success }
     }
 
     @Test("A save already going when Clear starts can't pass for one made after it")
     func oldWrite() async throws {
-        let defaults = try #require(WatchedDefaults(suiteName: suite))
+        let defaults = try #require(HeldDefaults(suiteName: suite))
         try await with(defaults) { _ in
             let store = try await saved(defaults)
-            store.recent.add(String(repeating: "Long ", count: 8_000_000), app: "Notes")
-            store.save()
-            let names = { (try? FileManager.default.contentsOfDirectory(atPath: folder.url.path)) ?? [] }
-            let size = { (try? history.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
-            // Its temporary file is there: the write is out.
-            while size() < 1_000_000, !names().contains(where: { $0.hasPrefix(".morse-") }) { await Task.yield() }
-            var landed: Bool?
-            defaults.whenOwed = {
-                guard landed == nil else { return }
-                landed = size() > 1_000_000
-                try? setStuck("history.json", true)
-            }
+            try setLocked(true)
             store.clear()
-            #expect(landed == true, "it finished before Clear said what's owed")
+            try setLocked(false)
+            defaults.forget()
+            store.recent.add("Between", app: "Notes")
+            defaults.replaced = { try? setStuck("history.json", true) }
+            store.save()
+            try #require(defaults.waitForSave())
+            store.clear()
             #expect(store.updateFailures > 0)
-            #expect(await store.flush())
+            #expect(history.load().entries.map(\.text) == ["Between"], "still on disk")
             #expect(texts(open(defaults)).isEmpty)
+        }
+    }
+
+    /// In a process of its own: a frozen main thread can't fail a test, or let the others run.
+    @Test("Clear and Retry don't freeze while a save says it's done, with the pill watching settings")
+    func noFreeze() async {
+        await #expect(processExitsWith: .success) {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 10) { exit(EXIT_FAILURE) }
+            try await HistoryClearTests().overlap()
+        }
+    }
+
+    private func overlap() async throws {
+        try await with { defaults in
+            var changes = 0
+            let watching = defaults.onChange { changes += 1 }
+            defer { NotificationCenter.default.removeObserver(watching) }
+            for again in [{ $0.clear() }, { $0.retry() }] as [(HistoryStore) -> Void] {
+                let store = open(defaults)
+                say("Old", to: store)
+                guard await store.flush() else { throw CocoaError(.fileWriteUnknown) }
+                try setLocked(true)
+                store.clear()
+                try setLocked(false)
+                let before = try id()
+                store.recent.add("New", app: "Notes")
+                store.save()
+                // The main thread stays busy, so the save is still saying it's done, or about to.
+                while try id() == before {}
+                again(store)
+            }
+            await Task.yield()
+            for _ in 0..<100 where changes == 0 { await Task.yield() }
+            guard changes > 0 else { throw CocoaError(.featureUnsupported) }
+        }
+    }
+
+    private func id() throws -> Int? {
+        try FileManager.default.attributesOfItem(atPath: history.url.path)[.systemFileNumber] as? Int
+    }
+
+    // MARK: Morse Dev importing Morse's settings and files
+
+    private func adopt(_ owed: Any, into defaults: UserDefaults, to: TestFolder) -> AppIdentity.Adopted? {
+        AppIdentity.dev.adoptRelease(
+            [Self.owed: owed, "other": 1], into: defaults, environment: ["MORSE_IMPORT_RELEASE": "1"],
+            from: folder.url, to: to.url)
+    }
+
+    @Test("Importing what Morse still owes never deletes Morse Dev's own history", arguments: [2, 4, 6, 7])
+    func importKeepsOwn(_ owed: Int) async throws {
+        try await with { defaults in
+            let dev = TestFolder()
+            let own = HistoryStore(defaults: defaults, folder: dev.url)
+            say("Dev's own", 9, to: own)
+            #expect(await own.flush())
+            for name in ["history.json", "totals.json"] { try folder.write(name, "[]") }
+            #expect(adopt(owed, into: defaults, to: dev) == .init(settings: 1, files: []))
+            let relaunched = HistoryStore(defaults: defaults, folder: dev.url)
+            relaunched.load()
+            #expect(texts(relaunched) == ["Dev's own"] && relaunched.totals == own.totals)
+        }
+    }
+
+    @Test(
+        "Morse Dev doesn't import a file Morse still owes",
+        arguments: [
+            (2, ["totals.json"]), (4, ["history.json"]), (5, ["history.json"]), (6, []), (7, []),
+        ] as [(Int, [String])])
+    func importSkipsOwed(_ owed: Int, _ files: [String]) async throws {
+        try await with { defaults in
+            let dev = TestFolder()
+            for name in ["history.json", "totals.json"] { try folder.write(name, "[]") }
+            #expect(adopt(owed, into: defaults, to: dev) == .init(settings: 1, files: files))
+            #expect(defaults.object(forKey: Self.owed) == nil)
+        }
+    }
+
+    @Test("Owing only the Assistant's files, both are imported with the note to drop its chats")
+    func importAssistantOnly() async throws {
+        for owed in [true, 1] as [Any] {
+            try await with { defaults in
+                let dev = TestFolder()
+                for name in ["history.json", "totals.json"] { try folder.write(name, "[]") }
+                #expect(
+                    adopt(owed, into: defaults, to: dev) == .init(settings: 2, files: ["history.json", "totals.json"]))
+                #expect(defaults.integer(forKey: Self.owed) == 1)
+            }
         }
     }
 

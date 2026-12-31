@@ -64,16 +64,22 @@ extension AppIdentity {
             return nil
         }
         let to = to ?? folder
+        let release = release() ?? [:]
+        // A file Morse still has to delete stays behind, and so does its note: here it would delete Dev's own.
+        // The Assistant's alone comes along, so chats in the copied history.json are dropped.
+        let owed = (release[OwedHistory.key] as? NSNumber)?.intValue ?? 0
+        let skipping = owed > OwedHistory.assistant ? skipping.union([OwedHistory.key]) : skipping
+        let left = ["history.json": OwedHistory.history, "totals.json": OwedHistory.totals]
         var settings = 0
         // Sparkle's bookkeeping (SU…) belongs to the copy that updates.
-        for (key, value) in release() ?? [:] where !key.hasPrefix("SU") && !skipping.contains(key) {
+        for (key, value) in release where !key.hasPrefix("SU") && !skipping.contains(key) {
             guard defaults.object(forKey: key) == nil else { continue }
             defaults.set(value, forKey: key)
             settings += 1
         }
         var files: [String] = []
         let manager = FileManager.default
-        for name in Self.adoptedFiles {
+        for name in Self.adoptedFiles where owed & left[name, default: 0] == 0 {
             let source = from.appending(path: name)
             let target = to.appending(path: name)
             guard manager.fileExists(atPath: source.path), !manager.fileExists(atPath: target.path) else { continue }
@@ -86,6 +92,14 @@ extension AppIdentity {
         defaults.set(true, forKey: Self.adoptedKey)
         return Adopted(settings: settings, files: files)
     }
+}
+
+/// The setting for which history files may still hold what the user asked to delete, one bit each.
+public enum OwedHistory {
+    public static let key = "owesHistoryDeletion"
+    /// The Assistant's files, and its chats in history.json. What `true` from earlier versions reads as.
+    public static let assistant = 1
+    public static let history = 2, totals = 4
 }
 
 /// Shortcut ownership is decided before creating the app model. A tool's storage fallback
