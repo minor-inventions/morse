@@ -232,12 +232,6 @@ priv fn act(mut b: Book, move msg: BookAction, move cmds: ui.Cmds<BookAction>) -
     move cmds
 }
 
-priv fn refresh(mut b: Book) needs { std.sys.Process } {
-    b.chosen = Sources {}
-    let raw = out_text("python3", ["-I", b.adapter.clone(), "sources"])
-    apply_sources(mut b, raw)
-}
-
 priv fn apply_sources(mut b: Book, raw: str) {
     let choices = std.json.decode<Vec<AudioSource>>(raw) catch { _ => {
         b.sources = []
@@ -268,14 +262,14 @@ priv fn show_meeting(mut b: Book, name: str) needs { std.sys.Fs } {
     b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic)
 }
 
-priv fn new_page(mut b: Book) needs { std.sys.Fs, std.sys.Process } {
+priv fn new_page(mut b: Book) needs { std.sys.Fs } {
     b.selected = ""
     b.names = saved_meetings(b.dir)
     b.offset = 0
     b.turns = []
     b.doc = MeetingFile {}
     b.draft = ""
-    refresh(mut b)
+    b.action = .Refresh
 }
 
 priv fn change(mut b: Book) needs { std.sys.Process, std.sys.Fs } {
@@ -289,7 +283,6 @@ priv fn change(mut b: Book) needs { std.sys.Process, std.sys.Fs } {
     }
     match move action {
         .New => new_page(mut b)
-        .Refresh => refresh(mut b)
         .Start => b.notice = "Select an app or a microphone first."
         .Select { index } => {
             if index < b.sources.len() { b.chosen.choose(b.sources[index]) }
@@ -459,40 +452,44 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
     true
 }
 
-pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, snapshot: str) -> Option<u64>
+pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock } {
+    let b = Book { theme: theme.clone(), dir: "", adapter: "" }
+    let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
+    b.sources = [AudioSource { label: "Zoom", id: "53", mic: false, call: true, follow: "55" },
+                 AudioSource { label: "Studio microphone", id: "89", mic: true }]
+    b.names = ["2026-12-31 10.15.29-abcdefgh.json"]
+    for i in 0..3 {
+        if i == 1 {
+            for source in b.sources { b.chosen.choose(source) }
+        }
+        if i == 2 {
+            b.selected = b.names[0].clone()
+            b.doc = MeetingFile {
+                call: "[0:01.0] Let's test the new meeting window with two audio sources today. Can we have the recording ready by Friday?\n[0:12.4] Perfect. I'll try it on the Mac.",
+                mic: "[0:08.5] Yes. I'll send you the build tomorrow afternoon.",
+                summary: "The group agreed to test the meeting window on the Mac. You will send the build tomorrow afternoon.",
+                note: "Send the build tomorrow afternoon.",
+            }
+            b.draft = b.doc.note.clone()
+            b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic)
+        }
+        scene.invalidate()
+        let frame = scene.step_host_with(b, mut win, draw_book)
+        let _ = win.present_offscreen(mut scene, frame, false)
+        if !win.screenshot("$snapshot/$i.png") { return 3 }
+    }
+    0
+}
+
+pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy) -> Option<u64>
     needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let state = std.sys.Env.var("XDG_STATE_HOME") ?? "$home/.local/state"
     let dir = "$state/morse/meetings"
     let app = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
     let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
-    if !snapshot.is_empty() {
-        b.sources = [AudioSource { label: "Zoom", id: "53", mic: false, call: true, follow: "55" },
-                     AudioSource { label: "Studio microphone", id: "89", mic: true }]
-        b.names = ["2026-12-31 10.15.29-abcdefgh.json"]
-        for i in 0..3 {
-            if i == 1 {
-                for source in b.sources { b.chosen.choose(source) }
-            }
-            if i == 2 {
-                b.selected = b.names[0].clone()
-                b.doc = MeetingFile {
-                    call: "[0:01.0] Let's test the new meeting window with two audio sources today. Can we have the recording ready by Friday?\n[0:12.4] Perfect. I'll try it on the Mac.",
-                    mic: "[0:08.5] Yes. I'll send you the build tomorrow afternoon.",
-                    summary: "The group agreed to test the meeting window on the Mac. You will send the build tomorrow afternoon.",
-                    note: "Send the build tomorrow afternoon.",
-                }
-                b.draft = b.doc.note.clone()
-                b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic)
-            }
-            scene.invalidate()
-            let frame = scene.step_host_with(b, mut win, draw_book)
-            let _ = win.present_offscreen(mut scene, frame, false)
-            if !win.screenshot("$snapshot/$i.png") { return .Some(MEETINGS) }
-        }
-        return .None
-    }
-    new_page(mut b)
+    b.names = saved_meetings(dir)
+    b.action = .Refresh
     let gemma = "$app/gemma.gguf"
     let checked: u64 = 0
     let scanned: u64 = std.sys.Clock.now()
@@ -503,7 +500,8 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
             checked = now
             if read_look(home, .Some(b.theme.clone())) is .Some(next) { b.theme = next; scene.invalidate() }
         }
-        if now - scanned >= 4_000_000_000 && b.selected.is_empty() && b.action is .None {
+        if b.action is .Refresh || now - scanned >= 4_000_000_000 && b.selected.is_empty() && b.action is .None {
+            if b.action is .Refresh { b.chosen = Sources {}; b.action = .None; b.notice = "" }
             scanned = now
             let adapter = b.adapter.clone()
             let open = true
@@ -525,6 +523,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
             } else if index != MEETINGS { buddy = b.buddy.clone(); return .Some(index) }
             else { new_page(mut b) }
             scene.invalidate()
+            continue
         }
         if b.action is .Summary && !present(gemma) {
             b.action = .None

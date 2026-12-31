@@ -451,7 +451,8 @@ pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { std.task
     if !win.is_open() { return 2 }
     defer win.close()
     let scene = ui.Scene.open<Action>(256, WIDTH, HEIGHT)
-    if !meetings && !snapshot.is_empty() {
+    if !snapshot.is_empty() {
+        if meetings { return meetings_preview(mut win, p.theme, snapshot) }
         for i in 0..5 {
             p.page = i
             scene.invalidate()
@@ -469,8 +470,7 @@ pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { std.task
     let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     loop {
         if p.page == MEETINGS {
-            let .Some(index) = meetings_page(home, mut win, p.theme, mut p.buddy, snapshot) else { break }
-            if index == MEETINGS { return 3 }
+            let .Some(index) = meetings_page(home, mut win, p.theme, mut p.buddy) else { break }
             if index == 0 { p.devices = microphones() }
             p.action = .Page { index }
             apply(mut p, dir)
