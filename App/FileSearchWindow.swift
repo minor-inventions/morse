@@ -8,7 +8,8 @@ import SwiftUI
 @MainActor
 final class FileSearchWindow: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
-    /// The app in front when search opened. Closing the window gives it the keyboard back.
+    /// The app in front when search opened. Closing the window gives it the keyboard back,
+    /// unless another Morse window is open.
     private var previous: NSRunningApplication?
 
     func close() { window?.close() }
@@ -53,7 +54,10 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         window?.contentView = nil
         window = nil
-        if NSApp.isActive, let previous {
+        let othersOpen = NSApp.windows.contains {
+            $0 !== notification.object as? NSWindow && $0.isVisible && $0.canBecomeMain
+        }
+        if NSApp.isActive, !othersOpen, let previous {
             NSApp.yieldActivation(to: previous)
             previous.activate()
         }
@@ -112,7 +116,8 @@ private struct SearchResults: View {
                 .onSubmit {
                     if let app = apps.first { open(app) } else if installed.isEmpty { opensWhenListed = text }
                 }
-                .onChange(of: text) { opensWhenListed = nil }
+                // Fast typing can report its last change after Return.
+                .onChange(of: text) { if opensWhenListed != text { opensWhenListed = nil } }
             if !apps.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(apps) { app in AppMatch(app: app, first: app == apps.first) { open(app) } }
