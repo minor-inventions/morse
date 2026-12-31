@@ -16,7 +16,7 @@ starting without asking (off by default). A lobby has the same address and uses 
 waits for the call's own Leave button, and asks when it can't read one. Morse's red dot always shows a recording. Noticing a call reads which apps are
 using a microphone, never the audio, and it's off until the user turns it on. The recording goes to
 disk, so a crash doesn't lose an hour, and is deleted once the transcript is saved. The transcript
-and notes are written by models on this Mac only, whatever provider the assistant uses, because the
+and notes are written by models on this Mac only, whatever provider cleans up dictation, because the
 other people never chose one. Meetings stay until the user deletes them: unlike a dictation
 (ADR 0090), they're what the user came for.
 

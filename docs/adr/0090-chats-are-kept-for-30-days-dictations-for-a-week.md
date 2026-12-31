@@ -1,30 +1,28 @@
 ---
-code: [Packages/MorseKit/Sources/MorseShell/History/HistoryStore.swift, Packages/MorseKit/Sources/MorseShell/History/RecentDictations.swift, Packages/MorseKit/Sources/MorseShell/History/AboutYou.swift, Packages/MorseKit/Sources/MorseShell/ChatRecall.swift, Packages/MorseKit/Sources/MorseShell/AssistantMemory.swift, Packages/MorseKit/Sources/MorseShell/Insights/DailyTotals.swift, Packages/MorseKit/Sources/MorseShell/Insights/TotalsFile.swift, Packages/MorseKit/Sources/MorseShell/Insights/InsightsSummary.swift, App/AppModel/AppModel+History.swift, App/AppModel/AppModel+Memory.swift]
+code: [Packages/MorseKit/Sources/MorseShell/History/HistoryStore.swift, Packages/MorseKit/Sources/MorseShell/History/HistoryFile.swift, Packages/MorseKit/Sources/MorseShell/History/RecentDictations.swift, Packages/MorseKit/Sources/MorseShell/History/OldChat.swift, Packages/MorseKit/Sources/MorseShell/Insights/DailyTotals.swift, Packages/MorseKit/Sources/MorseShell/Insights/TotalsFile.swift, Packages/MorseKit/Sources/MorseShell/Insights/InsightsSummary.swift, App/AppModel/AppModel+History.swift]
 ---
 
-# 90. Chats are kept for 30 days, dictations for a week, and counts and a short list about the user outlive both
+# 90. Dictations are kept for a week, daily counts outlive them, and old Assistant chats run out on schedule
 
-A dictation is text on its way to another app, so Morse drops it after 7 days. A chat is
-something people come back to ("what did we plan for Lisbon?"), and an assistant that forgets it
-in a week, or forgets who it's talking to every 12 hours, feels broken. So chats stay for 30 days,
-or 7 if the user chooses. What a chat did on the Mac, its steps and the text it typed, still goes after 7.
+A dictation is text on its way to another app, so Morse drops it after 7 days. Insights needs
+longer than that, so `totals.json` keeps one line per day beside `history.json`: dates and
+counts, never text, window titles or file names.
 
-Two small files beside `history.json` outlive it. `totals.json` has one line per day for Insights:
-dates and counts, never text, window titles or file names. `about-you.json` has up to 60 short
-lines the user can read, edit and delete. The model proposes a line, and code on the Mac decides
-whether it may be kept. Dictations never feed it.
+Earlier versions had an Assistant, which kept chats in the same `history.json` for 30 days, or 7 if
+the user chose. Morse no longer shows them, but an update isn't a request to delete something. So
+Morse carries each old chat through every save exactly as it was written, and drops it on the day it
+would have gone anyway. What a chat did on the Mac, its steps and the text it typed, still goes after 7
+days. The Assistant's other files (`about-you.json`, `workflows.json`, and the step timings in `turns.jsonl` and
+`agent-steps.jsonl`) are never read. They stay until the user clears history or turns it off.
 
 Everything follows the one history switch: turning it off or choosing "Clear all Morse history…"
-deletes all three files. A private chat reaches none of them. None is synced. Totals never leave the
-Mac. The list goes only to the assistant the user chose, with text answers. Older chats stay on the
-Mac until the model asks for one, and then only the matches are sent.
+deletes all of these files. None is synced or leaves the Mac.
 
 Turned down:
 
-- Sending recent chats with every request, or a summary the model writes of the user. Both send more
-  than an answer needs, and nobody can check or correct a summary.
-- An embedding index of chats. Searching at most 500 exchanges by their words needs no download and no second
-  copy of what was said.
-- Learning from dictations. People dictate private messages to others.
+- Deleting old chats and the Assistant's files at the first launch after the update. Nobody asked for
+  that, and it can't be undone.
+- Skipping chats when reading the file. The next save would then erase them all, which is the same
+  deletion without saying so.
 - Working Insights out from history, which is too short, or keeping dictated text longer for it.
 - Separate switches for saving each file. One history switch is what users already understand.

@@ -9,11 +9,12 @@ Updated 2026-12-15: releases build, sign and publish only on GitHub, so the rele
 left every Mac (section 10). Updated 2026-12-16: the canvas, walkthroughs, coding review,
 installed CLI agents, actions with Exa search, the Fish Audio and Phonon voices, Smart Turn
 and early questions were removed, and their risks with them (section 11). Since then
-Ask (questions about the screen, answered out loud) was removed once Do it replaced it, and
-its risks with it (section 11).
+Ask (questions about the screen, answered out loud) was removed once Do it replaced it.
+Updated 2026-12-30: the rest of the Assistant is gone too (Do it, chat, drawings, calendar, memory), and
+its risks with it. Section 11 now covers the accounts cleanup uses.
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
-what you dictated and up to 30 days of assistant chats on disk, holds API keys, downloads models and updates itself. This file says
+what you dictated on disk, holds API keys, downloads models and updates itself. This file says
 what an attacker, or a careless bug, could do through each of those. For each one: how
 likely, how bad, what stops it today (with file references), and what's still open. The
 open items that need more than a small fix are ranked at the end as briefs.
@@ -42,14 +43,14 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 1 | Accessibility and input monitoring | Low | High | Paste checks the starting process |
 | 2 | Clipboard | Medium | Medium | Dictations no longer sync to other devices through Universal Clipboard; passwords are marked concealed; a dictation stays on the clipboard; after a password paste, the old clipboard goes back only once the field has read it |
 | 3 | API keys | Low | Medium | Cleanup no longer follows redirects or keeps cookies |
-| 4 | `history.json`, `about-you.json` | Low | Medium | The file is owner-only from the moment it's written |
+| 4 | `history.json` | Low | Medium | The file is owner-only from the moment it's written |
 | 5 | Model downloads | Low | High | Downloads come from a pinned commit and are checked against hashes Morse ships |
 | 6 | Sparkle, the feed and `morse-releases` | Low | High | — |
 | 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
 | 8 | Secure input and password fields | Medium | Medium | Morse checks the starting and current app, and keeps a positive privacy check for the take (and proposed extension 0050) |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs; no Mac holds them |
-| 11 | The assistant: Do it sends the screen to a model and acts | Medium | Medium | Built with the limits in section 11 |
+| 11 | Accounts and providers for cleanup | Low | Medium | Built with the limits in section 11 |
 | 12 | Coding agents' local messages | Low | Low | Built with the limits in section 12 |
 | 13 | Meeting notes | Medium | Medium | Built with the limits in section 13 |
 
@@ -117,7 +118,7 @@ question is what stops Morse, or code inside Morse, from being one.
   returning to the starting process cannot authorize a paste. A blocked private
   paste is discarded. If the switch happened while offering the
   concealed item, Morse takes it back unless the clipboard has already changed.
-- Hardened runtime is on (`project.yml`), with only audio input, Calendars and Photos library
+- Hardened runtime is on (`project.yml`), with only audio input and Photos library
   entitlements (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
   (`ENTITLEMENTS_ALLOWED`), so no `disable-library-validation` or
   `allow-dyld-environment-variables` can slip in and let another process inject code.
@@ -217,29 +218,22 @@ allowed only to this Mac (`CleanupSettings.server(at:)`, `isThisMac(_:)`).
   cases, never the server's text or the request (`CleanupError.swift`, `HTTP.swift`
   `errorMessage` is matched, never logged).
 
-## 4. `history.json` and `about-you.json`
+## 4. `history.json`
 
 **How it works.** `~/Library/Application Support/Morse/history.json` holds up to 500
-dictations from the last 7 days and up to 500 assistant exchanges from the last 30, or 7 if the user
-chose that. An exchange's steps and typed text go after 7 days either way. Dictations are saved after the paste, never for password fields or
-secure input. Do it saves the request, reply, step previews and the complete text of typing
-steps. With saving off, history stays in memory. Clearing chat removes assistant entries,
-and clearing all history removes dictations too. Morse schedules expiry while running and checks it on load, chat open and save
+dictations from the last 7 days. They're saved after the paste, never for password fields or
+secure input. With saving off, history stays in memory. Morse schedules expiry while running and checks it on load and save
 (`Packages/MorseKit/Sources/MorseShell/History/HistoryFile.swift`,
 `Packages/MorseKit/Sources/MorseShell/History/RecentDictations.swift`). Beside it, `totals.json` holds
 daily counts only (dates, numbers, app bundle IDs), written the same owner-only way and
-cleared with it (`TotalsFile.swift`, ADR 0090). `about-you.json` holds up to 60 short lines about the
-user (`AboutYou.swift`), written owner-only, and deleted when history is cleared or turned off. A
-private chat stays in memory and never reaches a file (`RecentDictations.saved`).
+cleared with it (`TotalsFile.swift`, ADR 0090).
 
-`workflows.json` uses the same owner-only writer. It holds up to 32 user-chosen
-names, each with the current and one earlier sequence of built-in apps and an
-optional search site. Names can disclose interests. A same-user process can
-read or replace the file, so every load validates destinations against the
-live allowlist. Loading displays the steps and requires a separate run command.
-Search terms and approvals never enter the archive. Private chat uses its own
-session. Forgetting deletes both versions. Clearing all history or disabling
-retention clears the file (`WorkflowArchive.swift`, `WorkflowLibrary.swift`).
+**Left by the Assistant.** Someone who used it has chats in `history.json` too, which can hold what it read on
+their screen. Morse never shows or sends them, and drops each at 30 days, or 7 if the user had chosen
+that, and its steps and typed text at 7 (`OldChat.swift`). `about-you.json`, `workflows.json`, `turns.jsonl` and
+`agent-steps.jsonl` stay beside it, unread. Clearing history or turning it off deletes them all
+(`HistoryFile.clearOldAssistantFiles`). Accepted: until then they stay as readable as before the update, and
+someone who never opens History options won't know they're there. The guide says so.
 
 **Threats.**
 - **Readable by others for a moment.** The file was written with the default mode
@@ -253,26 +247,14 @@ retention clears the file (`WorkflowArchive.swift`, `WorkflowLibrary.swift`).
   Support. macOS doesn't protect it, and neither can Morse without encrypting the file with
   a key in the Keychain, which another app can also ask for. Likelihood low, impact medium.
   Accepted: it's the same as notes or mail.
-- **Backups.** Time Machine can copy dictations and assistant history, including typed
-  drafts. Clearing Morse's file does not erase copies in existing backups.
+- **Backups.** Time Machine can copy history. Clearing Morse's file does not erase copies in existing backups.
 - **A crafted file.** A file Morse didn't write is decoded as JSON and pruned; a bad one is
   an empty history (`HistoryFile.load`). Nothing in it is run or opened.
-- **A model that remembers what it shouldn't.** The assistant's model proposes each line about the user,
-  and it may have read hostile text on a screen earlier in the conversation. `AboutYou.mayKeep` decides on
-  the Mac: unasked, a line must share a word with what the user just said and avoid sensitive topics, and lines that look
-  like passwords, cards, keys or ID numbers are refused even when asked for. The word lists are English and can miss. Every change shows
-  in the chat with Undo, and the list is in Settings. A kept line is sent as information, not instructions, and only
-  with text answers, which can't act on the Mac. Likelihood low, impact low.
-- **Older chats reach the provider.** Nothing from a chat outside the current conversation is sent until
-  the model asks. The search runs on the Mac, and only matches go, up to 6,000 characters
-  (`ChatRecall.swift`). A steered model could ask for more than the user meant, once per request, and the chat says how many
-  earlier chats were used. They can include what Morse read on the screen for an earlier reply. Accepted: the
-  provider is the one the user chose for these chats, though an earlier chat may have used another.
-- **Not covered by either limit.** `learned.txt` (click-to-fix: the word Morse heard and what
+- **Not covered by the limit.** `learned.txt` (click-to-fix: the word Morse heard and what
   the user typed instead) and `words.txt` (the user's word list) are kept until the user
   deletes them, and Clear History doesn't touch them. These are
   short fixes the user chose to save, not dictations, but "Clear History" doesn't mean
-  "everything Morse knows about what I said". The confirmation on either history page should say it clears both.
+  "everything Morse knows about what I said". The confirmation should say it clears both.
 
 ## 5. Model downloads
 
@@ -345,10 +327,8 @@ database and selections. Neither operation guarantees secure erasure.
 Hidden items, packages, symlinks and common secret names are filtered. These checks
 cannot detect secrets in arbitrary documents. A local process with access to the same
 files could change them during a scan. The app rechecks the path and folder scope before
-revealing a selection in Finder. The index provides no planner tool. Direct search
-results stay in a separate Morse window excluded from screen capture. A later
-assistant task can expose files visible in another app. Dictating a chat request
-can send text to the selected cleanup provider before local search routing.
+revealing a selection in Finder. No provider can query the index, and nothing typed in the search window
+is sent or saved. Results show in an ordinary window, so a screen share shows them.
 
 **Is integrity checked?** Yes, against hashes the server can't change. Before pinning it
 was checked only against corruption: the hashes came from the same server as the files, and
@@ -609,22 +589,15 @@ direct pushes, force-pushes and deletion.
 - A `gh` login on a developer's Mac with write access to `morse-releases` can replace
   `Morse.dmg` for new users (section 6), but can't sign an update existing copies accept.
 
-## 11. The assistant
+## 11. Accounts and providers
 
-**What it does.** Off until the user picks Mac commands or a model. Holding the do-it key
-(⌃⇧Space by default) records a request. Chat works without microphone access.
-Direct opens and local file searches skip screen capture and input drivers.
-A direct named press reads Accessibility controls and verifies the front window,
-hit target and control identity again before acting. A failed match stays local.
-Local browser navigation sends only Control-Tab, Control-Shift-Tab or Command-F
-to the front process. Morse checks its browser bundle ID, process, nonsecure
-focused element and window frame again after the gate, without a screenshot.
-Approval and private-app checks apply to local commands too.
+**What it does.** Cleanup can use a ChatGPT plan, an API key or a server the user adds. Beta and Development
+builds can also send one past dictation to Claude Code when the user asks. `ProviderAccounts` in MorseModels
+owns them. All start off.
 
 **Risks.**
-- *Keys and redirects.* OpenAI, Anthropic and OpenRouter API keys reuse cleanup's Keychain items.
-  Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. Loading
-  models uses only the chosen connection and sends no request or screen.
+- *Keys and redirects.* Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3.
+  Loading models uses only the chosen connection and sends nothing the user said.
 - *ChatGPT sign-in*. A temporary listener
   bound to IPv4 loopback receives the browser redirect. A different local app could
   try to inject a callback. Morse checks the request target, host and random state,
@@ -653,140 +626,17 @@ Approval and private-app checks apply to local commands too.
   limited and unapproved plan connections cannot make requests. Sign-out cancels
   outstanding requests and clears local tokens before attempting remote revocation.
   If revocation fails, the account owner can disconnect Morse in ChatGPT settings.
-- *Do it (computer use)*. ⌃⇧Space records only while held. On release the whole
-  take is transcribed on this Mac and the request runs (a take past 30 s is dropped, never run) (`MorseDo/AgentRun.swift`). Each
-  look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
-  windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
-  app it works in (the front app, or the app its last `open` opened), never a secure field's
-  name or value, and sends both with the request and steps to the assistant's model. With them go the title of the
-  window the user asked from, the text beside controls that share a name, or lack one like others of their kind, and the names of controls and
-  text that appeared or went after each step, and the options of a menu it tried to pick from (up to 30); the rest of the window's text is read and compared only on this Mac. The names of up to 60
-  installed apps go too, without Apple's own (`AppNames.swift`), here and with a text answer. They tell the provider what
-  the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
-  is captured between requests or while a password is in front. The first look waits for local routing after transcription.
-  A text-only answer has no observer either. Its model can ask for a look, which
-  Morse runs with the same privacy checks and an executor that may open, scroll, search and press to
-  find the answer. It refuses what would change something: a button named for a change, a switch or slider, a drag,
-  cut and paste, typing anywhere but a search or empty one-line field, calendar changes and new email drafts. A checkbox,
-  and what else the gate would flag, such as a link about an order or a click on a spot with no name, waits on the countdown
-  (`AssistantReply.swift`, `SafetyGate+Question.swift`). Buttons are judged by name, so one
-  with a harmless name that changes something still goes through. Text on a page can lead a question astray, as it can
-  a task: to another page, or to an address made up of words from the screen, which `open` loads without a countdown.
-  The model can also
-  reply that the user wants something done, which starts a task. Text in the conversation, such as a
-  page Morse read aloud earlier, could provoke that wrongly. It can't choose the task: that is
-  always the user's latest message, and sends still require draft review and positive approval.
-  Deletion and payment risks still wait on the countdown. A message that may be pasted (over 400 characters, or with a line break) waits for a click. A short pasted line doesn't. Diagram generation has no observer or executor. It checks the front app, secure input
-  and focused role before sending text to the chosen provider. Edits require the current
-  in-memory revision and provider selection. Selection or credential changes invalidate
-  that revision. The bounded JSON decoder accepts graph records and native scene data.
-  Shapes and numeric controls cannot run code or load remote assets. A label never
-  reaches the command parser. Export renders the scene offscreen and sanitizes the file
-  name before an exclusive write. Clipboard and Desktop copies are outside retention.
-  Pressing the shortcut no longer preconnects to the planner. A numbered control whose name changed since the look
-  is refused, since the gate judged it by the name it was read with. After input, the next
-  look waits for the screen to settle (`Settle.swift`). In Background mode, `WindowWatch.swift`
-  can watch the same foreground window briefly. The fallback checks the display. Both compare
-  small grayscale samples locally, check for private screens and keep the samples in memory
-  only during settling. A 1.5 second deadline cancels the check and discards late results.
-  The next observation checks privacy again. A requested pause and this check can run together.
-  Background mode includes the original nonsecure control label with each successful
-  numbered action in the planner's in-memory history. Labels are untrusted screen content.
-  `calendar find` reads every calendar on the Mac through EventKit (`CalendarDesk.swift`,
-  ADR 0092) after a one-time macOS prompt, asked for only when a step needs it. At most 10
-  events reach the planner, in its next turn's steps only, marked as data. Event text, like
-  screen text, is untrusted: an invite's notes can carry instructions. Notes and locations go
-  only when the line asks for them; the step's recorded effect and its timing keep counts.
-  `calendar add` creates an event with no invitees; `calendar move` on an event with
-  invitees waits on the countdown, since they're told. No line deletes an event or invites
-  anyone: `calendar show` opens the event in Calendar for the user. "Undo that" takes back
-  only Morse's own last change, within 15 minutes, with no model asked; when the event has
-  invitees it waits on the same countdown. An E-number names only an event the same request
-  found, and a request stopped at the permission prompt changes nothing.
-  The planner's lines are
-  untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
-  and refuses anything it can't read exactly; `open` takes only an installed app's name, an
-  http(s) address or a `mailto:` draft, never a path or another scheme from the planner.
-  `gmail search` and `gmail draft` never take an address from the planner: Morse builds a
-  `https://mail.google.com/mail/u/0/` address from the words (`GmailLink.swift`), with every
-  character but letters, digits and `-._~` percent-encoded, so nothing the planner writes adds
-  a parameter or leaves Gmail. A draft's recipients must be plain email addresses, at most 10,
-  its subject one line and its body at most 2,000 characters; longer is refused, never cut. No
-  line sends: the draft opens for the user to send, and a `done` after it waits for a new look,
-  so a Gmail sign-in page is never reported as a draft. The step's effect, its timing and the
-  live-test trace keep no words.
-  For the app name Claude Code, Morse itself passes the fixed link `claude://code/new`
-  to Claude Desktop by bundle ID, without any arguments (`Opener.swift`). A
-  reply is cut at 40 lines or 16 KB; a refused step, or one planned before an `open` changed
-  the screen, ends the reply and the run looks again. Nothing is read from, captured in or
-  sent to a password manager's or Morse's window, and typing into a password field is
-  refused (checked on the focus right before typing). While a system process has a password,
-  permission or Gatekeeper prompt on screen (`SystemPrompt.swift`, by the window's owner), a
-  pointer, key or control step is held; if the prompt stays about 5 seconds the run ends (at once when
-  a look finds a password prompt). This is
-  checked right before each step, so one that comes up as input is being sent can miss it. `open`
-  and calendar steps still run, and a prompt an app draws itself isn't recognized. A single reply may fill multiple
-  fields. In Background mode, for plain text targeting an empty numbered field, Morse
-  checks the original Accessibility handle for focus and emptiness, then checks its
-  value after typing. A failed check discards the rest of that reply. In Background
-  mode a click, keystroke or other unverified input blocks `done` until the planner
-  receives a new observation. The planner judges the outcome and can be wrong.
-  A request that is only a press and one control's whole name skips the planner
-  (`NamedPress.swift`): the words are the user's, but the name is matched against untrusted
-  labels, so a page can name its own control to match. The same words elsewhere in the window,
-  an incomplete read or something covering the control stops the local press. Morse
-  asks for clarification without sharing the screen. The gate rechecks the target
-  after any wait. There is no screenshot to confirm the result.
-  A recognized Send button, messaging Return or send shortcut cannot be cleared by the
-  decision model. Background mode requires one visible native Send control in Mail or
-  Messages and a complete local read of the composer. Only a fresh review ID can approve
-  that draft. After approval Morse reads the fields again, checks the original window and
-  control handles, and uses one Accessibility press. It never falls back to a click or key.
-  An Accessibility acknowledgment alone leaves delivery uncertain. The run ends even on
-  timeout or refusal. The check and the press are separate Accessibility operations, so
-  an app can still change between them. Labels and shortcut conventions cannot identify
-  every custom control. Browser drafts and Drive mode require manual sending.
-  Other commands still go through the gate. Before every step that could commit (a
-  click or press on anything but a click into a text field, Return outside a search field,
-  Space, Delete, a shortcut outside the everyday ones, typing outside a text field or ending
-  in a return outside a search field), the safety gate (`SafetyGate.swift`)
-  reads what's under the point in the window that gets it, or focused, through Accessibility
-  and asks the risk rules, then the decision model; a step either flags waits on a 3 s
-  countdown in the pill or, with the card open, the last chat row. Clicking × cancels the action
-  and ends the request. Esc does the same. The model can only add a
-  countdown: one that doesn't answer adds it too, and with no decision model a step the rules
-  can't clear (keys, a typed return, a point they can't read) counts down. Esc twice
-  stops the request. In Drive mode, the user's input other than Esc (distinguished by
-  `morseInputTag`) takes over. Drive's keys go only to the app worked in while it's in front, posted to its process so
-  Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
-  through the pinned, verified Cua Driver (ADR 0094); a lost answer after input ends the run
-  and the input is never resent. Morse itself puts the cursor in an app's own text and picks from a
-  pop-up's menu, through Accessibility. When the driver can't tell which window takes keys, Morse
-  sends them to the front app's process, or has the driver send them to the app's front window, only
-  while the same element has focus, it isn't a password field and no system prompt shows. Logs keep step names and milliseconds only.
 - *OpenRouter routing.* The account can allow Safety Retention even with `provider.zdr`.
   Morse intersects the model catalog with `/endpoints/zdr`, allowing only tags with
   explicit `safety_retention: false` and excluding broader tags that match an unsafe
   variant. It sends `only`, `zdr`, `data_collection: deny` and disables fallback. This
   relies on OpenRouter's published classification and routing, which can change
   between lookup and use. It does not control the account's logging settings.
-- *Decision model*. With Settings → Assistant → Mac access → Decision model set to OpenAI or OpenRouter, a do-it step
-  the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
-  acts on (role, label, app name, window title) and any available screen picture to
-  `api.openai.com/v1/decisions` or `openrouter.ai/api/v1/decisions` with the corresponding API key (the Keychain item cleanup and
-  the assistant share). It goes over the same no-redirect, no-cookie connection, made only in `MorseModels`
-  (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
-  answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
-  answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
-  cleared, and a refusal, a timeout (3 s), or a reply that doesn't fit the question (checked
-  for every backend) leaves the check unanswered, which asks the user.
-- *Logs and history.* Production logs keep timings and counts, never the request, the
-  screen, the typed text or the reply. Local history follows section 4. Follow-ups can
-  include earlier requests and replies, never saved steps or typing details. Text answers
-  and new drawings carry up to 20 exchanges and what recent drawings contain (`ChatThread.swift`).
-  Computer control keeps three exchanges from the last 10 minutes. During the
-  current run the planner can see its own earlier commands, including text it asked
-  Morse to type.
+- *Claude Code.* Morse runs the user's own installation from a fixed list of paths, checks Anthropic's code
+  signature before running its installer, and passes one dictation on stdin from a private temporary folder. It refuses
+  a reply that used a tool, and rechecks numbers, negations and code names. It can't see what the program or
+  its provider logs.
+- *Logs.* Production logs keep timings and counts, never the text or the reply.
 
 ## 12. Coding agents' local messages
 
@@ -864,8 +714,8 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
-| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s; a meeting: Stop, the call ending or 10 quiet minutes) | Assistant requests are transcribed locally. |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | With OpenRouter chosen for cleanup, its public lists load a second into a dictation, without text or key (section 7). Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a meeting: Stop, the call ending or 10 quiet minutes) | — |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | With OpenRouter chosen for cleanup, its public lists load a second into a dictation, without text or key (section 7). Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
@@ -911,24 +761,3 @@ whose password fields aren't marked.
 upstream diff between the old and new pin, look for new network calls, new entitlements and
 new logging of strings, and record the review in the PR. Turn on GitHub's Dependabot alerts
 for the three packages. Done when the next bump follows it.
-
-
-### Custom 3D visualizations
-
-Treat the model output as untrusted executable input. The custom drawing path
-passes source as a WebKit argument, separate from page scripts. GeneratedRenderer.swift
-loads a memory-only page with no file URL or native message handlers. The page's
-content security policy blocks connections and external scripts. Spatial/generated.js
-creates a disposable blob worker containing bundled Three.js, worker.js and
-the generated function. The worker has no DOM. Only fixed-size RGBA buffers
-are accepted for display. Picking accepts only an integer part index or a miss.
-Navigation is restricted to the initial local document. The page encodes the pixels for export.
-
-SpatialProgram caps UTF-8 output at 24 KiB. The worker checks scene complexity
-and the page terminates stalled frames. These checks reduce accidental overload.
-They cannot establish a hard memory or GPU quota, guarantee correct geometry or
-protect against a WebKit vulnerability. A hostile script might exhaust resources
-before traversal or tamper with checks inside its own worker. The WebKit process
-boundary, inherited CSP and isolated storage are important even when model
-instructions are ignored. No generated source is decoded from chat archives.
-The Debug worker evaluation writes synthetic test programs locally for review.

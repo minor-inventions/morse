@@ -4,53 +4,24 @@
 mattpocock/skills line by line, plus research on the dictation and assistant market. The
 decisions marked **needs Savi** are settled.*
 
-## Computer use, 2026-12-27
+## Two things, done well, 2026-12-30
 
-The goal is fewer turns from a typed or spoken request to the right result.
-Follow the [work tracker](computer-use.md) and the
-[research plan for phases 7–12](research/computer-use.md). First reproduce
-the typed benchmark, then check actual tab selection before adding shortcuts.
-Keep voice regression results separate. The assistant release hold remains. Follow
-[ADR 92](adr/0092-apps-are-driven-through-their-own-interfaces-bef.md).
-[Skyfall](https://github.com/PycKamil/skyfall) suggests handling more commands
-locally. [Pomerado](https://github.com/Pomerado/pomerado) shows how one tested
-operation can serve many requests with different inputs.
+Morse is for dictation and meeting notes, with search over what's on the computer next. The
+Assistant (Ask Morse, Do it, chat, drawings, calendar changes) is gone from the Mac app:
+neither Sree nor Savi used it much, and it was the largest part of the app.
+[Why, and what would change that](../.out-of-scope/assistant.md). [SCOPE.md](../SCOPE.md) says
+what is being built. Search opens from the Assistant's old shortcut, in its own window. A small launcher
+panel that also finds past meetings is next.
 
-1. **Common commands.** Cover explicit menu paths, browser navigation and
-   corrections between two simple app opens. Test the full request with and
-   without a planner. Count planner calls and actions. A correction should
-   open only the final app. A menu item must be unique, enabled and in the
-   front app. Stop on changed focus or uncertain delivery.
-2. **Repeated work.** Start with read-only searches on sites the user names.
-   Keep destinations in reviewed code and encode the query as data. Check the
-   resulting host and query, including punctuation and non-English text.
-   Report that the search opened, without claiming to have read results.
-3. **Verify the gain.** Replay the same requests on main and the candidate on
-   the same Mac. Include a missing item, a duplicate, a mid-command stop, a
-   sign-in page and a compound request. Separate cold from warm runs. Record
-   median and p95 key release to first action and to verified outcome, planner
-   calls, wrong actions and false success reports. Keep fixtures synthetic.
-   A faster first action alone cannot establish a win.
-4. **Expand only on evidence.** Pick the next repeated task from failures in
-   that suite. Test a local recipe with typed inputs, explicit destinations and
-   a check for success. Before saving any user-defined recipe, require review,
-   a way to remove it and tests for stale targets. Never store credentials or
-   replay an uncertain write. Leave generated scripts and background learning
-   out of this rollout.
-
-## Status, 2026-12-15
+## Status, 2026-12-30
 
 The rest of this file is the plan as written on 2026-11-23. This section says where it
 stands; update it in the PR that changes it.
 
 - **Swift and MIT:** decided, so the two **needs Savi** marks below are
   settled.
-- **Mac interface.** Dictation, Assistant, Dictionary, Insights and Settings share a glass window.
-  Dictation and Assistant share a shortcut editor and on/off switch. Assistant has
-  Mac commands without a provider, model setup, thinking effort for supported models and Open Chat. Conversations
-  stay in the floating chat. Diagrams, illustrations and interactive answers appear inline and can expand or float
-  independently. Single spoken requests route after transcription before any screen capture.
-  Morse bundles Allo for its interface and dictations.
+- **Mac interface.** Dictation, Meetings, Dictionary, Insights and Settings share a glass window.
+  Dictation has a shortcut editor and on/off switch. Morse bundles Allo for its interface and dictations.
 - **Week 1, the Swift rebuild:** shipped (#2). GitHub Actions ships a beta after each merge that changes
   the app and runs `just check --unsigned` on every pull request, as three
   parallel jobs on its free `xcode-27` runner.
@@ -67,8 +38,7 @@ stands; update it in the PR that changes it.
   while the graphics chip is busy, and TinyASR offers a smaller English download.
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
-  whether ten testers have it. The assistant release hold stays in place. See
-  `SCOPE.md` for the limited development exception.
+  whether ten testers have it.
 - **Week 4, launch:** started. The repo went public on 2026-12-15; the demo video and posts are still to do.
 - **From the Hex comparison:** pasted text is marked transient for clipboard managers, ⌘V is
   pressed by character so Dvorak works, and `just check` flags new network calls the guide's privacy list doesn't name.
@@ -77,32 +47,13 @@ stands; update it in the PR that changes it.
   during cleanup. History has app filters. Dictionary holds custom spellings and spoken fixes.
   Pause transcription, a spoken stop and overlapping takes were cut on 2026-12-16.
 - **Wake word:** dropped on 2026-12-16; Morse is push-to-talk (`.out-of-scope/wake-word.md`).
-- **Assistant model selection** keeps a connection and model ID
-  together. In the main window, Settings lists models by task and previews a provider’s
-  recommended defaults. Local offers Apple Intelligence for cleanup and downloadable
-  Gemma 4 E2B for cleanup. A ChatGPT plan works for cleanup and the assistant in
-  every build, including the private beta. The assistant release hold still applies.
-- **Stage 2, show me (Ask):** built, then removed once Do it replaced it: ⌥⇧Space asked about
-  the front window, the answer was spoken, and marks pointed at what it named. Its marks stay
-  in `MorseOverlay` for guide mode.
-- **Cut on 2026-12-16 to lean the assistant down:** the board and canvas, walkthroughs, the
-  coding review, the Codex, Claude Code and Antigravity brains, actions in Ask (and Exa
-  search), the Phonon and Fish Audio voices, Smart Turn and early questions, closers,
-  echo cancelling and voice barge-in, and turn timings. Any can come back.
-- [Computer-use tracker](computer-use.md) covers active PRs, failure cases,
-  measurement and criteria for expanding Do it.
-- **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go. Direct opens, file searches and named presses can run locally. For screen tasks the planner (the
-  assistant's model) sees the whole screen and the front app's numbered controls and streams
-  one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
-  Driver without taking the pointer (ADR 0094); Drive mode is opt-in. A safety gate before
-  every step that could commit asks Morse's rules, then the decision model. A message needs
-  explicit approval of a verified draft. Deletions and payments wait on a 3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
-  Apps with an interface of their own are driven through it before the screen (ADR 0092):
-  `calendar find` reads every calendar on the Mac through EventKit, and a spoken calendar
-  question is answered in one planner call. `calendar add` and `calendar move` change events
-  ("undo that" takes the last change back on the Mac); a move that tells invitees waits on the
-  countdown. Unverifiable drafts are left for manual sending.
-- **Assistant:** hold the shortcut for one spoken request or type in chat. Replies use text, visual marks and captioned drawings.
+- **Model choices** keep a connection and model ID together. Settings lists models by task and previews
+  a provider’s recommended defaults. Local offers Apple Intelligence and downloadable Gemma 4 E2B
+  for cleanup. A ChatGPT plan works for cleanup in every build, including the private beta.
+- **Meeting notes:** built, on this Mac only (ADR 0095).
+- **Search:** built. Finds apps, files, photos and recordings by name or by description, on this Mac.
+- **Stages 2 and 3, show me and do it:** both built, then removed. Ask went once Do it
+  replaced it, and Do it on 2026-12-30 with the rest of the Assistant.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
@@ -204,8 +155,8 @@ justfile                  just check · just test · just run · just beta
 project.yml               XcodeGen: generates the Xcode project, so nobody edits .pbxproj
 App/                      the thin Mac app: menu bar, windows, permissions, settings
 Packages/MorseKit/        the logic, one Swift target per part: shared services (models,
-                          speech, audio, keys, the screen, drawing), features
-                          (dictation, the assistant) that never use each other, and the
+                          speech, audio, keys, the screen), features
+                          (dictation, meetings, search) that never use each other, and the
                           shell (the app's own take logic), listed at the top of Package.swift
 registry/models.json      the model catalog
 skills/                   skills that ship with Morse (SKILL.md format)

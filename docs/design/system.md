@@ -25,7 +25,7 @@ is private to Savi.
   size and weight. At most one per screen is `morseButton(primary: true)`, the accent fill
   for the action that moves you forward; the rest are neutral, a `Look.hover` fill inside a
   `Look.rule` hairline. Icon buttons, links (`settingsLink()`), rows, alerts and menus keep
-  their own looks, and so do the pill and the assistant's card.
+  their own looks, and so does the pill.
 - **Type** uses the bundled Allo faces. Keep sizes relative to macOS text
   styles. Use Allo Variable with roundness 75 for the wordmark (21 pt,
   weight 500), navigation (14 pt, 450 or 530 when selected) and panel labels.
@@ -41,7 +41,7 @@ is private to Savi.
   for aligned or changing digits and `DictationText` for read-only prose with
   fractions. Copy and paste always use the original characters. Source code and
   diffs keep a fixed pitch.
-- **Window**. Dictation, Assistant, Dictionary, Insights and Settings share one window.
+- **Window**. Dictation, Meetings, Dictionary, Insights and Settings share one window.
   Insights shares the window background and Allo with Dictation. Use rounded Allo for
   speed (84 pt on Insights, 44 pt on Dictation) and the 22 pt totals on Dictation.
   Set Insights rows at 14 pt on a 22 pt line with tabular digits for aligned counts.
@@ -67,9 +67,8 @@ is private to Savi.
   The normal page title aligns with the Morse wordmark. Details keep a round
   back button beside the title. Inset titles and content together by 32 pt,
   or 20 pt in narrow layouts. Keep history within 680 pt and forms within
-  600 pt. Dictation and Assistant share a native switch beside the title, a
-  shortcut below it and page actions at the trailing edge. Assistant puts the
-  model and settings gear there, or just the gear at narrow widths. Keep the
+  600 pt. Dictation has a native switch beside the title, a
+  shortcut below it and page actions at the trailing edge. Keep the
   chevron inside the keycap. Its left side records a shortcut and its arrow
   opens suggestions. Read-only keycaps in Settings have no arrow.
   The Dictation filter shows its selection in the menu label.
@@ -98,9 +97,8 @@ is private to Savi.
   the trigger, or above when there's no room, and lines up with the trigger's leading edge,
   or its trailing edge when the trigger ends a row. It never animates. Menus in the window that hold actions (Dictation's ⋯, Use
   defaults) use the same sheet: a setting that turns on and off is a choice with a ✓, and one
-  that deletes something asks first. Right-click menus and the
-  menu bar popover's Assistant switch stay the system's own: a sheet that takes the keyboard
-  would close the popover. The Assistant switch's row still ends in a quiet `chevron.down`.
+  that deletes something asks first. Right-click menus stay the
+  system's own.
 - **Picture choices**: when a setting is about where something shows or how it looks, show each choice as a
   small picture (`App/PositionPreview.swift`) instead of a `PaperPicker`: two to four cards in a row, a
   title under each, a 2 pt ink edge on the current one and one note below. Draw them with the code that
@@ -116,26 +114,20 @@ is private to Savi.
   `Look.hitTarget` (22), `.help(…)` and an accessibility label.
 - **Motion**: enter 200 ms, exit 150, a crossfade's old face 100, shape changes 250 on the
   drawer curve, settle 300; nothing in the window animates on navigation. The values live
-  in `MorseCore/MotionDuration.swift`. The pill, `MarkMotion` and the Control
-  companion use them. App views reach them through `Look.Motion`.
+  in `MorseCore/MotionDuration.swift`. The pill uses them. App views reach them through `Look.Motion`.
 
 ## What floats
 
-The notch, the pill, their chat and the drawing window share one kit, `App/Lit.swift`.
+The notch and the pill share one kit, `App/Lit.swift`.
 `just snapshots <folder> MORSE_SNAPSHOT_PARTS=1` draws every part of it from the app's own
 code: `parts.png`, and `parts-plain.png` for Reduce Transparency and Increase Contrast.
 `pill-motion.md` says how the light moves.
 
-- **One meaning per color.** White is normal, green a finished task, amber a problem. Nothing
-  else is green or amber: a link is white and underlined, the best row of a table is bold,
-  and a question waiting for you is plain white. For words use `Lit.Tone.ink`.
+- **One meaning per color.** White is normal, green finished meeting notes, amber a problem. Nothing
+  else is green or amber: a question waiting for you is plain white. For words use `Lit.Tone.ink`.
 - **More light, more to press.** `litGlass` and `litInk` take a level: `still` to read, `press`
   for a button, `ready` for the one to press next. A button with words is `litButton`.
 - Every lit part names its plain look in `else:`, and it follows the same colors.
-- Where you write is solid.
-- **Pictures** have their own colors. `Look.visualLine` draws lines in the light's white,
-  `Artwork.gold` marks the part in question and `Look.visualOffline` the part that's broken.
-  Code samples keep their syntax colors. Marks on your screen use the warm ink in [marks](marks.md).
 
 ## Feedback and overlays
 
@@ -175,7 +167,6 @@ what Morse is doing, even with the sound off.
 | You hold the key | Seven live bars to the left of the companion. Release to finish. |
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. |
 | Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. |
-| Do it listens, works, speaks or ends | Its own faces: one line, the step with what Morse said, or the countdown (`pill-motion.md`). |
 | No text destination | Center up to two lines of ordinary text above a checkmark and “Copied · ⌘V to paste” for five seconds. Fit the capsule to the text up to 400 pt wide. |
 | Text lands | The mark brightens and nods once inside the capsule. |
 | A meeting starts, is recorded or is written up | What it is and its buttons, for a moment. Then only a question mark, a red ringed dot (with the time in the pill), a pulse or a check, until the pointer is over it. |

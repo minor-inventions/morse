@@ -7,8 +7,8 @@
 </h1>
 
 <p align="center">
-  <strong>On-device dictation and an optional voice assistant for Mac.</strong><br>
-  Hold <kbd>⌥ Space</kbd> to write in the app you’re using. Hold <kbd>⌃ ⇧ Space</kbd> to ask Morse for help.
+  <strong>On-device dictation, meeting notes and search for Mac.</strong><br>
+  Hold <kbd>⌥ Space</kbd> to write in the app you’re using. Press <kbd>⌃ ⇧ Space</kbd> to find an app or a file.
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@ brew install --cask minor-inventions/tap/morse
    and **Accessibility** for automatic paste.
    Without Accessibility, use <kbd>⌘ V</kbd> to paste ordinary dictation yourself.
 2. Let Morse download and prepare its first speech model (about 570 MB, or 440 MB in 0.4.0).
-   You can skip polishing and Assistant setup.
+   You can skip polishing.
 3. Click in a note, hold <kbd>Option</kbd> + <kbd>Space</kbd>, speak and release.
    For hands-free dictation, tap once to start and again to finish. Press <kbd>Esc</kbd> to cancel.
 
@@ -69,42 +69,19 @@ pasting it into the new app.
 [Voice edits](docs/guide.md#dictating) · [Custom vocabulary](docs/guide.md#your-words) ·
 [Shortcut settings](docs/guide.md#switches-and-shortcuts) · [Speech and cleanup models](docs/guide.md#providers-and-cleanup)
 
-## Ask Morse
+## Search this Mac
 
-**Computer tasks can click, type and send messages.** Watch each step. In
-[0.4.0](https://github.com/minor-inventions/morse/blob/v0.4.0/docs/guide.md#do-it),
-Morse can send a message when the countdown ends. Click **×** to cancel.
-In 0.4.1-beta.666, Morse asks you to approve the specific message first.
-If it can’t verify the draft, you send it yourself.
-For a deletion or payment, click **×** during the three-second countdown
-to cancel. [How computer tasks work](docs/guide.md#do-it)
+**In builds from source, and in the next beta.** Press <kbd>Control</kbd> +
+<kbd>Shift</kbd> + <kbd>Space</kbd>, type part of an app’s name and press
+<kbd>Return</kbd> to open it. Opening apps needs no setup.
 
-### Mac commands in 0.4.1-beta.666
+To find files, photos and recordings too, choose **Set up search…** and pick
+the folders Morse may look in. After a one-time model download, you can also
+describe what you want, like “invoice from last month” or “photo of a red bicycle”.
+The search runs on your Mac. [How search works](docs/guide.md#search)
 
-In **Settings → Assistant**, choose **Use Mac commands**. Hold
-<kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> and say “Open Calculator,”
-or type it in **Assistant → Open Chat**. Opening an app needs no account or
-screen recording. Typing works without microphone access.
-With Accessibility enabled, try “Next tab”, “Previous tab” or “Open the find bar”
-in a [supported browser](docs/guide.md#do-it). In Google Chrome, try “First tab” too.
-
-### Questions and drawings
-
-For questions, drawings and more complex tasks, choose an assistant model and
-review what it can see.
-
-> Draw a load balancer splitting 900 requests per second evenly across servers A, B and C.
->
-> What if server B goes offline?
-
-<p align="center">
-  <img src="docs/images/traffic.png" width="430" alt="Morse draws a load balancer sending 300 requests per second to each of three servers.">
-  <img src="docs/images/traffic-offline.png" width="348" alt="After the follow-up, B is offline and A and C each receive 450 requests per second.">
-</p>
-
-Expand a drawing in chat, float it beside your work or save it as a PNG.
-You can also ask “Where’s the export button?” for a pointer on screen,
-or “Find my invoice from last month” to search folders you’ve chosen.
+Morse 0.4.1-beta.666 and earlier used this shortcut for the Assistant, which
+clicked through apps and answered questions. [Why it’s gone](.out-of-scope/assistant.md)
 
 ## Meeting notes
 
@@ -125,11 +102,7 @@ so you can retry or delete the meeting. [How meeting notes work](docs/guide.md#m
 - **Polishing** is off by default. Try it on a practice draft with a local model,
   your ChatGPT plan or an API key. Cloud polishing sends text to your chosen
   provider. Provider charges and usage limits may apply.
-- **Assistant** can send requests and conversation context to your chosen provider.
-  Screen tasks can share screenshots and app controls. Calendar requests can
-  share event details with the same provider. Screen Recording
-  permission isn’t needed for dictation. Direct web searches open in your browser,
-  which sends the query to Google or the site you name (GitHub, YouTube or Wikipedia).
+- **Search** runs locally. Morse reads only the folders and photo library you choose.
 
 Read [what leaves your Mac](docs/guide.md#privacy) and the [threat model](docs/security/threat-model.md)
 before using Morse with sensitive information.
@@ -149,8 +122,8 @@ for your Apple Development team, then run `just run`. Morse Dev keeps its own
 history and dictionary. [Importing data from Morse](CONTRIBUTING.md#working-on-the-code)
 is optional.
 The SwiftUI app lives in
-[App](App/). [MorseKit](Packages/MorseKit/Sources/) handles speech, text insertion
-and assistant tasks.
+[App](App/). [MorseKit](Packages/MorseKit/Sources/) handles speech, text insertion,
+meeting notes and search.
 
 [Architecture](docs/development.md#where-things-live) · [Performance measurements](docs/quality/scoreboard.md) ·
 [Documentation index](docs/README.md)
@@ -185,8 +158,6 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
   FluidInference's Core ML builds (CC-BY-4.0), among them Underdog Bark 3.0 Clean by Conway Research, which Morse calls
   Parakeet Clean, run through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).
-- [Google BERT uncased L-4 H-256 A-4](https://huggingface.co/google/bert_uncased_L-4_H-256_A-4)
-  (Apache-2.0), [fine-tuned for local intent routing](Tools/intent/README.md).
 - [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) (Apache-2.0), in
   [mlx-community's 4-bit build](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit), run locally
   through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for optional cleanup.
@@ -197,8 +168,6 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
   (Apache-2.0), the default speech model, run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).
-- [Three.js](https://github.com/mrdoob/three.js) (MIT) for interactive 3D drawings.
-- [Cua Driver](https://cua.ai/docs/cua-driver) for Do it, shipped with its licence.
 - [Blood](https://github.com/anomalyco/blood) (MIT), the language of the core shared across platforms.
 - [Sparkle](https://github.com/sparkle-project/Sparkle) for updates,
   and [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) for the key picker.

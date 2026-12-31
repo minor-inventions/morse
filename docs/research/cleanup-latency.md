@@ -140,7 +140,7 @@ a fresh process and repeats account checks. The clock covers a fixed transcript
 through the pipeline’s paste decision, including the cleanup prompt, streaming,
 and meaning checks. It excludes real speech recognition and insertion in another
 app. Passing the guards doesn't establish transcription accuracy or billing.
-History polishing uses the selected Assistant model and checks code tokens too.
+History polishing uses the model chosen for Polish with Claude and checks code tokens too.
 
 The long samples would leave the user waiting several seconds. Keep this an
 explicit history action while evaluating automatic cleanup. Anthropic describes

@@ -177,7 +177,7 @@ that the old check let through is not on this set; it is in `LocalTextTests`.
 
 Gemma 4 E2B, chosen on these numbers: E4B's accuracy and self-corrections at about half its
 time, download and memory. It cleans with the same instructions and worked examples (three
-more since "Spoken corrections" below), and answers spoken questions too. A Mac whose cleanup or assistant still uses Qwen3 downloads E2B
+more since "Spoken corrections" below), and answers spoken questions too. A Mac whose cleanup still uses Qwen3 downloads E2B
 in the background (up to three launches if it fails) and deletes Qwen3 when E2B loads
 (`DownloadedText`, `LocalLibrary.replaceDownloadedText`).
 
@@ -284,8 +284,7 @@ release build): 881 ms with neither, 323 ms with the split, 195 ms with the inst
 ones) matched the replies with neither. With the instructions kept but no split, "Scratch
 that, book it for Tuesday." came back as "Book the flight for Tuesday.", which the check
 refuses, so the two go together. `just eval` pastes as many replies as before with the same word
-accuracy: 11 of 14 and 81.1% on `cleanup.json`, 9 of 12 and 82.4% on `corrections.json`. The
-96 routing requests in `AssistantIntentTests` go where they did. Keeping the instructions takes about
+accuracy: 11 of 14 and 81.1% on `cleanup.json`, 9 of 12 and 82.4% on `corrections.json`. Keeping the instructions takes about
 40 MB while the model is open and about 0.2 s when it opens.
 
 ## Stopping a reply the check will refuse
