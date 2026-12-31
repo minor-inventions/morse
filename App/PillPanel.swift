@@ -52,7 +52,10 @@ final class PillPanel {
     private var observers: [NSObjectProtocol] = []
     /// Looks how long since any input, to put the idle Morse to sleep and wake it.
     var idleCheck: Task<Void, Never>?
+    /// Listening for the pointer's first move, or looking where it is while it moves.
     private var mouse: [Any] = []
+    private var watch = PointerWatch()
+    private var looks: Timer?
     /// The next change to idle is because the text was just pasted.
     private var landNext = false
     /// Dims the bright mark after a paste.
@@ -103,7 +106,7 @@ final class PillPanel {
         let center = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
         // Delivered on the main queue, so the panel moves before the next frame.
-        // The panel lives as long as the app, so observers and monitors are never removed.
+        // The panel lives as long as the app, so observers are never removed.
         let replace: @Sendable (Notification) -> Void = { [weak self] _ in
             MainActor.assumeIsolated { self?.follow() }
         }
@@ -125,25 +128,55 @@ final class PillPanel {
                 forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: replace),
         ]
 
-        // Hover: where the pointer is, from mouse moves over any app. Watching the
-        // pointer's position needs no permission; nothing about it is kept.
+        listen()
+    }
+
+    /// Hover: where the pointer is, from the first mouse move over any app. Watching the
+    /// pointer's position needs no permission; nothing about it is kept.
+    private func listen() {
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
-        if let global = NSEvent.addGlobalMonitorForEvents(
+        let global = NSEvent.addGlobalMonitorForEvents(
             matching: moves,
             handler: { [weak self] _ in
-                MainActor.assumeIsolated { self?.pointerMoved(arriving: true) }
+                MainActor.assumeIsolated { self?.watchPointer() }
             })
-        {
-            mouse.append(global)
-        }
-        if let local = NSEvent.addLocalMonitorForEvents(
+        let local = NSEvent.addLocalMonitorForEvents(
             matching: moves,
             handler: { [weak self] event in
-                MainActor.assumeIsolated { self?.pointerMoved(arriving: true) }
+                MainActor.assumeIsolated { self?.watchPointer() }
                 return event
             })
-        {
-            mouse.append(local)
+        mouse = [global, local].compactMap { $0 }
+    }
+
+    /// The pointer moves: look where it is until it stops (`PointerWatch`), with no
+    /// event for each move.
+    private func watchPointer() {
+        guard !watch.looking else { return }
+        for monitor in mouse { NSEvent.removeMonitor(monitor) }
+        mouse = []
+        watch.start(NSEvent.mouseLocation, at: CACurrentMediaTime())
+        let looks = Timer(timeInterval: 1 / PointerWatch.rate, repeats: true) { [weak self] timer in
+            guard let self else { return timer.invalidate() }
+            MainActor.assumeIsolated { self.look() }
+        }
+        // Common modes: also while a menu is open or something is dragged.
+        RunLoop.main.add(looks, forMode: .common)
+        self.looks = looks
+        pointerMoved(arriving: true)
+    }
+
+    private func look() {
+        let pointer = NSEvent.mouseLocation
+        switch watch.look(pointer, at: CACurrentMediaTime()) {
+        case .moved: pointerMoved(arriving: true)
+        case .still: break
+        case .done:
+            looks?.invalidate()
+            looks = nil
+            listen()
+            // A move may have come between the look and listening again.
+            if NSEvent.mouseLocation != pointer { watchPointer() }
         }
     }
 

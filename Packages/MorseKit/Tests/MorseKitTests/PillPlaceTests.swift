@@ -26,6 +26,18 @@ struct PillPlaceTests {
         #expect(camera.presented(fullScreen: false, out: false) == camera)
     }
 
+    @Test("At rest his window holds what he draws and what takes clicks, and nothing below; it spreads for the glass")
+    func window() {
+        let out = PillHousing(Self.laptop).presented(fullScreen: false), room = CGSize(width: 720, height: 640)
+        let small = out.window(spread: false, room: room), large = out.window(spread: true, room: room)
+        #expect(small.minX <= out.restingArea.minX - out.shoulder && small.maxX >= out.restingArea.maxX + out.shoulder)
+        #expect(small.minY <= out.rect.minY && small.minY >= out.rect.minY - 4)
+        #expect(large == CGRect(x: 396, y: 309, width: 720, height: 673))
+        // The same top and middle, so what's drawn stays put as it changes size.
+        #expect(small.maxY == large.maxY && small.midX == large.midX)
+        #expect((small.minX - large.minX).truncatingRemainder(dividingBy: 1) == 0)
+    }
+
     @Test("Its corners are the notch's own, at any display scaling", arguments: [(32.0, 10.6, 5.2), (28.1, 9.3, 4.6)])
     func corners(height: Double, corner: Double, shoulder: Double) {
         let notch = PillHousing(screen: 1, rect: CGRect(x: 0, y: 0, width: 185, height: height), camera: true)

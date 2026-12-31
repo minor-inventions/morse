@@ -14,6 +14,9 @@ final class NotchPanel {
     private var closing: Task<Void, Never>?
     private var isShown = false
     private var near = false
+    /// The window has room for the glass and its light.
+    private var spread = false
+    private var gathering: Task<Void, Never>?
 
     init(model: PillPanel.Model, onPointer: @escaping () -> Void) {
         self.model = model
@@ -69,13 +72,11 @@ final class NotchPanel {
     }
 
     private func prepare(_ housing: PillHousing) {
-        guard self.housing != housing else { return }
+        let moved = self.housing != housing
         self.housing = housing
-        let width = max(NotchForm.room.width, housing.rect.width + 2 * NotchForm.side + 80)
-        let height = housing.rect.height + NotchForm.room.height
-        window.setFrame(
-            CGRect(x: housing.rect.midX - width / 2, y: housing.rect.maxY - height, width: width, height: height),
-            display: false)
+        fit(housing)
+        guard moved else { return }
+        hang(housing)
         let view = NotchView(model: model, housing: housing)
         // The same view carries on when its screen changes, so nothing in it starts over.
         if let host { return host.rootView = view }
@@ -84,7 +85,44 @@ final class NotchPanel {
         host.sizingOptions = []
         host.safeAreaRegions = []
         host.onPointer = onPointer
-        window.contentView = host
+        // As big as the window gets, hung from its top: spreading uncovers more of it and lays nothing
+        // out again, so what's opening doesn't jump.
+        let stage = NSView(frame: CGRect(origin: .zero, size: window.frame.size))
+        // `hang` places it: AppKit's own margins misplace a view larger than its parent.
+        stage.autoresizesSubviews = false
+        stage.addSubview(host)
+        window.contentView = stage
+        hang(housing)
+    }
+
+    /// Spreads the window before the glass opens in it, and gathers it once the glass is gone.
+    private func fit(_ housing: PillHousing) {
+        if NotchForm(face(on: housing), housing).floor < 1 {
+            gathering?.cancel()
+            gathering = nil
+            spread = true
+        } else if spread, gathering == nil {
+            gathering = Task { [weak self] in
+                // Past the closing spring and the light's fade.
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard let self, let housing = self.housing else { return }
+                gathering = nil
+                spread = false
+                fit(housing)
+            }
+        }
+        let frame = housing.window(spread: spread, room: NotchForm.room)
+        guard window.frame != frame else { return }
+        window.setFrame(frame, display: false)
+        hang(housing)
+    }
+
+    private func hang(_ housing: PillHousing) {
+        guard let host, let stage = host.superview else { return }
+        let full = housing.window(spread: true, room: NotchForm.room).size
+        host.frame = CGRect(
+            x: (stage.bounds.width - full.width) / 2, y: stage.bounds.height - full.height, width: full.width,
+            height: full.height)
     }
 
     var showsIdle: Bool { isShown && housing?.out == true && face == .resting }

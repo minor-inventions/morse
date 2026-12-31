@@ -106,6 +106,17 @@ public struct PillHousing: Equatable, Sendable {
         return CGRect(x: rect.minX - side, y: rect.minY, width: rect.width + 2 * side, height: rect.height + 1)
     }
 
+    /// The window he's drawn in, under the top of the screen. `spread`: with `room` for the glass
+    /// and its light. Otherwise it's only as big as what he draws beside the camera, because macOS
+    /// sends Morse every pointer move over its window, even one that ignores the mouse.
+    public func window(spread: Bool, room: CGSize) -> CGRect {
+        let strip = rect.width + 2 * Self.side + 48, wide = max(room.width, strip)
+        // Whole points in from each side, or the smaller window would land half a point off.
+        let width = spread ? wide : wide - 2 * ((wide - strip) / 2).rounded(.down)
+        let height = rect.height + (spread ? room.height : 2)
+        return CGRect(x: rect.midX - width / 2, y: rect.maxY - height, width: width, height: height)
+    }
+
     /// The notch's own curves, measured from Apple's MacBook Air and Pro bezels (M5): its bottom
     /// corners, and the small ones where it meets the top of the screen. Shares of its height, so
     /// they hold at any display scaling.

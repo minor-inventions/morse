@@ -231,7 +231,11 @@ Morse is only ever in one place. A take that began in the notch stays there unti
     the head sinks 0.6 pt and dims a fifth. The next input opens them over 180 ms with one small pop.
   - Nothing else moves it. Farther than 320 pt the eyes ease back to the middle and then nothing animates:
     no timers, no frames. The eyes are Core Animation layers over the face, so the pointer redraws no
-    SwiftUI view. Morse reads only where the pointer is, how long since any input and whether the
+    SwiftUI view. macOS charges about 2% of a core to tell an app about each move, and again for each
+    move over its window, even one that ignores the mouse. So the first move only starts a look 60 times
+    a second that ends half a second after the pointer stops (`PointerWatch`), and at rest the notch's
+    window is only as big as his strip (`PillHousing.window`). It spreads before the glass opens and
+    gathers a second after it's gone. Morse reads only where the pointer is, how long since any input and whether the
     screen is locked, never what's on screen, what you type, the clipboard or sound.
   - Any other face (the key pressed, hover, a take) drops all of this on its first frame, and the move to
     that face is the same as ever. Reduce Motion keeps the eyes in the middle with no blink or widening,
