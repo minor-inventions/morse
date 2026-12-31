@@ -10,6 +10,9 @@
         /// As if its list wouldn't load.
         public func hideForSnapshot(_ source: ProviderConnection) { catalogs[source] = nil }
 
+        /// As if summaries had never been picked or turned down.
+        public func unsettleForSnapshot() { summary.settled = false }
+
         public func showForSnapshot(accounts ids: [UUID]) { accounts.showForSnapshot(ids) }
     }
 #endif

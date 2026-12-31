@@ -58,6 +58,8 @@ public final class Meetings {
     public internal(set) var rewriting: [Meeting.ID: Rewrite] = [:]
     /// Why the last try at that didn't work. The notes stay as they were.
     public internal(set) var rewriteProblem: [Meeting.ID: String] = [:]
+    /// What last wrote a meeting's notes again, since Morse opened.
+    public internal(set) var rewroteWith: [Meeting.ID: NotesWriter] = [:]
 
     /// Whether a model may write this meeting's notes without the user naming one.
     public func canWriteNotes(_ meeting: Meeting) -> Bool { !writers(meeting.grant).isEmpty }
@@ -332,6 +334,7 @@ public final class Meetings {
             // The next meeting shouldn't wait for an answer nobody wants.
             pending[id]?.cancel()
             rewriteProblem[id] = nil
+            rewroteWith[id] = nil
             all.removeAll { $0.id == id }
             if notice?.meeting == id { notice = nil }
         } catch {

@@ -117,6 +117,14 @@ extension ProviderSettings {
     /// Morse has a model to recommend from `item`, if the account turns out to have it.
     public func recommendsSummaries(_ item: ProviderItem) -> Bool { recommendedSummaryID(item) != nil }
 
+    /// The accounts whose loaded list has the model Morse recommends. Asks the Keychain nothing.
+    public var listsWithRecommendedSummary: Set<ProviderConnection> {
+        Set(
+            catalogs.filter { source, models in
+                recommendedSummaryID(source.item).map { id in models.contains { $0.id == id } } ?? false
+            }.keys)
+    }
+
     /// The one Morse recommends from `item`, once its own list says the account has it.
     public func recommendedSummary(from item: ProviderItem) -> SummaryModel? {
         guard let id = recommendedSummaryID(item), let source = connection(item),

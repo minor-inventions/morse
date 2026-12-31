@@ -1,6 +1,7 @@
 import MorseCore
 import MorseDictation
 import MorseModels
+import MorseShell
 import MorseSpeech
 import SwiftUI
 
@@ -46,24 +47,7 @@ struct SelectionReview: Equatable {
                 "From dictation, only text that needs cleanup goes to OpenAI. The audio stays on this Mac. Cleanup uses this ChatGPT plan or credits and stays out of your conversations."
             )
         case .summary(let summary):
-            let sent =
-                "the text of future meetings, including what other people said and their names. The audio stays on this Mac."
-            switch summary {
-            case .onThisMac: break
-            case .plan:
-                lines.append("Morse will send OpenAI \(sent) If OpenAI can’t write a summary, this Mac does.")
-                lines.append(
-                    "Meeting summaries use this ChatGPT plan or credits and stay out of your conversations.")
-            case .api(let provider, _, _):
-                if settings.cleanup.needsKey(for: provider) {
-                    let who = provider.editableAddress ? name : provider.name
-                    lines.append("Morse will send \(who) \(sent) If \(who) can’t write a summary, this Mac does.")
-                    lines.append("Meeting summaries use your saved key.")
-                } else {
-                    lines.append("\(name) on this Mac will get \(sent)")
-                }
-                if let note = provider.note { lines.append(note) }
-            }
+            lines.append(settings.summaryConsent(summary))
         case .localCleanup, .speech, .off: break
         }
         message = lines.joined(separator: "\n\n")

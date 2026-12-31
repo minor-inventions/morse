@@ -50,6 +50,7 @@
                 navigation.show(.meetings)
                 await shot(window, "meetings-settings-cloud\(look)", folder)
                 await shootWritten(window, look, folder)
+                await shootOffer(window, look, folder)
                 settings.showForSnapshot(accounts: [AppDefaults.snapshotAccount, AppDefaults.snapshotSecondAccount])
                 AppDefaults.shared.set(MainView.Page.settings.rawValue, forKey: MainWindow.pageKey)
                 navigation.show(.accounts)
@@ -104,6 +105,37 @@
             await shootRewrite(window, look, folder)
             notes.showForSnapshot([written])
             await shot(window, "meetings-page\(look)", folder)
+            notes.showForSnapshot()
+        }
+
+        /// A meeting this Mac wrote, then the same one after a made-up model wrote it again.
+        private func shootOffer(_ window: NSWindow, _ look: String, _ folder: URL) async {
+            let settings = model.providers, notes = model.meetings.notes
+            var meeting = written
+            meeting.writtenBy = "Gemma 4 E2B"
+            settings.selectSummary(.onThisMac)
+            settings.unsettleForSnapshot()
+            AppDefaults.shared.set(MainView.Page.meetings.rawValue, forKey: MainWindow.pageKey)
+            notes.showForSnapshot([meeting])
+            notes.shown = meeting.id
+            await shot(window, "meeting-offer-chatgpt\(look)", folder)
+            settings.showForSnapshot(accounts: [])
+            await shot(window, "meeting-offer-anthropic\(look)", folder)
+            settings.showForSnapshot(accounts: [AppDefaults.snapshotAccount])
+            // Saving needs the meeting's folder, in this run's temporary library.
+            try? FileManager.default.createDirectory(
+                at: notes.library.root.appending(path: meeting.id.uuidString), withIntermediateDirectories: true)
+            let reply = meeting.notes ?? ""
+            let terra = SummaryModel.plan(AppDefaults.snapshotAccount, "gpt-6.1-terra")
+            await notes.rewrite(
+                meeting.id,
+                with: NotesWriter(id: "-", name: "GPT-6.1 Terra", provider: "ChatGPT", section: 240_000, model: terra) {
+                    _, _, _, _ in reply
+                })?.value
+            await shot(window, "meeting-offer-keep\(look)", folder)
+            settings.declineSummaryOffer()
+            await shot(window, "meeting-offer-dismissed\(look)", folder)
+            notes.shown = nil
             notes.showForSnapshot()
         }
 

@@ -709,7 +709,9 @@ for good, even if the server moves back. It ends before the Keychain changes, an
 account signed out, or a needed key gone, while it wasn't running ends it too. A Keychain that can't be read doesn't,
 but then nothing is sent, since a request that needs a key never goes without one. The provider, model, address and
 ID are saved as one value, so an interrupted change can't join one account to another's permission. Replacing a key doesn't: the permission is for the provider, and the page
-says what will use the new key. Rewriting one meeting's notes sends that one only.
+says what will use the new key. Rewriting one meeting's notes sends that one only,
+also from the offer on a meeting's page, which says what it sends and to whom. Using the model for future meetings is
+a separate answer there, and makes a permission as Settings does (`SummaryOffer`).
 What the provider keeps is up to its own terms.
 
 What someone says in a call reaches the model that writes the notes. It has no tools and its

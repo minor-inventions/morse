@@ -9,9 +9,11 @@ struct MeetingWriterRow: View {
     let model: AppModel
     let meeting: Meeting
     let notes: Meetings
+    let visit: SummaryVisit
     private var settings: ProviderSettings { model.providers }
 
     var body: some View {
+        let question = settings.summaryQuestion(for: meeting, in: notes)
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             HStack(spacing: Look.Space.x12) {
                 if let name = notes.rewriting[meeting.id]?.name {
@@ -29,10 +31,18 @@ struct MeetingWriterRow: View {
             } else if let fallback = meeting.fallback {
                 Text(fallback.sentence)
             }
+            if let offer = visit.offer(for: question) {
+                SummaryOfferCard(offer: offer) {
+                    accept(offer)
+                } decline: {
+                    settings.declineSummaryOffer()
+                }
+                .padding(.top, Look.Space.x12)
+            }
         }
         .font(Look.callout).foregroundStyle(Look.quiet)
         .fixedSize(horizontal: false, vertical: true)
-        .task { await loadPlans() }
+        .task(id: question) { await visit.look(into: question, settings, loading: !AppDefaults.snapshotting) }
         .onChange(of: notes.rewriteProblem[meeting.id]) { _, problem in
             if let problem { AccessibilityNotification.Announcement(problem).post() }
         }
@@ -63,21 +73,49 @@ struct MeetingWriterRow: View {
         }
     }
 
+    private func accept(_ offer: SummaryOffer) {
+        switch settings.accept(offer, for: meeting.id, in: notes) {
+        case .rewriting(let task): announce(task)
+        case .keeping: AccessibilityNotification.Announcement("Updated Meeting summaries").post()
+        case nil: break
+        }
+    }
+
     private func rewrite(with writer: NotesWriter) {
-        guard let task = notes.rewrite(meeting.id, with: writer) else { return }
+        if let task = notes.rewrite(meeting.id, with: writer) { announce(task) }
+    }
+
+    private func announce(_ task: Task<Void, Never>) {
         Task {
             await task.value
             guard !task.isCancelled, notes.rewriteProblem[meeting.id] == nil else { return }
             AccessibilityNotification.Announcement("Notes updated").post()
         }
     }
+}
 
-    /// A plan's models are only known once its list loads. Nothing about the meeting goes with that.
-    private func loadPlans() async {
-        guard !AppDefaults.snapshotting else { return }
-        for id in model.accounts.chatGPTIDs
-        where settings.profile(.chatGPT(id))?.status == .ready && settings.catalogs[.chatGPT(id)] == nil {
-            try? await settings.load(.chatGPT(id))
+/// One quiet question about who writes summaries, with what saying yes sends.
+private struct SummaryOfferCard: View {
+    let offer: SummaryOffer
+    let accept: () -> Void
+    let decline: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Look.Space.x8) {
+            Text(offer.title).font(Look.rowTitle).accessibilityAddTraits(.isHeader)
+            // Other people's words: never small print.
+            Text(offer.text).font(Look.body)
+            HStack(spacing: Look.Space.x8) {
+                Button(offer.accept, action: accept).morseButton()
+                Button(offer.decline, action: decline).morseButton()
+            }
+            .padding(.top, Look.Space.x4)
         }
+        .foregroundStyle(Look.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Look.Space.x16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Look.hover, in: .rect(cornerRadius: Look.Radius.md))
+        .accessibilityElement(children: .contain)
     }
 }

@@ -28,10 +28,10 @@ works today moves one feature at a time, when Omarchy is ready to use it.
 ## Meeting notes
 
 Notes on Zoom, Google Meet and Microsoft Teams calls, recorded and transcribed on this Mac (ADR 0095). This Mac
-writes the summary too, unless the user picks a model from a provider they've connected (ADR 0097). Morse offers when a
-call starts and records after the user says yes, or without asking if they turned that on. The user can
-also start it for any app, by click. Live transcripts, telling voices apart, other meeting
-apps and sharing notes wait.
+writes the summary too, unless the user picks a model from a provider they've connected (ADR 0097). A meeting's
+page offers to try one until they answer. Morse offers when a call starts and records after the user says yes,
+or without asking if they turned that on. The user can also start it for any app, by click. Live transcripts,
+telling voices apart, other meeting apps and sharing notes wait.
 
 ## Search
 

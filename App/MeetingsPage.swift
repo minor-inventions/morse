@@ -153,6 +153,7 @@ private struct MeetingDetail: View {
     let notes: Meetings
     let back: () -> Void
     let delete: () -> Void
+    @State private var visit = SummaryVisit()
 
     static func summary(_ meeting: Meeting, in notes: Meetings) -> String {
         var parts = [meeting.started.formatted(date: .abbreviated, time: .shortened)]
@@ -190,7 +191,7 @@ private struct MeetingDetail: View {
         Text(Self.summary(meeting, in: notes)).font(Look.callout).foregroundStyle(Look.quiet)
             .fixedSize(horizontal: false, vertical: true)
         if meeting.stage == .done, !meeting.transcript.isEmpty, !notes.isPending(meeting.id) {
-            MeetingWriterRow(model: model, meeting: meeting, notes: notes)
+            MeetingWriterRow(model: model, meeting: meeting, notes: notes, visit: visit)
         }
         if meeting.missedCall {
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
