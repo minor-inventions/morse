@@ -1,0 +1,40 @@
+namespace morse.meeting
+
+test "split speech at pauses with soft edges, flush and skip silence" {
+    let levels = Vec.filled<f32>(WINDOW, 0.0)
+    let state = Vec.filled<u64>(5, 0)
+    for i in 0..50 {
+        let loud = i >= 10 && i < 30 || i >= 40
+        let step = segment(if loud { 0.1 } else { 0.0 }, false, mut levels, mut state)
+        if i == 36 { assert step == 2 && state[3] == 8 * FRAME && state[4] == 32 * FRAME }
+        else { assert step == 1 }
+    }
+    assert segment(0.0, true, mut levels, mut state) == 2
+    assert state[3] == 38 * FRAME && state[4] == 50 * FRAME
+    assert segment(0.0, true, mut levels, mut state) == 1
+}
+
+test "long speech cuts at quietest frame in last third across ring wrap" {
+    let levels = Vec.filled<f32>(WINDOW, 0.0)
+    let state = Vec.filled<u64>(5, 0)
+    for i in 0..600 {
+        let step = segment(if i % 200 == 0 { 0.01 } else { 0.1 }, false, mut levels, mut state)
+        if i == 239 || i == 439 { assert step == 2 && state[4] == (i - 39) * FRAME }
+        else { assert step == 1 }
+    }
+    assert segment(0.0, true, mut levels, mut state) == 2
+    assert state[3] == 398 * FRAME && state[4] == 600 * FRAME
+}
+
+test "a pause at the forced cut never emits an extra empty piece" {
+    let levels = Vec.filled<f32>(WINDOW, 0.0)
+    let state = Vec.filled<u64>(5, 0)
+    for i in 0..WINDOW {
+        let step = segment(if i < WINDOW - 6 { SPEECH } else { 0.0 }, false, mut levels, mut state)
+        if i + 1 == WINDOW {
+            assert step == 2 && state[3] == 0 && state[4] == (WINDOW - 6) * FRAME
+        } else { assert step == 1 }
+    }
+    assert segment(0.0, false, mut levels, mut state) == 1
+    assert segment(0.0, true, mut levels, mut state) == 1
+}

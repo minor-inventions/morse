@@ -1,0 +1,96 @@
+namespace morse_omarchy
+
+pub struct Preferences {
+    paste: bool = true
+    cleanup: bool = true
+    history: bool = false
+    mic: str = ""
+}
+
+pub fn preferences(raw: str) -> Preferences {
+    let p = Preferences {}
+    for line in raw.lines() {
+        let pair = line.split("=")
+        if pair.len() != 2 { continue }
+        if pair[0] == "paste" { p.paste = pair[1] != "off" }
+        if pair[0] == "cleanup" { p.cleanup = pair[1] != "off" }
+        if pair[0] == "history" { p.history = pair[1] == "on" }
+        if pair[0] == "mic" { p.mic = pair[1].clone() }
+    }
+    p
+}
+
+priv fn flag(value: bool) -> str { if value { "on" } else { "off" } }
+
+pub fn Preferences.encode(p: Preferences) -> str {
+    "paste=${flag(p.paste)}\ncleanup=${flag(p.cleanup)}\nhistory=${flag(p.history)}\nmic=${p.mic}\n"
+}
+
+pub fn config_dir() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
+    "$config/morse"
+}
+
+pub fn local_file(name: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    let path = "${config_dir()}/$name"
+    let bytes = std.sys.Fs.read(path) catch { err => {
+        if err.kind is .NotFound { return .Some("") }
+        return .None
+    } }
+    .Some(std.text.from_utf8_slice(bytes) catch { _ => return .None })
+}
+
+pub fn read_local(name: str) -> str needs { std.sys.Fs, std.sys.Env } {
+    local_file(name) ?? ""
+}
+
+pub fn current_preferences() -> Preferences needs { std.sys.Fs, std.sys.Env } {
+    let .Some(raw) = local_file("settings") else { return Preferences { paste: false, cleanup: false } }
+    preferences(raw)
+}
+
+pub fn local_lock() -> Option<std.sys.Fs.Lock> needs { std.sys.Fs, std.sys.Env } {
+    let dir = config_dir()
+    std.sys.Fs.create_dir_mode(dir, 448) catch { e => if !(e.kind is .Exists) { return .None } }
+    try std.sys.Fs.lock_path("$dir/settings")
+}
+
+pub fn remember(text: str) needs { std.sys.Fs, std.sys.Env } {
+    let .Some(lock) = local_lock() else { return }
+    defer std.sys.Fs.Lock.release(move lock)
+    if !current_preferences().history { return }
+    let .Some(previous) = local_file("history") else { return }
+    let _ = save_local("history", with_take(previous, text))
+}
+
+pub fn with_take(previous: str, text: str) -> str {
+    if text.trim().is_empty() { return previous.clone() }
+    let lines: Vec<str> = [text.replace("\n", " ").replace("\r", " ")]
+    for line in previous.lines() {
+        if lines.len() == 20 { break }
+        if !line.is_empty() { lines.push(line.clone()) }
+    }
+    std.text.join(lines, "\n")
+}
+
+pub fn save_local(name: str, text: str) -> bool needs { std.sys.Fs, std.sys.Env } {
+    let file = std.sys.AtomicFile.create("${config_dir()}/$name", 384) catch { _ => return false }
+    file.write_all(std.bytes.of_str(text)) catch { _ => { file.abort(); return false } }
+    file.commit() catch { _ => return false }
+    true
+}
+
+@derive(std.Json)
+pub struct InputDevice { name: str = "", description: str = "" }
+
+pub fn input_devices(json: str) -> Vec<InputDevice> {
+    let devices: Vec<InputDevice> = [InputDevice { description: "System default" }]
+    let all = std.json.decode<Vec<InputDevice>>(json) catch { _ => return devices }
+    for device in all {
+        if !device.name.is_empty() && !device.name.ends_with(".monitor") && !device.name.contains("=") && !device.name.contains("\n") {
+            devices.push(device.clone())
+        }
+    }
+    devices
+}

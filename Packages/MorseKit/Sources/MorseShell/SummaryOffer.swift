@@ -41,7 +41,8 @@ extension ProviderSettings {
         let kind: SummaryOffer.Question.Kind
         if let model = notes.rewroteWith[meeting.id]?.model {
             kind = .keep(model)
-        } else if meeting.writtenBy.map({ LocalTextModel.allCases.map(\.name).contains($0) }) ?? true {
+        } else if meeting.writtenBy.map({ [TextWeights.standard.name, LocalTextModel.apple.name].contains($0) }) ?? true
+        {
             // Meetings from before Morse kept the name were all written on this Mac.
             kind = .tryOne
         } else {

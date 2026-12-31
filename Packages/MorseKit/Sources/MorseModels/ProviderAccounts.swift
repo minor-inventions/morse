@@ -31,10 +31,11 @@ public final class ProviderAccounts {
     private let defaults: UserDefaults
     let keys: any KeyStore
     let http: any HTTP
+    private let cleaner: (any LocalTextEngine)?
     private let localText: (any LocalTextEngine)?
     @ObservationIgnored var onAccountChange: ((ChatGPTAccount) -> Void)?
     @ObservationIgnored public private(set) lazy var providers = ModelProviders(
-        keys: keys, http: http, localText: localText
+        keys: keys, http: http, cleaner: cleaner, localText: localText
     ) {
         [weak self] account in
         guard let self else { return }
@@ -52,11 +53,13 @@ public final class ProviderAccounts {
 
     public init(
         defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
+        cleaner: (any LocalTextEngine)? = nil,
         localText: (any LocalTextEngine)? = nil
     ) {
         self.defaults = defaults
         self.keys = keys
         self.http = http
+        self.cleaner = cleaner
         self.localText = localText
         savedChatGPTIDs = (defaults.stringArray(forKey: Keys.chatGPTIDs) ?? []).compactMap(UUID.init(uuidString:))
     }

@@ -1,0 +1,33 @@
+namespace morse_omarchy
+
+test "missing or invalid preferences keep history private and preserve normal dictation" {
+    let defaults = preferences("")
+    assert !defaults.history && defaults.paste && defaults.cleanup && defaults.mic.is_empty()
+    assert !preferences("history=yes").history
+    let changed = preferences("history=on\npaste=off\ncleanup=off\nmic=usb.1")
+    let saved = preferences(changed.encode())
+    assert saved.history && !saved.paste && !saved.cleanup && saved.mic == "usb.1"
+}
+
+test "history keeps the newest twenty nonempty takes" {
+    assert with_take("older", "  ") == "older"
+    let saved = ""
+    for i in 0..26 { saved = with_take(saved, "take $i") }
+    assert saved.lines().len() == 20
+    assert saved.starts_with("take 25\ntake 24")
+    assert saved.ends_with("take 6")
+}
+
+test "vocabulary changes preserve comments and unrelated rules" {
+    let raw = "# personal\nuse effect -> useEffect\n"
+    assert morse.text.word_edit(1, raw, "use effect", "UseEffect", "").text == "# personal\nuse effect -> UseEffect\n"
+    assert morse.text.word_edit(2, raw, "use effect", "", "").text == "# personal\n"
+    assert morse.text.word_edit(0, raw, "my app", "MyApp", "").text == "${raw}my app -> MyApp\n"
+}
+
+test "microphones use readable labels, omit monitors and always offer the system default" {
+    let inputs = input_devices("[{\"name\":\"audio.monitor\",\"description\":\"Output\"},{\"name\":\"usb.1\",\"description\":\"Studio mic\"}]")
+    assert inputs.len() == 2 && inputs[0].name.is_empty()
+    assert inputs[1].name == "usb.1" && inputs[1].description == "Studio mic"
+    assert input_devices("not available").len() == 1
+}

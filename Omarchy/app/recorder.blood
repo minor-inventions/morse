@@ -11,11 +11,12 @@ pub struct Recorder {
     ended: bool = false
 }
 
-pub fn Recorder.start(now_ns: u64) -> Recorder needs { std.sys.Process } fails { std.sys.IoError } {
+pub fn Recorder.start(now_ns: u64, device: str) -> Recorder needs { std.sys.Process } fails { std.sys.IoError } {
     let cmd = std.sys.command("parecord")
     for a in ["--raw", "--rate=$RATE", "--channels=1", "--format=float32le", "--latency-msec=20", "--client-name=Morse", "--stream-name=Dictation"] {
         std.sys.arg(mut cmd, a)
     }
+    if !device.is_empty() { std.sys.arg(mut cmd, "--device=$device") }
     let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true })?
     Recorder { child: move child, bytes: std.bytes.Bytes.new(), began_ns: now_ns }
 }

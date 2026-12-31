@@ -158,9 +158,12 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
 - [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, in
   [FluidInference's Core ML build](https://huggingface.co/FluidInference/parakeet-ultra-coreml) (CC-BY-4.0), run through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).
+- [OpenWhispr Text Edit 0.8B](https://huggingface.co/OpenWhispr/openwhispr-text-edit-0.8b-GGUF)
+  (AGPL-3.0), a separate 529 MB Q4_K_M download for local dictation cleanup on Mac and Omarchy.
+  The [cleanup worker](Cleaner/) runs it with [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).
 - [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) (Apache-2.0), in
   [mlx-community's 4-bit build](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit), run locally
-  through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for optional cleanup.
+  through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for meeting notes and revisions.
 - [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Apache-2.0), in
   [Minor Inventions’ 8-bit build](https://huggingface.co/minor-inventions/embeddinggemma-2-mlx-8bit)
   based on [MLX Community’s conversion](https://huggingface.co/mlx-community/embeddinggemma-2-8bit),

@@ -62,3 +62,22 @@ public struct WordFile: WordSource {
 
         """
 }
+
+extension WordFile {
+    /// Reads the file, applies `change` and writes it back, so edits made
+    /// elsewhere since the last read aren't lost. A file that's there but
+    /// can't be read throws instead of being overwritten.
+    public func update(_ change: (inout WordDocument) throws -> Void) throws {
+        let before = try read()
+        var document = before
+        try change(&document)
+        guard document != before else { return }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try document.text.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    private func read() throws -> WordDocument {
+        guard FileManager.default.fileExists(atPath: url.path) else { return WordDocument(parsing: "") }
+        return WordDocument(parsing: try String(contentsOf: url, encoding: .utf8))
+    }
+}

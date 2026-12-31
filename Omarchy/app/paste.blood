@@ -57,7 +57,7 @@ priv fn out(program: str, args: [str]) -> Vec<u8> needs { std.sys.Process } {
     if o.truncated { [] } else { o.stdout }
 }
 
-priv fn out_text(program: str, args: [str]) -> str needs { std.sys.Process } {
+pub fn out_text(program: str, args: [str]) -> str needs { std.sys.Process } {
     std.text.from_utf8(out(program, args)) catch { _ => "" }
 }
 

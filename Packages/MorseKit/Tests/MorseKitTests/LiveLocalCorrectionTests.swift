@@ -34,9 +34,9 @@ struct LiveLocalCorrectionTests {
 
     @Test func downloaded() async throws {
         let store = ProcessInfo.processInfo.environment["MORSE_TEXT_STORE"].map { URL(fileURLWithPath: $0) }
-        // No `replacing`: a folder with only Qwen3 in it must not stand in for Gemma.
-        let engine = DownloadedText(store: store ?? CohereSpeech.store)
-        try #require(engine.isInstalled, "Gemma 4 E2B isn't downloaded")
+        let helper = try #require(ProcessInfo.processInfo.environment["MORSE_CLEANER"])
+        let engine = OpenWhispr(store: store ?? CohereSpeech.store, helper: URL(fileURLWithPath: helper))
+        try #require(engine.isInstalled, "OpenWhispr isn't downloaded")
         await engine.prewarm()
         await run(LocalCleanup(model: .downloaded, engine: engine))
     }
@@ -47,7 +47,7 @@ struct LiveLocalCorrectionTests {
         let every = DownloadedText(store: store ?? CohereSpeech.store)
         let ahead = DownloadedText(store: store ?? CohereSpeech.store)
         try #require(every.isInstalled, "Gemma 4 E2B isn't downloaded")
-        let instructions = LocalCleanup(model: .downloaded, engine: ahead).instructions
+        let instructions = LocalCleanup(name: TextWeights.standard.name, engine: ahead, examples: true).instructions
         await every.prewarm()
         await ahead.prewarm(instructions: instructions)
         var times: [Bool: [Int]] = [:]

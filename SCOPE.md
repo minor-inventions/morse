@@ -19,6 +19,8 @@ works today moves one feature at a time, when Omarchy is ready to use it.
 - Knows which app you're in; in a code editor, spells the project's file and function names.
 - Offer to save a name the user fixes by typing.
 - Pick your own models: local by default, your own API keys for cloud.
+- Offer one downloadable dictation cleaner on Mac and Omarchy, OpenWhispr Text Edit 0.8B.
+  Keep Gemma 4 E2B separate for meeting notes and revisions on Mac.
 - Turn music down while dictating, if asked.
 - Cohere Nano is the default on Mac. Parakeet Ultra and TinyASR, a small English model, are optional.
   Parakeet Clean and Verbatim were removed on 2026-12-30: Nano gets fewer words wrong in everyday dictation.
@@ -41,8 +43,12 @@ Clipboard history, a calculator, window snapping and plugins are not part of it.
 
 ## Omarchy
 
-Dictation is built, in Blood, and not released. Next: the search panel, starting with names and exact words,
-then meeting notes, then history and Insights. Apple Photos and Apple Intelligence stay Mac-only.
+Dictation and its settings window are built in Blood and unreleased. Settings cover the microphone,
+launch at login, dictation, downloads, vocabulary and opt-in history for the last 20 texts.
+Meetings start with timestamped transcripts of local recordings. Mac and Omarchy share the rules
+for splitting audio at pauses, editing the dictionary and reacting to the pointer in the sidebar.
+Call detection, mic and call audio capture, the notes window and summaries still need Omarchy support.
+Search starts with names and exact words. Insights follows later. Apple Photos and Apple Intelligence stay Mac-only.
 
 ## Not now
 

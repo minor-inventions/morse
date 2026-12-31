@@ -3,7 +3,7 @@ import MorseModels
 
 /// A row is a choice. Storage, verification and removal belong to the underlying download.
 public enum LocalModelOption: Hashable, Sendable {
-    case speech(SpeechModel), cleanup(LocalTextModel), search
+    case speech(SpeechModel), cleanup(LocalTextModel), gemma, search
 
     public static var speechOptions: [Self] { SpeechModel.all.map(Self.speech) }
 
@@ -15,11 +15,11 @@ public enum LocalModelOption: Hashable, Sendable {
         switch self {
         case .speech(let model): .speech(model)
         case .cleanup(let model): .localCleanup(model)
-        case .search: nil
+        case .gemma, .search: nil
         }
     }
 
-    public var asset: LocalAsset { choice?.asset ?? .appSearch }
+    public var asset: LocalAsset { self == .gemma ? .gemma : choice?.asset ?? .appSearch }
 
     public var title: String { asset.name }
 }

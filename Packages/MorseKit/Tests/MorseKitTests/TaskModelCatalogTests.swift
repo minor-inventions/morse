@@ -123,7 +123,7 @@ import Testing
         let fixture = ProviderFixture()
         let settings = fixture.providers
         settings.cleanup.use(.onDevice, model: LocalTextModel.downloaded.rawValue)
-        #expect(settings.problem(for: .cleanup) == "Download Gemma 4 E2B")
+        #expect(settings.problem(for: .cleanup) == "Download OpenWhispr Text Edit 0.8B")
         #expect(settings.problem(for: .speech) == nil)
         let auth = try ChatGPTFixture()
         let connected = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })

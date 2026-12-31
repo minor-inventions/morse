@@ -168,10 +168,13 @@ test-e2e: _core
 test-cleanup: _core
     cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test {{spm}} --filter LiveCleanup
 
-# Spoken corrections through Gemma 4 E2B and Apple Intelligence on this Mac: each raw reply,
+_cleaner:
+    scripts/build-cleaner.sh "{{justfile_directory()}}/.build/cleaner"
+
+# Spoken corrections through OpenWhispr, Gemma 4 E2B and Apple Intelligence on this Mac: each raw reply,
 # and which check would refuse it. Made-up sentences; nothing leaves the Mac.
-test-corrections: _core
-    cd Packages/MorseKit && MORSE_LIVE_CORRECTIONS=1 swift test {{spm}} --filter LiveLocalCorrection
+test-corrections: _core _cleaner
+    cd Packages/MorseKit && MORSE_CLEANER="{{justfile_directory()}}/.build/cleaner/morse-cleaner" MORSE_LIVE_CORRECTIONS=1 swift test {{spm}} --filter LiveLocalCorrection
 
 # Where cleanup's time goes, against OpenAI with your key: `just cleanup-timing models`,
 # `spread`, `idle` or `beforeAfter`. Fractions of a cent. Details in LiveCleanupTimingTests.swift.
@@ -189,11 +192,11 @@ check *args:
 # Downloads about 570 MB once. `just eval --all` prints every prompt.
 # `just eval --project .` adds this repo's names, as when Claude Code works here.
 # `just eval --mine` scores your own recordings (`just record-evals`) instead.
-# `--local-cleanup gemma4-e2b|apple` scores the app's local cleanup models;
-# `qwen|qwen3.5-2b|gemma4-e4b` downloads one the app doesn't offer, to compare:
+# `--local-cleanup openwhispr|apple` scores the app's local cleanup models;
+# `gemma4-e2b|qwen|qwen3.5-2b|gemma4-e4b` downloads one the app doesn't offer, to compare:
 # docs/research/cleanup-models.md.
-eval *args: _core
-    cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
+eval *args: _core _cleaner
+    cd Packages/MorseKit && MORSE_CLEANER="{{justfile_directory()}}/.build/cleaner/morse-cleaner" MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
 # Score meeting write-ups on real recorded meetings and four other languages: words wrong, missed and
 # invented, key terms, short replies, who said it, echo, noise, speed, memory and how long a dictation

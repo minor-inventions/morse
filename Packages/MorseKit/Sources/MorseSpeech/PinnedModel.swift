@@ -31,8 +31,8 @@ public struct PinnedModel: Sendable, Equatable {
 
     /// Every model FluidAudio downloads: Parakeet Ultra and the word checker.
     public static let all: [PinnedModel] = [.ultra, .wordChecker]
-    /// Every model Morse downloads itself (`ModelDownload`): the MLX models and TinyASR.
-    public static let own: [PinnedModel] = [.cohereNano, .gemma4Small, .embeddingGemma, .tinyASR]
+    /// Every model Morse downloads itself (`ModelDownload`): including OpenWhispr.
+    public static let own: [PinnedModel] = [.cohereNano, .gemma4Small, .openWhispr, .embeddingGemma, .tinyASR]
 
     /// Cheap inventory for Settings. Loading still verifies each digest off the main actor.
     func isPresent(in directory: URL) -> Bool {

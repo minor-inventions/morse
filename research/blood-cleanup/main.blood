@@ -1,0 +1,35 @@
+namespace polish
+
+priv fn run() -> u8 needs { std.sys.Env, std.sys.Clock, std.sys.Fs, std.sys.Stdio, Engine } {
+    let args = std.os.args()
+    if args.len() != 3 || !(args[0] == "spokenly" || args[0] == "openwhispr" || args[0] == "openwhispr-small" || args[0] == "gemma") {
+        std.sys.Stdio.eprintln("usage: polish spokenly|openwhispr|openwhispr-small|gemma MODEL.gguf INPUT.txt")
+        return 2
+    }
+    let batch = std.sys.Fs.read_text(args[2]) catch { _ => {
+        std.sys.Stdio.eprintln("Cannot read input file.")
+        return 3
+    } }
+    let .Some(model) = Engine.open(std.bytes.of_str(args[1])) else { return 4 }
+    defer Engine.close(model)
+    let out = Vec.filled<u8>(16384, 0)
+    for text in batch.lines() {
+        if text.trim().is_empty() { continue }
+        let start = std.sys.Clock.now()
+        let input = prompt(args[0], text)
+        let n = Engine.generate(model, std.bytes.of_str(input), mut out)
+        if n <= 0 {
+            std.sys.Stdio.eprintln("No complete cleanup. Check the 1024-token prompt and 384-token generation limits.")
+            return 5
+        }
+        let reply = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()]) catch { _ => return 6 }
+        let ms = (std.sys.Clock.now() - start) / 1_000_000
+        let line = "$ms\t${std.text.join(reply.trim().lines(), " ")}\n"
+        std.sys.Stdio.write_out(std.bytes.of_str(line)) catch { _ => return 7 }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Engine } { run() }
+}

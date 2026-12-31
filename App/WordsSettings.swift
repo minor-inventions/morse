@@ -18,33 +18,23 @@ struct WordsSettings: View {
     @State private var problem: String?
     @State private var removed: (entry: WordList.Entry, file: WordFile)?
     @State private var removalError: String?
-    @FocusState private var newFocused: Bool
+    @FocusState private var newFocused: WordItem.ID?
     @FocusState private var sampleFocused: Bool
-    @FocusState private var writtenFocused: Bool
 
     var body: some View {
         Form {
             Section {
                 HStack {
-                    HStack {
-                        TextField("What you say", text: $newSaid, prompt: Text(""))
-                            .fieldPrompt("You say", label: "What you say", when: newSaid.isEmpty)
-                            .font(Look.reading)
-                            .focused($newFocused)
-                            .modifier(RowField(focused: newFocused))
-                        Image(systemName: "arrow.right").foregroundStyle(Look.windowHint).accessibilityHidden(true)
-                        TextField("How it’s written", text: $newWritten, prompt: Text(""))
-                            .fieldPrompt("Write", label: "How it’s written", when: newWritten.isEmpty)
-                            .font(Look.readingMedium)
-                            .focused($writtenFocused)
-                            .modifier(RowField(focused: writtenFocused))
+                    let items = SettingsPresentation.word
+                    if let index = items.firstIndex(where: { $0.id == .add }) {
+                        fields(items[..<index])
+                        Button(items[index].label, action: add).morseButton()
+                            .frame(width: Look.titleRow)
+                            .disabled(!canAdd)
+                        fields(items[(index + 1)...])
+                    } else {
+                        fields(items[...])
                     }
-                    .padding(.horizontal, Look.Space.x6)
-                    .frame(minHeight: Look.Row.regular)
-                    .modifier(EditingSurface(focused: false))
-                    Button("Add", action: add).morseButton()
-                        .frame(width: Look.titleRow)
-                        .disabled(blank(newSaid) || blank(newWritten))
                 }
                 .labelsHidden()
                 .onSubmit(add)
@@ -125,7 +115,7 @@ struct WordsSettings: View {
             }
         }
         .alert(
-            "Couldn’t update Dictionary",
+            "Couldn’t update \(SettingsPresentation.label(.vocabulary))",
             isPresented: Binding(
                 get: { removalError != nil }, set: { if !$0 { removalError = nil } }
             )
@@ -140,19 +130,34 @@ struct WordsSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in reload() }
     }
 
+    @ViewBuilder private func fields(_ items: ArraySlice<WordItem>) -> some View {
+        if !items.isEmpty {
+            HStack {
+                WordFields(items: items, said: $newSaid, written: $newWritten, field: $newFocused)
+            }
+            .padding(.horizontal, Look.Space.x6)
+            .frame(minHeight: Look.Row.regular)
+            .modifier(EditingSurface(focused: false))
+        }
+    }
+
     private func reload() {
         vocabulary = dictionary.vocabulary()
     }
 
+    private var canAdd: Bool {
+        SettingsPresentation.wordReady(said: newSaid, written: newWritten)
+    }
+
     private func add() {
-        guard !blank(newSaid), !blank(newWritten) else { return }
+        guard SettingsPresentation.word.contains(where: { $0.id == .add }), canAdd else { return }
         let entry = WordList.Entry(said: newSaid, written: newWritten.trimmingCharacters(in: .whitespaces))
         problem = save { try $0.add(entry) }
         if problem == nil {
             gaze.learnedWord()
             newSaid = ""
             newWritten = ""
-            newFocused = true
+            newFocused = WordFields.editable.first?.id
         }
     }
 
@@ -168,9 +173,9 @@ struct WordsSettings: View {
             reload()
             return nil
         } catch let taken as WordDocument.Taken {
-            return "\"\(taken.said)\" is already in your words."
+            return SettingsPresentation.duplicate(taken.said)
         } catch is WordDocument.Invalid {
-            return "What you say can't contain an arrow or start with \"# \"."
+            return SettingsPresentation.label(.invalid)
         } catch {
             return "Couldn't save \(dictionary.words.url.lastPathComponent): \(error.localizedDescription)"
         }
@@ -179,7 +184,7 @@ struct WordsSettings: View {
     @discardableResult
     private func remove(_ entry: WordList.Entry, from file: WordFile) -> Bool {
         do {
-            try file.update { $0.remove(said: entry.said) }
+            try file.update { try $0.remove(said: entry.said) }
             removed = (entry, file)
             reload()
             return true
@@ -206,6 +211,35 @@ struct WordsSettings: View {
     }
 }
 
+private typealias WordItem = SettingsPresentation.WordItem
+
+private struct WordFields: View {
+    static let editable = SettingsPresentation.word.filter { $0.id != .add }
+    let items: ArraySlice<WordItem>
+    @Binding var said: String
+    @Binding var written: String
+    @FocusState.Binding var field: WordItem.ID?
+
+    var body: some View {
+        ForEach(items) { item in
+            let spoken = item.id == .spoken
+            let text = spoken ? $said : $written
+            if item.id != items.first?.id {
+                Image(systemName: spoken ? "arrow.left" : "arrow.right")
+                    .foregroundStyle(Look.windowHint).accessibilityHidden(true)
+            }
+            TextField(item.label, text: text, prompt: Text(""))
+                .fieldPrompt(
+                    LocalizedStringKey(item.label), label: spoken ? "What you say" : "How it’s written",
+                    when: text.wrappedValue.isEmpty
+                )
+                .font(spoken ? Look.reading : Look.readingMedium)
+                .focused($field, equals: item.id)
+                .modifier(RowField(focused: field == item.id))
+        }
+    }
+}
+
 /// One of your words, edited in place. A change is saved on Return or when
 /// you click away; failed edits stay visible until corrected or reverted.
 private struct WordRow: View {
@@ -215,24 +249,16 @@ private struct WordRow: View {
     @State private var error: String?
     @State private var said = ""
     @State private var written = ""
-    @FocusState private var field: Field?
+    @FocusState private var field: WordItem.ID?
     /// Saved or removed: this row is about to be replaced, so it mustn't save again.
     @State private var done = false
-
-    private enum Field { case said, written }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             HStack {
-                TextField("What you say", text: $said).font(Look.reading).focused($field, equals: .said)
-                    .accessibilityLabel("What you say")
-                    .modifier(RowField(focused: field == .said))
-                Image(systemName: "arrow.right").foregroundStyle(Look.windowHint).accessibilityHidden(true)
-                TextField("How it's written", text: $written).font(Look.readingMedium).focused(
-                    $field, equals: .written
-                )
-                .accessibilityLabel("How it's written")
-                .modifier(RowField(focused: field == .written))
+                WordFields(
+                    items: WordFields.editable[...],
+                    said: $said, written: $written, field: $field)
                 RemoveButton(word: entry.said) {
                     done = remove()
                 }
@@ -260,7 +286,7 @@ private struct WordRow: View {
         guard !done else { return }
         let edited = WordList.Entry(said: said, written: written.trimmingCharacters(in: .whitespaces))
         guard edited != entry else { return revert() }
-        guard !edited.said.isEmpty, !edited.written.isEmpty else {
+        guard SettingsPresentation.wordReady(said: edited.said, written: edited.written) else {
             error = "Fill in both fields."
             return
         }
@@ -279,6 +305,7 @@ private struct WordRow: View {
 private struct RemoveButton: View {
     let word: String
     let action: () -> Void
+    private var title: String { SettingsPresentation.label(.remove) + " " + word }
 
     var body: some View {
         Button(action: action) {
@@ -287,7 +314,7 @@ private struct RemoveButton: View {
         .buttonStyle(.borderless)
         .frame(width: 52)
         .foregroundStyle(Look.windowHint)
-        .help("Remove \(word)")
-        .accessibilityLabel("Remove \(word)")
+        .help(title)
+        .accessibilityLabel(title)
     }
 }

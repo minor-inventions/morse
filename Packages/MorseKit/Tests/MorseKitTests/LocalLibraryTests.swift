@@ -48,26 +48,26 @@ import Testing
         _ = await next.result
     }
 
-    @Test("Settings saved with Qwen3's id pick the downloaded model, now Gemma 4 E2B")
+    @Test("Legacy Gemma and Qwen cleanup selections resolve to OpenWhispr")
     func savedID() {
+        #expect(LocalTextModel(rawValue: "gemma-4-e2b-it-4bit") == .downloaded)
+        #expect(LocalTextModel.downloaded.rawValue.hasPrefix("openwhispr-"))
         #expect(LocalTextModel(rawValue: "qwen3-1.7b-4bit") == .downloaded)
         #expect(LocalTextModel(rawValue: "qwen3.5-2b") == nil)
     }
 
-    @Test("Qwen3 keeps cleaning until Gemma 4 E2B is here, and only the app's engine replaces it")
+    @Test("Legacy weights survive migration and only Gemma can serve general tasks")
     func replacing() throws {
         let folder = TestFolder()
-        let text = DownloadedText(store: folder.url, replacing: .qwen3)
-        #expect(!text.isInstalled && !text.needsReplacing)
+        let text = DownloadedText(store: folder.url)
         try place(.qwen3, in: folder.url)
-        #expect(text.isInstalled && text.needsReplacing)
-        #expect(!DownloadedText(store: folder.url).isInstalled)
+        #expect(!text.isInstalled)
         try place(.standard, in: folder.url)
-        #expect(text.isInstalled && !text.needsReplacing)
-        #expect(!DownloadedText(store: folder.url, weights: .qwen3).needsReplacing)
+        #expect(text.isInstalled)
+        #expect(DownloadedText(store: folder.url, weights: .qwen3).isInstalled)
     }
 
-    @Test("A Mac cleaning with Qwen3 downloads Gemma 4 E2B at launch until it lands or is cancelled")
+    @Test("A Mac with legacy cleanup downloads OpenWhispr at launch until it lands or is cancelled")
     func replaceDownloadedText() async throws {
         let defaults = try #require(UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)"))
         let library = LocalLibrary(replacing: { true }) { asset, _ in #expect(asset == .text(.downloaded)) }
@@ -132,6 +132,18 @@ import Testing
         #expect(!settings.cleanup.enabled)
     }
 
+    @Test func localDefaultsExplainWhenMeetingsWillOnlyHaveTranscripts() {
+        let settings = ProviderFixture().providers
+        let changes = settings.recommended(from: .onDevice, appleAvailable: false).filter { $0.task != .speech }
+        let both = ModelPlan(changes, ticks: [:], ready: { _ in false })
+        #expect(both.downloads == [.text(.downloaded)])
+        #expect(both.localNote(hasWriter: false)?.contains("transcripts only") == true)
+        #expect(both.localNote(hasWriter: true) == "These tasks run on this Mac.")
+        let cleanup = ModelPlan(changes, ticks: [.summaries: false], ready: { _ in false })
+        #expect(cleanup.downloads == [.text(.downloaded)])
+        #expect(cleanup.localNote(hasWriter: false) == "These tasks run on this Mac.")
+    }
+
     @Test("A stale credential blocks the whole review.")
     func stale() throws {
         let fixture = ProviderFixture()
@@ -156,7 +168,9 @@ import Testing
         }
         let list = settings.recommended(from: .onDevice, appleAvailable: false)
         #expect(list.compactMap(\.asset) == [.speech(.standard), .text(.downloaded)])
-        #expect(LocalAsset.text(.downloaded).bytes == 3_582_866_859)
+        #expect(LocalAsset.text(.downloaded).bytes == 529_297_728)
+        #expect(LocalAsset.gemma.bytes == 3_582_866_859)
+        #expect(LocalModelOption.gemma.choice == nil)
         #expect(LocalAsset.text(.apple).bytes == 0)
         let job = try #require(library.download(.text(.downloaded)))
         #expect(library.download(.text(.downloaded)) == nil)

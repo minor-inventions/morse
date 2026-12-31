@@ -1,0 +1,32 @@
+namespace polish
+
+priv extern service Input {
+    fn read(mut out: [u8]) -> i64 = "polish_read"
+}
+
+priv fn clean(model: Model, text: str) -> str needs { Engine } {
+    let request = cleanup_prompt(text)
+    if request.is_empty() { return "" }
+    let out = Vec.filled<u8>(16384, 0)
+    let n = Engine.generate(model, std.bytes.of_str(request), mut out)
+    if n <= 0 { return "" }
+    let reply = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()]) catch { _ => return "" }
+    std.text.join(reply.trim().lines(), " ")
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Engine, Input } {
+        let .Some(path) = std.sys.Env.arg(0) else { return 2 }
+        let .Some(model) = Engine.open(std.bytes.of_str(path)) else { return 3 }
+        defer Engine.close(model)
+        let input = Vec.filled<u8>(4097, 0)
+        loop {
+            let n = Input.read(mut input)
+            if n < 0 { break }
+            let text = std.text.from_utf8_slice(input.view_of()[0..n.to_u64()]) catch { _ => "" }
+            let line = "${clean(model, text)}\n"
+            std.sys.Stdio.write_out(std.bytes.of_str(line)) catch { _ => return 4 }
+        }
+        0
+    }
+}

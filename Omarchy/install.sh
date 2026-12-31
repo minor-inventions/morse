@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Puts the build in ~/.local, for this user only. It changes no shortcut and starts nothing.
 #   install.sh                  after build.sh
-#   install.sh --remove         takes it all out except your words
+#   install.sh --remove         preserves settings, vocabulary and saved history
 set -euo pipefail
 cd "$(dirname "$0")"
 home=$HOME/.local/share/morse bin=$HOME/.local/bin config=${XDG_CONFIG_HOME:-$HOME/.config}
 unit=$config/systemd/user/morse-dictation.service
 menu=$config/omarchy/extensions/omarchy-menu.jsonc
+# shellcheck disable=SC2016 # evaluated by the menu
 row='  "setup.default.dictation.morse": {"icon":"󰍬","label":"Morse","checked":"[[ \"$(omarchy-default-dictation)\" == \"morse\" ]]","action":"omarchy-default-dictation morse"},'
 # new_menu TEXT: rewrites the menu file, in place so a link stays a link, after keeping a copy.
 new_menu() {
@@ -25,29 +26,30 @@ if [[ ${1:-} == --remove ]]; then
         text=$(grep -vxF -- "$row" "$menu")
         new_menu "$text"
     fi
+    rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/morse-settings.desktop"
     rm -rf "$unit" "$home" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
     systemctl --user daemon-reload
-    echo "Removed. Your words are still in $config/morse."
+    echo "Removed. Your settings, words and any saved history are still in $config/morse."
     exit
 fi
-[[ -x .build/out/morse && -f .build/out/lib/libtranscribe.so ]] || { echo "Run build.sh first." >&2; exit 1; }
+[[ -x .build/out/morse && -x .build/out/cleaner/morse-cleaner && -f .build/out/lib/libtranscribe.so ]] || { echo "Run build.sh first." >&2; exit 1; }
 mkdir -p "$home" "$bin" "$config/morse" "${unit%/*}"
 
-# The speech model, checked every time: a half-finished download must not look installed.
-model=$home/cohere-nano.gguf
-sum=2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89
-if ! echo "$sum  $model" | sha256sum --check --status 2>/dev/null; then
-    echo "Downloading the speech model (530 MB)"
-    curl --proto '=https' -fL --retry 2 -o "$model.part" \
-        https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf
-    echo "$sum  $model.part" | sha256sum --check --quiet
-    mv "$model.part" "$model"
-fi
+MORSE_HOME="$home" desktop/morse-model nano
+if [[ ${MORSE_CLEANUP:-} != off ]]; then MORSE_HOME="$home" desktop/morse-model edit; fi
+install -m 755 desktop/morse-model "$home/"
+apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+mkdir -p "$apps"
+install -m 644 desktop/morse-settings.desktop "$apps/"
 
 # Copied whole before the old ones go, so a failed copy leaves a working Morse.
+rm -rf "$home/cleaner.new"
+cp -r .build/out/cleaner "$home/cleaner.new"
+rm -rf "$home/cleaner"
+mv "$home/cleaner.new" "$home/cleaner"
 rm -rf "$home/lib.new"
 cp -r .build/out/lib "$home/lib.new"
-rm -rf "$home/lib"
+rm -rf "${home:?}/lib"
 mv "$home/lib.new" "$home/lib"
 install -m 755 .build/out/morse "$home/"
 install -m 644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{words,code-only}.txt "$home/"

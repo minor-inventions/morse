@@ -7,12 +7,11 @@ import Synchronization
 extension CleanupSettings {
     /// Never reuse a remote cleanup connection for a second transcript.
     package var revisionEngine: (any LocalTextEngine)? {
-        if enabled, source == .onDevice, let choice = LocalTextModel(rawValue: model),
-            let selected = engine(for: choice)
-        {
-            return selected
+        let general = providers.localText.flatMap { $0.isInstalled ? $0 : nil }
+        if enabled, source == .onDevice, LocalTextModel(rawValue: model) == .downloaded, let general {
+            return general
         }
-        return engine(for: .apple) ?? engine(for: .downloaded)
+        return engine(for: .apple) ?? general
     }
 }
 

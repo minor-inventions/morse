@@ -1,5 +1,6 @@
 import MorseModels
 import MorseSpeech
+import MorseText
 import SwiftUI
 
 /// Detail navigation belongs to the main window. Re-entering Settings, including via
@@ -19,7 +20,7 @@ final class SettingsNavigation {
 
         var title: String {
             switch self {
-            case .dictation: "Dictation"
+            case .dictation: SettingsPresentation.label(.dictation)
             case .accounts: "Accounts & API keys"
             case .task(.speech): "Speech recognition"
             case .task(.cleanup): "Automatic polishing"

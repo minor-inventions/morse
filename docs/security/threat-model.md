@@ -282,12 +282,14 @@ repo's files through the Hugging Face API and checks each downloaded file agains
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift` and `PinnedModel+Hashes.swift`).
-The Gemma 4 E2B download (on request, or by itself where cleanup still
-uses Qwen3) uses the same checks. Morse verifies the six files
-from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
-pinned commit (`PinnedModel+Hashes.swift`) before loading them from disk, and checks Qwen3 1.7B,
-which it replaces, the same way until E2B has loaded and Qwen3 is deleted. Apple Intelligence
-uses the system model. Neither local text engine sends text to a remote server.
+OpenWhispr Text Edit 0.8B uses a pinned GGUF file for dictation. Morse checks its
+size and SHA-256 before starting the local worker. It sends one transcript at a
+time over pipes and checks the proposed edit before paste. The worker runs with
+the app user's permissions. No transcript appears in the command line.
+For meeting notes and revisions Morse verifies the six Gemma 4 E2B files
+from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release,
+at a pinned commit (`PinnedModel+Hashes.swift`) before loading them from disk.
+Apple Intelligence uses the system model. Local text engines keep text on the Mac.
 Downloaded weights can be shared. Model context is new for each request.
 
 The optional EmbeddingGemma 2 download uses the same checks for six files from

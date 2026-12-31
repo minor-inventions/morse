@@ -1,0 +1,153 @@
+namespace morse_omarchy
+
+pub struct Buddy {
+    now: u64 = 0
+    quiet: u64 = 0
+    motion: Vec<f64> = []
+    reduced: bool = false
+    press: u64 = 0
+    happy: u64 = 0
+    learned: u64 = 0
+    hello: u64 = 0
+    clicks: u64 = 0
+    greetings: u64 = 0
+    signal: str = ""
+    signal_start: u64 = 0
+    next: u64 = 0
+}
+
+pub fn Buddy.asleep(b: Buddy) -> bool {
+    !b.reduced && b.now >= b.quiet + morse.companion.timing(0)
+}
+
+pub fn Buddy.fast(b: Buddy) -> bool {
+    !b.reduced && (b.press > 0 || b.now < b.hello || b.now < b.happy || b.now < b.learned || !b.signal.is_empty())
+}
+
+pub fn Buddy.learn(mut b: Buddy) {
+    if b.reduced { return }
+    b.quiet = b.now
+    b.learned = b.now + morse.companion.timing(3) + morse.companion.timing(4)
+}
+
+pub fn Buddy.event(mut b: Buddy, ev: ui.engine.HostEvent) {
+    if b.reduced { return }
+    if ev.kind == ui.engine.EV_BLUR || ev.kind == ui.engine.EV_MOVE && (ev.a < 0 || ev.b < 0) {
+        b.motion = []
+        b.press = 0
+        b.happy = 0
+        return
+    }
+    if ev.kind == ui.engine.EV_KEY || ev.kind == ui.engine.EV_SCROLL || ev.kind == ui.engine.EV_FOCUS { b.quiet = b.now }
+    if ev.kind != ui.engine.EV_MOVE && ev.kind != ui.engine.EV_DOWN && ev.kind != ui.engine.EV_UP { return }
+    b.quiet = b.now
+    // Wayland gives local coordinates in sixteenths of a point. The 33 x 24
+    // head sits in the fixed brand row, centered at (45.5, 49).
+    let x = ev.a.to_f64() / 16.0 - 45.5
+    let y = ev.b.to_f64() / 16.0 - 49.0
+    let inside = x >= -29.5 && x < 18.5 && y >= -15.0 && y < 15.0
+    if ev.kind == ui.engine.EV_MOVE {
+        if b.motion.is_empty() { b.motion = Vec.filled<f64>(16, 0.0) }
+        let result = morse.companion.update(0, x, y, b.now, mut b.motion)
+        if result == 2 && b.press == 0 { b.happy = b.now + morse.companion.timing(2) }
+    } else if ev.kind == ui.engine.EV_DOWN {
+        if inside { b.press = b.now; b.happy = 0 }
+    } else {
+        let started = b.press
+        b.press = 0
+        if !inside || started == 0 || b.now >= started + morse.companion.timing(1) { return }
+        if ev.mods & 4 != 0 {
+            b.hello = 0
+            b.signal = morse.companion.signal(b.next)
+            b.next = (b.next + 1) % 3
+            b.signal_start = b.now
+            return
+        }
+        b.signal = ""
+        let clicks = morse.companion.greeting(b.clicks, b.now < b.hello)
+        if clicks == 1 { b.greetings += 1; b.hello = b.now + morse.companion.timing(7) }
+        if clicks == 3 && b.clicks == 2 { b.hello = b.now + morse.companion.timing(5) }
+        b.clicks = clicks
+    }
+}
+
+pub fn Buddy.tick(mut b: Buddy, now: u64) {
+    b.now = now
+    if !b.signal.is_empty() && now >= b.signal_start + b.signal.len() * morse.companion.timing(6) { b.signal = "" }
+}
+
+pub fn Buddy.paint(b: Buddy, mut c: ui.canvas.Ctx, ink: ui.Color, paper: ui.Color) {
+    let mood: Mood = .Rest
+    let dx: f32 = 0.0
+    let dy: f32 = 0.0
+    let lift: f32 = 0.0
+    let wink = false
+    let lit = true
+    if !b.motion.is_empty() {
+        dx = std.f32.round(b.motion[0].to_f32() / 2.8)
+        dy = std.f32.round(b.motion[1].to_f32() / 2.0)
+    }
+    if b.asleep() || b.press > 0 && b.now >= b.press + morse.companion.timing(1) {
+        mood = .Asleep
+    } else if !b.signal.is_empty() {
+        lit = b.signal.byte((b.now - b.signal_start) / morse.companion.timing(6)) == 49
+        dx = -1.0
+    } else if b.now < b.hello {
+        if b.clicks == 3 {
+            let t = 1.0 - (b.hello - b.now).to_f32() / morse.companion.timing(5).to_f32()
+            let angle = 12.56637 * t * (2.0 - t)
+            dx = std.f32.round(std.f32.cos(angle))
+            dy = std.f32.round(std.f32.sin(angle))
+        } else {
+            wink = b.hello - b.now > 200 && b.hello - b.now < 530
+            lift = -3.0
+        }
+    } else if b.now < b.happy { mood = .Done }
+    else if b.now < b.learned {
+        dx = 1.0
+        dy = 1.0
+        if b.learned - b.now <= morse.companion.timing(4) { lift = 3.0 }
+    }
+    let face = if mood == .Rest {
+        Face { tracking: .Some(dx), down: dy, wink, mirror: morse.companion.mirror(b.greetings), lit }
+    } else { Face {} }
+    morse(mut c, mood, 1.0, 3.0 + lift, 3.0, 0.0, [0.0; 3], ink, paper, face)
+}
+
+test "sidebar strokes, quiet, greeting, hold and reduced motion" {
+    let b = Buddy { now: 1000 }
+    let event = ui.engine.HostEvent { kind: ui.engine.EV_MOVE, a: 728, b: 784, mods: 0, t_ns: 0 }
+    for x in [-10i32, 10, -10, 10] { event.a = 728 + x * 16; b.event(event) }
+    assert b.happy == 1850
+    b.tick(31000)
+    assert b.asleep()
+    for _ in 0..3 {
+        event.kind = ui.engine.EV_DOWN
+        b.event(event)
+        event.kind = ui.engine.EV_UP
+        b.event(event)
+    }
+    assert !b.asleep() && b.clicks == 3 && b.hello == 32250
+    b.tick(34000)
+    event.kind = ui.engine.EV_DOWN
+    b.event(event)
+    b.tick(34500)
+    event.kind = ui.engine.EV_UP
+    b.event(event)
+    assert !b.fast()
+    event.mods = 4
+    event.kind = ui.engine.EV_DOWN
+    b.event(event)
+    event.kind = ui.engine.EV_UP
+    b.event(event)
+    assert b.signal == morse.companion.signal(0)
+    b.tick(37000)
+    assert !b.fast()
+    b.learn()
+    assert b.fast()
+    let still = Buddy { reduced: true }
+    still.learn()
+    still.event(event)
+    still.tick(40000)
+    assert !still.fast() && !still.asleep()
+}

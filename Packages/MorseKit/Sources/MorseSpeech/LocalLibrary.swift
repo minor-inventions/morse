@@ -6,17 +6,18 @@ import Observation
 /// A download and an assignment are different operations. Two tasks (or speech modes)
 /// can point to the same files, and downloading them never starts a microphone. App search indexes after download when enabled.
 public enum LocalAsset: Hashable, Sendable {
-    case speech(SpeechModel), text(LocalTextModel), appSearch
+    case speech(SpeechModel), text(LocalTextModel), gemma, appSearch
 
     public static var all: [LocalAsset] {
         SpeechModel.all.map(Self.speech)
-            + LocalTextModel.allCases.map(Self.text) + [.appSearch]
+            + LocalTextModel.allCases.map(Self.text) + [.gemma, .appSearch]
     }
 
     public var name: String {
         switch self {
         case .speech(let model): model.name
         case .text(let model): model.name
+        case .gemma: TextWeights.standard.name
         case .appSearch: "EmbeddingGemma 2"
         }
     }
@@ -25,6 +26,7 @@ public enum LocalAsset: Hashable, Sendable {
         switch self {
         case .speech: "Speech to text"
         case .text: "Cleanup"
+        case .gemma: "Meeting notes and revisions"
         case .appSearch: "Find apps, files, photos, videos and audio"
         }
     }
@@ -35,7 +37,8 @@ public enum LocalAsset: Hashable, Sendable {
             // FluidAudio keeps its models in its own folder.
             guard model.engine == .parakeet else { return [Self.own(model.pinned)] }
             return [(model.pinned, Leftovers.models.appending(path: model.pinned.folder))]
-        case .text(.downloaded): return [Self.own(TextWeights.standard.pinned)]
+        case .text(.downloaded): return [Self.own(.openWhispr)]
+        case .gemma: return [Self.own(TextWeights.standard.pinned)]
         case .text(.apple): return []
         case .appSearch: return [Self.own(.embeddingGemma)]
         }
@@ -59,10 +62,11 @@ public enum LocalAsset: Hashable, Sendable {
         return !pins.isEmpty && pins.allSatisfy { $0.isPresent(in: $1) }
     }
 
-    func fetch(text: DownloadedText, progress: @escaping @Sendable (Double) -> Void) async throws {
+    func fetch(text: DownloadedText, cleaner: OpenWhispr, progress: @escaping @Sendable (Double) -> Void) async throws {
         switch self {
         case .speech(let model): try await SpeechEngines.download(model) { progress($0.fraction) }
-        case .text(.downloaded): try await text.download(progress: progress)
+        case .text(.downloaded): try await cleaner.download(progress: progress)
+        case .gemma: try await text.download(progress: progress)
         case .text(.apple): throw CleanupError.localUnavailable
         case .appSearch: try await AppEmbeddings.download(progress: progress)
         }
@@ -104,6 +108,15 @@ public struct ModelPlan: Sendable {
         downloads = selected.compactMap(\.asset).filter { seen.insert($0).inserted && !ready($0) }
     }
 
+    public func localNote(hasWriter: @autoclosure () -> Bool) -> String? {
+        guard !selected.isEmpty else { return nil }
+        if selected.contains(.summary(.onThisMac)), !hasWriter() {
+            return
+                "Meetings will have transcripts only until you download Gemma 4 E2B in Local models or turn on Apple Intelligence."
+        }
+        return "These tasks run on this Mac."
+    }
+
     /// Check all destinations before changing any.
     @MainActor public func validated(using settings: ProviderSettings) -> [ProviderChoice]? {
         guard !selected.isEmpty, downloads.isEmpty,
@@ -125,10 +138,18 @@ public final class LocalLibrary {
             }
         }
     }
-    public private(set) var ready: Set<LocalAsset> = [] {
+    public var ready: Set<LocalAsset> {
+        needsRepair(.text(.downloaded)) ? inventory.subtracting([.text(.downloaded)]) : inventory
+    }
+
+    public func needsRepair(_ asset: LocalAsset) -> Bool {
+        asset == .text(.downloaded) && cleaner.needsRepair
+    }
+
+    private var inventory: Set<LocalAsset> = [] {
         didSet {
-            if searchEnabled, oldValue.contains(.appSearch) != ready.contains(.appSearch) {
-                appIndex?.installed(ready.contains(.appSearch))
+            if searchEnabled, oldValue.contains(.appSearch) != inventory.contains(.appSearch) {
+                appIndex?.installed(inventory.contains(.appSearch))
             }
         }
     }
@@ -140,26 +161,34 @@ public final class LocalLibrary {
     private var transfer: Task<Void, Never>?
 
     typealias Loader = @Sendable (LocalAsset, @escaping @Sendable (Double) -> Void) async throws -> Void
+    private let cleaner: OpenWhispr
     private let fetch: Loader
     private let replacing: @Sendable () -> Bool
 
-    public convenience init(text: DownloadedText, appIndex: AppIndex? = nil) {
-        self.init(appIndex: appIndex, replacing: { text.needsReplacing }) { asset, progress in
-            try await asset.fetch(text: text, progress: progress)
+    public convenience init(text: DownloadedText, cleaner: OpenWhispr = OpenWhispr(), appIndex: AppIndex? = nil) {
+        self.init(
+            cleaner: cleaner, appIndex: appIndex,
+            replacing: {
+                text.isInstalled
+                    || TextWeights.qwen3.pinned.isPresent(
+                        in: CohereSpeech.store.appending(path: TextWeights.qwen3.pinned.folder))
+            }
+        ) { asset, progress in
+            try await asset.fetch(text: text, cleaner: cleaner, progress: progress)
         }
     }
 
-    init(appIndex: AppIndex? = nil, replacing: @escaping @Sendable () -> Bool = { false }, fetch: @escaping Loader) {
+    init(
+        cleaner: OpenWhispr = OpenWhispr(), appIndex: AppIndex? = nil,
+        replacing: @escaping @Sendable () -> Bool = { false }, fetch: @escaping Loader
+    ) {
+        self.cleaner = cleaner
         self.appIndex = appIndex
         self.replacing = replacing
         self.fetch = fetch
     }
 
-    /// A Mac still cleaning with Qwen3 1.7B, the model Gemma 4 E2B replaced, downloads E2B
-    /// in the background; Qwen3 keeps working until E2B loads, then it's removed. Only while
-    /// cleanup uses it. A failed try waits for the next launch, for up to
-    /// `replaceTries` launches (a full disk or a metered connection would fail every time); a
-    /// Cancel stops it for good. Local models can still download it either way.
+    /// For existing local cleanup users only. Keep the old files and honor cancellation.
     @discardableResult
     public func replaceDownloadedText(inUse: Bool, defaults: UserDefaults) -> Task<Void, Never>? {
         let asset = LocalAsset.text(.downloaded)
@@ -174,10 +203,10 @@ public final class LocalLibrary {
         }
     }
 
-    /// Preferences keys: the user cancelled the download that replaces Qwen3, and how many
+    /// Preferences keys: the user cancelled the download that installs OpenWhispr, and how many
     /// launches have started it.
-    static let keepReplaced = "keepQwen3"
-    static let replaceAttempts = "replaceQwen3Attempts"
+    static let keepReplaced = "skipOpenWhispr"
+    static let replaceAttempts = "openWhisprAttempts"
     static let replaceTries = 3
 
     public func refresh() async {
@@ -189,7 +218,7 @@ public final class LocalLibrary {
         let installed = await Task.detached(priority: .utility, operation: scan).value
         guard !Task.isCancelled, generation == revision else { return }
         // Files can reach their final size before the download has verified their digests.
-        ready = installed.filter { $0 != active }
+        inventory = installed.filter { $0 != active }
     }
 
     @discardableResult
@@ -200,6 +229,7 @@ public final class LocalLibrary {
         progress = nil
         failure = nil
         let finish = onDownload?(asset)
+        inventory.remove(asset)
         active = asset
         generation += 1
         let mine = generation
@@ -220,11 +250,11 @@ public final class LocalLibrary {
                 try await fetch(asset, report)
                 try Task.checkCancellation()
                 unfinishedRemovals.remove(asset)
-                ready.insert(asset)
+                inventory.insert(asset)
                 finish?(.ready)
             } catch {
                 finish?(Task.isCancelled ? .cancelled : .failed)
-                ready.remove(asset)
+                inventory.remove(asset)
                 if !Task.isCancelled { failure = asset }
             }
         }
@@ -234,7 +264,7 @@ public final class LocalLibrary {
 
     public func hasDownload(_ asset: LocalAsset) -> Bool {
         LocalAsset.all.contains(asset) && asset != .text(.apple)
-            && (ready.contains(asset) || unfinishedRemovals.contains(asset))
+            && (inventory.contains(asset) || unfinishedRemovals.contains(asset) || needsRepair(asset))
     }
 
     func canRemove(_ asset: LocalAsset, inUse: LocalModelUse) -> Bool {
@@ -247,7 +277,7 @@ public final class LocalLibrary {
         guard canRemove(asset, inUse: inUse) else { throw CocoaError(.fileWriteNoPermission) }
         generation += 1
         defer {
-            if !asset.installed { ready.remove(asset) }
+            if !asset.installed { inventory.remove(asset) }
         }
         do {
             try ModelRemoval.delete(asset.pins)

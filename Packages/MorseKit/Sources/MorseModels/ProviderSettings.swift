@@ -67,12 +67,14 @@ public final class ProviderSettings {
 
     public init(
         defaults: UserDefaults, keys: any KeyStore,
+        cleaner: (any LocalTextEngine)? = nil,
         localText: (any LocalTextEngine)? = nil,
         http: any HTTP = URLSession.cleanup  // network-ok: Reuses cleanup's HTTP client.
     ) {
         self.defaults = defaults
         credentials = ProviderCredentials(keys)
-        accounts = ProviderAccounts(defaults: defaults, keys: credentials, http: http, localText: localText)
+        accounts = ProviderAccounts(
+            defaults: defaults, keys: credentials, http: http, cleaner: cleaner, localText: localText)
         cleanup = CleanupSettings(defaults: defaults, keys: credentials, providers: accounts.providers)
         summary = SummaryChoice(defaults: defaults)
         accounts.onAccountChange = { [weak self] in self?.accountChanged($0) }

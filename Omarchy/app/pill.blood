@@ -14,7 +14,7 @@ pub enum Mode { Loading, Listening, Working, Done, Copied, Stuck, Problem }
 @derive(Copy, Eq)
 priv enum Msg { None }
 
-priv struct Look {
+pub struct Look {
     raw: str
     bg: ui.Color
     ink: ui.Color
@@ -47,7 +47,7 @@ priv fn hex_byte(s: str, at: u64) -> u32 {
 }
 
 /// The color a theme's `colors.toml` gives `key`.
-priv fn color(raw: str, key: str, missing: ui.Color) -> ui.Color {
+pub fn color(raw: str, key: str, missing: ui.Color) -> ui.Color {
     for line in raw.lines() {
         let parts = line.split("=")
         if parts.len() != 2 || parts[0].trim() != key { continue }
@@ -58,7 +58,7 @@ priv fn color(raw: str, key: str, missing: ui.Color) -> ui.Color {
     missing
 }
 
-priv fn read_look(home: str, old: Option<Look>) -> Option<Look> needs { std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net } {
+pub fn read_look(home: str, old: Option<Look>) -> Option<Look> needs { std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net } {
     let raw = std.sys.Fs.read_text("$home/.local/state/omarchy/current/theme/colors.toml") catch { _ => return .None }
     let glassy = std.sys.Fs.exists("$home/.local/state/omarchy/toggles/hypr/window-glassy.lua") ?? false
     if old is .Some(o) && o.raw == raw && o.glassy == glassy { return .None }

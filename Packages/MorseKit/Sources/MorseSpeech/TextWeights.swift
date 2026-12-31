@@ -1,14 +1,11 @@
 import MorseModels
 
-/// Pinned weights `DownloadedText` can run. The app downloads only Gemma 4 E2B, and runs
-/// Qwen3 1.7B only until E2B replaces it. The candidates are for
-/// `just eval --local-cleanup <id>` to compare against it, and nothing in the app offers or
-/// fetches them (docs/research/cleanup-models.md).
+/// MLX weights for general tasks. Other checkpoints are only for evaluation.
 public struct TextWeights: Sendable, Equatable {
     /// What `just eval --local-cleanup` takes.
     public let id: String
     public let name: String
-    let pinned: PinnedModel
+    package let pinned: PinnedModel
     /// Qwen3's pinned tokenizer predates its `enable_thinking` switch, so Morse closes the
     /// empty reasoning block itself. Qwen3.5's template already does; Gemma 4 thinks only
     /// when asked.
@@ -23,7 +20,7 @@ public struct TextWeights: Sendable, Equatable {
     public static let gemma4 = TextWeights(
         id: "gemma4-e4b", name: "Gemma 4 E4B", pinned: .gemma4, closesThinking: false)
     public static let gemma4Small = TextWeights(
-        id: "gemma4-e2b", name: LocalTextModel.downloaded.name, pinned: .gemma4Small, closesThinking: false)
+        id: "gemma4-e2b", name: "Gemma 4 E2B", pinned: .gemma4Small, closesThinking: false)
 
     /// What the app downloads.
     public static let standard = gemma4Small
@@ -59,8 +56,7 @@ extension PinnedModel {
             "tokenizer_config.json": .init(2740, "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
         ])
 
-    /// What Morse downloaded before Gemma 4 E2B. Kept so a Mac that still has it cleans with it
-    /// until E2B loads (`DownloadedText`), and for the eval. Pinned when it was downloaded.
+    /// Legacy installation detection and evaluation only.
     static let qwen = PinnedModel(
         repo: "Qwen/Qwen3-1.7B-MLX-4bit", revision: "21457c6f51ed54a7c16e988c0844db973815c137",
         folder: "Qwen3-1.7B-MLX-4bit",

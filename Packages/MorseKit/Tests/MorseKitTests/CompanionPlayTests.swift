@@ -1,5 +1,6 @@
 import Foundation
 import MorseShell
+import MorseText
 import Testing
 
 struct CompanionPlayTests {

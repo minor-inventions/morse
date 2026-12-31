@@ -1,0 +1,34 @@
+namespace morse.text
+
+test "a form adds without overwriting, replaces in place and preserves source lines" {
+    let raw = "# kept\r\nUse Effect → useEffect\r\nother -> Other"
+    assert word_edit(0, raw, "Use  effect", "wrong", "").status == 2
+    assert word_edit(0, raw, "use effect", "", "").status == 2
+    assert word_edit(1, raw, "renamed", "new", "use effect").text == "# kept\r\nrenamed -> new\r\nother -> Other"
+    assert word_edit(1, raw, "other", "x", "use effect").status == 2
+    assert word_edit(2, raw, "use effect", "", "").text == "# kept\r\nother -> Other"
+    assert word_edit(0, raw, "abc", "xyz", "").text == "${raw}\r\nabc -> xyz\r\n"
+    assert word_edit(0, raw, "a → b", "xyz", "").status == 1
+    assert word_edit(0, raw, "abc", "x\ny", "").status == 1
+    assert !word_ready("  ", "abc")
+    assert settings("word")[2].id == "add"
+}
+
+namespace morse.companion
+
+test "two true turns scratch, leaving or pausing resets, lag is bounded" {
+    let s = Vec.filled<f64>(16, 0.0)
+    for x in [-10.0f64, 0.0, 10.0, 9.0, 10.0, -8.0, -7.0] {
+        assert update(0, x, 0.0, 0, mut s) == 1
+    }
+    assert update(0, 8.0, 0.0, 0, mut s) == 2
+    assert update(0, 0.0, 15.0, 0, mut s) == 1
+    assert update(0, 8.0, 0.0, 1, mut s) == 1
+    assert update(0, -8.0, 0.0, 2, mut s) == 1
+    assert update(0, 8.0, 0.0, 502, mut s) == 1
+    assert update(0, 0.0, 0.0, 503, mut s) == 1 && s[2] == 1.24
+    assert update(1, 0.0, 0.0, 0, mut s) == 1 && s[4] == 0.0
+    assert update(1, 100.0, 100.0, 16, mut s) == 1 && s[4] < 0.0 && s[5] > 0.0
+    assert s[4] * s[4] + s[5] * s[5] <= 6.76
+    assert update(1, 1.0, 10.0, 136, mut s) == 1 && s[4] == 0.0
+}

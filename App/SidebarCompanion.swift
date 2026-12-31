@@ -1,5 +1,5 @@
 import MorseCompanion
-import MorseShell
+import MorseText
 import SwiftUI
 
 /// The same upright dot and capsule as the idle mark. The cutouts reveal
@@ -12,8 +12,7 @@ struct SidebarCompanion: View {
     @Environment(\.appearsActive) private var active
 
     @State private var greeting: Date?
-    @State private var clicks = 0
-    @State private var greetings = 0
+    @State private var helloState = CompanionGreeting()
     @State private var signal: CompanionSignal?
     @State private var nextSignal = 0
     @State private var lit = false
@@ -29,8 +28,8 @@ struct SidebarCompanion: View {
         Beat.greeting()
     }
 
-    // Three clicks during one wink. Let the wobble finish even if the clicks keep coming.
-    private static let dizzyDuration = 1.25
+    private static let dizzyDuration = CompanionTiming.dizzy.seconds
+    private static let winkDuration = CompanionTiming.wink.seconds
 
     private func greet() {
         gaze.wake()
@@ -43,14 +42,7 @@ struct SidebarCompanion: View {
             return
         }
         signal = nil
-        if greeting == nil {
-            greetings += 1
-            clicks = 1
-            greeting = Date()
-        } else if clicks < 3 {
-            clicks += 1
-            if clicks == 3 { greeting = Date() }
-        }
+        if helloState.click(active: greeting != nil) { greeting = Date() }
     }
 
     private var atRest: Bool {
@@ -80,17 +72,17 @@ struct SidebarCompanion: View {
             }
             gaze.wake()
             contented = false
-            try? await Task.sleep(for: .milliseconds(240))
+            try? await Task.sleep(for: CompanionTiming.hold.duration)
             if !Task.isCancelled && interactive { held = true }
         }
         .task(id: gaze.learned) {
             wordReaction = .none
             guard gaze.learned != nil, interactive, selection == .words else { return }
             withAnimation(.easeOut(duration: 0.12)) { wordReaction = .glance }
-            try? await Task.sleep(for: .milliseconds(160))
+            try? await Task.sleep(for: CompanionTiming.glance.duration)
             guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: 0.11)) { wordReaction = .nod }
-            try? await Task.sleep(for: .milliseconds(120))
+            try? await Task.sleep(for: CompanionTiming.nod.duration)
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.17)) {
                 wordReaction = .none
@@ -102,7 +94,7 @@ struct SidebarCompanion: View {
                 return
             }
             contented = true
-            try? await Task.sleep(for: .milliseconds(850))
+            try? await Task.sleep(for: CompanionTiming.scratch.duration)
             if !Task.isCancelled { contented = false }
         }
         .task(id: atRest) {
@@ -119,7 +111,7 @@ struct SidebarCompanion: View {
             for unit in signal.units {
                 guard !Task.isCancelled else { return }
                 lit = unit
-                try? await Task.sleep(for: .milliseconds(145))
+                try? await Task.sleep(for: CompanionTiming.signalUnit.duration)
             }
             guard !Task.isCancelled else { return }
             lit = false
@@ -128,7 +120,7 @@ struct SidebarCompanion: View {
         }
         .task(id: greeting) {
             guard greeting != nil else { return }
-            let duration = clicks == 3 ? Self.dizzyDuration : Self.hello.duration
+            let duration = helloState.dizzy ? Self.dizzyDuration : Self.winkDuration
             try? await Task.sleep(for: .seconds(duration))
             if !Task.isCancelled { greeting = nil }
         }
@@ -137,8 +129,9 @@ struct SidebarCompanion: View {
     private func beat(at date: Date) -> Beat {
         guard let greeting, active, !copied else { return Beat() }
         let elapsed = max(0, date.timeIntervalSince(greeting))
-        guard clicks == 3 else {
-            return reduceMotion ? Beat(wink: 0) : Self.hello.value(time: elapsed)
+        guard helloState.dizzy else {
+            return reduceMotion
+                ? Beat(wink: 0) : Self.hello.value(time: elapsed * Self.hello.duration / Self.winkDuration)
         }
         if reduceMotion { return Beat(spin: 0) }
 
@@ -187,7 +180,7 @@ struct SidebarCompanion: View {
         var face = CompanionPose()
         face.smiling = copied || (interactive && contented)
         face.closed = interactive && (gaze.asleep || held)
-        face.mirrored = greeting != nil && greetings.isMultiple(of: 7)
+        face.mirrored = greeting != nil && helloState.mirrored
         face.openness = pointer?.openness ?? 1
         if signal != nil {
             face.gaze = CGSize(width: -2.8, height: 0)
@@ -196,7 +189,7 @@ struct SidebarCompanion: View {
         } else if interactive && wordReaction != .none && selection == .words {
             face.gaze = CGSize(width: 2.6, height: 1.5)
         } else {
-            face.gaze = interactive && gaze.lag != .zero ? gaze.lag : pointer?.offset ?? resting
+            face.gaze = interactive && gaze.lag != .zero ? gaze.lag : pointer?.offset.size ?? resting
         }
         return face
     }

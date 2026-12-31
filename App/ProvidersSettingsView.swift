@@ -16,7 +16,9 @@ struct SettingsOverview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Features").font(Look.section).accessibilityAddTraits(.isHeader)
-            feature("Dictation", detail: dictationDetail, status: dictationStatus, page: .dictation)
+            feature(
+                SettingsNavigation.Screen.dictation.title, detail: dictationDetail, status: dictationStatus,
+                page: .dictation)
             feature(
                 "Meetings", detail: meetingsDetail,
                 status: model.meetings.notes.startMode.rawValue, page: .meetings)
