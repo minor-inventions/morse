@@ -80,16 +80,26 @@ extension ProviderChoice {
     }
 }
 
-/// The same checked changes drive the download list and the final confirmation.
+extension ProviderChoice {
+    /// Whether a review of several changes ticks it before the user does. Never one that sends out what other
+    /// people said: that takes a tick of its own.
+    var startsTicked: Bool {
+        if case .summary(let model) = self { return model == .onThisMac }
+        return true
+    }
+}
+
+/// The same checked changes drive the checkboxes, the download list and the final confirmation.
 public struct ModelPlan: Sendable {
     public let selected: [ProviderChoice]
     public let downloads: [LocalAsset]
 
+    /// `ticks` holds only the boxes the user has changed.
     public init(
-        _ proposals: [ProviderChoice], excluding: Set<ProviderTask>,
+        _ proposals: [ProviderChoice], ticks: [ProviderTask: Bool],
         ready: (LocalAsset) -> Bool
     ) {
-        selected = proposals.filter { !excluding.contains($0.task) }
+        selected = proposals.filter { ticks[$0.task] ?? $0.startsTicked }
         var seen = Set<LocalAsset>()
         downloads = selected.compactMap(\.asset).filter { seen.insert($0).inserted && !ready($0) }
     }

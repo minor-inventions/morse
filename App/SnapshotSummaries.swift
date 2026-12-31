@@ -27,7 +27,14 @@
                     navigation.show(.accounts)
                     navigation.connected(item, known: false, settings: settings)
                     await shot(window, "review-after-connecting-\(name)\(look)", folder)
+                    NotificationCenter.default.post(name: DefaultsReview.snapshotTick, object: nil)
+                    await shot(window, "review-summaries-ticked-\(name)\(look)", folder)
                 }
+                _ = settings.selectPlanCleanup(AppDefaults.snapshotAccount, model: "gpt-6-luna")
+                navigation.show(.accounts)
+                navigation.push(.defaults(plan))
+                await shot(window, "review-only-summaries\(look)", folder)
+                settings.cleanup.enabled = false
                 settings.hideForSnapshot(.anthropic)
                 navigation.show(.accounts)
                 navigation.connected(claude, known: false, settings: settings)

@@ -430,8 +430,8 @@ Accessibility → Display.
 **Automatic polishing**. The gear on the Dictation page opens the same settings. The back arrow returns to where you started.
 
 Manage connections in **Settings → Accounts & API keys**. To set several models at
-once, choose **Use defaults**, pick a provider and uncheck any changes you
-don’t want. You can review the old and new models before you apply them.
+once, choose **Use defaults**, pick a provider and check the changes you
+want. They start checked, except meeting summaries that would go to a provider: check that one yourself. You can review the old and new models before you apply them.
 When you add an account or a key in **Accounts & API keys** that Morse has a model to recommend for, it shows
 the same review: dictation cleanup and, for ChatGPT, OpenAI and Anthropic, meeting summaries. If you add one while choosing a
 model for a task, you go back to that task instead. Connecting a provider or downloading a model

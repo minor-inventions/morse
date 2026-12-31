@@ -5,6 +5,10 @@ import SwiftUI
 /// One review for a direct selection or a set of recommended changes. Capture the
 /// actual models before drawing checkboxes so a refresh can never change the deal.
 struct DefaultsReview: View {
+    #if DEBUG
+        /// Ticks Meeting summaries, for snapshots.
+        static let snapshotTick = Notification.Name("MorseDefaultsReviewSnapshotTick")
+    #endif
     let model: AppModel
     let item: ProviderItem
     var single: ProviderChoice?
@@ -14,14 +18,15 @@ struct DefaultsReview: View {
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
     @State private var proposals: [SelectionReview]?
-    @State private var excluded: Set<ProviderTask> = []
+    /// The boxes the user has changed. A reload keeps them.
+    @State private var ticks: [ProviderTask: Bool] = [:]
     @State private var issue: String?
     @State private var unlisted = false
     @State private var reload = 0
 
     private var plan: ModelPlan {
         ModelPlan(
-            (proposals ?? []).map(\.choice), excluding: excluded,
+            (proposals ?? []).map(\.choice), ticks: single.map { [$0.task: true] } ?? ticks,
             ready: { model.ready($0) })
     }
 
@@ -61,6 +66,8 @@ struct DefaultsReview: View {
         }
     }
 
+    private func ticked(_ task: ProviderTask) -> Bool { plan.selected.contains { $0.task == task } }
+
     private var confirmation: String {
         if let single { return "Use for " + single.task.rawValue }
         return item == .onDevice ? "Apply defaults" : "Use " + item.name
@@ -76,6 +83,9 @@ struct DefaultsReview: View {
             }
         }
         .task(id: reload) { await load() }
+        #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: Self.snapshotTick)) { _ in ticks[.summaries] = true }
+        #endif
         if let issue {
             Text(issue).settingsNote()
             Button("Review again") {
@@ -109,10 +119,8 @@ struct DefaultsReview: View {
                         Toggle(
                             task == .cleanup ? "Dictation cleanup" : task.rawValue,
                             isOn: Binding(
-                                get: { !excluded.contains(task) },
-                                set: { value in
-                                    if value { excluded.remove(task) } else { excluded.insert(task) }
-                                })
+                                get: { ticked(task) },
+                                set: { ticks[task] = $0 })
                         ).toggleStyle(.checkbox).fixedSize()
                     } else {
                         Text(task.rawValue).font(Look.rowTitle)
@@ -148,7 +156,7 @@ struct DefaultsReview: View {
         }
         if !plan.selected.isEmpty && item == .onDevice { Text("These tasks run on this Mac.").settingsNote() }
         ForEach(proposals ?? [], id: \.choice.task) { row in
-            if !excluded.contains(row.choice.task) && !row.message.isEmpty {
+            if ticked(row.choice.task) && !row.message.isEmpty {
                 if row.choice.task == .summaries {
                     // Other people's words: never small print.
                     Text(row.message).font(Look.body).fixedSize(horizontal: false, vertical: true)

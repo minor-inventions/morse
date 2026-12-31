@@ -221,6 +221,28 @@ import Testing
         #expect(many.options <= 2)
     }
 
+    @Test("A review ticks everything but summaries that would leave the Mac, and keeps what the user changed")
+    func startsTicked() async throws {
+        let auth = try ChatGPTFixture()
+        let settings = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })
+        let id = try await Self.plan(in: settings, auth, models: ["gpt-6-luna", "gpt-6.1-terra"])
+        for provider in [CleanupProvider.openAI, .anthropic] {
+            try settings.saveKey("test", for: .api(provider))
+            let listed = provider.models + provider.summaryModels
+            try await settings.load(.api(provider)) { listed.map { .init(id: $0.id, name: $0.name) } }
+        }
+        func ticked(_ item: ProviderItem, _ ticks: [ProviderTask: Bool] = [:]) -> [ProviderTask] {
+            ModelPlan(settings.recommended(from: item), ticks: ticks, ready: { _ in true }).selected.map(\.task)
+        }
+        for item in [ProviderItem.chatGPT(id), .api(.openAI), .api(.anthropic)] {
+            #expect(settings.recommended(from: item).map(\.task) == [.cleanup, .summaries])
+            #expect(ticked(item) == [.cleanup])
+            #expect(ticked(item, [.summaries: true]) == [.cleanup, .summaries])
+            #expect(ticked(item, [.cleanup: false]).isEmpty)
+        }
+        #expect(ticked(.onDevice) == [.speech, .cleanup, .summaries], "nothing leaves the Mac")
+    }
+
     // MARK: After connecting
 
     @Test("Connecting for a task goes back to it", arguments: ProviderTask.allCases)
