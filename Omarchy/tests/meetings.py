@@ -48,6 +48,24 @@ class Recording(unittest.TestCase):
             self.assertEqual(meetings.select("50", "52", "51")[1], 42)
             self.assertEqual(meetings.select("50", "")[0], {"call": "50"})
 
+    def test_uninstall_keeps_meetings_when_state_and_app_share_a_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            data = home / ".local/share"
+            app = data / "morse"
+            saved = meetings.publish(app / "meetings", {"note": "Keep me"}, datetime.now())
+            (app / "morse").touch()
+            for name in ("systemctl", "omarchy-default-dictation"):
+                tool = home / name
+                tool.write_text("#!/bin/sh\nexit 0\n")
+                tool.chmod(0o700)
+            env = dict(HOME=folder, XDG_STATE_HOME=str(data), XDG_DATA_HOME=str(data),
+                       XDG_CONFIG_HOME=str(home / ".config"), PATH=folder + ":/usr/bin")
+            subprocess.run([Path(__file__).resolve().parents[1] / "install.sh", "--remove"],
+                           env=env, check=True, stdout=subprocess.DEVNULL)
+            self.assertFalse((app / "morse").exists())
+            self.assertEqual(json.loads((app / "meetings" / saved).read_text()), {"note": "Keep me"})
+
     def test_notes_are_private_and_audio_is_not_in_the_library(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "meetings"
@@ -68,11 +86,18 @@ class Recording(unittest.TestCase):
                 "pw-record": """import os, sys, time
 assert sys.argv[1] == '--target'
 assert 'node.dont-fallback=true' in sys.argv[4] and 'node.dont-reconnect=true' in sys.argv[4]
+if os.getenv("END") and sys.argv[2] == "11": time.sleep(.2)
 os.write(1, sys.argv[2].encode())
-time.sleep(0.15 if os.getenv("END") else 10)""",
-                "morse": """import sys
+if os.getenv("END"):
+    while not os.path.exists(os.environ["END"]): time.sleep(.01)
+else:
+    time.sleep(10)""",
+                "morse": """import os, sys
 assert sys.argv[1] == '--meeting'
-print('[0:00.0] Track ' + sys.stdin.read())""",
+data = sys.stdin.buffer.read()
+marker = data.lstrip(bytes(1))
+if os.getenv("END") and marker == b"11": assert len(data) >= 3200
+print('[0:00.0] Track ' + marker.decode())""",
             }
             for name, body in programs.items():
                 path = home / name
@@ -92,10 +117,12 @@ print('[0:00.0] Track ' + sys.stdin.read())""",
             self.assertEqual(json.loads(saved.read_text()), {"mic": "[0:00.0] Track 11\n", "call": "[0:00.0] Track 12\n"})
 
             for command in ("discard", "", "save"):
+                end = home / ("end-" + command)
                 with subprocess.Popen([sys.executable, "-I", meetings.__file__, "record", str(library), "12", "11"],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                                      env=dict(env, END="1")) as p:
+                                      env=dict(env, END=str(end))) as p:
                     self.assertEqual(p.stdout.readline(), "ready\n")
+                    end.touch()
                     self.assertEqual(p.stdout.readline(), "ended\n")
                     output, _ = p.communicate(command + "\n" if command else "", timeout=5)
                     self.assertEqual(p.returncode, 0)

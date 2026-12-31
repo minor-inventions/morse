@@ -28,11 +28,12 @@ test "opening, annotating and deleting a meeting leaves dictation and unrelated 
         let .Some(reopened) = open_meeting(folder, name) else { assert false; return }
         assert reopened.note == "Send agenda" && reopened.call == doc.call
         assert doc.store(folder, name, "Send agenda", "Sam will send the agenda.")
-        assert !reopened.annotate(folder, name, "Stale")
-        assert doc.annotate(folder, name, "New note")
+        assert reopened.annotate(folder, name, "New note")
+        assert reopened.summary == "Sam will send the agenda."
+        assert !doc.annotate(folder, name, "Stale")
         let .Some(updated) = open_meeting(folder, name) else { assert false; return }
         assert updated.note == "New note" && updated.summary == "Sam will send the agenda."
-        assert !reopened.delete(folder, name)
+        assert !doc.delete(folder, name)
         assert open_meeting(folder, name) is .Some(_)
         assert updated.delete(folder, name)
         assert !doc.annotate(folder, name, "stale")

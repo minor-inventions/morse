@@ -61,7 +61,11 @@ priv fn current(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.F
 }
 
 pub fn MeetingFile.annotate(mut doc: MeetingFile, dir: str, name: str, note: str) -> bool needs { std.sys.Fs } {
-    doc.store(dir, name, note, doc.summary.clone())
+    let .Some(latest) = open_meeting(dir, name) else { return false }
+    if latest.call != doc.call || latest.mic != doc.mic || latest.note != doc.note { return false }
+    if !latest.store(dir, name, note, latest.summary.clone()) { return false }
+    doc = move latest
+    true
 }
 
 pub fn MeetingFile.store(mut doc: MeetingFile, dir: str, name: str, note: str, summary: str) -> bool needs { std.sys.Fs } {
@@ -78,7 +82,6 @@ pub fn MeetingFile.store(mut doc: MeetingFile, dir: str, name: str, note: str, s
 }
 
 pub fn MeetingFile.delete(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.Fs } {
-    if !recording(name) { return false }
     let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
     defer std.sys.Fs.Lock.release(move lock)
     if !current(doc, dir, name) { return false }

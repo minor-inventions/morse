@@ -94,7 +94,7 @@ test-settings)
     rm -rf "${out:?}/lib"
     mkdir -p "$out/lib"
     cp -r "$vendor"/lib/* wgpu/lib/libwgpu_native.so "$out/lib/"
-    cp ../../desktop/meetings.py "$out/"
+    cp ../../desktop/meetings.py ../../desktop/morse-model "$out/"
     ;;
 *) echo "usage: build.sh [test|test-settings]" >&2; exit 2 ;;
 esac

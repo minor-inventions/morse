@@ -12,6 +12,7 @@ priv enum BookAction {
     Summary
     Cancel
     Note { value: str }
+    DiscardDraft
     Save
     Delete
     Keep
@@ -181,6 +182,7 @@ priv fn detail(mut v: ui.View<BookAction>, b: Book) {
     let style = v.style(ui.Style { bg: .Some(t.ink.with_alpha(0.08)), color: .Some(t.ink), font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO }, pad: ui.Insets.all(9.0) })
     v.row("edit", ui.Box { gap: 10.0 }) { mut v =>
         v.field("note${b.selected}", "Add a note or follow-up", b.draft, ui.FieldSpec { style }, |move value| .Note { value: move value })
+        if b.draft != b.doc.note { control(mut v, "discardDraft", "Discard draft", t, false, .DiscardDraft) }
         control(mut v, "save", "Save", t, b.draft != b.doc.note, .Save)
     }
     v.row("summary", ui.Box { align: .Center }) { mut v =>
@@ -225,8 +227,12 @@ priv fn draw_book(b: Book, mut v: ui.View<BookAction>) {
 }
 
 priv fn act(mut b: Book, move msg: BookAction, move cmds: ui.Cmds<BookAction>) -> ui.Cmds<BookAction> {
+    b.notice = ""
     match move msg {
-        .Note { value } => { b.draft = move value; b.notice = ""; b.confirm = false }
+        .Select { index } => {
+            if index < b.sources.len() { b.chosen.choose(b.sources[index]) }
+        }
+        .Note { value } => { b.draft = move value; b.confirm = false }
         other => b.action = move other
     }
     move cmds
@@ -276,17 +282,14 @@ priv fn change(mut b: Book) needs { std.sys.Process, std.sys.Fs } {
     let action = std.mem.replace(mut b.action, BookAction.None)
     let confirm = b.confirm
     b.confirm = false
-    b.notice = ""
     if b.draft != b.doc.note && (action is .Open { .. } || action is .New) {
         b.notice = "Save your note before switching meetings."
         return
     }
     match move action {
         .New => new_page(mut b)
+        .DiscardDraft => new_page(mut b)
         .Start => b.notice = "Select an app or a microphone first."
-        .Select { index } => {
-            if index < b.sources.len() { b.chosen.choose(b.sources[index]) }
-        }
         .Open { index } => {
             if index < b.names.len() { show_meeting(mut b, b.names[index].clone()) }
         }
@@ -351,7 +354,6 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         b.stage = .Summarizing
     } else { b.stage = .Connecting }
     b.seconds = 0
-    b.notice = ""
     scene.invalidate()
     let began = std.sys.Clock.now()
     let bytes = std.bytes.Bytes.new()
@@ -488,8 +490,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
     let app = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
     let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
-    b.names = saved_meetings(dir)
-    b.action = .Refresh
+    new_page(mut b)
     let gemma = "$app/gemma.gguf"
     let checked: u64 = 0
     let scanned: u64 = std.sys.Clock.now()
@@ -501,13 +502,13 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
             if read_look(home, .Some(b.theme.clone())) is .Some(next) { b.theme = next; scene.invalidate() }
         }
         if b.action is .Refresh || now - scanned >= 4_000_000_000 && b.selected.is_empty() && b.action is .None {
-            if b.action is .Refresh { b.chosen = Sources {}; b.action = .None; b.notice = "" }
+            if b.action is .Refresh { b.chosen = Sources {}; b.action = .None }
             scanned = now
             let adapter = b.adapter.clone()
             let open = true
             scope {
                 let pending = fork { out_text("python3", ["-I", adapter.clone(), "sources"]) }
-                while !pending.is_finished() {
+                while b.action is .None && !pending.is_finished() {
                     if !step(mut win, mut scene, mut b) { open = false; break }
                 }
                 let raw = pending.join_ok()
@@ -547,7 +548,10 @@ test "meeting window selects a source, waits for the recorder and opens its save
         assert save_file("$root/recorder.py", body)
         let c = ui.Color.srgb(10, 20, 30, 1.0)
         let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
-        let b = Book { theme, dir: root.clone(), adapter: script, sources: [AudioSource { label: "Call", id: "53", mic: false }] }
+        let b = Book { theme, dir: root.clone(), adapter: script, sources: [
+            AudioSource { label: "Call", id: "53", mic: false },
+            AudioSource { label: "Mic", id: "54", mic: true },
+        ] }
         let win = ui.Window.open(880.0, 560.0, "Test", .Dark, .Headless { scale: .Scale1x })
         defer win.close()
         let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
@@ -556,11 +560,19 @@ test "meeting window selects a source, waits for the recorder and opens its save
         scene.input_with(mut b, .Focus { id: link }, draw_book, act)
         scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
         assert b.action is .Navigate { index: 3 }
+        b.action = .None
         let key = ui.key("book").child("content").child("choices").child("source0")
         scene.input_with(mut b, .Focus { id: key }, draw_book, act)
         scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
-        change(mut b)
-        assert b.chosen.call == "53" && b.chosen.mic.is_empty()
+        b.chosen.mic = "54"
+        let mic = ui.key("book").child("content").child("choices").child("source1")
+        scene.input_with(mut b, .Focus { id: mic }, draw_book, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
+        let _ = scene.step_host_with(b, mut win, draw_book)
+        let start = ui.key("book").child("content").child("start")
+        scene.input_with(mut b, .Focus { id: start }, draw_book, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
+        assert b.action is .Start && b.chosen.call == "53" && b.chosen.mic.is_empty()
         assert run_capture(mut win, mut scene, mut b)
         assert b.selected == name && b.turns.len() == 1 && b.stage == .Idle
         assert save_file("$root/recorder.py", "import sys\nassert sys.argv[1:] == ['summary']\nassert 'Hello' in sys.stdin.read()\nprint('Meeting greeting.')\n")
