@@ -326,6 +326,12 @@ prints each reply and which check would refuse it.
 For the first take in an ordinary text field, add `--inline-edits` to both
 plain and cleanup evaluations. This enables the same spoken repairs as the app.
 Leave it off to reproduce historical scoreboard runs. Terminal rules still apply.
+To compare cleanups on the same words, `just eval --model cohere-nano --hear clips.ndjson` writes
+down what the speech model said in clips you list as `{"id": …, "said": "/path/to/clip.wav"}`, one
+to a line. `just eval --local-cleanup gemma4-e2b --replay heard.ndjson` runs those words
+through the pipeline as the app would and shows any reply the checks turned down. `--check`
+runs the checks on another cleanup's `reply` to each `said`. The output holds transcripts, so keep it
+out of the repo.
 `--print-trials` prints a line starting with `trial ` and a JSON object with
 the prompt ID, status and final text on success. Like `--all`, it can expose
 transcripts. Keep private runs local. The scoreboard JSON never includes that text.

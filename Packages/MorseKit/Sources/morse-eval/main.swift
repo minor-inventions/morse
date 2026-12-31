@@ -34,6 +34,8 @@ import Synchronization
 // --no-code-words  skip the code-words stage, to see what it adds.
 // --no-near-misses skip matching near misses of the project's and the screen's names.
 // --write-down  after --model: writes down the clips a file lists, for `just dictation-eval`.
+// --hear, --replay, --check  after --model: compare cleanups on the same words (Replay.swift).
+//             --replay goes last, after --local-cleanup.
 // --mine      your own recordings from `just record-evals` instead (Application Support).
 //             `--mine messy` scores your messy dictations instead.
 // --json      also write the summary as JSON, for `just scoreboard`.
@@ -138,6 +140,12 @@ func main() async throws {
             }
             modelID = id
         case "--write-down": return try await writeDown(arguments.popFirst(), model: modelID)
+        case "--hear": return try await hear(arguments.popFirst(), model: modelID)
+        case "--check": return try check(arguments.popFirst())
+        case "--replay":
+            let cleanup =
+                cleaning ? try await evaluationCleanup(local: localCleanup, candidate: candidate).engine : nil
+            return try await replay(arguments.popFirst(), model: modelID, cleanup: cleanup)
         case "--mine":
             // `--mine messy`: those lines from the same sitting.
             var mine = Recordings.standard

@@ -26,7 +26,7 @@ func writeDown(_ list: String?, model: String) async throws {
     }
 }
 
-private func samples(_ path: String) throws -> [Float] {
+func samples(_ path: String) throws -> [Float] {
     try Data(contentsOf: URL(fileURLWithPath: path)).withUnsafeBytes { bytes in
         bytes.bindMemory(to: Int16.self).map { Float($0) / 32_768 }
     }
