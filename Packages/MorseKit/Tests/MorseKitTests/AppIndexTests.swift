@@ -75,6 +75,25 @@ struct AppIndexTests {
         #expect(passes.withLock { $0 } == 2)
     }
 
+    @Test("Each time search is turned on or the model arrives counts as a new run, and there's none in between")
+    func runs() async throws {
+        let index = AppIndex { _ in }
+        let library = LocalLibrary(appIndex: index) { _, _ in Issue.record("Unexpected download") }
+        library.searchEnabled = false
+        await library.refresh { [.appSearch] }
+        #expect(index.run == nil)
+        library.searchEnabled = true
+        let first = try #require(index.run)
+        library.searchEnabled = false
+        #expect(index.run == nil)
+        library.searchEnabled = true
+        let second = try #require(index.run)
+        #expect(second != first)
+        // Getting ready doesn't ask again: the search already waits for it.
+        try await index.waitUntilReady()
+        #expect(index.run == second)
+    }
+
     @Test("Turning search off invalidates a pending match even if it is back on when scoring finishes")
     func staleScore() async throws {
         let started = AsyncStream<Void>.makeStream()

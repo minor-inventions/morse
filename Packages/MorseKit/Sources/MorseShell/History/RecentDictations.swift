@@ -68,6 +68,8 @@ public struct RecentDictations: Sendable, Equatable {
     /// Turning retention off removes the damaged file but keeps this session in memory.
     public mutating func didDeleteFile() { recovery = nil }
 
+    mutating func dropOldChats() { oldChats.removeAll() }
+
     /// Wake just past the first moment anything here has to go, even on an idle Mac.
     public var nextExpiry: Date? {
         let dictations = entries.map { $0.date.addingTimeInterval(Self.maxAge + 1) }

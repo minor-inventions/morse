@@ -31,9 +31,23 @@ import Testing
         #expect(names("missing", apps).isEmpty)
     }
 
-    @Test("Nothing typed, or a single letter, lists no apps")
+    @Test("Nothing typed, or a single letter, suggests no apps, but an app can be called one letter")
     func tooShort() {
-        for typed in ["", " ", "c", "open "] { #expect(names(typed, [app("Calculator")]).isEmpty, "\(typed)") }
+        let apps = [app("Calculator"), app("Vitamin C"), app("R"), app("Statistics", ["CFBundleDisplayName": "S"])]
+        for typed in ["", " ", "c", "open "] { #expect(names(typed, apps).isEmpty, "\(typed)") }
+        #expect(names("r", apps) == ["R"])
+        #expect(names("open S", apps) == ["Statistics"])
+    }
+
+    @Test("An app's own name comes before another app that only goes by it, even a running one")
+    func collisions() {
+        let shared = ["Chorus", "Cadence"].map { app($0, ["CFBundleName": "Music Player"], running: true, used: 100) }
+        #expect(names("open Music Player", shared) == ["Cadence", "Chorus"])
+        #expect(names("open Music Player", shared + [app("Music Player")]) == ["Music Player", "Cadence", "Chorus"])
+        // The same goes for the names Morse adds itself.
+        #expect(
+            names("GitHub", [app("GitHub Desktop", running: true), app("GitHub")]) == ["GitHub", "GitHub Desktop"])
+        #expect(names("Claude Code", [app("Claude", running: true), app("Claude Code")]) == ["Claude Code", "Claude"])
     }
 
     @Test("Said as people say it: open, the, my, app, other names and accents")

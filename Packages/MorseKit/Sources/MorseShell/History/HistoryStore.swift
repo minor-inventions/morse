@@ -33,6 +33,8 @@ public final class HistoryStore {
             if keepHistory {
                 saveDictation()
             } else {
+                // Even if deleting fails: turning saving on again must not write them back.
+                recent.dropOldChats()
                 sync()
             }
         }
@@ -164,6 +166,8 @@ public final class HistoryStore {
         }
         if !keepHistory || clearTotals { clearsOldFiles = true }
         if clearsOldFiles {
+            // How long the Assistant's drawings took.
+            defaults.removeObject(forKey: "visualPacing.v1")
             update {
                 try file.clearOldAssistantFiles()
                 clearsOldFiles = false

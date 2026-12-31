@@ -14,6 +14,8 @@ public final class AppIndex {
 
     public typealias Progress = @MainActor @Sendable (Double) -> Void
     public private(set) var state: State = .idle
+    /// Nil while there's no model to search with, or search is off. A new number each time it's back.
+    public var run: Int? { state == .idle ? nil : revision }
     private let prepare: @Sendable (@escaping Progress) async throws -> Void
     private var revision = 0
     private var job: Task<Void, any Error>?

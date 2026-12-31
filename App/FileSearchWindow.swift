@@ -57,8 +57,7 @@ private struct SearchResults: View {
     @State var installed: [InstalledApp]
     let looksForApps: Bool
     let close: () -> Void
-    /// Apps that fit a description, and the words they were found for.
-    @State private var described: (query: String, apps: [InstalledApp]) = ("", [])
+    @State private var appMatches = AppMatches()
     @State private var unopened: String?
     @State private var matches: [FileItem] = []
     @State private var setup = false
@@ -85,11 +84,10 @@ private struct SearchResults: View {
         let results: Int
     }
 
-    /// By name right away, so Return never waits.
-    private var apps: [InstalledApp] {
-        let named = AppSearch.named(text, in: installed)
-        return named.isEmpty && described.query == text ? described.apps : named
-    }
+    private var apps: [InstalledApp] { appMatches.shown(for: text, in: installed, index: appIndex) }
+
+    /// The search model on this Mac: nil until it's downloaded and search is on.
+    private var appIndex: Int? { files.enabled ? library.appIndex?.run : nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
@@ -187,7 +185,7 @@ private struct SearchResults: View {
         .frame(minWidth: Look.formWidth * 0.7, minHeight: Look.settingsHeight / 2)
         .onExitCommand(perform: close)
         .task { if looksForApps { installed = await AppInventory.installed() } }
-        .task(id: Described(query: text, apps: installed.count)) { await describe(text) }
+        .task(id: AppMatches.Lookup(text, in: installed, index: appIndex)) { await describe() }
         .sheet(isPresented: $setup) { FileSetupSheet(files: files, library: library) }
         .sheet(item: $playback) { item in
             MediaPreview(files: files, item: item)
@@ -237,21 +235,17 @@ private struct SearchResults: View {
         }
     }
 
-    private struct Described: Equatable {
-        let query: String
-        let apps: Int
-    }
-
-    /// Uses the search model on this Mac, once it's downloaded and search is on.
-    private func describe(_ query: String) async {
-        guard files.enabled, let index = library.appIndex, AppSearch.named(query, in: installed).isEmpty else { return }
+    private func describe() async {
+        let query = text
+        guard let index = library.appIndex, let lookup = AppMatches.Lookup(query, in: installed, index: appIndex)
+        else { return }
         do {
             try await Task.sleep(for: .milliseconds(160))
             let found = try await AppSearch.described(query, in: installed) { [embeddings] request, descriptions in
                 try await index.search { try await embeddings.scores(request, descriptions: descriptions) }
             }
             try Task.checkCancellation()
-            described = (query, found)
+            appMatches.found(found, for: lookup)
         } catch {}
     }
 
@@ -261,7 +255,6 @@ private struct SearchResults: View {
                 close()
             } else {
                 installed.removeAll { $0 == app }
-                described.apps.removeAll { $0 == app }
                 unopened = app.name
             }
         }

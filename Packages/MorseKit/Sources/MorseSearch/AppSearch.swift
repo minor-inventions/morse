@@ -8,14 +8,18 @@ public enum AppSearch {
 
     static let most = 4
 
-    /// Apps whose name, or a word in it, starts with what was typed. The whole name comes first,
-    /// then the start of a name; equal matches put running and recent apps first.
+    /// Apps whose name, or a word in it, starts with what was typed. An app's own whole name comes
+    /// first, then another name it goes by, then the start of a name; equal matches put running
+    /// and recent apps first. A single letter only matches a whole name.
     public static func named(_ typed: String, in apps: [InstalledApp]) -> [InstalledApp] {
         let query = target(typed)
-        guard query.count > 1 else { return [] }
-        let wanted = [query] + [aliases[query]].compactMap { $0?.lowercased() }
+        guard !query.isEmpty else { return [] }
+        let known = aliases[query]?.lowercased()
         let ranked = apps.compactMap { app -> (rank: Int, app: InstalledApp)? in
-            wanted.compactMap { rank($0, app) }.min().map { ($0, app) }
+            // What people call an app is never better than an app really called that.
+            let ranks = [rank(query, app), known.flatMap { rank($0, app) }.map { max($0, 1) }]
+            guard let best = ranks.compactMap({ $0 }).min(), query.count > 1 || best < 2 else { return nil }
+            return (best, app)
         }
         return Array(
             ranked.sorted { $0.rank != $1.rank ? $0.rank < $1.rank : $0.app.preferred(to: $1.app) }
@@ -41,11 +45,12 @@ public enum AppSearch {
     }
 
     private static func rank(_ query: String, _ app: InstalledApp) -> Int? {
-        ([app.name] + app.aliases).compactMap { name -> Int? in
+        if plain(app.name) == query { return 0 }
+        return ([app.name] + app.aliases).compactMap { name -> Int? in
             let name = plain(name)
-            if name == query { return 0 }
-            if name.hasPrefix(query) { return 1 }
-            return name.contains(" " + query) ? 2 : nil
+            if name == query { return 1 }
+            if name.hasPrefix(query) { return 2 }
+            return name.contains(" " + query) ? 3 : nil
         }.min()
     }
 
