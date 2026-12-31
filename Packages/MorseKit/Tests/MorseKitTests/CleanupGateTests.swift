@@ -108,7 +108,7 @@ import Testing
         #expect(CleanupGate.finished(text) == expected)
     }
 
-    @Test("A long dictation always goes to the model")
+    @Test("A long dictation always has something for a provider to look at")
     func long() {
         let text = (1...CleanupGate.longWords).map { "w\($0)" }.joined(separator: " ")
         #expect(CleanupGate.signals(in: text) == [.long])

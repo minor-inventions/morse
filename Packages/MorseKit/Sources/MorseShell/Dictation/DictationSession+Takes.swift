@@ -107,6 +107,7 @@ private struct TakeCleanup: Cleanup {
 
     var name: String { provider.name }
     var allowsBackup: Bool { provider.allowsBackup }
+    var rewords: Bool { provider.rewords }
 
     func preparedForCleanup(sleeper: any Sleeper) async throws -> Self {
         await stopListsAhead()

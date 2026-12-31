@@ -27,6 +27,24 @@ actor FakeCleanup: Cleanup {
     }
 }
 
+/// A model on this Mac that always writes `reply`, and counts how often it was asked.
+private final class Script: LocalTextEngine {
+    let isInstalled = true
+    private let reply: String
+    private let calls = Mutex(0)
+    var asked: Int { calls.withLock { $0 } }
+
+    init(_ reply: String) { self.reply = reply }
+
+    func prewarm() async {}
+    func generate(
+        instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
+    ) async throws {
+        calls.withLock { $0 += 1 }
+        try receive(reply)
+    }
+}
+
 /// Counts calls from any thread.
 private final class Counter: Sendable {
     private let calls = Mutex(0)
@@ -244,6 +262,42 @@ private struct NoKeys: KeyStore {
         let terminal = try await Pipeline(speech: FixedSpeech(text: heard), cleanup: FakeCleanup(.success("x")))
             .run(testTone, context: Context(place: .terminal), mode: .clean)
         #expect(terminal.outcome == .paste(heard))
+    }
+
+    @Test("A model on this Mac isn't asked when it could only be refused", arguments: LocalTextModel.allCases)
+    func skipsHopelessLocal(model: LocalTextModel) async throws {
+        let long = Array(repeating: tidy, count: 4).joined(separator: " ")
+        for said in [long, "I'm gonna move the parsing code.", long + " I'm gonna do it."] {
+            let engine = Script("Never asked.")
+            let result = try await Pipeline(
+                speech: FixedSpeech(text: said), cleanup: LocalCleanup(model: model, engine: engine)
+            ).run(testTone, context: Context(), mode: .clean)
+            #expect(result.outcome == .paste(said))
+            #expect(result.cleanup == .notNeeded)
+            #expect(engine.asked == 0)
+
+            // A provider can write those out, so it still gets them.
+            let provider = FakeCleanup(.success(said))
+            _ = try await Pipeline(speech: FixedSpeech(text: said), cleanup: provider)
+                .run(testTone, context: Context(), mode: .clean)
+            #expect(await provider.sent == [said])
+        }
+    }
+
+    @Test("A model on this Mac still gets fillers, repeats and corrections, however long")
+    func asksLocalToFix() async throws {
+        let long = Array(repeating: tidy, count: 4).joined(separator: " ")
+        for (said, reply) in [
+            (long + " You know, ask Ana.", long + " Ask Ana."), (long + " Ask the the team.", long + " Ask the team."),
+            (long + " Ask Ana, no, Ben.", long + " Ask Ben."),
+        ] {
+            let engine = Script(reply)
+            let result = try await Pipeline(
+                speech: FixedSpeech(text: said), cleanup: LocalCleanup(model: .downloaded, engine: engine)
+            ).run(testTone, context: Context(), mode: .clean)
+            #expect(engine.asked == 1)
+            #expect(result.outcome == .paste(reply))
+        }
     }
 
     @Test("With the gate off, every dictation is sent")

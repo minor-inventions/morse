@@ -273,9 +273,9 @@ public struct Pipeline: Sendable {
         }
         guard mode == .clean else { return done(.paste(text)) }
 
-        guard cleanup != nil else { return done(.paste(text), cleanup: .failed(.noKey)) }
+        guard let cleanup else { return done(.paste(text), cleanup: .failed(.noKey)) }
         let signals = trace.measure("gate") { CleanupGate.signals(in: text) }
-        if signals.isEmpty, skipsCleanText {
+        if skipsCleanText, !CleanupGate.isWorthAsking(for: signals, rewords: cleanup.rewords) {
             let sentence = [.prose, .aiChat].contains(context.place) ? CleanupGate.finished(text) : text
             return done(.paste(sentence), cleanup: .notNeeded)
         }

@@ -478,7 +478,8 @@ When Gemma 4 E2B is your cleanup model, Morse opens it in the background as it s
 opens it again while you talk, in about 1.4 s, so even a short dictation after a pause
 rarely waits for it.
 Local cleanup can leave spoken corrections in place. If an edit drops the
-replacement or rewrites the sentence, Morse keeps the original dictation.
+replacement or rewrites the sentence, Morse keeps the original dictation. A dictation with no filler,
+repeat or correction doesn't go to local cleanup, however long it is.
 
 **Connect providers.** Settings shows saved connections. Choose **Add provider…** for another
 account, an API key or a server. Ollama and LM Studio are optional server presets.
