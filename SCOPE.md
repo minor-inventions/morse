@@ -45,7 +45,10 @@ Clipboard history, a calculator, window snapping and plugins are not part of it.
 
 Dictation and its settings window are built in Blood and unreleased. Settings cover the microphone,
 launch at login, dictation, downloads, vocabulary and opt-in history for the last 20 texts.
-Next comes search, starting with names and exact words, then meeting notes and Insights. Apple Photos and Apple Intelligence stay Mac-only.
+Meetings start with timestamped transcripts of local recordings. Mac and Omarchy share the rules
+for splitting audio at pauses, editing the dictionary and reacting to the pointer in the sidebar.
+Call detection, mic and call audio capture, the notes window and summaries still need Omarchy support.
+Search starts with names and exact words. Insights follows later. Apple Photos and Apple Intelligence stay Mac-only.
 
 ## Not now
 

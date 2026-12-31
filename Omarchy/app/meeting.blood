@@ -1,0 +1,80 @@
+namespace morse_omarchy
+
+/// Keep the longest speech window and the two frames of soft leading audio.
+priv struct Meeting {
+    audio: Vec<f32>
+    levels: Vec<f32> = Vec.filled<f32>(morse.meeting.WINDOW, 0.0)
+    state: Vec<u64> = Vec.filled<u64>(5, 0)
+    samples: u64 = 0
+}
+
+priv fn new_meeting() -> Meeting {
+    Meeting { audio: Vec.filled<f32>((morse.meeting.WINDOW + 2) * morse.meeting.FRAME, 0.0) }
+}
+
+priv fn Meeting.next(mut m: Meeting, sound: [f32]) -> Option<Vec<f32>> {
+    let size = m.audio.len()
+    for s in sound {
+        m.audio[m.samples % size] = s
+        m.samples += 1
+    }
+    let step = morse.meeting.segment(loudness(sound), sound.len == 0, mut m.levels, mut m.state)
+    if step != 2 { return .None }
+    let first = m.state[3]
+    let last = std.num.min<u64>(m.samples, m.state[4])
+    let piece = Vec.with_capacity<f32>(last - first)
+    for i in first..last { piece.push(m.audio[i % size]) }
+    .Some(piece)
+}
+
+priv fn stamp(samples: u64) -> str {
+    let seconds = samples / RATE
+    let tail = seconds % 60
+    let pad = if tail < 10 { "0" } else { "" }
+    "[${seconds / 60}:$pad$tail.${samples % RATE / (RATE / 10)}]"
+}
+
+/// A local recording, converted to mono s16le. Keep its transcript separate from dictation.
+pub fn meeting(ears: Ears) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, Engine } {
+    let words = my_words(false)
+    let listen = morse.text.listen_for(words)
+    let m = new_meeting()
+    let bytes = std.bytes.Bytes.new()
+    let frame = morse.meeting.FRAME * 2
+    loop {
+        let got = std.sys.Stdio.read_in(mut bytes) catch { _ => return 7 }
+        let raw = bytes.view_of()
+        if got == 0 && raw.len % 2 != 0 { return 7 }
+        let at: u64 = 0
+        while at + frame <= raw.len || got == 0 {
+            let stop = std.num.min<u64>(at + frame, raw.len)
+            let sound = from_s16(raw[at..stop])
+            if m.next(sound) is .Some(piece) {
+                let .Some(text) = hear(ears, piece, listen) else { return 8 }
+                if !text.is_empty() {
+                    let line = "${stamp(m.state[3])} ${morse.text.spell(text, words).text}\n"
+                    std.sys.Stdio.write_out(std.bytes.of_str(line)) catch { _ => return 9 }
+                }
+            }
+            if at == stop { return 0 }
+            at = stop
+        }
+        let rest = raw[at..raw.len].to_vec()
+        bytes.clear()
+        bytes.push_bytes(rest)
+    }
+}
+
+test "meeting retains onset across wrap, flushes a partial last frame and timestamps it" {
+    let m = new_meeting()
+    let quiet = Vec.filled<f32>(morse.meeting.FRAME, 0.0)
+    let loud = Vec.filled<f32>(morse.meeting.FRAME, 0.5)
+    for _ in 0..morse.meeting.WINDOW { assert m.next(quiet) is .None }
+    assert m.next(loud) is .None
+    assert m.next([0.25]) is .None
+    let .Some(piece) = m.next([]) else { assert false; return }
+    assert piece.len() == morse.meeting.FRAME * 3 + 1
+    assert piece[0] == 0.0 && piece[morse.meeting.FRAME * 2] == 0.5 && piece[piece.len() - 1] == 0.25
+    assert stamp(m.state[3]) == "[0:23.8]"
+    assert stamp(61 * RATE) == "[1:01.0]"
+}

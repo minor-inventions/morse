@@ -1,0 +1,57 @@
+namespace morse.meeting
+
+/// 100 ms frames of 16 kHz mono audio. Keep only the last 24 seconds of levels.
+pub const FRAME: u64 = 1600
+pub const WINDOW: u64 = 240
+pub const SPEECH: f32 = 0.006
+
+/// State is the frame count, first active frame plus one (zero when quiet),
+/// end of the last loud frame, and the two output sample offsets. A result of
+/// 2 publishes a half-open range, 1 needs no action, 0 rejects bad buffers.
+pub fn segment(level: f32, finish: bool, mut levels: [f32], mut state: [u64]) -> u64 {
+    if levels.len != WINDOW || state.len != 5 || state[1] > state[0] || state[2] > state[0] { return 0 }
+    let now = state[0]
+    if !finish {
+        levels[now % WINDOW] = level
+        state[0] = now + 1
+        if level >= SPEECH {
+            if state[1] == 0 { state[1] = now + 1 }
+            state[2] = now + 1
+        }
+    }
+    if state[1] == 0 { return 1 }
+    let start = state[1] - 1
+    let end = state[2]
+    if finish || state[0] - end >= 7 {
+        state[1] = 0
+        if end <= start { return 1 }
+        end = std.num.min<u64>(state[0], end + 2)
+    } else {
+        if state[0] - start < WINDOW { return 1 }
+        // Nobody paused. Prefer the earliest quietest frame in the last third.
+        end = start + WINDOW * 2 / 3
+        for i in end..state[0] {
+            if levels[i % WINDOW] < levels[end % WINDOW] { end = i }
+        }
+        state[1] = end + 1
+    }
+    state[3] = (if start < 2 { 0u64 } else { start - 2 }) * FRAME
+    state[4] = end * FRAME
+    2
+}
+
+namespace morse.cabi
+
+@export("morse_text_segment")
+pub fn c_segment(level: f32, finish: u64, mut levels: [f32], mut state: [u64]) -> u64 {
+    morse.meeting.segment(level, finish != 0, mut levels, mut state)
+}
+
+@export("morse_text_speech_threshold")
+pub fn c_speech_threshold() -> f32 { morse.meeting.SPEECH }
+
+@export("morse_text_frame")
+pub fn c_frame() -> u64 { morse.meeting.FRAME }
+
+@export("morse_text_segment_window")
+pub fn c_segment_window() -> u64 { morse.meeting.WINDOW }

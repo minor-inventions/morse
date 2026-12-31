@@ -45,6 +45,17 @@ To test the UI after building, run `./build.sh test-settings`. To open the build
 run `LD_LIBRARY_PATH="$PWD/.build/out/lib" .build/out/morse --settings` from this directory.
 It shares your settings with the installed app. An older service needs updating to read them.
 
+## Meeting recordings
+
+Run `morse meeting call.wav` to print a timestamped transcript from a local file.
+Use `morse meeting call.wav > notes.txt` to save it. WAV and MP3 need FFmpeg.
+Files ending in `.pcm` must be 16 kHz mono signed 16-bit little-endian audio.
+The installed speech model and your dictionary work offline. Morse cuts at pauses
+using the same code as on Mac. It leaves the clipboard and dictation history alone.
+
+This command only reads a recording you already have. Call detection, recording,
+the meeting library and summaries are still Mac-only.
+
 ## Use
 
 - Alt+Shift+Escape cancels.

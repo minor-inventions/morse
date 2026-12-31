@@ -1,7 +1,25 @@
-#!/bin/sh
+#!/usr/bin/env bash
+set -o pipefail
 # morse down|up|cancel   the shortcut going down, coming up, or cancel. The first press starts Morse.
 # morse words            opens your words
 case "$1" in
+meeting)
+    if [[ $# != 2 || ! -f $2 || ! -r $2 ]]; then
+        echo 'usage: morse meeting RECORDING' >&2
+        exit 2
+    fi
+    home=${MORSE_HOME:-$HOME/.local/share/morse}
+    transcribe() {
+        LD_LIBRARY_PATH="$home/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+            MORSE_MODEL="${MORSE_MODEL:-$home/cohere-nano.gguf}" "$home/morse" --meeting
+    }
+    if [[ $2 == *.pcm ]]; then
+        transcribe <"$2"
+    else
+        ffmpeg -nostdin -v error -xerror -protocol_whitelist pipe -i pipe:0 -map 0:a:0 -ar 16000 -ac 1 -f s16le pipe:1 <"$2" | transcribe
+    fi
+    exit $?
+    ;;
 settings)
     home=${MORSE_HOME:-$HOME/.local/share/morse}
     export LD_LIBRARY_PATH="$home/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -23,7 +41,7 @@ WORDS
     fi
     exec omarchy-launch-editor "$file"
     ;;
-*) echo "usage: morse down|up|cancel|words|settings" >&2; exit 2 ;;
+*) echo "usage: morse down|up|cancel|words|settings|meeting RECORDING" >&2; exit 2 ;;
 esac
 if systemctl --user is-active --quiet morse-dictation; then
     exec systemctl --user kill --kill-whom=main --signal="$s" morse-dictation

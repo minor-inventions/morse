@@ -166,6 +166,15 @@ struct MeetingTranscriptTests {
         #expect(pieces(levels) == [0..<200, 198..<400])
     }
 
+    @Test func longSpeechKeepsSampleTimesAcrossSeveralCutsAndFlushesOnce() {
+        var cutter = Utterances()
+        var pieces = (0..<600).compactMap { cutter.add($0.isMultiple(of: 200) ? 0.006 : 0.1)?.range }
+        if let last = cutter.end() { pieces.append(last.range) }
+        #expect(pieces == [0..<320_000, 316_800..<640_000, 636_800..<960_000])
+        let repeated = cutter.end()
+        #expect(repeated == nil)
+    }
+
     @Test func aRecordingIsReadBackAtItsTimes() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -157,6 +157,10 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.
     let home = std.sys.Env.var("HOME") ?? ""
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--settings" { return settings_window(home) }
     let model = std.sys.Env.var("MORSE_MODEL") ?? "$home/.local/share/morse/cohere-nano.gguf"
+    if std.sys.Env.arg(0) is .Some(arg) && arg == "--meeting" {
+        let .Some(ears) = open_ears(model) else { return 5 }
+        return meeting(ears)
+    }
     let cleaner = cleaner_dir()
     if !cleaner.is_empty() && preferences(read_local("settings")).cleanup { Engine.warm(std.bytes.of_str(cleaner)) }
     if std.sys.Env.arg(0) is .Some(a) && a == "--write-down" {
