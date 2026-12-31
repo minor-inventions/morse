@@ -82,7 +82,7 @@ struct SettingsView: View {
         switch screen {
         case .shortcuts, .defaults, .review: EmptyView()
         case .position: PositionChoice(position: $position)
-        case .meetings: MeetingPreferences(notes: model.meetings.notes)
+        case .meetings: MeetingPreferences(model: model, notes: model.meetings.notes)
         case .dictation: DictationSettings(model: model)
         case .accounts: ProvidersSettingsView(model: model)
         case .updates: UpdateSettings(updates: updates)
@@ -92,8 +92,8 @@ struct SettingsView: View {
         case .task(let task): ModelPicker(model: model, task: task)
         case .add(let task): AddProvider(model: model, task: task)
         case .connection(let item):
-            ConnectionDetail(model: model, item: item) { connected in
-                if let connected { navigation.connected(connected) } else { navigation.back() }
+            ConnectionDetail(model: model, item: item) {
+                navigation.connected($0, known: $1, settings: model.providers)
             }
         case .editor(let task, let item, let draft):
             ModelField(settings: model.providers, task: task, item: item, previous: draft) { choice in

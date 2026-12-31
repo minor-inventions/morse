@@ -55,6 +55,7 @@ extension ProviderSettings {
 public final class ProviderSettings {
     public let accounts: ProviderAccounts
     public let cleanup: CleanupSettings
+    public let summary: SummaryChoice
     public var credentialRevision: Int { accounts.keysChanged + accounts.profileRevision }
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
     /// A problem to show beside a provider: "Model unavailable", "Can’t check right now".
@@ -73,7 +74,11 @@ public final class ProviderSettings {
         credentials = ProviderCredentials(keys)
         accounts = ProviderAccounts(defaults: defaults, keys: credentials, http: http, localText: localText)
         cleanup = CleanupSettings(defaults: defaults, keys: credentials, providers: accounts.providers)
+        summary = SummaryChoice(defaults: defaults)
         accounts.onAccountChange = { [weak self] in self?.accountChanged($0) }
+        cleanup.onAddressChange = { [weak self] in self?.checkSummaryServer() }
+        checkSummaryServer()
+        checkSummaryAccount()
     }
 
     public var all: [ProviderItem] {
@@ -114,6 +119,7 @@ public final class ProviderSettings {
         if cleanup.enabled && cleanup.source == item {
             tasks.append("Cleanup")
         }
+        if item != .onDevice && summaryModel.item == item { tasks.append("Meeting summaries") }
         if item == .claudeCLI && !accounts.claudeModel.isEmpty { tasks.append("Polish with Claude") }
         return tasks
     }
@@ -158,6 +164,10 @@ public final class ProviderSettings {
     public func saveKey(_ value: String?, for item: ProviderItem) throws {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let key = account(item), trimmed != "" else { throw CleanupError.badAddress }
+        // The launch check may have found the Keychain locked. Once a key is saved, nothing shows there was none.
+        checkSummaryAccount()
+        // Before the key goes, so quitting in between can't leave a permission for the next key to revive.
+        if trimmed == nil, summariesNeedKey(of: item) { summary.use(.onThisMac) }
         try accounts.keys.setKey(trimmed, for: key)
         if trimmed != nil, case .api(let server) = item, server.editableAddress, !cleanup.hasServer(server) {
             cleanup.setAddress(cleanup.address(for: server), for: server)
@@ -171,6 +181,29 @@ public final class ProviderSettings {
         }
         if case .api = item { cleanup.credentialChanged(key) }
         accounts.keysChanged += 1
+    }
+
+    /// Adds an account, or signs `id` in again. `open` shows the sign-in page.
+    public func signIn(
+        returning id: UUID?, open: @escaping @MainActor @Sendable (URL) -> Bool
+    ) async throws -> ChatGPTAccount {
+        // As when a key is saved: after this, nothing shows it was signed out.
+        checkSummaryAccount()
+        return try await accounts.providers.chatGPT.signIn(
+            hostID: accounts.chatGPTHostID, returning: id, open: open)
+    }
+
+    /// Returns false if the user also needs to disconnect Morse in ChatGPT settings.
+    public func signOut(_ id: UUID) async throws -> Bool {
+        // First, as when a key is removed.
+        if summary.model.item == .chatGPT(id) { summary.use(.onThisMac) }
+        return try await accounts.providers.chatGPT.signOut(id)
+    }
+
+    /// Removing `item`'s key puts meeting summaries back on this Mac.
+    public func summariesNeedKey(of item: ProviderItem) -> Bool {
+        guard case .api(let provider) = summary.model.item, let key = account(item) else { return false }
+        return account(summary.model.item) == key && cleanup.needsKey(for: provider)
     }
 
     public func rejectKey(_ item: ProviderItem) {
@@ -239,6 +272,8 @@ public final class ProviderSettings {
             if source == .claudeCLI { catalogs[source] = nil }
             switch error {
             case AssistantError.badKey: rejectKey(item)
+            // The key may still write, so nothing is wrong with the provider. OpenRouter's list takes no key.
+            case AssistantError.server(403) where !source.usesPublicCatalog: issues[item] = nil
             default: issues[item] = "Can’t check right now"
             }
             throw error
@@ -252,5 +287,6 @@ public final class ProviderSettings {
         issues[source.item] = nil
         cleanup.credentialChanged(source.slot)
         if profile.status == .signedOut, cleanup.source == source.item { cleanup.enabled = false }
+        if profile.status == .signedOut, summary.model.item == source.item { summary.use(.onThisMac) }
     }
 }

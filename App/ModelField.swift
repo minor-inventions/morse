@@ -23,6 +23,10 @@ struct ModelField: View {
             let choice = ProviderChoice.cleanup(provider, id, address)
             return settings.isValid(choice) ? choice : nil
         }
+        if task == .summaries, case .api(let provider) = item {
+            let choice = ProviderChoice.summary(.api(provider, id, address: address))
+            return settings.isValid(choice) ? choice : nil
+        }
         return task == .polish && settings.canUseClaude(id) ? .polish(id) : nil
     }
 
@@ -61,6 +65,11 @@ struct ModelField: View {
             if task == .cleanup, case .api(let provider) = item {
                 model = settings.cleanup.model(for: provider)
                 address = settings.cleanup.address(for: provider)
+            } else if task == .summaries, case .api(let provider) = item {
+                address = settings.cleanup.address(for: provider)
+                model =
+                    settings.summaryModel.item == item
+                    ? settings.summaryModel.id : settings.recommendedSummary(from: item)?.id ?? ""
             } else if task == .polish {
                 model = settings.accounts.claudeModel
             }
@@ -159,7 +168,7 @@ struct CatalogPicker: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 needsLogin = source == .claudeCLI && (settings.needsClaudeLogin(error) || signingIn)
-                message = signingIn ? "Sign-in didn’t finish. Try again." : modelLoadFailure(error)
+                message = signingIn ? "Sign-in didn’t finish. Try again." : modelLoadFailure(error, from: source)
             }
         }
         .onChange(of: message ?? signInProblem) { _, value in
@@ -168,9 +177,12 @@ struct CatalogPicker: View {
     }
 }
 
-func modelLoadFailure(_ error: any Error) -> String {
+func modelLoadFailure(_ error: any Error, from source: ProviderConnection) -> String {
     if case AssistantError.notSetUp(let message) = error { return message }
     if case AssistantError.badKey = error { return "Key rejected. Replace the key in Settings." }
+    if case AssistantError.server(403) = error, !source.usesPublicCatalog {
+        return "This key can’t list its models. Morse can still use it."
+    }
     return "Couldn’t load models. Try again."
 }
 

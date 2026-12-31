@@ -691,7 +691,28 @@ transcribed: up to a few hours, longer if transcribing fails, and until the next
 It's owner-only (0600, in a 0700 folder), and so are the notes, but another program running as the user
 can read them, as it can history. The files are deleted, not overwritten. A backup may copy them.
 
-What someone says in a call reaches the local model that writes the notes. It has no tools and its
+With a provider's model chosen for summaries (ADR 0097; off until the user picks one, apart from cleanup, and confirms a
+page that says so), the transcript of each later meeting goes to that provider, with everyone's names. The other
+people didn't choose it, and Morse can't tell whether they agreed: it says plainly what is sent, and the guide
+says to tell them. Over the connection in section 3 go the instructions and the transcript only. A call that fits
+goes in one request. A longer one (over 240,000 characters, or 8,000 for a server the user set up) goes in several:
+each part, then the points the model condensed from them. A failure can come after some or all of the text has
+been sent, and nothing takes that back. Audio, pictures, notes said while muted, other meetings and paths are never
+in a request (`MeetingWriterChoiceTests`).
+
+Permission is a random ID, made when the user picks a provider and saved with each meeting as it's recorded. It
+stays on the Mac. Morse sends a meeting by itself only while its ID is the current one, and checks that, and that
+the meeting hasn't been deleted, before each request. So a wrong clock can't include an earlier meeting, and turning
+summaries off and on doesn't revive an old permission. One without an ID stays here. When the provider fails, this
+Mac writes the notes, never another provider. Removing the key, signing out or moving a server ends the permission
+for good, even if the server moves back. It ends before the Keychain changes, and Morse checks again at launch and before each sign-in or saved key: an
+account signed out, or a needed key gone, while it wasn't running ends it too. A Keychain that can't be read doesn't,
+but then nothing is sent, since a request that needs a key never goes without one. The provider, model, address and
+ID are saved as one value, so an interrupted change can't join one account to another's permission. Replacing a key doesn't: the permission is for the provider, and the page
+says what will use the new key. Rewriting one meeting's notes sends that one only.
+What the provider keeps is up to its own terms.
+
+What someone says in a call reaches the model that writes the notes. It has no tools and its
 reply is only shown and saved, so the worst a hostile speaker can do is spoil the summary. Links in
 notes open only when clicked. A participant can choose any display name, so a name in the transcript is
 what the app showed, not proof of who spoke.
@@ -699,7 +720,8 @@ what the app showed, not proof of who spoke.
 Reading the window skips text fields and secure fields, and presses nothing. Pictures are of that one
 window, in memory. Logs carry the platform's name and errors, never titles, names or words.
 
-**Likelihood** medium (it's a rich file for anything already on the Mac); **impact** medium. Open: no
+**Likelihood** medium (it's a rich file for anything already on the Mac, and it can go to a provider the user
+picks); **impact** medium. Open: no
 expiry for meetings the user forgets.
 
 ## The privacy promise, checked against the code
@@ -710,7 +732,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 
 | Promise | Before this PR | Now |
 |---|---|---|
-| Nothing leaves but cleanup | Universal Clipboard offered every dictation to the user's other devices for half a second | Fixed: this Mac only |
+| Nothing leaves but cleanup (and, since 2026-12-30, meeting text the user sends to a provider: section 13) | Universal Clipboard offered every dictation to the user's other devices for half a second | Fixed: this Mac only |
 | Cleanup goes only to the provider picked | A redirect would have been followed, with the text | Fixed: redirects refused |
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |

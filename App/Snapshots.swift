@@ -88,6 +88,12 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 if let window = MainWindow.window { await shootMeetings(window, into: folder) }
                 return log.notice("snapshots done")
             }
+            if AppDefaults.snapshotsSummaries {
+                MainWindow.openSettings(with: openWindow)
+                try? await Task.sleep(for: .seconds(1))
+                if let window = MainWindow.window { await shootSummaries(window, into: folder) }
+                return log.notice("snapshots done")
+            }
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SETUP"] == "1" {
                 MainWindow.openSettings(with: openWindow)
                 try? await Task.sleep(for: .seconds(1))

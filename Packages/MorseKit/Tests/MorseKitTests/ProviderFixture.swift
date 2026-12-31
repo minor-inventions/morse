@@ -7,9 +7,27 @@ import Testing
 final class ProviderTestKeys: KeyStore, Sendable {
     private let values = Mutex<[String: String]>([:])
 
+    enum Trouble { case none, wontGive, locked, readOnly }
+    /// The Keychain can name an item and not give it, not answer at all, or refuse a change.
+    let trouble = Mutex(Trouble.none)
+    /// How often it's been asked for anything.
+    let reads = Mutex(0)
+
     var accounts: [String] { values.withLock { $0.keys.sorted() } }
-    func key(for account: String) -> String? { values.withLock { $0[account] } }
-    func setKey(_ key: String?, for account: String) throws { values.withLock { $0[account] = key } }
+    private func saved(_ account: String) -> String? {
+        reads.withLock { $0 += 1 }
+        return values.withLock { $0[account] }
+    }
+    func key(for account: String) -> String? {
+        let key = saved(account)
+        return [.wontGive, .locked].contains(trouble.withLock { $0 }) ? nil : key
+    }
+    func contains(_ account: String) -> Bool { saved(account) != nil && trouble.withLock { $0 } != .locked }
+    func isMissing(_ account: String) -> Bool { saved(account) == nil && trouble.withLock { $0 } != .locked }
+    func setKey(_ key: String?, for account: String) throws {
+        guard trouble.withLock({ $0 }) != .readOnly else { throw URLError(.noPermissionsToReadFile) }
+        values.withLock { $0[account] = key }
+    }
 }
 
 /// Each test gets its own preferences and in-memory credentials. Reopen to test a relaunch.

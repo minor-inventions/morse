@@ -18,11 +18,12 @@ public struct AnthropicCleanup: Sendable {
     }
 
     package func complete(
-        instructions: String, prompt: String, firstText: @escaping @Sendable () -> Void
+        instructions: String, prompt: String, limits: ReplyLimits = .cleanup,
+        firstText: @escaping @Sendable () -> Void
     ) async throws -> String {
         var body: [String: Any] = [
             "model": model.id,
-            "max_tokens": 4096,
+            "max_tokens": limits.tokens,
             "system": instructions,
             "messages": [["role": "user", "content": prompt]],
             // Streamed, so Morse knows when the model starts writing.
@@ -32,7 +33,7 @@ public struct AnthropicCleanup: Sendable {
         if let thinking = model.thinking { body["thinking"] = ["type": thinking] }
 
         return try await http.postStreaming(
-            Self.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"], body: body,
+            Self.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"], body: body, limits: limits,
             event: Self.event, whole: Self.whole, firstText: firstText)
     }
 
@@ -69,7 +70,7 @@ public struct AnthropicCleanup: Sendable {
     private static func stop(_ reason: String?) throws {
         switch reason {
         case "refusal": throw CleanupError.refused
-        case "max_tokens": throw CleanupError.unusable
+        case "max_tokens", "model_context_window_exceeded": throw CleanupError.unusable
         default: break
         }
     }

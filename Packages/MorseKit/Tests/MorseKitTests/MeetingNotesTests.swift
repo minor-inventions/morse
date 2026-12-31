@@ -106,3 +106,9 @@ extension MeetingNotesTests {
         #expect(Meeting(platform: nil, started: .now).title == "Meeting")
     }
 }
+
+extension MeetingNotes {
+    init(engine: any LocalTextEngine, section: Int = 8_000) {
+        self.init(writer: NotesWriter(id: "local", name: "Local", section: section, engine: engine))
+    }
+}

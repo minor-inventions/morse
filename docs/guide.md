@@ -430,9 +430,12 @@ Accessibility → Display.
 **Automatic polishing**. The gear on the Dictation page opens the same settings. The back arrow returns to where you started.
 
 Manage connections in **Settings → Accounts & API keys**. To set several models at
-once, choose **Use defaults**, pick a provider and uncheck any changes you
-don’t want. You can review the old and new models before you apply them.
-Connecting a provider or downloading a model leaves your choices alone.
+once, choose **Use defaults**, pick a provider and check the changes you
+want. They start checked, except meeting summaries that would go to a provider: check that one yourself. You can review the old and new models before you apply them.
+When you add an account or a key in **Accounts & API keys** that Morse has a model to recommend for, it shows
+the same review: dictation cleanup and, for ChatGPT, OpenAI and Anthropic, meeting summaries. If you add one while choosing a
+model for a task, you go back to that task instead. Connecting a provider or downloading a model
+leaves your choices alone until you confirm.
 
 **Settings → Local models** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
 A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here or in
@@ -788,11 +791,30 @@ The first time, macOS asks to let Morse record your Mac's audio. If you don't al
 hears your side and says so on the meeting. Turn it on in **System Settings → Privacy & Security →
 Screen & System Audio Recording**.
 
-After the call Morse writes a transcript, then a summary with decisions and to-dos. The summary needs
-Gemma (**Settings → Local models**) or Apple Intelligence. With both, Morse uses Gemma, then Apple
-Intelligence if Gemma can't write it. Without either you still get the transcript.
+After the call Morse writes a transcript, then a summary with decisions and to-dos. On this Mac, the summary
+needs Gemma (**Settings → Local models**) or Apple Intelligence. With both, Morse uses Gemma, then Apple
+Intelligence if Gemma can't write it. Without a model you still get the transcript.
+If nothing anyone said was transcribed, the meeting says so and has no summary.
 Morse says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
 **Show in Finder** opens the meeting as a Markdown file.
+
+**Who writes the summary.** This Mac does, until you choose another model. Open **Meeting summaries** in
+**Meetings** or **Settings → Meetings** to use one from your ChatGPT plan, an API key or a server. Morse
+recommends GPT-6.1 Terra from ChatGPT or OpenAI and Claude Sonnet 5.6 from Anthropic. Models from other
+providers work too, but we haven't tested them on meetings. This choice is
+separate from the one for dictation. It applies to meetings that start after you make it, and Morse sends that
+provider their text, with what everyone said and their names. If you use an online model, tell people that too.
+
+If the model you chose can't write a summary (you're offline, say, or it reached a limit), a model on this Mac
+does and the meeting says so. By then the provider may already have some or all of the text. Morse never sends a
+meeting to a different provider instead. Removing the key, signing out or changing a server's address puts
+summaries back on this Mac, and they stay here until you choose again. If the key or sign-in went away while Morse
+was closed, the same happens at the next launch, or before you connect again. Replacing a key keeps your choice: the
+new key is used from then on. If you turn summaries off and on again, meetings recorded before that stay on this Mac.
+
+Each meeting says which model wrote its notes. **Write again with…** beside that has another model write them
+again. Choosing a provider's model there sends that one meeting's text to it. If it fails, or you cancel, the
+notes and title stay as they were. **Try again**, on a meeting without a summary, waits for any call still being written up. Meetings from before Morse kept the model's name don't show one.
 
 **While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
 for yourself, choose **Add a note** on the notch or the pill, speak, then choose **Done** or unmute.
@@ -846,8 +868,11 @@ your Mac's audio to this Mac until the transcript is written, then deletes both.
 your side is saved as silence. If transcribing fails, the recording stays so
 you can try again, or delete the meeting. During the call it reads the names in the meeting's window
 and takes pictures of that window alone to see who is talking. Pictures stay in memory and are thrown
-away at once. Transcripts and notes are written by models on this Mac, never a provider, and nothing
-about a meeting leaves the Mac or goes into logs. Meetings stay until you delete them. **Clear all Morse
+away at once. A model on this Mac writes the transcript. One on this Mac writes the summary too, and nothing about
+a meeting leaves the Mac, unless you choose a provider's model under **Meeting summaries** or **Write again
+with…**. Then Morse sends that provider its instructions and the transcript: what everyone said, with their
+names. It never sends the audio, the pictures, **Your notes** from while you were muted, other meetings or where files
+are kept. Nothing said in a meeting goes into logs. Meetings stay until you delete them. **Clear all Morse
 history…** doesn't delete them.
 
 Morse bundles [Swift package notices](../App/SwiftPackageNotices.txt) as plain text.
@@ -980,6 +1005,11 @@ Morse goes online for these purposes:
   pack and Silero voice detector from TelegramMessenger/TinyASR on Hugging Face. Audio
   and vocabulary hints stay on your Mac during recognition.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
+- Meeting summaries send a meeting's transcript, with names, to the provider you picked for them, once the
+  call has ended. **Write again with…** sends one meeting's to the provider you name. A very long meeting, or
+  any but a short one with a server you set up yourself, goes in several requests: its parts, then the points the
+  model drew from them. If one fails, what went before it has already been sent. Deleting a meeting stops the rest and drops the request under way. Morse asks OpenAI not to store what goes through a ChatGPT plan. With OpenRouter,
+  the routing rules below apply. Until you pick a provider, summaries stay on your Mac.
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or text when you load models and when preparing to use a model. It reuses public routing
   information for up to a minute. With OpenRouter chosen for cleanup, Morse asks for these lists
@@ -997,8 +1027,8 @@ Morse goes online for these purposes:
   [its privacy settings](https://openrouter.ai/settings/privacy) for optional logging
   and set both groups to **ZDR only** for account-level enforcement.
 - Loading other cloud models sends your credential to the chosen provider, with nothing you said.
-  Opening Automatic polishing in Settings or reviewing defaults can load the signed-in ChatGPT
-  account’s model list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
+  Opening Automatic polishing or Meeting summaries in Settings, or a meeting's notes, can load the
+  signed-in ChatGPT account’s model list. Reviewing what to use a provider for loads that provider's list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain. The local iPhone version signs in separately and never receives the Mac’s credentials. What it sends is in `iPhone/README.md`.
 - When you set up iPhone control in the local iPhone version, it downloads Apple’s developer image from GitHub (or jsDelivr) and

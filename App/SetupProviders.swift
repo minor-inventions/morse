@@ -70,7 +70,7 @@ struct SetupProviders: View {
 
     @ViewBuilder private func connection(_ source: ProviderItem) -> some View {
         if case .chatGPT = source {
-            ChatGPTAccountField(model: model, item: source) { newItem in
+            ChatGPTAccountField(model: model, item: source) { newItem, _ in
                 item = newItem
                 welcome = !explained
             }

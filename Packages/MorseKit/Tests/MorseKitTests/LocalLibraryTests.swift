@@ -118,14 +118,16 @@ import Testing
         let fixture = ProviderFixture()
         let settings = fixture.providers
         let choices = settings.recommended(from: .onDevice, appleAvailable: false)
-        let missing = ModelPlan(choices, excluding: [.speech], ready: { _ in false })
+        let missing = ModelPlan(choices, ticks: [.speech: false], ready: { _ in false })
         #expect(missing.downloads == [.text(.downloaded)])
         #expect(missing.validated(using: settings) == nil)
-        let checked = ModelPlan(choices, excluding: [.cleanup], ready: { _ in true })
+        let checked = ModelPlan(choices, ticks: [.cleanup: false], ready: { _ in true })
         #expect(checked.downloads.isEmpty)
         let changes = try #require(checked.validated(using: settings))
-        #expect(Set(changes.map(\.task)) == [.speech])
-        let empty = ModelPlan(choices, excluding: Set(ProviderTask.allCases), ready: { _ in true })
+        #expect(Set(changes.map(\.task)) == [.speech, .summaries])
+        let empty = ModelPlan(
+            choices, ticks: Dictionary(uniqueKeysWithValues: ProviderTask.allCases.map { ($0, false) }),
+            ready: { _ in true })
         #expect(empty.validated(using: settings) == nil)
         #expect(!settings.cleanup.enabled)
     }
@@ -136,7 +138,7 @@ import Testing
         let settings = fixture.providers
         try settings.saveKey("test", for: .api(.openAI))
         let choices = settings.recommended(from: .api(.openAI))
-        let plan = ModelPlan(choices, excluding: [], ready: { _ in true })
+        let plan = ModelPlan(choices, ticks: [:], ready: { _ in true })
         #expect(plan.validated(using: settings)?.map(\.task) == [.cleanup])
         try settings.saveKey(nil, for: .api(.openAI))
         #expect(plan.validated(using: settings) == nil)

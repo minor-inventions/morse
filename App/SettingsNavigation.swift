@@ -12,12 +12,18 @@ final class SettingsNavigation {
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
 
+        var isDefaults: Bool {
+            if case .defaults = self { return true }
+            return false
+        }
+
         var title: String {
             switch self {
             case .dictation: "Dictation"
             case .accounts: "Accounts & API keys"
             case .task(.speech): "Speech recognition"
             case .task(.cleanup): "Automatic polishing"
+            case .task(.summaries): "Meeting summaries"
             case .task(.polish): "Polish with Claude"
             case .shortcuts: "Shortcuts"
             case .updates: "Updates"
@@ -28,7 +34,8 @@ final class SettingsNavigation {
             case .meetings: "Meetings"
             case .add: "Other providers"
             case .connection(let item), .editor(_, let item, _): item.name
-            case .defaults(let item): "Use \(item.name) defaults?"
+            case .defaults(.onDevice): "Use local defaults?"
+            case .defaults(let item): "Use \(item.name) for…"
             case .review(let choice): "Use \(choice.item?.name ?? "this model") for \(choice.task.rawValue)?"
             }
         }
@@ -53,8 +60,6 @@ final class SettingsNavigation {
             return false
         }
     }
-
-    var startedFromTask: Bool { taskIndex != nil }
 
     func show(_ section: SettingsView.Section? = nil, returningTo page: MainView.Page? = nil) {
         presentingSetup = false
@@ -87,7 +92,7 @@ final class SettingsNavigation {
     func finish() {
         if let index = stack.lastIndex(where: { screen in
             switch screen {
-            case .dictation, .accounts, .local, .connection: true
+            case .dictation, .meetings, .accounts, .local, .connection: true
             default: false
             }
         }) {
@@ -105,13 +110,19 @@ final class SettingsNavigation {
 
     /// Return to the originating job after setup. Browsing Providers stays on
     /// that connection, including when a new account acquires its permanent ID.
-    func connected(_ item: ProviderItem) {
-        if let index = taskIndex {
-            stack = Array(stack.prefix(through: index))
-        } else if case .defaults = screen {
-            stack = [.defaults(item)]
-        } else {
-            stack = (stack.first == .accounts ? [.accounts] : []) + [.connection(item)]
+    /// `known` is whether the account was already here before.
+    func connected(_ item: ProviderItem, known: Bool, settings: ProviderSettings) {
+        var task: ProviderTask?
+        if let taskIndex, case .task(let found) = stack[taskIndex] { task = found }
+        let page = (stack.first == .accounts ? [Screen.accounts] : []) + [.connection(item)]
+        switch settings.next(after: item, from: task, known: known) {
+        case .task: stack = Array(stack.prefix(through: taskIndex ?? 0))
+        // They asked for the review, then had to sign in.
+        case _ where screen?.isDefaults == true: stack[stack.count - 1] = .defaults(item)
+        case .review: stack = page + [.defaults(item)]
+        case .connection:
+            guard screen != .connection(item) else { return }
+            stack = page
         }
         visit += 1
     }
@@ -121,7 +132,7 @@ extension SettingsView {
     /// Stable names for pill recovery actions and the synthetic snapshot driver.
     enum Section: String, CaseIterable {
         case providers, dictation, accounts, speech, cleanup, local, search, shortcuts, updates, agents, meetings,
-            position
+            summaries, position
 
         var screen: SettingsNavigation.Screen? {
             switch self {
@@ -137,6 +148,7 @@ extension SettingsView {
             case .agents: .agents
             case .position: .position
             case .meetings: .meetings
+            case .summaries: .task(.summaries)
             }
         }
     }

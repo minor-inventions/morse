@@ -53,7 +53,7 @@ struct MeetingLifecycleTests {
                 let model = Model()
                 held = model
                 return { _ in withExtendedLifetime(model) { "Hello there" } }
-            }, engines: { [] })
+            }, writers: { _ in [] })
         await notes.writeUp(meeting.id)
         #expect(notes.all.first?.transcript.count == 1)
         #expect(held == nil)
@@ -209,6 +209,8 @@ extension Meetings {
         library: MeetingLibrary, defaults: UserDefaults, transcribe: @escaping Transcribe,
         engines: @escaping @MainActor () -> [any LocalTextEngine]
     ) {
-        self.init(library: library, defaults: defaults, transcriber: { transcribe }, engines: engines)
+        self.init(
+            library: library, defaults: defaults, transcriber: { transcribe },
+            writers: { _ in engines().enumerated().map { NotesWriter(id: "\($0)", name: "Local \($0)", engine: $1) } })
     }
 }

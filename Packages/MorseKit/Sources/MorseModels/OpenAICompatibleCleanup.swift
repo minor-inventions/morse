@@ -41,7 +41,8 @@ public struct OpenAICompatibleCleanup: Sendable {
     }
 
     package func complete(
-        instructions: String, prompt: String, firstText: @escaping @Sendable () -> Void
+        instructions: String, prompt: String, effort: String? = nil, limits: ReplyLimits = .cleanup,
+        firstText: @escaping @Sendable () -> Void
     ) async throws -> String {
         var body: [String: Any] = [
             "model": model,
@@ -52,7 +53,8 @@ public struct OpenAICompatibleCleanup: Sendable {
             // Streamed, so Morse knows when the model starts writing.
             "stream": true,
         ]
-        if let effort = provider.model(model)?.reasoningEffort { body["reasoning_effort"] = effort }
+        if let effort = effort ?? provider.model(model)?.reasoningEffort { body["reasoning_effort"] = effort }
+        if limits.capsOpenAI, provider == .openAI { body["max_completion_tokens"] = limits.tokens }
         // Always on for OpenRouter, never dropped: a model with no
         // zero-retention provider fails and Settings says why.
         if usesRouter {
@@ -64,7 +66,7 @@ public struct OpenAICompatibleCleanup: Sendable {
         if let key, !key.isEmpty { headers["Authorization"] = "Bearer \(key)" }
 
         return try await http.postStreaming(
-            endpoint, headers: headers, body: body,
+            endpoint, headers: headers, body: body, limits: limits,
             refine: { status, message in
                 guard usesRouter else { return nil }
                 if status == 403 { return .refused }

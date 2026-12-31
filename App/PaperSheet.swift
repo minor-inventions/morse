@@ -80,7 +80,8 @@ struct PaperAnchorReader: NSViewRepresentable {
     /// Nil when the anchor isn't in a window.
     init?(
         list: PickList, anchor: PaperAnchor, edge: HorizontalEdge, title: String, faces: @escaping PaperFaces,
-        search: PaperSearch, picked: @escaping (PickList.Pick) -> Void, closed: @escaping () -> Void
+        search: PaperSearch, note: String? = nil, picked: @escaping (PickList.Pick) -> Void,
+        closed: @escaping () -> Void
     ) {
         guard let rect = anchor.screenRect, let parent = anchor.view?.window else { return nil }
         model = PaperSheetModel(list)
@@ -98,8 +99,10 @@ struct PaperAnchorReader: NSViewRepresentable {
         Self.borderless(shadow)
         shadow.ignoresMouseEvents = true
         shadow.contentView = NSHostingView(rootView: PaperShadow())
-        let width = min(max(rect.width, PaperSheetView.minWidth), PaperSheetView.maxWidth)
-        let view = PaperSheetView(model: model, title: title, faces: faces, search: search, width: width) {
+        let width =
+            note == nil
+            ? min(max(rect.width, PaperSheetView.minWidth), PaperSheetView.maxWidth) : PaperSheetView.noteWidth
+        let view = PaperSheetView(model: model, title: title, faces: faces, search: search, note: note, width: width) {
             [weak self] in
             self?.choose($0)
         } resized: { [weak self] size in

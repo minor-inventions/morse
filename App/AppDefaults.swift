@@ -63,25 +63,54 @@ enum AppDefaults {
         let mine = Bundle.main.bundleIdentifier ?? AppIdentity.dev.bundleID
         // Only fixture names may appear in provider screenshots.
         var fixture = startupCheck ? [:] : (UserDefaults.standard.persistentDomain(forName: mine) ?? [:])
-        fixture = fixture.filter { !$0.key.hasPrefix("assistant") && !$0.key.hasPrefix("cleanup") }
+        fixture = fixture.filter {
+            !$0.key.hasPrefix("assistant") && !$0.key.hasPrefix("cleanup")
+                && !$0.key.hasPrefix("meetingSummary")
+        }
         fixture["dictationDisabled"] = false
         fixture["cleanupEnabled"] = true
         fixture["cleanupProvider"] = "openai"
         fixture["cleanupModels"] = ["openai": CleanupModel.gptLuna.id]
+        if snapshotsSummaries {
+            fixture["cleanupEnabled"] = false
+            fixture["cleanupProvider"] = nil
+            fixture["assistantChatGPTIDs"] = [snapshotAccount.uuidString]
+        }
         copy.setPersistentDomain(fixture, forName: "fyi.savi.morse.snapshots")
         return copy
     }()
 }
 
 extension AppDefaults {
-    static let providerKeys: any KeyStore = snapshotting ? SnapshotKeys() : Keychain()
+    /// Pictures of choosing a model for summaries, just after connecting a made-up account.
+    static let snapshotsSummaries =
+        snapshotting && ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SUMMARIES"] == "1"
+    static let snapshotAccount = UUID(uuidString: "5A3C1F0E-0000-4000-8000-000000000001")!
+    static let snapshotSecondAccount = UUID(uuidString: "B71D20AC-0000-4000-8000-000000000002")!
+
+    static let providerKeys: any KeyStore =
+        snapshotting
+        ? SnapshotKeys(
+            signedIn: snapshotsSummaries
+                ? [
+                    "chatgpt." + snapshotAccount.uuidString: "alex@example.com",
+                    "chatgpt." + snapshotSecondAccount.uuidString: "alex@work.example",
+                ] : [:]) : Keychain()
 
     /// Synthetic presence only. Even if a preview asks for a credential it gets nothing.
     private struct SnapshotKeys: KeyStore {
+        /// Made-up ChatGPT accounts' items and emails, for pictures that need them.
+        let signedIn: [String: String]
+
         func contains(_ account: String) -> Bool {
-            ["openai-compatible:api.openai.com"].contains(account)
+            if !signedIn.isEmpty { return account == "anthropic" || signedIn[account] != nil }
+            return ["openai-compatible:api.openai.com"].contains(account)
         }
-        func key(for account: String) -> String? { nil }
+        func key(for account: String) -> String? {
+            guard let email = signedIn[account] else { return nil }
+            return
+                #"{"clientID":"-","subject":"-","email":"\#(email)","tokens":{"access":"-","refresh":"-","identity":"-","scopes":["chatgpt.tokens.use.direct"],"expires":4000000000}}"#
+        }
         func setKey(_ key: String?, for account: String) throws { throw CleanupError.noKey }
     }
 }

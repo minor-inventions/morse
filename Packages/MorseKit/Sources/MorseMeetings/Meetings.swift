@@ -4,7 +4,7 @@ import MorseModels
 import Observation
 
 /// Meeting notes: notices a call, offers to take notes, records both sides while the user has
-/// said yes, then writes it up on this Mac. The audio is deleted once the transcript is saved.
+/// said yes, then writes it up. The audio is deleted once the transcript is saved.
 @MainActor
 @Observable
 public final class Meetings {
@@ -49,16 +49,32 @@ public final class Meetings {
     /// The last thing that went wrong, for the page and the pill.
     public internal(set) var problem: String?
 
-    /// Whether this Mac has a model to write notes with.
-    public var canWriteNotes: Bool { !engines().isEmpty }
+    public struct Rewrite {
+        /// The model's name.
+        public let name: String
+        let task: Task<Void, Never>
+    }
+    /// Meetings whose notes are being written again.
+    public internal(set) var rewriting: [Meeting.ID: Rewrite] = [:]
+    /// Why the last try at that didn't work. The notes stay as they were.
+    public internal(set) var rewriteProblem: [Meeting.ID: String] = [:]
+
+    /// Whether a model may write this meeting's notes without the user naming one.
+    public func canWriteNotes(_ meeting: Meeting) -> Bool { !writers(meeting.grant).isEmpty }
+
+    /// Meetings being written up or waiting for their turn.
+    var pending: [Meeting.ID: Task<Void, Never>] = [:]
+    public func isPending(_ id: Meeting.ID) -> Bool { pending[id] != nil }
 
     public let library: MeetingLibrary
     private let defaults: UserDefaults
     /// Turns a piece of audio into text.
     public typealias Transcribe = @Sendable ([Float]) async throws -> String
     let transcriber: @MainActor () async throws -> Transcribe
-    /// What can write the notes, best first.
-    let engines: @MainActor () -> [any LocalTextEngine]
+    /// The permission a meeting recorded now is given.
+    private let grant: @MainActor () -> UUID?
+    /// What can write the notes of a meeting with that permission, best first.
+    let writers: @MainActor (UUID?) -> [NotesWriter]
     @ObservationIgnored private var watcher: CallWatcher?
     /// The sound is opening.
     public private(set) var starting = false
@@ -81,12 +97,14 @@ public final class Meetings {
     public init(
         library: MeetingLibrary, defaults: UserDefaults,
         transcriber: @escaping @MainActor () async throws -> Transcribe,
-        engines: @escaping @MainActor () -> [any LocalTextEngine]
+        grant: @escaping @MainActor () -> UUID? = { nil },
+        writers: @escaping @MainActor (UUID?) -> [NotesWriter]
     ) {
         self.library = library
         self.defaults = defaults
         self.transcriber = transcriber
-        self.engines = engines
+        self.grant = grant
+        self.writers = writers
         watching = defaults.bool(forKey: Self.watchingKey)
         automatic = defaults.bool(forKey: Self.automaticKey)
         notesWhenMuted = defaults.bool(forKey: Self.notesWhenMutedKey)
@@ -183,7 +201,7 @@ public final class Meetings {
         if call != nil { watcher?.start() }
         let platform = call.flatMap { MeetingPlatform.named($0.platform) }
         let library = library
-        let meeting = Meeting(platform: platform, app: found.1, started: .now)
+        let meeting = begin(platform, app: found.1)
         do {
             // Bluetooth can take seconds to open.
             let opened = try await Task.detached(priority: .userInitiated) {
@@ -220,6 +238,12 @@ public final class Meetings {
         // The call ended while the sound was opening.
         if call != nil, recordedCall == nil { return stop() }
         follow(call)
+    }
+
+    func begin(_ platform: MeetingPlatform?, app: String? = nil, at now: Date = .now) -> Meeting {
+        var meeting = Meeting(platform: platform, app: app, started: now)
+        meeting.grant = grant()
+        return meeting
     }
 
     /// Reads who is there and who is lit while the call goes on.
@@ -304,6 +328,10 @@ public final class Meetings {
     public func delete(_ id: Meeting.ID) {
         do {
             try library.delete(id)
+            cancelRewrite(id)
+            // The next meeting shouldn't wait for an answer nobody wants.
+            pending[id]?.cancel()
+            rewriteProblem[id] = nil
             all.removeAll { $0.id == id }
             if notice?.meeting == id { notice = nil }
         } catch {

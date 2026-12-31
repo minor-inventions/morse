@@ -30,7 +30,7 @@ final class MeetingDesk {
                     ultraReady: library.ready.contains(.speech(.ultra)), ultraFailed: { await library.refresh() })
                 return { try await engine.transcribe($0) }
             },
-            engines: { providers.meetingEngines })
+            grant: { providers.summary.grant }, writers: { providers.meetingWriters(grant: $0) })
     }
 
     /// A speech model loaded, at launch or later: look out for calls, and finish what a quit left.

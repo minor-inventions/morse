@@ -26,6 +26,8 @@ struct PaperPicker<Label: View>: View {
     var search = PaperSearch(prompt: "Search", noun: "items")
     var edge: HorizontalEdge = .leading
     var anchor: PaperAnchor?
+    /// A line under the rows, for what a choice does.
+    var note: String?
     let choose: (PickList.Pick) -> Void
     @ViewBuilder let label: (Bool) -> Label
     @State private var sheet: PaperSheet?
@@ -54,7 +56,7 @@ struct PaperPicker<Label: View>: View {
         let list = PickList(rows: rows, current: current)
         sheet = PaperSheet(
             list: list, anchor: anchor ?? own, edge: edge, title: title, faces: faces, search: search,
-            picked: choose, closed: { sheet = nil })
+            note: note, picked: choose, closed: { sheet = nil })
         sheet?.show()
     }
 }
@@ -137,6 +139,8 @@ struct PaperSurface: ViewModifier {
 struct PaperSheetView: View {
     static let minWidth: CGFloat = 200
     static let maxWidth: CGFloat = 280
+    /// Room to read a note, and a whole account beside its model.
+    static let noteWidth: CGFloat = 360
     #if DEBUG
         static let snapshotOpen = Notification.Name("MorsePaperSheetSnapshotOpen")
     #endif
@@ -145,6 +149,7 @@ struct PaperSheetView: View {
     let title: String
     let faces: PaperFaces
     let search: PaperSearch
+    var note: String?
     let width: CGFloat
     let choose: (PickList.Pick) -> Void
     let resized: (CGSize) -> Void
@@ -156,6 +161,13 @@ struct PaperSheetView: View {
         VStack(spacing: 0) {
             if model.list.showsSearch { field }
             list
+            if let note {
+                Hairline()
+                Text(note).font(Look.callout).foregroundStyle(Look.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Look.Row.inset).padding(.vertical, Look.Space.x8)
+            }
         }
         .frame(width: width)
         .modifier(PaperSurface())

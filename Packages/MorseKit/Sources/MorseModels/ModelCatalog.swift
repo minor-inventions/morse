@@ -59,7 +59,10 @@ extension ModelProviders {
             try Task.checkCancellation()
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
-            try URLSession.check(response.statusCode, data, refine: { _, _ in nil })
+            try URLSession.check(response.statusCode, data) { status, _ in
+                // A key can be allowed to write and not to list.
+                status == 403 ? .server(status) : nil
+            }
             let catalog = try decoder.decode(Catalog.self, from: data)
             return catalog.models(for: connection)
         } catch let error as CleanupError {

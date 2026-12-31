@@ -9,7 +9,7 @@ struct ChatGPTAccountField: View {
     private var settings: ProviderSettings { model.providers }
     @State private var restoring = false
     let item: ProviderItem
-    let show: (ProviderItem) -> Void
+    let show: (_ connected: ProviderItem, _ known: Bool) -> Void
     var compact = false
     @State private var login: Task<Void, Never>?
     @State private var message: String?
@@ -29,7 +29,7 @@ struct ChatGPTAccountField: View {
                     }
                 }
                 Text(
-                    "Cleanup can use your ChatGPT plan or credits. No API key needed. Morse saves its own sign-in in Keychain. Signing out here leaves ChatGPT and Codex signed in."
+                    "Cleanup and meeting summaries can use your ChatGPT plan or credits. No API key needed. Morse saves its own sign-in in Keychain. Signing out here leaves ChatGPT and Codex signed in."
                 ).settingsNote()
             }
             if let login {
@@ -99,7 +99,7 @@ struct ChatGPTAccountField: View {
                     Text("Review your plan or this app’s limit in ChatGPT settings.").settingsNote()
                 }
                 Button("Resume") {
-                    if resumesCleanup { restoring = true } else { resume(account.id) }
+                    if resumes { restoring = true } else { resume(account.id) }
                 }
                 .morseButton()
                 .accessibilityLabel("Resume ChatGPT")
@@ -109,7 +109,7 @@ struct ChatGPTAccountField: View {
                         .settingsNote()
                 }
                 Button(account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in again") {
-                    if resumesCleanup { restoring = true } else { signIn(account.id) }
+                    if resumes { restoring = true } else { signIn(account.id) }
                 }.morseButton().accessibilityLabel(
                     account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in to ChatGPT again")
             }
@@ -130,9 +130,10 @@ struct ChatGPTAccountField: View {
                 Button("Sign out", role: .destructive) { signOut(account) }
                 Button("Cancel", role: .cancel) {}
             } message: {
+                let uses = settings.usedFor(item)
                 Text(
-                    (settings.usedFor(item).isEmpty
-                        ? "" : "Used for " + settings.usedFor(item).joined(separator: " and ") + ". ")
+                    (uses.isEmpty ? "" : "Used for " + uses.joined(separator: " and ") + ". ")
+                        + (uses.contains("Meeting summaries") ? "Meeting summaries go back to this Mac. " : "")
                         + "Morse won’t switch to another account automatically.")
             }
     }
@@ -141,13 +142,18 @@ struct ChatGPTAccountField: View {
         Button("Continue with ChatGPT") { signIn(nil) }.morseButton(primary: true).fixedSize()
     }
 
-    private var resumesCleanup: Bool {
-        settings.cleanup.enabled && settings.cleanup.source == item && settings.profile(item)?.status != .ready
+    private var resumes: Bool {
+        !settings.usedFor(item).isEmpty && settings.profile(item)?.status != .ready
     }
 
     private var restoration: String {
-        guard settings.connection(item) != nil, resumesCleanup else { return "" }
-        return "Dictations that need cleanup will go to OpenAI using this ChatGPT plan or credits."
+        guard settings.connection(item) != nil, resumes else { return "" }
+        let uses = settings.usedFor(item)
+        let sent = [
+            uses.contains("Cleanup") ? "Dictations that need cleanup" : nil,
+            uses.contains("Meeting summaries") ? "The text of future meetings" : nil,
+        ].compactMap { $0 }
+        return sent.map { $0 + " will go to OpenAI using this ChatGPT plan or credits." }.joined(separator: " ")
     }
 
     private func resume(_ id: UUID) {
@@ -161,13 +167,13 @@ struct ChatGPTAccountField: View {
     private func signIn(_ id: UUID?) {
         guard login == nil else { return }
         message = nil
+        let known = settings.configured
         login = Task {
             defer { login = nil }
             do {
-                let account = try await accounts.signIn(
-                    hostID: settings.accounts.chatGPTHostID, returning: id, open: { NSWorkspace.shared.open($0) })
+                let account = try await settings.signIn(returning: id, open: { NSWorkspace.shared.open($0) })
                 guard !Task.isCancelled else { return }
-                show(.chatGPT(account.id))
+                show(.chatGPT(account.id), known.contains(.chatGPT(account.id)))
             } catch {
                 if !Task.isCancelled {
                     message =
@@ -180,7 +186,7 @@ struct ChatGPTAccountField: View {
     private func signOut(_ account: ChatGPTAccount) {
         Task {
             do {
-                let revoked = try await accounts.signOut(account.id)
+                let revoked = try await settings.signOut(account.id)
                 message =
                     revoked
                     ? "Signed out."

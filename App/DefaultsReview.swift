@@ -5,6 +5,10 @@ import SwiftUI
 /// One review for a direct selection or a set of recommended changes. Capture the
 /// actual models before drawing checkboxes so a refresh can never change the deal.
 struct DefaultsReview: View {
+    #if DEBUG
+        /// Ticks Meeting summaries, for snapshots.
+        static let snapshotTick = Notification.Name("MorseDefaultsReviewSnapshotTick")
+    #endif
     let model: AppModel
     let item: ProviderItem
     var single: ProviderChoice?
@@ -14,21 +18,25 @@ struct DefaultsReview: View {
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
     @State private var proposals: [SelectionReview]?
-    @State private var excluded: Set<ProviderTask> = []
+    /// The boxes the user has changed. A reload keeps them.
+    @State private var ticks: [ProviderTask: Bool] = [:]
     @State private var issue: String?
+    @State private var unlisted = false
     @State private var reload = 0
 
     private var plan: ModelPlan {
         ModelPlan(
-            (proposals ?? []).map(\.choice), excluding: excluded,
+            (proposals ?? []).map(\.choice), ticks: single.map { [$0.task: true] } ?? ticks,
             ready: { model.ready($0) })
     }
 
     var body: some View {
         if item.isChatGPT && settings.profile(item)?.status != .ready {
             ScrollView {
-                ChatGPTAccountField(model: model, item: item, show: navigation.connected)
-                    .modifier(PageColumn(inset: inset))
+                ChatGPTAccountField(model: model, item: item) {
+                    navigation.connected($0, known: $1, settings: settings)
+                }
+                .modifier(PageColumn(inset: inset))
             }
         } else {
             VStack(spacing: 0) {
@@ -46,7 +54,7 @@ struct DefaultsReview: View {
                         HStack(spacing: Look.Space.x12) {
                             Spacer(minLength: 0)
                             Button("Cancel") { navigation.back() }.morseButton().keyboardShortcut(.cancelAction)
-                            Button(single.map { "Use for " + $0.task.rawValue } ?? "Apply defaults") { apply() }
+                            Button(confirmation) { apply() }
                                 .morseButton(primary: true)
                                 .disabled(plan.selected.isEmpty || !plan.downloads.isEmpty)
                         }
@@ -56,6 +64,13 @@ struct DefaultsReview: View {
                 }
             }
         }
+    }
+
+    private func ticked(_ task: ProviderTask) -> Bool { plan.selected.contains { $0.task == task } }
+
+    private var confirmation: String {
+        if let single { return "Use for " + single.task.rawValue }
+        return item == .onDevice ? "Apply defaults" : "Use " + item.name
     }
 
     @ViewBuilder private var details: some View {
@@ -68,6 +83,9 @@ struct DefaultsReview: View {
             }
         }
         .task(id: reload) { await load() }
+        #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: Self.snapshotTick)) { _ in ticks[.summaries] = true }
+        #endif
         if let issue {
             Text(issue).settingsNote()
             Button("Review again") {
@@ -75,7 +93,7 @@ struct DefaultsReview: View {
             }.morseButton()
         } else if let proposals {
             if proposals.isEmpty {
-                Text("All supported tasks already use these defaults.").settingsNote()
+                Text("Morse’s recommended models are already in use.").settingsNote()
                 Button("Back to " + navigation.previous) { navigation.back() }.morseButton()
             } else {
                 changes(proposals)
@@ -99,12 +117,10 @@ struct DefaultsReview: View {
                 HStack(spacing: Look.Space.x12) {
                     if single == nil {
                         Toggle(
-                            task.rawValue,
+                            task == .cleanup ? "Dictation cleanup" : task.rawValue,
                             isOn: Binding(
-                                get: { !excluded.contains(task) },
-                                set: { value in
-                                    if value { excluded.remove(task) } else { excluded.insert(task) }
-                                })
+                                get: { ticked(task) },
+                                set: { ticks[task] = $0 })
                         ).toggleStyle(.checkbox).fixedSize()
                     } else {
                         Text(task.rawValue).font(Look.rowTitle)
@@ -123,32 +139,52 @@ struct DefaultsReview: View {
 
     private func before(_ row: SelectionReview) -> String {
         let old = row.previous
-        return old.item == item ? settings.label(old) : settings.title(old.item)
+        // The same model from another account would read as no change.
+        return old.item == item || old == .summary(.onThisMac) ? settings.label(old) : settings.title(old.item)
     }
 
     @ViewBuilder private var notes: some View {
+        if unlisted, settings.recommendsSummaries(item) {
+            HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
+                Text("Morse couldn’t load this account’s models, so it can’t offer one for meeting summaries yet.")
+                    .settingsNote()
+                Button("Try again") { reload += 1 }.settingsLink().fixedSize()
+            }
+        }
         if single == nil && item.isChatGPT {
             Text("Speech to text stays as it is.").settingsNote()
         }
         if !plan.selected.isEmpty && item == .onDevice { Text("These tasks run on this Mac.").settingsNote() }
         ForEach(proposals ?? [], id: \.choice.task) { row in
-            if !excluded.contains(row.choice.task) && !row.message.isEmpty { Text(row.message).settingsNote() }
+            if ticked(row.choice.task) && !row.message.isEmpty {
+                if row.choice.task == .summaries {
+                    // Other people's words: never small print.
+                    Text(row.message).font(Look.body).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(row.message).settingsNote()
+                }
+            }
         }
     }
 
     private func load() async {
         proposals = nil
-        excluded = []
+        unlisted = false
         if single == nil, let source = settings.connection(item),
-            item.isChatGPT,
             settings.catalogs[source] == nil || reload > 0
         {
-            guard !AppDefaults.snapshotting else { return }
-            do { try await settings.load(source) } catch {
-                if !Task.isCancelled {
+            do {
+                // A snapshot asks for nothing, so it shows what a failure does.
+                if AppDefaults.snapshotting { throw URLError(.notConnectedToInternet) }
+                try await settings.load(source)
+            } catch {
+                guard !Task.isCancelled else { return }
+                // A key still sets up cleanup without its list. A rejected one recommends nothing.
+                guard !settings.recommended(from: item).isEmpty else {
                     issue = settings.problem(item) ?? "Couldn’t load models. Check your connection."
+                    return
                 }
-                return
+                unlisted = true
             }
         }
         guard !Task.isCancelled else { return }

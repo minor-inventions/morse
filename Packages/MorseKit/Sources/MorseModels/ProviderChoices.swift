@@ -7,6 +7,7 @@ extension ProviderSettings {
         guard let key = account(item) else { return usedFor(item) }
         var jobs = usedFor(item)
         if cleanup.enabled && cleanup.account == key && !jobs.contains("Cleanup") { jobs.append("Cleanup") }
+        if account(summaryModel.item) == key && !jobs.contains("Meeting summaries") { jobs.append("Meeting summaries") }
         return jobs
     }
 

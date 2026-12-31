@@ -90,7 +90,8 @@ When you join a Zoom, Google Meet or Microsoft Teams call, Morse offers to recor
 your microphone and what your Mac plays. No bot joins the call. In other apps,
 choose **Take notes now**.
 
-Morse writes the transcript, summary and to-dos on your Mac. It deletes the audio
+Morse writes the transcript, summary and to-dos on your Mac. You can choose a model from
+ChatGPT or another provider for summaries instead, which sends it the meeting's text. Morse deletes the audio
 after saving the transcript. If transcription fails, the recording stays on your Mac
 so you can retry or delete the meeting. [How meeting notes work](docs/guide.md#meetings)
 

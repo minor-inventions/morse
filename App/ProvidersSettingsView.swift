@@ -18,7 +18,7 @@ struct SettingsOverview: View {
             Text("Features").font(Look.section).accessibilityAddTraits(.isHeader)
             feature("Dictation", detail: dictationDetail, status: dictationStatus, page: .dictation)
             feature(
-                "Meetings", detail: "Call detection and recording",
+                "Meetings", detail: meetingsDetail,
                 status: model.meetings.notes.startMode.rawValue, page: .meetings)
             feature(
                 "Search this Mac", detail: "Apps, files, photos and recordings",
@@ -39,6 +39,13 @@ struct SettingsOverview: View {
     private var dictationDetail: String {
         guard model.cleanup.enabled else { return "Automatic polishing is off" }
         return "Polishing with " + settings.title(model.cleanup.source)
+    }
+
+    private var meetingsDetail: String {
+        if let issue = settings.problem(for: .summaries) { return "Summaries: " + issue }
+        let choice = model.current(.summaries)
+        return choice == .summary(.onThisMac)
+            ? "Summaries on this Mac" : "Summaries with " + settings.label(choice)
     }
 
     private var dictationStatus: String {
@@ -192,7 +199,7 @@ struct ProvidersSettingsView: View {
     private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
-        Text("Manage connections here. Choose how to use them in Dictation.").settingsNote()
+        Text("Manage connections here. Choose how to use them in Dictation and Meetings.").settingsNote()
         VStack(alignment: .leading, spacing: 0) {
             ForEach(settings.visibleProviders.filter { $0 != .onDevice }, id: \.self) { item in
                 ProviderRow(settings: settings, item: item, detail: status(item)) {
