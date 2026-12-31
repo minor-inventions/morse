@@ -192,7 +192,7 @@ private struct Replies: Cleanup {
 
     @Test("A cleanup that drops a \"don't\" is thrown away, and what was heard is pasted")
     func droppedNegation() async throws {
-        let said = "um don't deploy it to production"
+        let said = "ah don't deploy it to production"
         let result = try await Pipeline(
             speech: FixedSpeech(text: said), cleanup: Replies(reply: "Deploy it to production.")
         )
@@ -203,7 +203,7 @@ private struct Replies: Cleanup {
 
     @Test("A cleanup that keeps the meaning is pasted")
     func kept() async throws {
-        let said = "um don't deploy it to port three thousand"
+        let said = "ah don't deploy it to port three thousand"
         let result = try await Pipeline(
             speech: FixedSpeech(text: said), cleanup: Replies(reply: "Don't deploy it to port 3000.")
         )

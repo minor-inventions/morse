@@ -8,6 +8,7 @@ let testTone = (0..<16_000).map { Float(sin(Double($0) / 10)) * 0.1 }
 struct FixedSpeech: SpeechToText {
     var name = "Fake"
     let text: String
+    var language: String?
     func transcribe(_ samples: [Float]) async -> String { text }
 }
 

@@ -45,6 +45,7 @@ public actor CohereSpeech: PicksLanguage {
     static let cacheLimit = 128 << 20
 
     public nonisolated var style: TextRules { .cohere }
+    public nonisolated var language: String? { "en" }
 
     /// Where Morse keeps the models it downloads itself: `~/Library/Application Support/Morse/Models`.
     public static let store = URL.applicationSupportDirectory.appending(
@@ -145,18 +146,19 @@ public actor CohereSpeech: PicksLanguage {
 
     /// The same model, listening for another language: a two-letter code, or "auto" to guess each time.
     public nonisolated func speaking(_ language: String) -> any SpeechToText {
-        CohereInLanguage(base: self, language: language)
+        CohereInLanguage(base: self, spoken: language)
     }
 }
 
 private struct CohereInLanguage: SpeechToText {
     let base: CohereSpeech
-    let language: String
+    let spoken: String
     var name: String { base.name }
+    var language: String? { spoken == "auto" ? nil : spoken }
     /// The rules write English words.
-    var style: TextRules { language == "en" ? base.style : .none }
+    var style: TextRules { spoken == "en" ? base.style : .none }
 
     func transcribe(_ samples: [Float]) async throws -> String {
-        try await base.transcribe(samples, language: language)
+        try await base.transcribe(samples, language: spoken)
     }
 }

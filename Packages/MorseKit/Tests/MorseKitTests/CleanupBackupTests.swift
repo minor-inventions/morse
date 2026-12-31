@@ -179,7 +179,7 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
 }
 
 @Suite struct PipelineBackupTests {
-    private let speech = FixedSpeech(text: "so um we should ship it")
+    private let speech = FixedSpeech(text: "so ah we should ship it")
     let clock = ManualClock()
     private var stuckThenFast: [Scripted.Step] {
         [
@@ -242,7 +242,7 @@ private func ms(_ n: Int) -> Duration { .milliseconds(n) }
         try await step(3, .milliseconds(20))  // the backup goes out
         try await step(3, .milliseconds(980))  // the limit ends the wait at 1 s
         let result = try await running.value
-        #expect(result.outcome == .paste("so um we should ship it"))
+        #expect(result.outcome == .paste("so ah we should ship it"))
         #expect(result.cleanup == .failed(.timeout))
         #expect(model.requests == 2)
         #expect(result.cleanupBackupSent)

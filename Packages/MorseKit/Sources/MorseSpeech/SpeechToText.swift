@@ -19,10 +19,13 @@ public protocol SpeechToText: Sendable {
     /// everything it hears before any other text stage, in every place. Parakeet's way is
     /// Morse's, so it has none; Cohere writes "2 minutes" where Morse writes "two minutes".
     var style: TextRules { get }
+    /// The language it was told to listen for, as a two-letter code. Nil when it hears several.
+    var language: String? { get }
 }
 
 extension SpeechToText {
     public var style: TextRules { .none }
+    public var language: String? { nil }
 
     public func transcribe(_ samples: [Float], words: WordList) async throws -> String {
         try await transcribe(samples)

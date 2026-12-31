@@ -78,6 +78,46 @@ test "ums and stutters go, other repeats stay" {
     }
 }
 
+test "ums that mean something stay" {
+    for said in [
+        // Answers. "Uh uh." is a no.
+        "Uh huh.", "Uh huh. And then we left.", "Uh huh, sure.", "Um hmm.", "Mm hmm. Fine.", "Hm hmm.", "Uh uh.", "Uh uh, not that one.",
+        // The word itself.
+        "The word um is short.", "I say um a lot.", "He said um.", "She said uh too often.", "Don't write an um there.", "Count every um and uh.", "Is it um or uh?",
+        // Units, names and addresses.
+        "It's 5 um wide.", "It's five um wide.", "Go to um dot edu.", "Open docs slash um.", "The er diagram is old.", "Train an hmm model.", "Write to um at example dot com.",
+        "The port of Umm Qasr.", "Umm Qasr is a port.",
+        // Letters said one at a time.
+        "Spell it W I I.", "An I I R filter.", "After World War I I would read.",
+    ] {
+        assert without_hesitations(said) == said
+    }
+}
+
+test "spaces and new lines stay" {
+    assert without_hesitations(" One  two.\nThree. ") == " One  two.\nThree. "
+    assert without_hesitations("Um, one  two.\n\nSo um three.") == "One  two.\n\nSo three."
+    assert without_hesitations("One, um\ntwo.") == "One,\ntwo."
+    assert without_hesitations("One.\nUm, two.") == "One.\nTwo."
+}
+
+test "ums beside those words still go" {
+    assert without_hesitations("Uh huh. Um, so uh yes.") == "Uh huh. So yes."
+    assert without_hesitations("It's called uh The Long Road.") == "It's called The Long Road."
+    assert without_hesitations("I said, um, maybe.") == "I said, maybe."
+    assert without_hesitations("I said uh we should go.") == "I said we should go."
+    assert without_hesitations("So and uh and he went.") == "So and he went."
+    assert without_hesitations("In uh uh the first one.") == "In the first one."
+    assert without_hesitations("We have five, um, chairs.") == "We have five, chairs."
+    assert without_hesitations("Go to, uh, the shop.") == "Go to, the shop."
+    assert without_hesitations("I I think so.") == "I think so."
+    assert without_hesitations("Plan B I I think.") == "Plan B I I think."
+    assert without_hesitations("In other words um we wait.") == "In other words we wait."
+    assert without_hesitations("That one um works.") == "That one works."
+    assert without_hesitations("Um I I I think so. Er, I I do.") == "I think so. I do."
+    assert without_hesitations("I was, er, late. Hmm, I see.") == "I was, late. I see."
+}
+
 priv fn words(text: str) -> str {
     let out = ""
     for e in read_words(text) { out.push("${e.said}=${e.written};") }

@@ -212,7 +212,9 @@ public struct Pipeline: Sendable {
         // places only ("local host3000" → localhost:3000), then code words
         // ("the speech to text protocol" → SpeechToText), then cleanup.
         let said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
-        let heard = self.heard(said, place: context.place)
+        let heard = trace.measure("ums") {
+            withoutUms(self.heard(said, place: context.place), place: context.place, listed: list)
+        }
         let allowsEdits = allowInlineEdit && context.place != .terminal
         let inline = allowsEdits ? LocalRevision.trailingRequest(heard) : nil
         let correction = allowsEdits && inline == nil ? FollowUp.trailingCorrection(heard) : nil

@@ -34,7 +34,7 @@ private final class Counter: Sendable {
     func add() { calls.withLock { $0 += 1 } }
 }
 
-private let said = "so um I think we should we should ship it today"
+private let said = "so ah I think we should we should ship it today"
 
 @Suite struct CleanupPipelineTests {
     @Test("Holding the cleanup key pastes the cleaned text")

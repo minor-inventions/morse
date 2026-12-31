@@ -2,13 +2,20 @@ namespace morse.text
 
 /// A transcript without "um"s, or a few small words said twice ("the, the plan"). Other repeats and
 /// false starts stay: a rule can't tell them from what someone meant ("when I tried it, it worked").
+/// So does an "um" that means something (`means_something`).
 /// `text` must be English: "um" is a word in German, and "er" in Dutch.
 pub fn without_hesitations(text: str) -> str {
     let kept: Vec<str> = []
+    // What was before each of them: a space, or a new line, even if its first word went.
+    let gaps: Vec<str> = []
+    let line = ""
     let starts_sentence = false
-    for word in split_words(text) {
-        if is_hesitation(word) {
+    let (words, spaces) = split_words(text)
+    for i in 0..words.len() {
+        let word = words[i]
+        if is_hesitation(word) && !means_something(words, i) {
             if is_big(word.byte(0)) { starts_sentence = true }
+            if spaces[i].contains("\n") { line = spaces[i].clone() }
             // "We should, um." still ends there. "I was, um... thinking" goes on.
             let end = word.len() - 1
             if ends_sentence(word) && ".?!".contains(word[end..]) && !word.ends_with("..") && kept.len() > 0 {
@@ -17,16 +24,21 @@ pub fn without_hesitations(text: str) -> str {
             }
             continue
         }
-        if stutters(kept, word) {
+        if stutters(kept, word) && !(bare(word) == "I" && is_spelled(kept, near(words, i + 1))) {
             let last = kept.len() - 1
             kept[last] = "${bare(kept[last])}${word[bare(word).len()..]}"
             starts_sentence = false
             continue
         }
+        gaps.push(if line == "" { spaces[i].clone() } else { line.clone() })
+        line = ""
         kept.push(if starts_sentence { capitalized(word) } else { word.clone() })
         starts_sentence = false
     }
-    std.text.join(kept, " ")
+    if kept.len() == words.len() { return text.clone() }
+    let result = ""
+    for i in 0..kept.len() { result = "$result${if i == 0 { "" } else { gaps[i] }}${kept[i]}" }
+    result
 }
 
 /// Whether `word` only says the last of `kept` again: one of a few words that are hardly
@@ -45,6 +57,72 @@ priv fn stutters(kept: [str], word: str) -> bool {
     if !" I we they ".contains(" $again ") { return false }
     // "I, I think", but not "So do I, I think".
     !comma || kept.len == 1 || is_mark(kept[kept.len - 2].byte(kept[kept.len - 2].len() - 1).to_u32())
+}
+
+/// Whether the second "I" of "I I" is a letter or a number rather than a stutter: "W I I",
+/// "an I I R filter", "after World War I I moved".
+priv fn is_spelled(kept: [str], next: str) -> bool {
+    if is_letter(next) && next != "I" { return true }
+    if kept.len < 2 { return false }
+    let before = kept[kept.len - 2]
+    if is_letter(before) { return true }
+    kept.len > 2 && is_big(before.byte(0)) && bare(before) == before && !ends_sentence(kept[kept.len - 3])
+}
+
+/// Whether the "um" at `i` is an answer ("uh huh"), the word itself ("he said um."), a unit ("5 um"), or
+/// part of a name or an address. When it could be either it stays, as that costs least.
+priv fn means_something(words: [str], i: u64) -> bool {
+    let word = words[i]
+    let sound = lower(bare(word))
+    let plain = bare(word) == word
+    // Empty at either end, and before or after a pause.
+    let next = if plain { near(words, i + 1) } else { "" }
+    let last = if i > 0 && bare(words[i - 1]) == words[i - 1] { lower(words[i - 1]) } else { "" }
+    let opens = i == 0 || ends_sentence(words[i - 1])
+
+    // "Uh huh", "mm hmm", and "uh uh", which is a no.
+    if sound == "uh" && next == "huh" || next == "hmm" && (sound == "um" || sound == "hm") { return true }
+    if sound == "hmm" && " mm um hm ".contains(" $last ") { return true }
+    if sound == "uh" && opens && next == "uh" && bare(words[i + 1]) != words[i + 1] { return true }
+    if sound == "uh" && !plain && last == "uh" && (i == 1 || ends_sentence(words[i - 2])) { return true }
+
+    // "The word um", "an um", "um and uh", "I say um a lot".
+    if last == "word" || last == "an" { return true }
+    if last == "words" && i > 1 && lower(words[i - 2]) == "the" { return true }
+    if (next == "and" || next == "or") && i + 2 < words.len && is_hesitation(words[i + 2]) { return true }
+    if (last == "and" || last == "or") && i > 1 && is_hesitation(words[i - 2]) && bare(words[i - 2]) == words[i - 2] { return true }
+    if " say says said saying called ".contains(" $last ") {
+        if ends_sentence(word) || next == "too" || next == "a" && near(words, i + 2) == "lot" { return true }
+    }
+
+    // "5 um", "um dot edu", "um at example dot com".
+    if sound == "um" && is_number(last) { return true }
+    if last != "" && " dot slash underscore dash hyphen colon ".contains(" $last ") { return true }
+    if next != "" && " dot slash underscore dash hyphen colon ".contains(" $next ") { return true }
+    if next == "at" && near(words, i + 3) == "dot" { return true }
+
+    // "Umm Qasr".
+    if plain && is_big(word.byte(0)) && i + 1 < words.len && is_big(words[i + 1].byte(0)) {
+        if words[i + 1].byte(0) != 73 && (!opens || sound == "umm") { return true }
+    }
+    // "The er diagram", "the hmm model": these are only sounds when set apart.
+    (sound == "er" || sound.byte(0) == 104) && plain && !opens && last != ""
+}
+
+/// The word at `i` in lowercase, without its punctuation. A single capital letter stays one.
+priv fn near(words: [str], i: u64) -> str {
+    if i >= words.len { return "" }
+    let word = bare(words[i])
+    if is_letter(word) { word } else { lower(word) }
+}
+
+priv fn is_letter(word: str) -> bool { word.len() == 1 && is_big(word.byte(0)) }
+
+/// "5", "2.5" or "twenty". Not "one", as in "that one um".
+priv fn is_number(word: str) -> bool {
+    if word == "" { return false }
+    if word.byte(word.len() - 1) >= 48 && word.byte(word.len() - 1) <= 57 { return true }
+    " two three four five six seven eight nine ten fifteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand ".contains(" $word ")
 }
 
 /// "um", "uhh", "hmm", with any punctuation after it. Not "uh-huh" or "mm-hmm", which are
@@ -80,17 +158,27 @@ priv fn run(letters: str, at: u64, letter: u8) -> u64 {
     end
 }
 
-priv fn split_words(text: str) -> Vec<str> {
+/// The words, and the space before each.
+priv fn split_words(text: str) -> (Vec<str>, Vec<str>) {
     let marks = characters(text)
     let words: Vec<str> = []
+    let spaces: Vec<str> = []
     let start: u64 = 0
+    let end: u64 = 0
     for i in 0..marks.len() - 1 {
         if !is_space(first_scalar(text, marks[i])) { continue }
-        if marks[i] > start { words.push(text[start..marks[i]].clone()) }
+        if marks[i] > start {
+            spaces.push(text[end..start].clone())
+            words.push(text[start..marks[i]].clone())
+            end = marks[i]
+        }
         start = marks[i + 1]
     }
-    if start < text.len() { words.push(text[start..].clone()) }
-    words
+    if start < text.len() {
+        spaces.push(text[end..start].clone())
+        words.push(text[start..].clone())
+    }
+    (words, spaces)
 }
 
 /// "So", but "iPhone" as it is.

@@ -277,6 +277,7 @@ struct UltraSpeech: SpeechToText {
     let mode: UltraMode
     var name: String { mode == .english ? base.name : "Parakeet Multilingual" }
     var style: TextRules { mode.style }
+    var language: String? { mode == .english ? "en" : nil }
 
     func prepare(words: WordList) async { await base.prepare(words: words) }
     func transcribe(_ samples: [Float]) async throws -> String { try await base.transcribe(samples) }

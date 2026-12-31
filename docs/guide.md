@@ -197,6 +197,11 @@ works for a final weekday or time. If the target is unclear, the full utterance
 can remain. The same exclusions as formatting apply. Say “Morse, undo that”
 on the next take within 45 seconds to restore the original draft.
 
+**Ums.** In English, Morse leaves “um” and “uh” out of what he pastes, and a few small words said twice
+(“the, the plan”), even with cleanup off. He keeps them where they mean something (“uh huh”, “the word um”),
+in other languages, and in terminals and code editors, where they could be part of a name. If you say
+only “um”, nothing is pasted. To keep one, add it to Dictionary.
+
 **Change your mind as you speak.** In English, try “Send it to John, sorry, James”
 or “Meet at three, no, four thirty”. Morse can resolve one clear correction in a
 short recording locally, even with cleanup off. This covers common names, days,
@@ -842,7 +847,7 @@ can take a few minutes longer while macOS gets it ready. If dictation uses Parak
 meetings use that too.
 
 **Ums.** In English, Morse leaves “um”s out of the transcript, and a few small words said twice (“the, the plan”).
-Other repeated words stay as they were said.
+Other repeated words stay as they were said, and so do answers like “uh huh”.
 
 **Languages.** Parakeet Ultra hears 25 languages in meetings, whichever mode you picked for dictation. Cohere
 Nano hears the one you picked beside it. Without either, Morse hears only English.

@@ -24,15 +24,15 @@ import Testing
     @Test(
         "When cleanup changes an instruction, paste the text sent to the model",
         arguments: [
-            ("Um ship this without the debug logs.", "Ship this with the debug logs.", Place.prose),
-            ("Um deploy without logs and with metrics.", "Deploy with logs and without metrics.", .prose),
+            ("Ah ship this without the debug logs.", "Ship this with the debug logs.", Place.prose),
+            ("Ah deploy without logs and with metrics.", "Deploy with logs and without metrics.", .prose),
             (
-                "Um deploy with logging and without public access.",
+                "Ah deploy with logging and without public access.",
                 "Deploy without logging and with public access.", .prose
             ),
             ("Um run git clean --dry-run in the checkout.", "Run git clean in the checkout.", .terminal),
             ("Um please edit AppModel.swift in the editor.", "Please edit AppModels.swift in the editor.", .codeEditor),
-            ("Um set API_KEY in the environment.", "Set API KEY in the environment.", .aiChat),
+            ("Ah set API_KEY in the environment.", "Set API KEY in the environment.", .aiChat),
             ("Um use port 3000 for the local server.", "Use port 300 for the local server.", .terminal),
             ("Um don't deploy this build today.", "Deploy this build today.", .terminal),
             ("Um copy src/main.swift to dst/main.swift.", "Copy dst/main.swift to src/main.swift.", .terminal),
@@ -53,7 +53,7 @@ import Testing
             ("Um check the SpeechToText protocol.", "Check the SpeechTotext protocol.", .codeEditor),
             ("Um use @State for the view.", "Use State for the view.", .codeEditor),
             ("Um please review the PR today.", "Please review it today.", .codeEditor),
-            ("Um set API_KEY before the build.", "Set api_key before the build.", .aiChat),
+            ("Ah set API_KEY before the build.", "Set api_key before the build.", .aiChat),
             ("Run --dry-run on Friday, no, Monday.", "Run on Monday.", .terminal),
             ("Run git clean --dry-run. No --force.", "Run git clean --force.", .terminal),
             ("Run git clean --dry-run. No --force.", "Run git clean --dry-run --force.", .terminal),

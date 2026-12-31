@@ -58,7 +58,7 @@ import Testing
                 .run(samples, context: Context(), mode: .dictate)
             #expect(result.outcome == .skip(scenario == .digitalSilence ? .micBlocked : .noWords))
         case .cleanupOffline:
-            let text = "so um I think we should we should ship it today"
+            let text = "so ah I think we should we should ship it today"
             let result = try await Pipeline(speech: FixedSpeech(text: text), cleanup: Offline())
                 .run(testTone, context: Context(), mode: .clean)
             #expect(result.outcome == .paste(text))

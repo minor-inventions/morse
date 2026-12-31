@@ -7,6 +7,7 @@ import zlib
 /// A loaded recognizer is shared across takes. Only this actor accesses its native state.
 actor TinySpeech: SpeechToText {
     nonisolated let name = SpeechModel.tinyASR.name
+    nonisolated let language: String? = "en"
     private let boosting: Bool
     private let models: Models
 

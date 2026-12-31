@@ -301,7 +301,7 @@ import Testing
                 "The log reads: “Deploy it.” Sorry, Jane, can you help?"
             ),
             (
-                "Um, no calls on Friday. Text John. Sorry, Jane, can you call him instead?",
+                "Ah, no calls on Friday. Text John. Sorry, Jane, can you call him instead?",
                 "No calls on Friday. John, sorry, Jane. Can you call him instead?"
             ),
             (
@@ -309,15 +309,15 @@ import Testing
                 "no calls on Friday. Text Jane. Can you call him instead?"
             ),
             (
-                "Um, text John. Sorry, Jane, can you call him instead? No calls on Friday.",
+                "Ah, text John. Sorry, Jane, can you call him instead? No calls on Friday.",
                 "Text Jane, can you call him instead? No calls on Friday."
             ),
             (
-                "Um no calls on Friday text John sorry Jane can you call him instead",
+                "Ah no calls on Friday text John sorry Jane can you call him instead",
                 "No calls on Friday. Text John. Sorry, Jane, can you email him instead?"
             ),
             (
-                "Um, no calls. Text John. Sorry, Jane, can you help? Send it to New York, no, Paris.",
+                "Ah, no calls. Text John. Sorry, Jane, can you help? Send it to New York, no, Paris.",
                 "No calls. John. Sorry, Jane, can you help? Send it to Paris."
             ),
         ])
@@ -334,11 +334,11 @@ import Testing
         "Cleanup can remove a filler or verify a separate substitution beside a request",
         arguments: [
             (
-                "Um, no calls on Friday. Text John. Sorry, Jane, can you call him instead?",
+                "Ah, no calls on Friday. Text John. Sorry, Jane, can you call him instead?",
                 "No calls on Friday. Text John. Sorry, Jane, can you call him instead?"
             ),
             (
-                "Um, no calls. Text John. Sorry, Jane, can you help? Send it to New York, no, Paris.",
+                "Ah, no calls. Text John. Sorry, Jane, can you help? Send it to New York, no, Paris.",
                 "No calls. Text John. Sorry, Jane, can you help? Send it to Paris."
             ),
             (

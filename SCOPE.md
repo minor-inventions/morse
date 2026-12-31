@@ -15,6 +15,7 @@ works today moves one feature at a time, when Omarchy is ready to use it.
 
 - Hold-to-talk dictation that pastes into the front app, fast, on-device.
 - In prose, recognize paired English paragraph and punctuation cues in a single take.
+- Leave “um”s out of English dictation, with cleanup on or off. Not in terminals or code editors.
 - Fit a dictation to the text at the cursor: the space and the capital.
 - Knows which app you're in; in a code editor, spells the project's file and function names.
 - Offer to save a name the user fixes by typing.
