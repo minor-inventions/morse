@@ -34,8 +34,9 @@ extension ProviderSettings {
     /// Nil when the page of `meeting` should ask nothing.
     public func summaryQuestion(for meeting: Meeting, in notes: Meetings) -> SummaryOffer.Question? {
         guard !summary.settled, summaryModel == .onThisMac, meeting.stage == .done, meeting.notes != nil,
-            !meeting.transcript.isEmpty, meeting.fallback == nil, notes.rewriteProblem[meeting.id] == nil,
-            notes.rewriting[meeting.id] == nil, !notes.isPending(meeting.id)
+            !meeting.transcript.isEmpty, !meeting.missedCall, meeting.cutShort != true, meeting.fallback == nil,
+            notes.problem == nil, notes.rewriteProblem[meeting.id] == nil, notes.rewriting[meeting.id] == nil,
+            !notes.isPending(meeting.id)
         else { return nil }
         let kind: SummaryOffer.Question.Kind
         if let model = notes.rewroteWith[meeting.id]?.model {
@@ -69,21 +70,6 @@ extension ProviderSettings {
                 text: summaryConsent(model) + account(model),
                 accept: "Use for future meetings", decline: "Keep using this Mac")
         }
-    }
-
-    /// Loads the model lists `summaryOffer` needs, in its order, until one has a model to offer. Nothing about
-    /// the meeting goes with that.
-    public func loadLists(for question: SummaryOffer.Question) async {
-        guard question.kind == .tryOne else { return }
-        for item in all where recommendsSummaries(item) {
-            if let source = connection(item), !hasCatalog(source), isReady(item) { try? await load(source) }
-            if Task.isCancelled || recommendedSummary(from: item) != nil { return }
-        }
-    }
-
-    private func isReady(_ item: ProviderItem) -> Bool {
-        if case .api(let provider) = item { return canUse(provider) }
-        return profile(item)?.status == .ready
     }
 
     /// What picking `model` for every meeting sends, and to whom. Empty for this Mac.

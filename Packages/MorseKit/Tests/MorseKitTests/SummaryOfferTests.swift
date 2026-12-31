@@ -238,12 +238,12 @@ extension MeetingWriterChoiceTests {
         for provider in [CleanupProvider.anthropic, .openAI, .gemini] {
             try settings.saveKey("key", for: .api(provider))
         }
-        let meeting = try writtenHere(), notes = app(settings)
-        await settings.loadLists(for: try #require(settings.summaryQuestion(for: meeting, in: notes)))
+        let meeting = try writtenHere(), notes = app(settings), visit = SummaryVisit()
+        await visit.look(into: settings.summaryQuestion(for: meeting, in: notes), settings)
         #expect(sent.all.map(\.url?.host) == ["api.anthropic.com"], "the first one that has it is enough")
         #expect(sent.all.allSatisfy { $0.httpMethod == "GET" && $0.httpBody == nil })
         #expect(offer(settings, meeting, notes)?.accept == "Try Claude Sonnet 5.6")
-        await settings.loadLists(for: try #require(settings.summaryQuestion(for: meeting, in: notes)))
+        await visit.look(into: settings.summaryQuestion(for: meeting, in: notes), settings)
         #expect(sent.all.count == 1)
         // After a no there's no question, so nothing to load for.
         settings.summary.settle()

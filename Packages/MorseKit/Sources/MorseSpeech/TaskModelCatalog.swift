@@ -162,13 +162,14 @@ extension ProviderSettings {
         if choice == .summary(.onThisMac) { return "On this Mac" }
         if choice.item == .onDevice, let model = LocalTextModel(rawValue: choice.id) { return model.name }
         if let item = choice.item, let source = connection(item),
-            let name = catalogs[source]?.first(where: { $0.id == choice.id })?.name
+            let name = catalogs[source]?.first(where: { $0.id == choice.id })?.name, name != choice.id
         {
             return name
         }
         if case .api(let provider) = choice.item { return provider.anyModel(choice.id)?.name ?? choice.id }
         if choice.item?.isChatGPT == true {
-            return CleanupProvider.openAI.model(choice.id)?.name ?? (choice.id.isEmpty ? "Choose a model" : choice.id)
+            return CleanupProvider.openAI.anyModel(choice.id)?.name
+                ?? (choice.id.isEmpty ? "Choose a model" : choice.id)
         }
         return choice.id
     }

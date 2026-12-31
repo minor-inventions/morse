@@ -57,7 +57,10 @@ extension ProviderSettings {
 
     /// Every model ready to write one meeting's notes again. Naming one is permission for that meeting.
     public var rewriteWriters: [NotesWriter] {
-        let online = configured.filter { $0.supports(.summaries) && problem($0) == nil }.flatMap {
+        // A list that wouldn't load says nothing about whether the provider can write.
+        let online = configured.filter {
+            $0.supports(.summaries) && problem($0, checkingCatalog: false) == nil
+        }.flatMap {
             item -> [NotesWriter] in
             let recipient = recipient(item)
             // OpenRouter lists hundreds. Only the one the user picked.

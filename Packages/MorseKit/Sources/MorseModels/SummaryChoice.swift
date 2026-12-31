@@ -87,7 +87,7 @@ public final class SummaryChoice {
     }
 
     /// Never offer a provider for summaries again.
-    public func settle() {
+    package func settle() {
         settled = true
         defaults.set(true, forKey: Self.settledKey)
     }

@@ -133,7 +133,7 @@
                     _, _, _, _ in reply
                 })?.value
             await shot(window, "meeting-offer-keep\(look)", folder)
-            settings.summary.settle()
+            settings.declineSummaryOffer()
             await shot(window, "meeting-offer-dismissed\(look)", folder)
             notes.shown = nil
             notes.showForSnapshot()

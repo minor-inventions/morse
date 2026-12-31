@@ -9,10 +9,8 @@ struct MeetingWriterRow: View {
     let model: AppModel
     let meeting: Meeting
     let notes: Meetings
+    let visit: SummaryVisit
     private var settings: ProviderSettings { model.providers }
-    /// The offer, and the question it answers. A new question hides it until it's been looked into, so what a
-    /// button sends can't change under the pointer.
-    @State private var answer: (question: SummaryOffer.Question, offer: SummaryOffer?)?
 
     var body: some View {
         let question = settings.summaryQuestion(for: meeting, in: notes)
@@ -33,24 +31,18 @@ struct MeetingWriterRow: View {
             } else if let fallback = meeting.fallback {
                 Text(fallback.sentence)
             }
-            if let answer, answer.question == question, let offer = answer.offer {
+            if let offer = visit.offer(for: question) {
                 SummaryOfferCard(offer: offer) {
                     accept(offer)
                 } decline: {
-                    settings.summary.settle()
+                    settings.declineSummaryOffer()
                 }
                 .padding(.top, Look.Space.x12)
             }
         }
         .font(Look.callout).foregroundStyle(Look.quiet)
         .fixedSize(horizontal: false, vertical: true)
-        .task(id: question) {
-            await loadPlans()
-            guard let question else { return }
-            if !AppDefaults.snapshotting { await settings.loadLists(for: question) }
-            guard !Task.isCancelled else { return }
-            answer = (question, settings.summaryOffer(question))
-        }
+        .task(id: question) { await visit.look(into: question, settings, loading: !AppDefaults.snapshotting) }
         .onChange(of: notes.rewriteProblem[meeting.id]) { _, problem in
             if let problem { AccessibilityNotification.Announcement(problem).post() }
         }
@@ -82,29 +74,22 @@ struct MeetingWriterRow: View {
     }
 
     private func accept(_ offer: SummaryOffer) {
-        switch offer.kind {
-        case .tryOne: rewrite(with: settings.rewriteWriter(offer.model))
-        case .keep:
-            guard model.apply(.summary(offer.model)) else { return }
-            AccessibilityNotification.Announcement("Updated Meeting summaries").post()
+        switch settings.accept(offer, for: meeting.id, in: notes) {
+        case .rewriting(let task): announce(task)
+        case .keeping: AccessibilityNotification.Announcement("Updated Meeting summaries").post()
+        case nil: break
         }
     }
 
     private func rewrite(with writer: NotesWriter) {
-        guard let task = notes.rewrite(meeting.id, with: writer) else { return }
+        if let task = notes.rewrite(meeting.id, with: writer) { announce(task) }
+    }
+
+    private func announce(_ task: Task<Void, Never>) {
         Task {
             await task.value
             guard !task.isCancelled, notes.rewriteProblem[meeting.id] == nil else { return }
             AccessibilityNotification.Announcement("Notes updated").post()
-        }
-    }
-
-    /// A plan's models are only known once its list loads. Nothing about the meeting goes with that.
-    private func loadPlans() async {
-        guard !AppDefaults.snapshotting else { return }
-        for id in model.accounts.chatGPTIDs
-        where settings.profile(.chatGPT(id))?.status == .ready && settings.catalogs[.chatGPT(id)] == nil {
-            try? await settings.load(.chatGPT(id))
         }
     }
 }
