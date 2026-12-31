@@ -46,8 +46,11 @@ struct ShortcutsSettings: View {
             } header: {
                 Text("Search")
             } footer: {
-                if AppDefaults.launch != .companion {
-                    Text("Press it anywhere to find an app or a file.").settingsNote()
+                if AppDefaults.launch != .companion, let key = model.searchKey {
+                    Text(
+                        model.refusedForSearch(key).map { "\(key.label) is unavailable. \($0)" }
+                            ?? "Press it anywhere to find an app or a file."
+                    ).settingsNote()
                 }
             }
         }

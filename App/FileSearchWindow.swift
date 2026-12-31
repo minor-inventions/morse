@@ -8,6 +8,8 @@ import SwiftUI
 @MainActor
 final class FileSearchWindow: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
+    /// The app in front when search opened. Closing the window gives it the keyboard back.
+    private var previous: NSRunningApplication?
 
     func close() { window?.close() }
 
@@ -17,6 +19,7 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
         installed: [InstalledApp]? = nil
     ) {
         if !files.monitoring { files.refreshIfIdle() }
+        if let front = NSWorkspace.shared.frontmostApplication, front != .current { previous = front }
         let panel = window ?? make(files, library, embeddings, query, installed)
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
@@ -37,7 +40,11 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
             rootView: SearchResults(
                 files: files, library: library, embeddings: embeddings, text: query, installed: installed ?? [],
                 looksForApps: installed == nil
-            ) { [weak self] in self?.close() })
+            ) { [weak self] opened in
+                // The app they opened stays in front.
+                if opened { self?.previous = nil }
+                self?.close()
+            })
         panel.center()
         window = panel
         return panel
@@ -46,6 +53,11 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         window?.contentView = nil
         window = nil
+        if NSApp.isActive, let previous {
+            NSApp.yieldActivation(to: previous)
+            previous.activate()
+        }
+        previous = nil
     }
 }
 
@@ -56,8 +68,11 @@ private struct SearchResults: View {
     @State var text: String
     @State var installed: [InstalledApp]
     let looksForApps: Bool
-    let close: () -> Void
+    /// True after opening an app.
+    let close: (Bool) -> Void
     @State private var appMatches = AppMatches()
+    /// Return was pressed for this before the list of apps was ready.
+    @State private var opensWhenListed: String?
     @State private var unopened: String?
     @State private var matches: [FileItem] = []
     @State private var setup = false
@@ -94,7 +109,10 @@ private struct SearchResults: View {
             TextField("Search apps, files, photos and recordings", text: $text)
                 .textFieldStyle(.roundedBorder).focused($focused)
                 .onAppear { focused = true }
-                .onSubmit { if let app = apps.first { open(app) } }
+                .onSubmit {
+                    if let app = apps.first { open(app) } else if installed.isEmpty { opensWhenListed = text }
+                }
+                .onChange(of: text) { opensWhenListed = nil }
             if !apps.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(apps) { app in AppMatch(app: app, first: app == apps.first) { open(app) } }
@@ -183,8 +201,13 @@ private struct SearchResults: View {
         }
         .padding(Look.Space.x20)
         .frame(minWidth: Look.formWidth * 0.7, minHeight: Look.settingsHeight / 2)
-        .onExitCommand(perform: close)
-        .task { if looksForApps { installed = await AppInventory.installed() } }
+        .onExitCommand { close(false) }
+        .task {
+            guard looksForApps else { return }
+            installed = await AppInventory.installed()
+            if !Task.isCancelled, opensWhenListed == text, let app = apps.first { open(app) }
+            opensWhenListed = nil
+        }
         .task(id: AppMatches.Lookup(text, in: installed, index: appIndex)) { await describe() }
         .sheet(isPresented: $setup) { FileSetupSheet(files: files, library: library) }
         .sheet(item: $playback) { item in
@@ -252,7 +275,7 @@ private struct SearchResults: View {
     private func open(_ app: InstalledApp) {
         Task {
             if await app.open() {
-                close()
+                close(true)
             } else {
                 installed.removeAll { $0 == app }
                 unopened = app.name
