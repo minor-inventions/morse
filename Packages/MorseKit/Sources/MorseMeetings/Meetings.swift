@@ -49,12 +49,16 @@ public final class Meetings {
     /// The last thing that went wrong, for the page and the pill.
     public internal(set) var problem: String?
 
+    /// Whether this Mac has a model to write notes with.
+    public var canWriteNotes: Bool { !engines().isEmpty }
+
     public let library: MeetingLibrary
     private let defaults: UserDefaults
     /// Turns a piece of audio into text.
     public typealias Transcribe = @Sendable ([Float]) async throws -> String
     let transcriber: @MainActor () async throws -> Transcribe
-    let engine: @MainActor () -> (any LocalTextEngine)?
+    /// What can write the notes, best first.
+    let engines: @MainActor () -> [any LocalTextEngine]
     @ObservationIgnored private var watcher: CallWatcher?
     /// The sound is opening.
     public private(set) var starting = false
@@ -77,12 +81,12 @@ public final class Meetings {
     public init(
         library: MeetingLibrary, defaults: UserDefaults,
         transcriber: @escaping @MainActor () async throws -> Transcribe,
-        engine: @escaping @MainActor () -> (any LocalTextEngine)?
+        engines: @escaping @MainActor () -> [any LocalTextEngine]
     ) {
         self.library = library
         self.defaults = defaults
         self.transcriber = transcriber
-        self.engine = engine
+        self.engines = engines
         watching = defaults.bool(forKey: Self.watchingKey)
         automatic = defaults.bool(forKey: Self.automaticKey)
         notesWhenMuted = defaults.bool(forKey: Self.notesWhenMutedKey)

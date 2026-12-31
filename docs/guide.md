@@ -1544,7 +1544,8 @@ hears your side and says so on the meeting. Turn it on in **System Settings → 
 Screen & System Audio Recording**.
 
 After the call Morse writes a transcript, then a summary with decisions and to-dos. The summary needs
-Gemma (**Settings → Local models**) or Apple Intelligence. Without either you still get the transcript.
+Gemma (**Settings → Local models**) or Apple Intelligence. With both, Morse uses Gemma, then Apple
+Intelligence if Gemma can't write it. Without either you still get the transcript.
 Morse says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
 **Show in Finder** opens the meeting as a Markdown file.
 

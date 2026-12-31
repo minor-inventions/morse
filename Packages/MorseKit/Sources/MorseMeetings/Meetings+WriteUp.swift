@@ -69,17 +69,22 @@ extension Meetings {
     }
 
     private func addNotes(to id: Meeting.ID) async {
-        guard let engine = engine(), let meeting = all.first(where: { $0.id == id }) else { return }
-        let said = meeting.transcript
-        do {
-            guard let written = try await MeetingNotes(engine: engine).write(said) else { return }
-            guard var meeting = all.first(where: { $0.id == id }) else { return }
-            meeting.notes = written.notes
-            if let title = written.title { meeting.title = title }
-            try library.folder(id).save(meeting)
-            replace(meeting)
-        } catch {
-            log.error("couldn't write notes: \(error.localizedDescription, privacy: .public)")
+        guard let said = all.first(where: { $0.id == id })?.transcript, !said.isEmpty else { return }
+        for engine in engines() {
+            do {
+                guard let written = try await MeetingNotes(engine: engine).write(said) else { continue }
+                guard var meeting = all.first(where: { $0.id == id }) else { return }
+                meeting.notes = written.notes
+                if let title = written.title { meeting.title = title }
+                try library.folder(id).save(meeting)
+                replace(meeting)
+                return
+            } catch {
+                // The kind and code only: a model's own message can quote the call.
+                let kind = String(describing: type(of: error))
+                let code = (error as NSError).code
+                log.error("couldn't write notes: \(kind, privacy: .public) \(code, privacy: .public)")
+            }
         }
     }
 

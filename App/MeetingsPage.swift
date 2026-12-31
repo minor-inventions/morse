@@ -198,7 +198,9 @@ private struct MeetingDetail: View {
                 Text(
                     meeting.stage == .recorded
                         ? "The recording is saved but not transcribed yet."
-                        : "No summary. It needs Apple Intelligence, or Gemma from Settings → Local models."
+                        : notes.canWriteNotes
+                            ? "Morse couldn’t write a summary."
+                            : "No summary. It needs Apple Intelligence, or Gemma from Settings → Local models."
                 )
                 .foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
                 Button("Try again") { notes.retry(meeting.id) }.morseButton()

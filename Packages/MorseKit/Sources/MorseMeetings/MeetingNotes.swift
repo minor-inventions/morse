@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 import MorseModels
 
 /// Writes a meeting's notes with a model on this Mac. A long call doesn't fit one, so it's
@@ -47,13 +48,23 @@ struct MeetingNotes: Sendable {
             }
             parts = next
         }
-        return Self.read(try await ask(Self.write, parts[0], limit: 700))
+        return Self.read(try await ask(Self.write, parts[0], limit: 1_000))
     }
 
     private func ask(_ instructions: String, _ text: String, limit: Int) async throws -> String {
         let reply = Reply()
-        try await engine.generate(instructions: instructions, prompt: text, limit: limit) { reply.add($0) }
-        return reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try await engine.generate(instructions: instructions, prompt: text, limit: limit) { reply.add($0) }
+        } catch CleanupError.unusable {
+            // Gemma throws when it reaches `limit`. The whole lines it wrote by then still count.
+            guard let end = reply.text.lastIndex(of: "\n") else { throw CleanupError.unusable }
+            return Self.trimmed(reply.text[..<end])
+        }
+        return Self.trimmed(reply.text[...])
+    }
+
+    private static func trimmed(_ text: Substring) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Whole lines where they fit; a longer line is cut.
