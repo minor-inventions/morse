@@ -24,7 +24,6 @@ public final class HistoryStore {
         }
     }
     @ObservationIgnored private(set) var expiry: Task<Void, Never>?
-    @ObservationIgnored public var onExpiry: (() -> Void)?
     public private(set) var updateFailures = 0
     public var recent = RecentDictations() {
         didSet { scheduleExpiry() }
@@ -97,7 +96,6 @@ public final class HistoryStore {
         expiry = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow))) } catch { return }
             self?.prune()
-            self?.onExpiry?()
         }
     }
 

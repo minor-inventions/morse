@@ -59,9 +59,12 @@ import Testing
         let fixture = ProviderFixture()
         let settings = fixture.providers
         settings.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        #expect(settings.claudeSignInProblem == nil)
         try await settings.load(.claudeCLI)
-        try #require(settings.selectClaude("claude-test"))
-        #expect(settings.claudePolishModel == nil)
+        #expect(!settings.selectClaude("claude-test"))
+        #expect(settings.accounts.claudeModel.isEmpty && settings.claudePolishModel == nil)
+        #expect(settings.models(.claudeCLI, for: .polish).isEmpty)
+        #expect(try #require(settings.claudeSignInProblem).contains("API key"))
         await #expect(throws: CleanupError.noModel) {
             try await settings.polishDictation("um hello", revision: settings.accounts.claudeRevision)
         }

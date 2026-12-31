@@ -99,9 +99,12 @@ final class ClaudeCLI: Sendable {
         return Data(SHA256.hash(data: data))
     }
 
-    func login(console: Bool) async throws {
-        try await ClaudeTask(client: self).login(console: console)
+    func login() async throws {
+        try await ClaudeTask(client: self).login()
     }
+
+    /// The next check can report another account.
+    func forgetAccount() { account.withLock { $0 = nil } }
 
     func models() async throws -> [ProviderModel] {
         try await ClaudeTask(client: self).models()
@@ -250,12 +253,12 @@ private actor ClaudeTask {
         return folder
     }
 
-    func login(console: Bool) async throws {
+    func login() async throws {
         defer { shutdown() }
         try await withTaskCancellationHandler {
             let folder = try prepare()
             let child = try client.process(in: folder)
-            child.arguments = ["auth", "login", console ? "--console" : "--claudeai"]
+            child.arguments = ["auth", "login", "--claudeai"]
             let login = try AgentProcess(child, job: job, timeout: 180)
             defer { login.close() }
             guard try login.response(limit: 256 * 1024, keepInputOpen: true).status == 0 else { throw CLIError.signIn }

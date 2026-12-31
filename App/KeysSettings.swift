@@ -5,6 +5,10 @@ import SwiftUI
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
+    private var searchKeyWorks: Bool {
+        model.searchKey.map { model.refusedForSearch($0) == nil } ?? false
+    }
+
     var body: some View {
         Form {
             Section {
@@ -46,12 +50,19 @@ struct ShortcutsSettings: View {
             } header: {
                 Text("Search")
             } footer: {
-                if AppDefaults.launch != .companion {
-                    Text("Press it anywhere to find an app or a file.").settingsNote()
+                if AppDefaults.launch != .companion, let key = model.searchKey {
+                    Text(
+                        model.refusedForSearch(key).map { "\(key.label) is unavailable. \($0)" }
+                            ?? "Press it anywhere to find an app or a file."
+                    ).settingsNote()
                 }
             }
         }
         .formStyle(.hairline)
+        // A key that was taken at launch wasn't registered. Once it's free, make the note true.
+        .onChange(of: searchKeyWorks, initial: true) {
+            if searchKeyWorks, !model.keyMonitor.paused { model.useSearchKey() }
+        }
     }
 }
 

@@ -4,7 +4,7 @@ import MorseModels
 /// One explicit history request. Never registered as an automatic dictation provider.
 extension ProviderSettings {
     public var claudePolishModel: String? {
-        guard claudeSignInMethod == "Claude.ai", canUseClaude(accounts.claudeModel) else { return nil }
+        guard canUseClaude(accounts.claudeModel) else { return nil }
         return accounts.claudeModel
     }
 

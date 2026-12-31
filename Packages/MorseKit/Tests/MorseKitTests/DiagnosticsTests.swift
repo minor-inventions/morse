@@ -49,7 +49,7 @@ import Testing
         let saved = """
             {"schema":1,"records":[
              {"id":"\(UUID())","started":0,"route":"draw","chat":true,"feature":"visual","provider":"ChatGPT",
-              "model":"gpt-6-luna","outcome":"degraded","events":[{"ms":3,"stage":"spatial","code":"switchedFormat"}]},
+              "model":"gpt-6-luna","outcome":"degraded","events":[{"ms":3,"stage":"spatial","code":"switchedFormat","attempt":2,"bytes":310}]},
              {"id":"\(UUID())","started":1,"route":"local","chat":false,"feature":"assistant","provider":"other",
               "model":"other","outcome":"failed","events":[{"ms":1,"stage":"planner","code":"inputUnconfirmed"}]},
              {"id":"\(UUID())","started":2,"route":"local","chat":false,"feature":"dictation","provider":"other",
@@ -57,6 +57,8 @@ import Testing
             """
         let store = Diagnostics(file: try folder.write("visual-diagnostics.json", saved), persist: true)
         #expect(store.records.map(\.outcome) == [.degraded, .failed, .committed])
+        let exported = String(decoding: try store.report(), as: UTF8.self)
+        #expect(exported.contains("\"attempt\" : 2") && exported.contains("\"bytes\" : 310"))
     }
 
     @Test func diskAndPrivacy() throws {
@@ -66,7 +68,7 @@ import Testing
         let store = Diagnostics(file: url, persist: true)
         let secret = "sk-secret-DO-NOT-EXPORT"
         let trace = store.begin(provider: secret, model: secret, feature: .dictation, initial: .cleanup)
-        trace.event(.cleanup, .failure(AssistantError.notSetUp(secret)))
+        trace.event(.cleanup, .notSetUp)
         trace.finish(.failed)
         _ = begin(store)
         store.flush()

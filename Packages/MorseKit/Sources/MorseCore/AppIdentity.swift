@@ -13,8 +13,7 @@ public struct AppIdentity: Equatable, Sendable {
     public static let release = AppIdentity(bundleID: "fyi.savi.morse", name: "Morse")
     public static let dev = AppIdentity(bundleID: "fyi.savi.morse.dev", name: "Morse Dev")
 
-    /// The app's own bundle id decides. Tools run from the repo (`morse-eval`, `morse-do`,
-    /// tests) have none: they read Morse Dev's settings and keys once it has run on this Mac.
+    /// The app's own bundle id decides. Tools run from the repo (`morse-eval`, tests) have none: they read Morse Dev's settings and keys once it has run on this Mac.
     public static func of(bundleID: String?, devHasRun: Bool, appBundle: Bool = false) -> AppIdentity {
         switch bundleID {
         case release.bundleID: release

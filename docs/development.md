@@ -127,13 +127,14 @@ the restart without resuming setup.
 
 ### Finding interaction bugs
 
-On a free local Mac run `just hunt`. This uses signed
+On a free local Mac run `just hunt`, or one suite with `just hunt windows` or `just hunt dictation`. This uses signed
 Debug snapshots on this Mac, can change focus and stops if Morse Dev is already open.
 It uses the app lock and synthetic examples. It does not exercise live dictation.
 
-It checks window reuse, Settings, closing and reopening, menu resizing,
+`windows` checks window reuse, Settings, closing and reopening, menu resizing,
 copying by click and Return, choosing the second row with ⌘C, and opening Morse.
-Copies use a private clipboard.
+Copies use a private clipboard. `dictation` moves a made-up pointer over the pill and clicks it: hovering in and
+out, Finish, Cancel and the recovery buttons, with pictures in light and dark.
 
 Each run creates a directory under `.context/hunts/` with a JSON report, a log per
 attempted launch and available evidence. Add `--json` for machine-readable stdout.
@@ -142,7 +143,8 @@ the suite log before treating missing later steps as separate bugs.
 
 To inspect saved evidence without launching anything, run
 `just hunt windows --inspect PATH` on a folder containing `window-trace.txt` and
-`popover-shrunk.png`. Older runs can lack checks added since recording.
+`popover-shrunk.png`, or `just hunt dictation --inspect PATH` on one containing `run.log` and the
+`pill-dictation-*` pictures. Older runs can lack checks added since recording.
 For new scenarios follow `.agents/skills/bug-hunt/SKILL.md`. Test the runner with
 `python3 scripts/test_hunt.py`. CI runs these script tests, not the interactive sessions.
 
@@ -151,7 +153,7 @@ For new scenarios follow `.agents/skills/bug-hunt/SKILL.md`. Test the runner wit
 `just snapshots <folder>` draws every window, sheet and pill state with made-up data. Add one of these
 to draw a single area: `MORSE_SNAPSHOT_SEARCH=1`,
 `MORSE_SNAPSHOT_SETUP=1`, `MORSE_SNAPSHOT_MEETINGS=1`, `MORSE_SNAPSHOT_NOTCH=1`,
-`MORSE_SNAPSHOT_WAITING=1` or `MORSE_SNAPSHOT_AGENTS=1`.
+`MORSE_SNAPSHOT_DICTATION=1`, `MORSE_SNAPSHOT_WAITING=1` or `MORSE_SNAPSHOT_AGENTS=1`.
 
 The `pill-dictation-*` frames cover the bottom pill: transcription and
 reduced motion, insertion and clipboard fallback. A simulated pointer checks hover
@@ -242,8 +244,10 @@ fake executable, temporary home and synthetic launch environment. The Claude Cod
 connection runs [`claude auth status`](https://code.claude.com/docs/en/cli-reference)
 with closed stdin at discovery and before each text is sent. The picker shows
 the sign-in method reported by Claude Code. A saved login and an API key can coexist
-when the CLI identifies the key as active. Morse does not read credential files or
-initiate login. An unsuccessful status check, an unknown method or a change in the
+when the CLI identifies the key as active. Morse does not read credential files. **Sign in with
+Claude** runs `claude auth login --claudeai`, which opens the browser, and only when the user clicks it.
+Only a reported Claude.ai login can be chosen (`ProviderSettings.claudeSignInProblem`); for any other the
+picker says why and lists no models. An unsuccessful status check, an unknown method or a change in the
 reported identity stops the request before the text is written.
 
 Model discovery sends nothing the user said. Each new streaming process must agree with the status
@@ -260,15 +264,15 @@ temporary folder, passes the polishing instructions as an argument and the dicta
 the reply. Completion, failure or cancellation closes the pipes and removes the folder. There is no
 standby process, and automatic cleanup never uses it.
 
-The installed app follows the configured Beta update channel, including on restart.
-A build number cannot distinguish Beta from Stable. Leaving Beta cancels discovery
-and requests, clears the active account and catalog from Morse and keeps the saved
-model name for a future review. The CLI’s sign-in is unchanged. A standalone Debug
+The installed app offers this while the Beta or Development update channel is selected, including on restart.
+A build number cannot distinguish Beta from Stable. Switching to Stable cancels discovery
+and requests, clears the active account, the catalog, the chosen model and its saved record, so
+coming back starts with choosing again (`ProviderSettings.setClaudeCodeAvailable`). Moving between Beta and Development keeps them. The CLI’s sign-in is unchanged. A standalone Debug
 build of Morse Dev also offers this connection. Release builds with the Dev bundle ID,
 snapshots and live-test runs skip it. Morse looks for an executable at
 `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, then
 `~/.local/share/mise/installs/claude/latest/claude`. It never searches the shell path.
-The first match stays pinned until restart or leaving Beta. Rejoining discovers the
+The first match stays pinned until restart or a switch to Stable. Coming back discovers the
 executable again. Loading models is explicit.
 The provider and model choice are stored separately from the Anthropic API connection.
 After a restart, a saved choice counts only once the installation, account and model match
@@ -281,8 +285,8 @@ binary with all sign-in choices and direct billing. Anthropic describes
 [`claude -p`](https://code.claude.com/docs/en/headless) as an Agent SDK interface.
 [SDK guidance](https://platform.claude.com/docs/en/agent-sdk/overview) restricts offering
 Claude login or plan limits without prior approval. Here the user explicitly runs
-a request through their own local installation. Morse offers no login, credential relay,
-hosted service or plan entitlement. The CLI handles authentication and payment choices.
+a request through their own local installation. Morse can start the CLI’s own login, and offers no
+login of its own, credential relay, hosted service or plan entitlement. The CLI handles authentication and payment.
 Distribution is subject to [Anthropic’s Commercial
 Terms](https://www.anthropic.com/legal/commercial-terms) or another applicable agreement.
 The tests exercise selected auth and provider settings

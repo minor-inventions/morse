@@ -62,7 +62,9 @@ import Testing
             #expect(names(typed, windows) == ["Windows App", "Parallels"], "\(typed)")
         }
         #expect(names("My Notes", [app("Notes", running: true), app("My Notes")]) == ["My Notes", "Notes"])
-        #expect(names("Open Scanner", [app("Scanner", used: 1), app("Open Scanner", used: 2)]).first == "Open Scanner")
+        let scanners = [app("Scanner", running: true, used: 2), app("Open Scanner", used: 1)]
+        #expect(names("Open Scanner", scanners) == ["Open Scanner", "Scanner"])
+        #expect(names("scanner", scanners) == ["Scanner", "Open Scanner"])
     }
 
     @Test("Said as people say it: open, the, my, app, other names and accents")

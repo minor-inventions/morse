@@ -69,15 +69,15 @@ import Testing
             (fixture.defaults.dictionary(forKey: ProviderSettings.claudeChoiceKey) != nil) == (brain == "claudeCLI"))
     }
 
-    @Test("Explicit browser login uses the selected CLI method and sends no task", arguments: [true, false])
-    func login(console: Bool) async throws {
+    @Test("Explicit browser login uses the selected CLI method and sends no task")
+    func login() async throws {
         let folder = TestFolder()
         defer { _ = folder }
         let cli = try ClaudeFixture(
             folder,
             check: """
                 if [ "$1" = auth ] && [ "$2" = login ]; then
-                    test "$3" = "\(console ? "--console" : "--claudeai")"
+                    test "$3" = "--claudeai"
                     touch "$dir/logged-in"
                     exit 0
                 fi
@@ -89,13 +89,45 @@ import Testing
         settings.offersClaudeSetup = true
         settings.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
         await #expect(throws: CLIError.signIn) { try await settings.load(.claudeCLI) }
-        try await settings.loginToClaude(console: console)
+        try await settings.loginToClaude()
         try await settings.load(.claudeCLI)
         #expect(!settings.canRememberClaude)
         #expect(settings.accounts.claudeModel.isEmpty)
         #expect(try cli.userFrames().isEmpty)
         settings.setClaudeCodeAvailable(false)
-        await #expect(throws: CancellationError.self) { try await settings.loginToClaude(console: console) }
+        await #expect(throws: CancellationError.self) { try await settings.loginToClaude() }
+    }
+
+    @Test("Someone signed in for API billing can sign in with Claude.ai instead, without restarting Morse")
+    func replacesLogin() async throws {
+        let folder = TestFolder()
+        defer { _ = folder }
+        let cli = try ClaudeFixture(
+            folder,
+            // Leaves the fixture's quotes, so the script picks the account when it runs.
+            account:
+                #"'"$(cat "$dir/newAccount" 2>/dev/null || echo '{"apiProvider":"firstParty","apiKeySource":"/login managed key"}')"'"#,
+            check: """
+                if [ "$1" = auth ] && [ "$2" = login ]; then
+                    echo '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}' > "$dir/newStatus"
+                    echo '{"tokenSource":"claude.ai","apiProvider":"firstParty"}' > "$dir/newAccount"
+                    exit 0
+                fi
+                """,
+            status: #"{"loggedIn":true,"authMethod":"api_key","apiProvider":"firstParty"}"#)
+        try cli.install(in: folder)
+        let settings = ProviderFixture().providers
+        settings.offersClaudeSetup = true
+        settings.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        try await settings.load(.claudeCLI)
+        #expect(!settings.selectClaude("claude-test"))
+        try await settings.loginToClaude()
+        // Nothing counts until the new sign-in has been checked.
+        #expect(!settings.selectClaude("claude-test"))
+        try await settings.load(.claudeCLI)
+        #expect(settings.claudeSignInProblem == nil)
+        #expect(settings.selectClaude("claude-test"))
+        #expect(try cli.userFrames().isEmpty)
     }
 
     @Test("An unsigned download cannot be installed")

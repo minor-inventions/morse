@@ -104,10 +104,6 @@ public final class ProviderSettings {
         }
     }
 
-    /// The Keychain item `item`'s key is saved under, if it has one: what tells whether two
-    /// rows share a key.
-    public func keyAccount(for item: ProviderItem) -> String? { account(item) }
-
     public func hasKey(_ item: ProviderItem) -> Bool {
         _ = accounts.keysChanged
         return account(item).map(accounts.keys.contains) ?? false
@@ -135,6 +131,7 @@ public final class ProviderSettings {
             case .ready: break
             }
         }
+        if item == .claudeCLI, claudeSignInProblem != nil { return "Needs a Claude.ai sign-in" }
         if checkingCatalog, let issue = issues[item] { return issue }
         if case .api(let provider) = item, provider.editableAddress, cleanup.enabled,
             cleanup.provider == provider, cleanup.server == nil
@@ -193,7 +190,8 @@ public final class ProviderSettings {
     public func hasCatalog(_ source: ProviderConnection) -> Bool { catalogs[source] != nil }
 
     public func models(_ source: ProviderConnection, for operation: ProviderModel.Operation) -> [ProviderModel] {
-        catalogs[source]?.filter { $0.supports(operation) } ?? []
+        guard source != .claudeCLI || claudeSignInProblem == nil else { return [] }
+        return catalogs[source]?.filter { $0.supports(operation) } ?? []
     }
 
     func eligible(
