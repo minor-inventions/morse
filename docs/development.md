@@ -186,7 +186,7 @@ its options.
 key down  → record (16 kHz mono, MorseAudio)
 key up    → too quiet? stop here: silence never reaches a model
           → Cohere Nano on the GPU (MorseSpeech, MLX), its numbers written back the way you
-            said them ("2 minutes" → "two minutes"), or, if you picked it, Parakeet on the
+            said them ("2 minutes" → "two minutes"), or, if you picked it, Parakeet Ultra on the
             Neural Engine, listening for your words (MorseSpeech, FluidAudio)
           → spelling (MorseText): starter words, project names, learned fixes, your words
           → text rules like localhost:3000 (terminals, editors, AI chats only)
@@ -382,7 +382,7 @@ done
 
 `just dictation-eval` scores dictation on public recordings of real people, so nobody has to dictate to
 test a change. Name models to compare; the first is the baseline, and an earlier run's `.json` works too:
-`just dictation-eval parakeet-clean cohere-nano` on a Mac, model files on Omarchy. Every clip goes through
+`just dictation-eval cohere-nano parakeet-ultra` on a Mac, model files on Omarchy. Every clip goes through
 Morse's own code, with the starter list and nobody's own words.
 
 | Set | What it is | Licence |

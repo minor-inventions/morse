@@ -13,7 +13,7 @@ import Testing
         #expect(asset.pins.map(\.0) == [.tinyASR])
         #expect(asset.source?.lastPathComponent == PinnedModel.tinyASR.revision)
         #expect(
-            !LocalModelUse(chosen: .clean, active: .clean, loading: nil, cleanup: .localCleanup(.apple))
+            !LocalModelUse(chosen: .cohereNano, active: .cohereNano, loading: nil, cleanup: .localCleanup(.apple))
                 .protected.contains(asset))
     }
 

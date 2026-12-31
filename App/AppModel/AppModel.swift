@@ -242,19 +242,12 @@ final class AppModel {
             // Snapshot and live-test runs leave the Mac's models as they found them.
             if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {
                 library.replaceDownloadedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared)
-                // Not while the user is downloading it themselves.
-                if library.active != .speech(.cohereNano) {
-                    Task { await speechModels.moveFromClean(hasUltra: hasUltra) }
+                let old = await Leftovers.removeOldParakeet(active: speechModels.active, defaults: AppDefaults.shared)
+                if old.removed > 0 {
+                    log.notice("launch: removed Parakeet Clean and Verbatim, which Morse no longer has")
                 }
             }
         }
-    }
-
-    /// Whether Parakeet Ultra is on this Mac or on its way.
-    private func hasUltra() async -> Bool {
-        let ultra = LocalAsset.speech(.ultra)
-        if library.active == ultra { return true }
-        return await Task.detached(priority: .utility) { ultra.installed }.value
     }
 
     /// The cleanup model on this Mac, when it's the one picked, loads now rather than on the

@@ -25,14 +25,15 @@ menu bar and he slides out there. In full screen, pause at the middle of the top
 the pill, it means whichever one you use. On first launch Morse
 downloads its speech model (Cohere Nano, about 570 MB) and walks you through setup.
 
-If you already dictate with Parakeet Clean, the old default, Morse downloads Cohere Nano in the
-background and changes over when it's ready. Until then Clean keeps working. If the download fails or
-you quit, you stay on Clean, and Morse tries again on your next two launches at most. **Cancel** beside Cohere
-Nano in **Settings → Dictation → Speech recognition** stops it for good, and picking Clean there afterwards
-goes back. Morse doesn't change over if Parakeet Ultra is on your Mac: with Clean, Ultra writes up your meetings in
-25 languages, and Cohere Nano listens for one.
+Morse no longer has Parakeet Clean and Parakeet Verbatim. If you dictated with one, Morse starts on
+Parakeet Ultra if it's already on your Mac. Otherwise it downloads Cohere Nano, set to English, and you
+can dictate once that's ready. If the download fails, Morse says so, and **Retry** in
+**Settings → Dictation → Speech recognition** or **Settings → Local models** downloads and loads it. Once
+another speech model has loaded at launch, Morse deletes its downloads of the two, up to about 880 MB. If
+you needed **Retry**, that waits until the next time you open Morse. Another app that uses the same copy, or another
+copy of Morse, has to download it again.
 
-The Parakeet models run on your Mac's Neural Engine, and macOS compiles one before its first
+Parakeet Ultra runs on your Mac's Neural Engine, and macOS compiles it before its first
 use: up to two minutes on an M1 Pro. It compiles it again after a macOS update, or after it clears
 caches to free space on a nearly full disk, and the pill says "Preparing the speech model" until you
 can dictate. Updating Morse usually doesn't repeat this step.
@@ -91,8 +92,8 @@ fully busy on an M1 Pro. It uses about 680 MB of memory while Morse is open.
 Parakeet Multilingual, Morse keeps that selection as Ultra’s Multilingual mode.
 
 **TinyASR** is a smaller English option (about 34 MB). It runs on this Mac and listens for
-words from your vocabulary. It made more mistakes than Parakeet Clean in our English tests,
-especially on names. Choose TinyASR in **Speech recognition**
+words from your vocabulary. It makes more mistakes: about 6 in 100 words on clear English
+recordings in our test, and names suffer most. Choose TinyASR in **Speech recognition**
 or download it first in **Local models**.
 
 ## Development updates
@@ -123,7 +124,7 @@ build older than your beta keeps your words, keys and permissions, but:
 
 - Cleanup set to on-device or ChatGPT stops cleaning until you update again (your text still
   pastes).
-- Cohere Nano, TinyASR or Parakeet Ultra is replaced by Parakeet Clean.
+- Cohere Nano, TinyASR or Parakeet Ultra is replaced by Parakeet Clean, which downloads again (about 440 MB).
 
 ## Switches and shortcuts
 
@@ -808,8 +809,8 @@ When it isn't clear, the transcript says “Them”: when people talk at once, s
 device, or the call is minimized or behind another tab. Names need the meeting app in
 English. Opening its list of people helps.
 
-**Better transcripts.** Parakeet Clean and Verbatim miss more when people talk over each other, and TinyASR is
-less accurate than Clean. If dictation uses one of them, **Meetings** offers Parakeet Ultra (about 630 MB).
+**Better transcripts.** If dictation uses TinyASR, which makes more mistakes, **Meetings** offers Parakeet Ultra
+(about 630 MB).
 Once it's downloaded, Morse writes meetings up with it and dictation keeps its own model. The first write-up
 can take a few minutes longer while macOS gets it ready. If dictation uses Parakeet Ultra or Cohere Nano,
 meetings use that too.
@@ -961,8 +962,8 @@ Morse goes online for these purposes:
   rejects unexpected capabilities but cannot verify which plugins ran or what the CLI
   or its provider logs, retains or shares. Check the [Claude Code data
   policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
-- Downloading models: the speech models (Cohere Nano by itself if dictation still uses
-  Parakeet Clean, the old default), Gemma 4 E2B (by itself if cleanup
+- Downloading models: the speech models (Cohere Nano by itself on first launch, or if
+  dictation used a Parakeet that Morse no longer has), Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
   Hugging Face, checked against hashes built into Morse. After a dropped connection, Morse asks
   for the rest of the file by position. Choosing or downloading TinyASR requests the English

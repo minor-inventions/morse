@@ -154,9 +154,8 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
 - [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (Apache-2.0) is an optional
   34 MB download for English dictation with [Silero VAD](https://github.com/snakers4/silero-vad)
   (MIT). See [the native runtime](Packages/TinyASR) for build instructions.
-- [Parakeet](https://huggingface.co/FluidInference/bark-3.0-coreml) speech models in
-  FluidInference's Core ML builds (CC-BY-4.0), among them Underdog Bark 3.0 Clean by Conway Research, which Morse calls
-  Parakeet Clean, run through
+- [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by Moondream, in
+  [FluidInference's Core ML build](https://huggingface.co/FluidInference/parakeet-ultra-coreml) (CC-BY-4.0), run through
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).
 - [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) (Apache-2.0), in
   [mlx-community's 4-bit build](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit), run locally

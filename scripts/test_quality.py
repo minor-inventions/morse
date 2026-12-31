@@ -55,15 +55,15 @@ class QualityTests(unittest.TestCase):
     def test_scoreboard_rejects_incomplete_and_mixed_results(self):
         root = self.file.parent
         with self.assertRaises(ValueError):
-            quality.validate_scoreboard(root, "parakeet-clean")
+            quality.validate_scoreboard(root, "parakeet-ultra")
         path = root / "synthetic.json"
         path.write_text(json.dumps(dict(set="synthetic", model="Cohere Nano")))
         with self.assertRaisesRegex(ValueError, "model mismatch"):
-            quality.validate_scoreboard(root, "parakeet-clean")
+            quality.validate_scoreboard(root, "parakeet-ultra")
 
     def test_budget_violation_is_not_a_pass(self):
         metrics = dict.fromkeys(quality.SPEECH_METRICS, 100)
-        args = SimpleNamespace(scoreboard_dir=self.file.parent, model="parakeet-clean")
+        args = SimpleNamespace(scoreboard_dir=self.file.parent, model="parakeet-ultra")
         with patch.object(quality, "validate_scoreboard"), patch("quality.subprocess.run") as run:
             run.return_value.stdout = "MORSE_METRICS=" + json.dumps(dict(metrics=metrics, violations=["budget"]))
             run.return_value.returncode = 1

@@ -63,14 +63,15 @@ struct Cohere: LocalEngine {
     }
 }
 
-/// Parakeet as the app runs it: FluidAudio, Parakeet Clean, the word checker listening
+/// Parakeet as the app runs it: FluidAudio, Parakeet Ultra, the word checker listening
 /// for the starter list's words (`--providers parakeet`), or without it (`parakeet-plain`).
+/// Until 2026-12-30 both ran Parakeet Clean, so older results don't compare with new ones.
 struct Parakeet: LocalEngine {
     let speech: ParakeetSpeech
     let words: WordList
 
     static func load(boosting: Bool, words: WordList) async throws -> Parakeet {
-        let speech = try await ParakeetSpeech.load(.clean, boosting: boosting)
+        let speech = try await ParakeetSpeech.load(.ultra, boosting: boosting)
         await speech.prepare(words: words)
         return Parakeet(speech: speech, words: words)
     }

@@ -62,6 +62,54 @@ public enum Leftovers {
         removeOnce(deciderFolder, key: removedDeciderKey, defaults: defaults, store: store, files: files)
     }
 
+    /// Set once Parakeet Clean and Verbatim, the speech models cut on 2026-12-30, are gone or were never here.
+    public static let removedParakeetKey = "oldParakeetRemoved"
+    static let parakeetFolders = ["bark-3.0-clean", "bark-3.0"]
+    /// The commit Morse downloaded both from. Another commit's files, or unmarked ones, aren't Morse's.
+    static let parakeetRevision = "73b0c0da665d29ea0332e9f0d32da8e26a4cdb38"
+    /// Every file Morse downloaded into each.
+    static let parakeetFiles =
+        ["Decoder", "Encoder", "JointDecisionv3", "Preprocessor"].flatMap { part in
+            ["analytics/coremldata.bin", "coremldata.bin", "model.mil", "weights/weight.bin"].map {
+                "\(part).mlmodelc/\($0)"
+            }
+        } + ["Decoder", "JointDecisionv3", "Preprocessor"].map { "\($0).mlmodelc/metadata.json" }
+        + ["parakeet_vocab.json"]
+
+    /// Once `active`, the model that replaced them, has loaded. The files go off the main thread.
+    @MainActor public static func removeOldParakeet(
+        active: SpeechModel?, defaults: UserDefaults, models: URL = Leftovers.models
+    ) async -> Outcome {
+        guard active != nil, !defaults.bool(forKey: removedParakeetKey) else { return Outcome() }
+        let outcome = await Task.detached(priority: .utility) { deleteOldParakeet(models) }.value
+        if outcome.complete { defaults.set(true, forKey: removedParakeetKey) }
+        return outcome
+    }
+
+    /// File by file: other apps share FluidAudio's cache and can keep other files in the same folders.
+    private static func deleteOldParakeet(_ models: URL) -> Outcome {
+        let files = FileManager.default
+        var outcome = Outcome()
+        for name in parakeetFolders {
+            let folder = models.appendingPathComponent(name, isDirectory: true)
+            let marker = folder.appendingPathComponent(PinnedModel.revisionMarker)
+            guard exists(folder, below: models, files: files), PinnedModel.size(of: marker) != nil,
+                let revision = try? String(contentsOf: marker, encoding: .utf8),
+                revision.trimmingCharacters(in: .whitespacesAndNewlines) == parakeetRevision
+            else { continue }
+            // With what an interrupted download leaves beside a file.
+            let listed = parakeetFiles.flatMap { [$0, $0 + ".partial", $0 + ".partial.etag"] }
+            do {
+                try ModelRemoval.delete([(listed, folder)])
+                try tidy(folder, alsoIfAlone: [PinnedModel.revisionMarker], below: models, files: files)
+                outcome.removed += 1
+            } catch {
+                outcome.complete = false
+            }
+        }
+        return outcome
+    }
+
     /// Set once the old Ask assistant's debug snapshots are gone or were never here: screen
     /// pictures and what was sent, kept only behind a hidden switch.
     public static let removedAskDebugKey = "askDebugRemoved"

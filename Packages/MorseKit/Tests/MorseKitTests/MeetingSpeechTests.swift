@@ -16,13 +16,11 @@ import Testing
         return models
     }
 
-    @Test(arguments: [SpeechModel.clean, .verbatim, .tinyASR]) func ultraStandsInForAModelThatIsBadAtMeetings(
-        picked: SpeechModel
-    ) async throws {
-        let models = await models(picked)
+    @Test func ultraStandsInForAModelThatIsBadAtMeetings() async throws {
+        let models = await models(.tinyASR)
         let engine = try await models.forMeeting(ultraReady: true) { FixedSpeech(name: "meeting " + $0.id, text: "") }
         #expect(engine.name == "meeting parakeet-ultra")
-        #expect(models.active == picked, "dictation keeps its own")
+        #expect(models.active == .tinyASR, "dictation keeps its own")
     }
 
     @Test(arguments: [SpeechModel.cohereNano, .ultra]) func aGoodDictationModelIsNotLoadedTwice(
@@ -36,18 +34,18 @@ import Testing
     }
 
     @Test func withoutUltraDictationsModelWritesIt() async throws {
-        let engine = try await models(.clean).forMeeting(ultraReady: false) { _ in
+        let engine = try await models(.tinyASR).forMeeting(ultraReady: false) { _ in
             Issue.record("downloaded without asking")
             throw CancellationError()
         }
-        #expect(engine.name == SpeechModel.clean.name)
+        #expect(engine.name == SpeechModel.tinyASR.name)
     }
 
     @Test func aMeetingIsStillWrittenWhenUltraWontLoad() async throws {
         var failed = false
-        let engine = try await models(.clean).forMeeting(
+        let engine = try await models(.tinyASR).forMeeting(
             ultraReady: true, load: { _ in throw CocoaError(.fileReadUnknown) }, ultraFailed: { failed = true })
-        #expect(engine.name == SpeechModel.clean.name)
+        #expect(engine.name == SpeechModel.tinyASR.name)
         #expect(failed)
     }
 

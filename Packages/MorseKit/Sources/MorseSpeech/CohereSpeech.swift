@@ -7,7 +7,7 @@ import MorseText
 
 /// Cohere Transcribe 2 Nano on the GPU, through MLX (mlx-audio-swift). English unless told
 /// otherwise (`speaking`), in its
-/// "clean" mode, which drops "um"s and repeated words as Parakeet Clean does.
+/// "clean" mode, which drops "um"s and repeated words.
 ///
 /// It hears code words and fast speech better than Parakeet, but can't be steered toward
 /// a word list: the list still writes words the user's way after it. It also writes in its

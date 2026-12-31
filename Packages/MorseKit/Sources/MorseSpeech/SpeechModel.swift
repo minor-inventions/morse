@@ -42,16 +42,6 @@ public struct SpeechModel: Identifiable, Sendable {
         purpose: "14 languages. The most accurate for everyday dictation.",
         summary: "Most accurate", megabytes: 570, engine: .cohere, handlesMeetings: true,
         option: .language, pinned: .cohereNano)
-    public static let clean = SpeechModel(
-        id: "parakeet-clean", name: "Parakeet Clean",
-        purpose: "English. Drops “um”s, false starts and repeated words.",
-        summary: "Skips fillers and repeats", megabytes: 440, engine: .parakeet, handlesMeetings: false,
-        pinned: .clean)
-    public static let verbatim = SpeechModel(
-        id: "parakeet-verbatim", name: "Parakeet Verbatim",
-        purpose: "English, word for word, “um”s included.",
-        summary: "Keeps fillers and repeats", megabytes: 430, engine: .parakeet, handlesMeetings: false,
-        pinned: .verbatim)
     /// Its mode is `SpeechModels.ultraMode`.
     public static let ultra = SpeechModel(
         id: UltraMode.english.savedID, name: "Parakeet Ultra",
@@ -60,12 +50,12 @@ public struct SpeechModel: Identifiable, Sendable {
         option: .mode, pinned: .ultra)
     public static let tinyASR = SpeechModel(
         id: "tinyasr", name: "TinyASR",
-        purpose: "English. Small download, less accurate than Parakeet Clean.",
+        purpose: "English. Small download, but it makes more mistakes.",
         summary: "Lightweight English dictation", megabytes: 34, engine: .tinyASR, handlesMeetings: false,
         pinned: .tinyASR)
 
     /// In the order Settings lists them.
-    public static let all: [SpeechModel] = [.cohereNano, .clean, .verbatim, .ultra, .tinyASR]
+    public static let all: [SpeechModel] = [.cohereNano, .ultra, .tinyASR]
     public static let standard = SpeechModel.cohereNano
     /// Every ID a preference or `--model` can hold.
     public static let savedIDs = all.map(\.id) + [UltraMode.multilingual.savedID]

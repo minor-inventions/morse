@@ -46,4 +46,4 @@ body:
     id: speech
     attributes:
       label: Speech model, language and polishing settings
-      placeholder: Parakeet Clean, English, polishing off
+      placeholder: Cohere Nano, English, polishing off

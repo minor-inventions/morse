@@ -85,6 +85,24 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
+    @Test("Records that name a speech model Morse removed still load; an unknown name doesn't")
+    func removedModels() throws {
+        let folder = TestFolder()
+        let url = folder.url.appendingPathComponent("record.json")
+        let store = Diagnostics(file: url, persist: true)
+        let names = ["parakeet-clean", "parakeet-verbatim", "Parakeet Clean", "Parakeet Verbatim"]
+        for _ in names + ["unknown"] {
+            store.begin(model: "tinyasr", feature: .dictation, initial: .cleanup).finish(.committed)
+        }
+        store.flush()
+        var archive = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var records = try #require(archive["records"] as? [[String: Any]])
+        for (i, name) in (names + ["unknown"]).enumerated() { records[i]["model"] = name }
+        archive["records"] = records
+        try JSONSerialization.data(withJSONObject: archive).write(to: url)
+        #expect(Diagnostics(file: url, persist: true).records.map(\.model) == names)
+    }
+
     @Test func bundleRoundTrip() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)

@@ -74,13 +74,13 @@ struct PinnedModelTests {
     func verifyFails() throws {
         let (pinned, folder) = try setUp()
         try Data("evil".utf8).write(to: folder.appendingPathComponent("vocab.json"))
-        #expect(throws: ModelDidntMatch(model: "Parakeet Clean", files: ["vocab.json"])) {
-            try pinned.verify(folder, model: "Parakeet Clean")
+        #expect(throws: ModelDidntMatch(model: "Parakeet Ultra", files: ["vocab.json"])) {
+            try pinned.verify(folder, model: "Parakeet Ultra")
         }
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         #expect(
-            ModelDidntMatch(model: "Parakeet Clean", files: []).localizedDescription
-                == "The Parakeet Clean download didn't match the copy Morse expects, so it wasn't used.")
+            ModelDidntMatch(model: "Parakeet Ultra", files: []).localizedDescription
+                == "The Parakeet Ultra download didn't match the copy Morse expects, so it wasn't used.")
     }
 
     @Test("An empty or missing folder never passes")
@@ -110,7 +110,7 @@ struct PinnedModelTests {
     }
 
     @Test(
-        "Every FluidAudio model: the Parakeet choices and the word checker, pinned to the repo and folder FluidAudio uses"
+        "Every FluidAudio model: Parakeet Ultra and the word checker, pinned to the repo and folder FluidAudio uses"
     )
     func everyChoicePinned() throws {
         var pinnings = try SpeechModel.all.filter { $0.engine == .parakeet }.map {

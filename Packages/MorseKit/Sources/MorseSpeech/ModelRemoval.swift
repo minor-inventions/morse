@@ -4,10 +4,14 @@ enum ModelRemoval {
     /// Only unlink the files shipped in the manifest. FluidAudio shares its cache with
     /// other clients, and a download can span more than one directory.
     static func delete(_ pins: [(PinnedModel, URL)]) throws {
+        try delete(pins.map { (Array($0.files.keys), $1) })
+    }
+
+    static func delete(_ listed: [(paths: [String], folder: URL)]) throws {
         var files: [URL] = []
         var directories: Set<String> = []
-        for (pin, folder) in pins {
-            for path in pin.files.keys {
+        for (paths, folder) in listed {
+            for path in paths {
                 let url = folder.appending(path: path)
                 // A retry may encounter files already removed by the first attempt.
                 let attributes: [FileAttributeKey: Any]
