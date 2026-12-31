@@ -32,7 +32,7 @@ import Testing
         let apps = AppInventory.scan(in: roots, running: [])
         #expect(apps.map(\.name) == ["Overtone"])
         let app = try #require(apps.first)
-        #expect(app.matches("mélodie"))
+        #expect(AppSearch.named("mélodie", in: apps) == [app])
         #expect(app.searchText.contains("music") && app.searchText.contains("midi") && app.searchText.contains("audio"))
         #expect(!app.searchText.contains(store.url.path))
         _ = try bundle("Apps/Second.app", id: "org.test.second")

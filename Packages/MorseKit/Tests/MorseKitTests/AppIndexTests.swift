@@ -75,6 +75,64 @@ struct AppIndexTests {
         #expect(passes.withLock { $0 } == 2)
     }
 
+    @Test("Each time search is turned on or the model arrives counts as a new run, and there's none in between")
+    func runs() async throws {
+        let index = AppIndex { _ in }
+        let library = LocalLibrary(appIndex: index) { _, _ in Issue.record("Unexpected download") }
+        library.searchEnabled = false
+        await library.refresh { [.appSearch] }
+        #expect(index.run == nil)
+        library.searchEnabled = true
+        let first = try #require(index.run)
+        library.searchEnabled = false
+        #expect(index.run == nil)
+        library.searchEnabled = true
+        let second = try #require(index.run)
+        #expect(second != first)
+        // Getting ready doesn't ask again: the search already waits for it.
+        try await index.waitUntilReady()
+        #expect(index.run == second)
+    }
+
+    @Test("Retrying by hand after a failed index is a new run. A search that retries by itself isn't")
+    func retriedRuns() async throws {
+        let failing = Mutex(true)
+        let index = AppIndex { _ in if failing.withLock({ $0 }) { throw CleanupError.localUnavailable } }
+        let library = LocalLibrary(appIndex: index) { _, _ in Issue.record("Unexpected download") }
+        await library.refresh { [.appSearch] }
+        let first = try #require(index.run)
+        // Each search tries the index again. A new run here would have the window ask forever.
+        for _ in 0..<3 {
+            await #expect(throws: CleanupError.localUnavailable) { try await index.search { [1] } }
+            #expect(index.state == .failed && index.run == first)
+        }
+        failing.withLock { $0 = false }
+        index.retry()
+        let second = try #require(index.run)
+        #expect(second != first)
+        #expect(try await index.search { [1] } == [1])
+        index.retry()
+        #expect(index.state == .ready && index.run == second)
+    }
+
+    @Test("A search that finds the index failed gets its answer when its own retry works")
+    func searchRetries() async throws {
+        let passes = Mutex(0)
+        let index = AppIndex { _ in
+            if passes.withLock({
+                $0 += 1; return $0
+            }) == 1 {
+                throw CleanupError.localUnavailable
+            }
+        }
+        let library = LocalLibrary(appIndex: index) { _, _ in Issue.record("Unexpected download") }
+        await library.refresh { [.appSearch] }
+        await #expect(throws: CleanupError.localUnavailable) { try await index.waitUntilReady() }
+        let run = index.run
+        #expect(try await index.search { [1] } == [1])
+        #expect(index.run == run)
+    }
+
     @Test("Turning search off invalidates a pending match even if it is back on when scoring finishes")
     func staleScore() async throws {
         let started = AsyncStream<Void>.makeStream()

@@ -52,10 +52,6 @@ public struct InstalledApp: Sendable, Identifiable, Equatable {
                 .joined(separator: " ").prefix(384))
     }
 
-    func matches(_ requested: String) -> Bool {
-        ([name] + aliases).contains { $0.caseInsensitiveCompare(requested) == .orderedSame }
-    }
-
     /// Order equally plausible choices without turning recent use into permission to guess.
     func preferred(to other: Self) -> Bool {
         if running != other.running { return running }

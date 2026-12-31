@@ -65,8 +65,10 @@ public struct RecentDictations: Sendable, Equatable {
     private(set) var oldChats: [OldChat] = []
     public internal(set) var recovery: HistoryFile.Recovery?
 
-    /// Turning retention off removes the damaged file but keeps this session in memory.
+    /// Turning retention off gives up a damaged file but keeps this session in memory.
     public mutating func didDeleteFile() { recovery = nil }
+
+    mutating func dropOldChats() { oldChats.removeAll() }
 
     /// Wake just past the first moment anything here has to go, even on an idle Mac.
     public var nextExpiry: Date? {
