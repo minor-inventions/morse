@@ -29,8 +29,17 @@ priv fn hop(m: Mood, t: f32) -> f32 {
     4.0 * u * (1.0 - u) * (if t < 0.8 { 4.0 } else { 2.0 })
 }
 
+pub struct Face {
+    tracking: Option<f32> = .None
+    down: f32 = 0.0
+    wink: bool = false
+    mirror: bool = false
+    lit: bool = true
+}
+
 /// 15 × 8 pixels of `p` points, from its top left, `t` seconds into the mood. `voice` is the bars' height, 0 to 1.
-pub fn morse(mut c: ui.canvas.Ctx, mood: Mood, x: f32, y: f32, p: f32, t: f32, voice: [f32; 3], mark: ui.Color, bg: ui.Color) {
+pub fn morse(mut c: ui.canvas.Ctx, mood: Mood, x: f32, y: f32, p: f32, t: f32, voice: [f32; 3], mark: ui.Color, bg: ui.Color,
+    face: Face = Face {}) {
     if mood == .Asleep { c.set_alpha(0.55) }
     let slow = std.f32.floor(t * 8.0) / 8.0
     let left = std.f32.round(x)
@@ -44,24 +53,24 @@ pub fn morse(mut c: ui.canvas.Ctx, mood: Mood, x: f32, y: f32, p: f32, t: f32, v
             block(mut c, hx - (6.0 - 2.0 * n) * p, base + (4.0 - up) * p, p, 2.0 * up * p, mark)
         }
     } else {
-        block(mut c, left, base + 3.0 * p, 3.0 * p, 3.0 * p, mark)
+        block(mut c, left, base + 3.0 * p, 3.0 * p, 3.0 * p, if face.lit { mark } else { mark.with_alpha(0.2) })
     }
     block(mut c, hx + 2.0 * p, top, 7.0 * p, p, mark)
     block(mut c, hx + p, top + p, 9.0 * p, p, mark)
     block(mut c, hx, top + 2.0 * p, 11.0 * p, 4.0 * p, mark)
     block(mut c, hx + p, top + 6.0 * p, 9.0 * p, p, mark)
     block(mut c, hx + 2.0 * p, top + 7.0 * p, 7.0 * p, p, mark)
-    let look = std.f32.round(gaze(mood, slow + 0.01))
+    let look = face.tracking ?? std.f32.round(gaze(mood, slow + 0.01))
     for i in 0..2 {
         let ex = hx + (if i == 0 { 3.0 } else { 7.0 }) * p + look * p
-        let ey = top + 2.0 * p
+        let ey = top + (2.0 + face.down) * p
         if mood == .Done {
             // Further apart than open eyes, or the two smiles read as one pair of glasses.
             let sx = ex + (if i == 0 { -p } else { p })
             block(mut c, sx, ey + p, p, p, bg)
             block(mut c, sx - p, ey + 2.0 * p, p, p, bg)
             block(mut c, sx + p, ey + 2.0 * p, p, p, bg)
-        } else if mood == .Asleep {
+        } else if mood == .Asleep || face.wink && (i == 1) == face.mirror {
             block(mut c, ex - p, ey + 2.0 * p, 3.0 * p, p, bg)
         } else if mood == .Rest && blinking(t) {
             block(mut c, ex, ey + 2.0 * p, p, p, bg)

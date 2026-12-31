@@ -1,15 +1,15 @@
 import Foundation
-import MorseText
 import Testing
 
 @testable import MorseDictation
+@testable import MorseText
 
 @Suite struct WordDocumentTests {
     private let scratch = TestFolder()
     private var dictionary: UserWords { UserWords(folder: scratch.url) }
 
     @Test("The editor recognises every spelling dictation reads, including duplicates")
-    func entriesMatchTheList() {
+    func entriesMatchTheList() throws {
         let text = "# notes\nuse effect -> useEffect\nnot an entry\nUse  State → useState\nuse effect -> UseEffect\n"
         var document = WordDocument(parsing: text)
         #expect(document.text == text)
@@ -17,7 +17,7 @@ import Testing
         #expect(list.entries.map(\.written) == ["useState", "UseEffect"])
         for entry in list.entries {
             #expect(throws: WordDocument.Taken.self) { try document.add(entry) }
-            document.remove(said: entry.said)
+            try document.remove(said: entry.said)
         }
         #expect(document.text == "# notes\nnot an entry\n")
     }
@@ -62,7 +62,7 @@ import Testing
         var document = WordDocument(parsing: text)
         #expect(document.text == text)
         try document.set(WordList.Entry(said: "g h", written: "gh"))
-        document.remove(said: "x")
+        try document.remove(said: "x")
         #expect(document.text == "# notes\r\nuse effect -> useEffect\r\ng h -> gh\r\n")
     }
 
@@ -106,7 +106,7 @@ import Testing
     @Test("Removing from a missing file doesn't create it")
     func removeFromMissing() throws {
         let url = dictionary.learned.url
-        try dictionary.learned.update { $0.remove(said: "x") }
+        try dictionary.learned.update { try $0.remove(said: "x") }
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 

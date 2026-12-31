@@ -30,11 +30,16 @@ Opening it leaves the microphone closed. Changes apply on the next dictation.
 - **Dictation** switches between pasting and copying, and turns local cleanup on or off.
   Recognition currently uses English.
 - **Models** lists the installed models and downloads missing ones with checksum verification.
-- **Vocabulary** adds, replaces and removes rules in the same file as `morse words`.
+- **Dictionary** adds and removes rules in the same file as `morse words`. A duplicate leaves the original
+  spelling in place. Edit the file to replace it.
 - **History** starts off. Enabling it saves the last 20 dictations as plain text in
   `~/.config/morse/history` with owner-only file permissions. No audio is saved.
   Turning it off stops new entries. Use **Clear history** to delete existing entries.
   Uninstalling preserves settings, vocabulary and any saved history.
+
+Morse follows the pointer inside the window. Click for a wink, triple-click for a dizzy spell,
+or Alt-click for a Morse code greeting. Disabling Hyprland animations or opening settings with
+`MORSE_REDUCE_MOTION=1` keeps him still.
 
 To test the UI after building, run `./build.sh test-settings`. To open the build without installing,
 run `LD_LIBRARY_PATH="$PWD/.build/out/lib" .build/out/morse --settings` from this directory.

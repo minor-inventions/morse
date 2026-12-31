@@ -1,23 +1,5 @@
 import Foundation
 
-/// Each bit lasts one Morse unit. A dash spans three units, as does a letter gap.
-public enum CompanionSignal: CaseIterable, Sendable {
-    case hi, ok, m
-
-    public var units: [Bool] {
-        let letters: [String] =
-            switch self {
-            case .hi: ["....", ".."]
-            case .ok: ["---", "-.-"]
-            case .m: ["--"]
-            }
-        return Array(
-            letters.map { letter in
-                Array(letter.map { Array(repeating: true, count: $0 == "." ? 1 : 3) }.joined(separator: [false]))
-            }.joined(separator: [false, false, false]))
-    }
-}
-
 /// The Updates popover's dot. Positions are measured from the top left in points.
 public struct CompanionPlay: Sendable {
     public static let size = CGSize(width: 320, height: 200)

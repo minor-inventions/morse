@@ -2,7 +2,20 @@ namespace morse_omarchy
 
 priv const WIDTH: f32 = 800.0
 priv const HEIGHT: f32 = 526.0
-priv const PAGES: [str; 5] = ["General", "Dictation", "Models", "Vocabulary", "History"]
+priv fn caption(id: str) -> str {
+    for item in morse.text.settings("labels") {
+        if item.id == id { return item.label.clone() }
+    }
+    id.clone()
+}
+
+priv fn page_title(index: u64) -> str {
+    if index == 0 { return "General" }
+    if index == 1 { return caption("dictation") }
+    if index == 2 { return "Models" }
+    if index == 3 { return caption("vocabulary") }
+    "History"
+}
 
 priv enum Action {
     Page { index: u64 }
@@ -23,6 +36,7 @@ priv enum Action {
 }
 
 priv struct Panel {
+    buddy: Buddy = Buddy {}
     theme: Look
     panel: ui.Color
     highlight: ui.Color
@@ -96,14 +110,14 @@ priv fn general(mut v: ui.View<Action>, p: Panel) {
     for device in p.devices {
         if device.name == p.prefs.mic { mic = brief(device.description, 26) }
     }
-    row(mut v, p, "mic", "Microphone", "Choose an audio input", if p.picking { "Close" } else { mic }, false, .Mic)
+    row(mut v, p, "mic", caption("mic"), "Choose an audio input", if p.picking { "Close" } else { mic }, false, .Mic)
     if p.picking {
         for i in 0..p.devices.len() {
             let input = p.devices[i]
             button(mut v, p, "input$i", brief(input.description, 43), p.prefs.mic == input.name, .Pick { index: i })
         }
     }
-    row(mut v, p, "login", "Launch at login", "Keep dictation ready in the background", state(p.login), p.login, .Login)
+    row(mut v, p, "login", caption("login"), "Keep dictation ready in the background", state(p.login), p.login, .Login)
     rule(mut v, p, "divider")
     label(mut v, "keys", "OMARCHY SHORTCUTS", p.theme.accent, 12.0)
     row(mut v, p, "toggle", "Start or stop", "", "Alt + Space", false, .None)
@@ -114,7 +128,7 @@ priv fn general(mut v: ui.View<Action>, p: Panel) {
 priv fn dictation(mut v: ui.View<Action>, p: Panel) {
     row(mut v, p, "language", "Language", "Recognition on this device", "English", false, .None)
     rule(mut v, p, "one")
-    row(mut v, p, "paste", "Paste automatically", "When off, copy to the clipboard instead.", state(p.prefs.paste), p.prefs.paste, .Paste)
+    row(mut v, p, "paste", caption("paste"), "When off, copy to the clipboard instead.", state(p.prefs.paste), p.prefs.paste, .Paste)
     rule(mut v, p, "two")
     if p.disabled {
         row(mut v, p, "off", "Local cleanup", "Disabled by MORSE_CLEANUP", "Off", false, .None)
@@ -133,10 +147,10 @@ priv fn model_row(mut v: ui.View<Action>, p: Panel, key: str, name: str, detail:
 }
 
 priv fn models(mut v: ui.View<Action>, p: Panel) {
-    label(mut v, "speech", "SPEECH TO TEXT", p.theme.accent, 12.0)
+    label(mut v, "speech", std.text.upper(caption("speech")), p.theme.accent, 12.0)
     model_row(mut v, p, "nano", "Cohere Transcribe 2 Nano", "530 MB   /   Required for dictation", p.speech)
     rule(mut v, p, "line")
-    label(mut v, "cleanup", "TEXT CLEANUP", p.theme.accent, 12.0)
+    label(mut v, "cleanup", std.text.upper(caption("cleanup")), p.theme.accent, 12.0)
     model_row(mut v, p, "edit", "OpenWhispr Text Edit 0.8B", "529 MB   /   Optional   /   AGPL-3.0", p.cleaner)
     rule(mut v, p, "end")
     label(mut v, "info", "Downloads come from Hugging Face. Audio stays local.", p.theme.ink, 13.0)
@@ -146,16 +160,23 @@ priv fn vocabulary(mut v: ui.View<Action>, p: Panel) {
     label(mut v, "hint", "Say a phrase and Morse will type your preferred spelling.", p.theme.ink, 13.0)
     let style = v.style(ui.Style { bg: .Some(p.highlight), color: .Some(p.theme.ink), font: font(14.0), pad: ui.Insets.xy(9.0, 6.0) })
     v.row("new", ui.Box { gap: 10.0, align: .Center }) { mut v =>
-        v.field("say", "You say", p.spoken, ui.FieldSpec { style }, |move value| .Spoken { value: move value })
-        label(mut v, "to", "→", p.theme.accent, 16.0)
-        v.field("write", "Morse types", p.spelling, ui.FieldSpec { style }, |move value| .Spelling { value: move value })
-        button(mut v, p, "add", "Save", true, .Add)
+        for item in morse.text.settings("word") {
+            if item.id == "spoken" {
+                v.field("say", item.label, p.spoken, ui.FieldSpec { style }, |move value| .Spoken { value: move value })
+            } else if item.id == "spelling" {
+                label(mut v, "to", "→", p.theme.accent, 16.0)
+                v.field("write", item.label, p.spelling, ui.FieldSpec { style }, |move value| .Spelling { value: move value })
+            } else if item.id == "add" {
+                if morse.text.word_ready(p.spoken, p.spelling) { button(mut v, p, "add", item.label, true, .Add) }
+                else { label(mut v, "inactive", item.label, p.theme.ink.with_alpha(0.6), 14.0) }
+            }
+        }
     }
     rule(mut v, p, "line")
     if p.words.is_empty() { label(mut v, "example", "Example     use effect  →  useEffect", p.theme.accent, 14.0) }
     for i in 0..p.words.len() {
         let word = p.words[i]
-        row(mut v, p, "entry$i", brief(word.written, 36), brief(word.said, 44), "Remove", false, .Remove { index: i })
+        row(mut v, p, "entry$i", brief(word.written, 36), brief(word.said, 44), caption("remove"), false, .Remove { index: i })
     }
 }
 
@@ -180,7 +201,7 @@ priv fn draw_settings(p: Panel, mut v: ui.View<Action>) {
         v.col("sidebar", ui.Box { style: side, w: .Fixed { pt: 198.0 }, h: .Fill, gap: 8.0 }) { mut v =>
             v.row("brand", ui.Box { align: .Center, gap: 10.0, h: .Fixed { pt: 38.0 } }) { mut v =>
                 v.canvas("morse", ui.Size { w: 48.0, h: 30.0 }) { mut c, _ =>
-                    morse(mut c, .Rest, 1.0, 3.0, 3.0, 0.0, [0.0; 3], t.accent, p.panel)
+                    p.buddy.paint(mut c, t.accent, p.panel)
                 }
                 label(mut v, "name", "Morse", t.ink, 22.0)
             }
@@ -193,14 +214,14 @@ priv fn draw_settings(p: Panel, mut v: ui.View<Action>) {
                     hover_bg: .Some(if active { t.accent } else { p.highlight }),
                     font: font(15.0), pad: ui.Insets.xy(12.0, 10.0), radius: t.radius,
                 })
-                v.button_box("page$i", PAGES[i], .Fill, .Fixed { pt: 42.0 }, style, .Page { index: i })
+                v.button_box("page$i", page_title(i), .Fill, .Fixed { pt: 42.0 }, style, .Page { index: i })
             }
             v.space()
             label(mut v, "device", "ON DEVICE", t.accent, 12.0)
             label(mut v, "platform", "Omarchy", t.ink, 14.0)
         }
         v.col("content", ui.Box { h: .Fill, gap: 18.0, pad: ui.Insets.all(30.0) }) { mut v =>
-            label(mut v, "heading", PAGES[p.page], t.ink, 25.0)
+            label(mut v, "heading", page_title(p.page), t.ink, 25.0)
             rule(mut v, p, "head")
             v.scroll("body${p.page}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
                 if p.page == 0 { general(mut v, p) }
@@ -255,8 +276,12 @@ priv fn edit_word(mut p: Panel, said: str, written: str) needs { std.sys.Fs, std
     let raw = if std.sys.Fs.exists(path) ?? true {
         std.sys.Fs.read_text(path) catch { _ => { p.notice = "Could not read words.txt"; return } }
     } else { "" }
-    let updated = change_word(raw, said, written)
+    let result = morse.text.word_edit(if written.is_empty() { 2u64 } else { 0u64 }, raw, said, written, "")
+    if result.status == 2 { p.notice = caption("duplicate").replace("{phrase}", brief(result.text, 31)); return }
+    if result.status != 0 { p.notice = caption("invalid"); return }
+    let updated = result.text
     if !save_local("words.txt", updated) { p.notice = "Could not save words.txt"; return }
+    if !written.is_empty() { p.buddy.learn() }
     p.words = morse.text.read_words(updated)
     p.spoken = ""
     p.spelling = ""
@@ -317,10 +342,7 @@ priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.s
         .Add => {
             let said = p.spoken.trim()
             let written = p.spelling.trim()
-            let entries = morse.text.read_words("$said -> $written")
-            if entries.len() != 1 || said.contains("->") || said.contains("→") || said.contains("\n") || written.contains("\n") {
-                p.notice = "Enter a spoken phrase and its spelling."
-            } else { edit_word(mut p, entries[0].said, entries[0].written) }
+            if morse.text.word_ready(said, written) { edit_word(mut p, said, written) }
         }
         .Remove { index } => {
             if index < p.words.len() {
@@ -368,13 +390,28 @@ pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.s
         }
         return 0
     }
+    p.buddy.reduced = std.sys.Env.var("MORSE_REDUCE_MOTION") == .Some("1") ||
+        hyprland("j/getoption animations:enabled").replace(" ", "").contains("\"int\":0")
+    p.buddy.tick(std.sys.Clock.now() / 1_000_000)
+    p.buddy.quiet = p.buddy.now
     let checked: u64 = 0
     let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     loop {
         let frame = scene.step_host_with(p, mut win, draw_settings)
         let _ = win.present(mut scene, frame, scene.wants_frame())
         let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
-        if !win.poll_inputs_with(100, mut into, mut scene, mut p, ui.OutlineText { advance: 8.4 }, draw_settings, receive) { break }
+        // poll_inputs_with routes the batch but returns only whether to stay open.
+        for i in 0..into.len { into[i].kind = 0 }
+        let active = p.buddy.fast()
+        let asleep = p.buddy.asleep()
+        if !win.poll_inputs_with(if active { 32 } else { 100 }, mut into, mut scene, mut p, ui.OutlineText { advance: 8.4 }, draw_settings, receive) { break }
+        p.buddy.tick(std.sys.Clock.now() / 1_000_000)
+        for ev in into {
+            if ev.kind == 0 { break }
+            p.buddy.event(ev)
+            if !p.buddy.reduced && (ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_BLUR) { scene.invalidate() }
+        }
+        if active || p.buddy.fast() || asleep != p.buddy.asleep() { scene.invalidate() }
         if !(p.action is .None) {
             apply(mut p, dir)
             scene.invalidate()
@@ -452,6 +489,12 @@ test "settings survive reopening, vocabulary edits keep comments and history nee
         p.action = .Add
         apply(mut p, root)
         assert read_local("words.txt") == "# mine\nmy app -> MyApp\n"
+        p.spoken = "my app"
+        p.spelling = "changed"
+        p.action = .Add
+        apply(mut p, root)
+        assert read_local("words.txt") == "# mine\nmy app -> MyApp\n"
+        assert p.notice.contains("already")
         p.action = .Remove { index: 0 }
         apply(mut p, root)
         assert read_local("words.txt") == "# mine\n"

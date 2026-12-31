@@ -46,16 +46,6 @@ pub fn with_take(previous: str, text: str, enabled: bool) -> str {
     std.text.join(lines, "\n")
 }
 
-pub fn change_word(raw: str, said: str, written: str) -> str {
-    let result = ""
-    for line in raw.lines() {
-        let entries = morse.text.read_words(line)
-        if entries.len() == 0 || entries[0].said != said { result = "$result$line\n" }
-    }
-    if !written.is_empty() { result = "$result$said -> $written\n" }
-    result
-}
-
 pub fn save_local(name: str, text: str) -> bool needs { Engine, std.sys.Env } {
     let dir = config_dir()
     Engine.save(std.bytes.of_str(dir), std.bytes.of_str(name), std.bytes.of_str(text)) == 0

@@ -195,7 +195,7 @@ private actor BrokenSpeech: SpeechToText {
         let added = try await pipeline.run(testTone, context: Context(), mode: .dictate)
         #expect(added.outcome == .paste("FluidAudio downloads it"))
 
-        try file.update { $0.remove(said: "fluid audio") }
+        try file.update { try $0.remove(said: "fluid audio") }
         let removed = try await pipeline.run(testTone, context: Context(), mode: .dictate)
         #expect(removed.outcome == .paste("fluid audio downloads it"))
     }

@@ -1,4 +1,5 @@
 import MorseKeys
+import MorseText
 import SwiftUI
 
 /// Settings → Shortcuts: how to start each thing. Dictation's keys, then search's.
@@ -14,7 +15,7 @@ struct ShortcutsSettings: View {
             Section {
                 ActionKeys(model: model, action: .dictate)
             } header: {
-                Text("Dictation")
+                Text(SettingsPresentation.label(.dictation))
             } footer: {
                 if AppDefaults.launch == .companion {
                     Text(AppDefaults.companionStatus).settingsNote()

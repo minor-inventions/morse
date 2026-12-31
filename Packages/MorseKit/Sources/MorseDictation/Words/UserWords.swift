@@ -86,7 +86,7 @@ public struct UserWords: WordSource {
     /// Removes the fix for `heard`, if there is one.
     public func forget(heard: String) throws {
         let said = Self.said(heard)
-        try learned.update { $0.remove(said: said) }
+        try learned.update { try $0.remove(said: said) }
     }
 
     private static func isWord(_ c: Character) -> Bool {

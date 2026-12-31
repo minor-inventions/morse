@@ -147,3 +147,57 @@ priv fn deliver(made: std.bytes.Bytes, mut out: [u8]) -> u64 {
     if made.len() <= out.len() { std.slice.copy_from(mut out, made.view_of()) }
     made.len()
 }
+
+@export("morse_text_companion")
+pub fn c_companion(kind: u64, x: f64, y: f64, now_ms: u64, mut state: [f64]) -> u64 {
+    morse.companion.update(kind, x, y, now_ms, mut state)
+}
+
+@export("morse_text_timing")
+pub fn c_timing(key: u64) -> u64 { morse.companion.timing(key) }
+
+@export("morse_text_greeting")
+pub fn c_greeting(clicks: u64, active: u64) -> u64 { morse.companion.greeting(clicks, active != 0) }
+
+@export("morse_text_mirror")
+pub fn c_mirror(count: u64) -> u64 { if morse.companion.mirror(count) { 1 } else { 0 } }
+
+@export("morse_text_signal")
+pub fn c_signal(index: u64, mut out: [u8]) -> u64 {
+    let made = std.bytes.Bytes.new()
+    put_str(mut made, morse.companion.signal(index))
+    deliver(made, mut out)
+}
+
+@export("morse_text_settings")
+pub fn c_settings(section: [u8], mut out: [u8]) -> u64 {
+    let .Some(name) = utf8(section) else { return 0 }
+    let items = morse.text.settings(name)
+    let made = std.bytes.Bytes.new()
+    made.push_u32_le(items.len().to_u32())
+    for item in items {
+        put_str(mut made, item.id)
+        put_str(mut made, item.label)
+    }
+    deliver(made, mut out)
+}
+
+@export("morse_text_word_ready")
+pub fn c_word_ready(said: [u8], written: [u8]) -> u64 {
+    let .Some(a) = utf8(said) else { return 0 }
+    let .Some(b) = utf8(written) else { return 0 }
+    if morse.text.word_ready(a, b) { 1 } else { 0 }
+}
+
+@export("morse_text_word_edit")
+pub fn c_word_edit(op: u64, raw: [u8], said: [u8], written: [u8], old: [u8], mut out: [u8]) -> u64 {
+    let .Some(text) = utf8(raw) else { return 0 }
+    let .Some(a) = utf8(said) else { return 0 }
+    let .Some(b) = utf8(written) else { return 0 }
+    let .Some(previous) = utf8(old) else { return 0 }
+    let change = morse.text.word_edit(op, text, a, b, previous)
+    let made = std.bytes.Bytes.new()
+    made.push_u32_le(change.status)
+    put_str(mut made, change.text)
+    deliver(made, mut out)
+}

@@ -20,9 +20,9 @@ test "only opted-in text enters the newest twenty takes" {
 
 test "vocabulary changes preserve comments and unrelated rules" {
     let raw = "# personal\nuse effect -> useEffect\n"
-    assert change_word(raw, "use effect", "UseEffect") == "# personal\nuse effect -> UseEffect\n"
-    assert change_word(raw, "use effect", "") == "# personal\n"
-    assert change_word(raw, "my app", "MyApp") == "${raw}my app -> MyApp\n"
+    assert morse.text.word_edit(1, raw, "use effect", "UseEffect", "").text == "# personal\nuse effect -> UseEffect\n"
+    assert morse.text.word_edit(2, raw, "use effect", "", "").text == "# personal\n"
+    assert morse.text.word_edit(0, raw, "my app", "MyApp", "").text == "${raw}my app -> MyApp\n"
 }
 
 test "microphones use readable labels, omit monitors and always offer the system default" {

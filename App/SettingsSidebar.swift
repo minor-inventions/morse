@@ -1,3 +1,4 @@
+import MorseText
 import SwiftUI
 
 /// The main window's pages, and a way into Settings at the bottom.
@@ -31,9 +32,9 @@ extension MainView {
 
         var title: String {
             switch self {
-            case .home: "Dictation"
+            case .home: SettingsPresentation.label(.dictation)
             case .meetings: "Meetings"
-            case .words: "Dictionary"
+            case .words: SettingsPresentation.label(.vocabulary)
             case .insights: "Insights"
             case .settings: "Settings"
             }

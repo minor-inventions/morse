@@ -1,5 +1,6 @@
 import MorseCore
 import MorseShell
+import MorseText
 import SwiftUI
 
 struct SetupPermissions: View {
@@ -101,7 +102,7 @@ struct SetupPermissions: View {
             )
         case .microphone:
             (
-                "mic", "Microphone",
+                "mic", SettingsPresentation.label(.mic),
                 access.mic == .denied ? "Turn on \(app) in System Settings." : "Listen when you start dictating."
             )
         }

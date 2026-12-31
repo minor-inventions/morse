@@ -1,0 +1,83 @@
+namespace morse.text
+
+pub struct Item { pub id: str, pub label: str }
+priv fn item(id: str, label: str) -> Item { Item { id: id.clone(), label: label.clone() } }
+
+/// Stable control IDs let each native renderer bind the same ordered form.
+pub fn settings(section: str) -> Vec<Item> {
+    if section == "word" { return [item("spoken", "You say"), item("spelling", "Write"), item("add", "Add")] }
+    if section != "labels" { return [] }
+    [
+        item("vocabulary", "Dictionary"), item("remove", "Remove"),
+        item("duplicate", "\"{phrase}\" is already in your words."),
+        item("invalid", "What you say can't contain an arrow or start with \"# \"."),
+        item("cleanup", "Cleanup"), item("speech", "Speech to text"),
+        item("dictation", "Dictation"), item("mic", "Microphone"),
+        item("login", "Launch at login"), item("paste", "Paste automatically"),
+    ]
+}
+
+pub fn word_ready(said: str, written: str) -> bool {
+    !without_edges(said).is_empty() && !without_edges(written).is_empty()
+}
+
+pub struct WordChange { pub status: u32, pub text: str }
+
+/// Add, set (optionally rename), or remove. Preserve comments, malformed lines,
+/// mixed line endings and whether a replaced line had a final newline.
+pub fn word_edit(op: u64, raw: str, said: str, written: str, old: str) -> WordChange {
+    let key = lower(single_spaced(without_edges(said)))
+    let target = canonical(if op == 1 && !old.is_empty() { lower(single_spaced(without_edges(old))) } else { key.clone() })
+    let identity = canonical(key)
+    let line = "$key -> $written"
+    let invalid = WordChange { status: 1, text: "" }
+    if op > 2 || key.is_empty() { return invalid }
+    let valid = valid_entry(key, written, line)
+    if op == 1 && !valid { return invalid }
+    let parts: Vec<str> = []
+    let end = ""
+    let replaced = false
+    let terminated = false
+    let pos: u64 = 0
+    while pos < raw.len() {
+        let start = pos
+        while pos < raw.len() {
+            let ch = std.text.decode_char(raw, pos)
+            if is_newline(ch.c) { break }
+            pos += ch.len
+        }
+        let stop = pos
+        if pos < raw.len() {
+            pos += std.text.decode_char(raw, pos).len
+            if raw.byte(stop) == 13 && pos < raw.len() && raw.byte(pos) == 10 { pos += 1 }
+            if end.is_empty() { end = raw[stop..pos].clone() }
+        }
+        terminated = stop != pos
+        if read_word(raw[start..stop]) is .Some(entry) {
+            let existing = canonical(entry.said)
+            if existing == identity && (op == 0 || identity != target) {
+                return WordChange { status: 2, text: key }
+            }
+            if existing == target {
+                if !replaced && op == 1 { parts.push("$line${raw[stop..pos]}") }
+                replaced = true
+                continue
+            }
+        }
+        parts.push(raw[start..pos].clone())
+    }
+    if op == 0 && !valid { return invalid }
+    if !replaced && op != 2 {
+        if end.is_empty() { end = "\n" }
+        if !raw.is_empty() && !terminated { parts.push(end.clone()) }
+        parts.push("$line$end")
+    }
+    WordChange { status: 0, text: std.text.join(parts, "") }
+}
+
+priv fn valid_entry(key: str, written: str, line: str) -> bool {
+    if key.contains("→") { return false }
+    for c in written.chars() { if is_newline(c) { return false } }
+    let .Some(entry) = read_word(line) else { return false }
+    entry.said == key && entry.written == written
+}

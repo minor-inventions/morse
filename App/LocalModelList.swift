@@ -1,5 +1,6 @@
 import MorseModels
 import MorseSpeech
+import MorseText
 import SwiftUI
 
 extension AppModel {
@@ -25,8 +26,8 @@ struct LocalModelList: View {
         }
         if let problem { Text(problem).settingsNote() }
         if let error = model.speechModels.failure { Text(error).settingsNote() }
-        group("Speech to text", "waveform", LocalModelOption.speechOptions)
-        group("Cleanup", "sparkles", LocalModelOption.cleanupOptions)
+        group(SettingsPresentation.label(.speech), "waveform", LocalModelOption.speechOptions)
+        group(SettingsPresentation.label(.cleanup), "sparkles", LocalModelOption.cleanupOptions)
         group("Meeting notes and revisions", "note.text", [.gemma])
         group("Search", "magnifyingglass", [.search])
             .id(LocalAsset.appSearch)

@@ -1,4 +1,4 @@
-import MorseShell
+import MorseText
 import SwiftUI
 
 /// The window supplies local hover events. Only the companion observes this state.
@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor @Observable final class SidebarGaze {
     nonisolated static let space = "Morse sidebar"
     @ObservationIgnored var center: CGPoint?
-    private(set) var pose: Pose?
+    private(set) var pose: CompanionMotion.Pose?
 
     @ObservationIgnored private var motion = CompanionMotion()
     @ObservationIgnored private var lastActivity = ContinuousClock.now
@@ -30,10 +30,10 @@ import SwiftUI
     func dozeWhenQuiet() async {
         wake()
         while !Task.isCancelled {
-            let bedtime = lastActivity + .seconds(30)
+            let bedtime = lastActivity + CompanionTiming.quiet.duration
             try? await Task.sleep(until: bedtime, clock: .continuous)
             guard !Task.isCancelled else { return }
-            if ContinuousClock.now >= lastActivity + .seconds(30) {
+            if ContinuousClock.now >= lastActivity + CompanionTiming.quiet.duration {
                 asleep = true
                 return
             }
@@ -42,7 +42,7 @@ import SwiftUI
 
     func dragged(to origin: CGPoint) {
         wake()
-        lag = motion.inertia(origin: origin, at: lastActivity)
+        lag = motion.inertia(x: origin.x, y: origin.y, at: lastActivity).size
         moved = lastActivity
     }
 
@@ -57,12 +57,6 @@ import SwiftUI
         pose = nil
     }
 
-    struct Pose: Equatable {
-        let offset: CGSize
-        let openness: CGFloat
-        let lean: CGFloat
-    }
-
     func follow(_ phase: HoverPhase) {
         guard case .active(let point) = phase, let center else {
             reset()
@@ -71,14 +65,12 @@ import SwiftUI
         let dx = point.x - center.x
         let dy = point.y - center.y
         wake()
-        if motion.stroke(x: dx, y: dy, at: lastActivity) { scratched = lastActivity }
-        let distance = hypot(dx, dy)
-        // Ease through the middle instead of flipping at the tip of the pointer.
-        // Looking right at the companion opens its eyes a little wider.
-        let reach = hypot(distance, 64)
-        pose = Pose(
-            offset: CGSize(width: 2.8 * dx / reach, height: 2 * dy / reach),
-            openness: 1 + 0.24 * max(0, 1 - distance / 32),
-            lean: max(0, 1 - distance / 90) * dx / hypot(20, dx))
+        let next = motion.follow(x: dx, y: dy, at: lastActivity)
+        if next.scratched { scratched = lastActivity }
+        pose = next
     }
+}
+
+extension CompanionMotion.Offset {
+    var size: CGSize { CGSize(width: width, height: height) }
 }
