@@ -69,7 +69,7 @@ class DiagnosticsTests(unittest.TestCase):
 
     def sample(self, start, n=20, duration=400, **fields):
         return [dict(self.row, id=str(uuid.UUID(int=start+i)), **dict(dict(
-            feature="dictation", route="local", model="parakeet-clean", outcome="committed",
+            feature="dictation", route="local", model="parakeet-ultra", outcome="committed",
             durationMS=duration, build="123", events=[dict(stage="transcribe", code="measured",
                                                           ms=duration, spanMS=duration-100)]), **fields))
                 for i in range(n)]

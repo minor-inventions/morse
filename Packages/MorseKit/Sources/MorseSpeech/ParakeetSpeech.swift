@@ -3,8 +3,7 @@ import Foundation
 import MorseCore
 import MorseText
 
-/// Parakeet on the Neural Engine, through FluidAudio: Clean, Verbatim and Ultra.
-/// The choices are listed in `SpeechModel`.
+/// Parakeet Ultra on the Neural Engine, through FluidAudio.
 ///
 /// Word lists are applied with FluidAudio's vocabulary boosting: a second,
 /// small speech model (Parakeet CTC 110M, about 100 MB) checks whether a
@@ -26,12 +25,12 @@ public actor ParakeetSpeech: SpeechToText {
         self.ctcModels = ctcModels
     }
 
-    /// Downloads the model on first use (about 400 MB, plus 100 MB for the
+    /// Downloads the model on first use (about 630 MB, plus 100 MB for the
     /// word checker), then loads it. `progress` gets each step, 0...1 for the whole load.
     /// `boosting: false` skips the word checker; word lists are then only
     /// applied as text replacements.
     public static func load(
-        _ model: SpeechModel = .clean,
+        _ model: SpeechModel = .ultra,
         boosting: Bool = true,
         progress: @escaping @Sendable (LoadStep) -> Void = { _ in }
     ) async throws -> ParakeetSpeech {
@@ -117,19 +116,13 @@ public actor ParakeetSpeech: SpeechToText {
     /// can't move it (docs/security/threat-model.md, section 5).
     static let huggingFace = "https://huggingface.co"
 
-    /// For tests, which don't link FluidAudio: each choice's pinned model, and the
+    /// For tests, which don't link FluidAudio: the model's pin, and the
     /// repository and folder FluidAudio uses for it. They must agree.
     static func pinning(_ model: SpeechModel) -> (pinned: PinnedModel, repo: String, folder: String)? {
         guard let version = version(of: model) else { return nil }
-        let repo: Repo =
-            switch version {
-            case .bark3: .bark3
-            case .ultra: .parakeetUltra
-            default: .bark3Clean
-            }
         // The folder as FluidAudio itself works it out for this version.
         return (
-            model.pinned, repo.remotePath,
+            model.pinned, Repo.parakeetUltra.remotePath,
             AsrModels.defaultCacheDirectory(for: version).lastPathComponent
         )
     }
@@ -178,12 +171,7 @@ public actor ParakeetSpeech: SpeechToText {
     /// Ultra is FluidAudio's recommended multilingual model: more accurate than
     /// v3 in every language it was measured on, at the same speed.
     private static func version(of model: SpeechModel) -> AsrModelVersion? {
-        switch model {
-        case .clean: .bark3Clean
-        case .verbatim: .bark3
-        case .ultra: .ultra
-        default: nil
-        }
+        model == .ultra ? .ultra : nil
     }
 
     struct Unsupported: LocalizedError {

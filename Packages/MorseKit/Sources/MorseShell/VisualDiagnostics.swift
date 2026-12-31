@@ -171,9 +171,9 @@ import MorseVisuals
     private var persist: Bool
     private static let providers = Set(CleanupProvider.all.map(\.name) + ["ChatGPT", "Claude Code", "other"])
     private static let models = Set(
-        CleanupProvider.all.flatMap(\.models).map(\.id) + SpeechModel.savedIDs + LocalAsset.all.map(\.name) + [
-            "other"
-        ])
+        CleanupProvider.all.flatMap(\.models).map(\.id) + SpeechModel.savedIDs + LocalAsset.all.map(\.name)
+            // Records from before these two were removed.
+            + SpeechModels.retired + ["Parakeet Clean", "Parakeet Verbatim"] + ["other"])
     private struct Archive: Codable, Sendable {
         let schema: Int
         let records: [Record]

@@ -27,8 +27,6 @@ MORSE_MODELS = os.path.expanduser("~/Library/Application Support/Morse/Models")
 # only the files on disk are pinned.
 PINS = [
     ("tinyASR", "TelegramMessenger/TinyASR", "", "tinyasr-en", MORSE_MODELS),
-    ("clean", "FluidInference/bark-3.0-coreml", "bark-3.0-clean", "bark-3.0-clean", MODELS),
-    ("verbatim", "FluidInference/bark-3.0-coreml", "bark-3.0", "bark-3.0", MODELS),
     ("ultra", "FluidInference/parakeet-ultra-coreml", "", "parakeet-ultra", MODELS),
     ("wordChecker", "FluidInference/parakeet-ctc-110m-coreml", "", "parakeet-ctc-110m-coreml", MODELS),
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",

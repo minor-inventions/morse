@@ -10,10 +10,7 @@ import Testing
     @Test("Local models and Speech to text list every speech model once, in the same order")
     func rows() {
         let rows = LocalModelOption.speechOptions
-        #expect(
-            rows.map(\.title) == [
-                "Cohere Nano", "Parakeet Clean", "Parakeet Verbatim", "Parakeet Ultra", "TinyASR",
-            ])
+        #expect(rows.map(\.title) == ["Cohere Nano", "Parakeet Ultra", "TinyASR"])
         #expect(ProviderFixture().providers.options(.onDevice, for: .speech) == rows.compactMap(\.choice))
         #expect(Set(rows.map(\.asset)).count == rows.count)
         #expect(rows.allSatisfy { $0.asset.bytes > 0 && $0.asset.source != nil })
@@ -58,7 +55,7 @@ import Testing
         let models = SpeechModels(defaults: fixture.defaults, loader: loader.load)
         await models.start()
         #expect(models.engine?.name == "Parakeet Multilingual")
-        await models.choose(.clean)
+        await models.choose(.tinyASR)
         let reopened = SpeechModels(defaults: fixture.defaults, loader: loader.load)
         await reopened.choose(.ultra)
         #expect(reopened.ultraMode == .multilingual)
@@ -93,7 +90,7 @@ import Testing
         #expect(models.summary(of: .cohereNano, ready: true) == "Most accurate")
         models.cohereLanguage = .japanese
         #expect(models.summary(of: .cohereNano, ready: false) == "Listens for Japanese")
-        #expect(models.summary(of: .clean, ready: true) == "Skips fillers and repeats")
+        #expect(models.summary(of: .tinyASR, ready: true) == "Lightweight English dictation")
     }
 
     @Test("Cohere Nano listens for English until told otherwise, without loading again, and remembers")
@@ -112,9 +109,9 @@ import Testing
         let reopened = SpeechModels(defaults: fixture.defaults) { _, _ in Polyglot() }
         #expect(reopened.cohereLanguage == .japanese)
         // Another model isn't touched by it.
-        let clean = SpeechModels(defaults: fixture.defaults) { _, _ in FixedSpeech(text: "plain") }
-        await clean.choose(.clean)
-        #expect(try await #require(clean.engine).transcribe([0.1]) == "plain")
+        let tiny = SpeechModels(defaults: fixture.defaults) { _, _ in FixedSpeech(text: "plain") }
+        await tiny.choose(.tinyASR)
+        #expect(try await #require(tiny.engine).transcribe([0.1]) == "plain")
     }
 
     @Test("Every language offered is one Cohere Nano knows")
@@ -127,10 +124,10 @@ import Testing
     func protectedDownloads() async throws {
         let library = LocalLibrary { _, _ in Issue.record("unexpected download") }
         let use = LocalModelUse(
-            chosen: .ultra, active: .clean, loading: .verbatim,
+            chosen: .ultra, active: .cohereNano, loading: .tinyASR,
             cleanup: .localCleanup(.downloaded))
         let protected: Set<LocalAsset> = [
-            .speech(.clean), .speech(.verbatim), .speech(.ultra),
+            .speech(.cohereNano), .speech(.tinyASR), .speech(.ultra),
             .text(.downloaded),
         ]
         #expect(use.protected == protected)
@@ -144,7 +141,7 @@ import Testing
         #expect(library.canRemove(.appSearch, inUse: selected))
         #expect(throws: CocoaError.self) { try library.remove(.text(.apple), inUse: use) }
         let loading = LocalModelUse(
-            chosen: .clean, active: nil, loading: .ultra,
+            chosen: .tinyASR, active: nil, loading: .ultra,
             cleanup: .off(.cleanup))
         #expect(loading.protected.contains(.speech(.ultra)))
     }

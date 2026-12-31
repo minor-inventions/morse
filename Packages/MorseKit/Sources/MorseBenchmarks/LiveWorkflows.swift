@@ -11,7 +11,7 @@
         /// A new Chrome profile per trial avoids retained form contents and window changes between cases.
         @MainActor func workflows(root: URL, folder: URL, helper: CuaHelper, mode: BenchmarkMode) async throws {
             let replay = mode == .workflowReplay || mode == .ledgerReplay || mode == .clarificationReplay
-            let speech = try await ParakeetSpeech.load(.clean, boosting: false)
+            let speech = try await SpeechEngines.load(.standard, boosting: false)
             // Matched expense cases use the same page and different spoken instructions.
             var clips: [String: [Float]] = [:]
             for flow in mode.workflows where clips[flow.request] == nil {

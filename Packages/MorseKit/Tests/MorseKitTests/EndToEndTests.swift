@@ -5,7 +5,7 @@ import Testing
 @testable import MorseSpeech
 
 /// Has macOS `say` speak a prompt, then transcribes it with the real models.
-/// Slow (downloads ~570 MB for the default and ~400 MB for Parakeet Clean, the first time), so it only runs with MORSE_E2E=1:
+/// Slow (downloads ~570 MB for the default and ~630 MB for Parakeet Ultra, the first time), so it only runs with MORSE_E2E=1:
 /// `just test-e2e`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_E2E"] == "1"), .serialized)
 struct EndToEndTests {
@@ -67,28 +67,18 @@ struct EndToEndTests {
         #expect(took < .seconds(1))
     }
 
-    @Test("Someone on Clean moves to the default with the real models, and both hear")
-    @MainActor func movesFromClean() async throws {
+    @Test("Someone on a model Morse dropped starts on Ultra with the real files, can switch, and both hear")
+    @MainActor func replacesARetiredModel() async throws {
         let defaults = try #require(UserDefaults(suiteName: "morse-tests-\(UUID().uuidString)"))
-        defaults.set(SpeechModel.clean.id, forKey: SpeechModels.key)
+        defaults.set("parakeet-clean", forKey: SpeechModels.key)
         let samples = try spokenSamples("Push the branch and open a pull request.")
-        let models = SpeechModels(defaults: defaults, loader: SpeechEngines.loader)
+        let models = SpeechModels(defaults: defaults, ultraInstalled: { true }, loader: SpeechEngines.loader)
         await models.start()
-        #expect(models.active == .clean)
+        #expect(models.active == .ultra)
         #expect(try await #require(models.engine).transcribe(samples).lowercased().contains("branch"))
-        await models.moveFromClean { false }
+        await models.choose(.standard)
         #expect(models.active == .standard && models.failure == nil)
         #expect(try await #require(models.engine).transcribe(samples).lowercased().contains("branch"))
-    }
-
-    @Test("Verbatim keeps the \"um\"s that Clean drops")
-    func verbatimKeepsFillers() async throws {
-        let samples = try spokenSamples("So, um, I think we should, um, ship it today.")
-        let clean = try await ParakeetSpeech.load(.clean).transcribe(samples)
-        let verbatim = try await ParakeetSpeech.load(.verbatim).transcribe(samples)
-        print("clean:    \(clean)\nverbatim: \(verbatim)")
-        #expect(!words(clean).contains("um"))
-        #expect(words(verbatim).contains("um"))
     }
 
     @Test("Cohere Nano: loads, hears a prompt, and answers quickly once warm")
@@ -139,17 +129,13 @@ struct EndToEndTests {
         cohere = nil
         try await Task.sleep(for: .seconds(3))  // timing-ok: live end-to-end run, opt-in
         let released = processMemoryMB()
-        let parakeet = try await ParakeetSpeech.load(.clean, boosting: false)
+        let parakeet = try await ParakeetSpeech.load(.ultra, boosting: false)
         let heard = try await parakeet.transcribe(samples)
         cohere = try await CohereSpeech.load()
         let again = try await cohere?.transcribe(samples) ?? ""
         print("footprint MB: start \(Int(start)), Cohere loaded \(Int(loaded)), let go \(Int(released))")
         #expect(released < loaded - 300)
         #expect(heard.lowercased().contains("branch") && again.lowercased().contains("branch"))
-    }
-
-    private func words(_ text: String) -> [String] {
-        text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
     }
 }
 

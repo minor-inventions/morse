@@ -22,9 +22,9 @@ extension TextRules {
 extension TextRules {
     /// Parakeet Ultra writes numbers the way Cohere does ("2 minutes", "8%"), so its English
     /// entry runs the same rules.
-    /// Ultra also joins spoken words with hyphens ("speech-to-text", "on-change") where Parakeet
-    /// Clean writes them apart, which the code-words stage already writes as code
-    /// (`SpeechToText`, `onChange`). In code places only, after Cohere's header rule.
+    /// Ultra also joins spoken words with hyphens ("speech-to-text", "on-change"). Written
+    /// apart, the code-words stage turns them into code (`SpeechToText`, `onChange`). In code places
+    /// only, after Cohere's header rule.
     public static let ultra = TextRules(
         TextRules.cohere.rules + [TextRule(id: "ultra-hyphens", edits: CohereStyle.hyphens.edits)])
 }

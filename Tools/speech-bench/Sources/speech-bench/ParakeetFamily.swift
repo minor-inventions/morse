@@ -3,7 +3,8 @@ import Foundation
 import MorseCore
 
 /// The other Parakeet-family models FluidAudio runs (`fa-<name>`), on Core ML, with no word
-/// checker, so they compare with `parakeet-plain` (Morse's `bark-3.0` Clean without it).
+/// checker, so they compare with `parakeet-plain` (Morse's Parakeet Ultra without it;
+/// `bark-3.0` Clean, now only `fa-bark3-clean`, in results up to 2026-12-30).
 /// Research only (docs/research/speech-landscape.md): FluidAudio downloads them itself from
 /// its default repos, unpinned, into its own cache. The app pins and checks every model it
 /// ships; one of these would need that first.

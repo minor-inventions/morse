@@ -143,10 +143,10 @@ Each takes a minute. Run `just logs` in a terminal first; the `front:` line answ
     download once (about 570 MB). Then, fast, "open app model dot swift" into the Claude app
     and into Terminal with Claude Code in this repo: both paste `AppModel.swift`. An everyday
     paragraph with numbers into Notes ("back in five minutes, call me at four thirty")
-    keeps them as words. Switch back to Parakeet Clean mid-way through a dictation: the
+    keeps them as words. Switch to Parakeet Ultra mid-way through a dictation: the
     dictation still lands, and the next one is Parakeet's.
 
-The automated rows above ran with Parakeet Clean. Pasting and places don't depend on the
+The automated rows above ran with Parakeet Clean, which Morse has since dropped. Pasting and places don't depend on the
 speech model; only the text does, which `just scoreboard --model cohere-nano` covers.
 
 ## Re-running the automated rows

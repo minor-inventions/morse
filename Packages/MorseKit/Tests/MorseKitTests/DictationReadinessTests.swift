@@ -101,7 +101,7 @@ import Testing
         #expect(state.phase == .problem && state.problem == .modelFailed)
         if dismissed { state = state.after(.dismissed) }
 
-        await models.choose(.verbatim)
+        await models.choose(.tinyASR)
         #expect(state.phase == .idle && state.problem == nil)
 
         await models.choose(.ultra)
@@ -124,7 +124,7 @@ import Testing
         await loader.hold(.standard)
         let first = Task { await models.start() }
         await loader.waitUntilStarted(.standard)
-        await models.choose(.verbatim)
+        await models.choose(.tinyASR)
         await loader.release(.standard)
         await first.value
         #expect(events == [.modelReady])

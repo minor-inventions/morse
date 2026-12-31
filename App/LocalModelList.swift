@@ -236,18 +236,6 @@ extension LocalAsset {
     var size: String { ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) }
 }
 
-/// Stays on Parakeet Clean while Morse is moving to the new default by itself.
-struct CancelMove: View {
-    let models: SpeechModels
-
-    var body: some View {
-        if models.moving {
-            Button("Cancel") { Task { await models.choose(.clean) } }.settingsLink()
-                .accessibilityLabel("Cancel and keep Parakeet Clean")
-        }
-    }
-}
-
 struct DownloadControl: View {
     let model: AppModel
     let asset: LocalAsset
@@ -255,11 +243,8 @@ struct DownloadControl: View {
 
     var body: some View {
         if let loading = model.speechModels.loading, ProviderChoice.speech(loading.model).asset == asset {
-            HStack(spacing: Look.Space.x8) {
-                ProgressView(value: loading.progress).controlSize(.small)
-                    .frame(maxWidth: Look.windowButtonsWidth).accessibilityLabel("Preparing " + asset.name)
-                CancelMove(models: model.speechModels)
-            }
+            ProgressView(value: loading.progress).controlSize(.small)
+                .frame(maxWidth: Look.windowButtonsWidth).accessibilityLabel("Preparing " + asset.name)
         } else if library.active == asset {
             HStack(spacing: Look.Space.x8) {
                 if let progress = library.progress {
@@ -273,6 +258,11 @@ struct DownloadControl: View {
             }
         } else if asset == .text(.apple) {
             Text("Unavailable").font(Look.callout)
+        } else if case .speech(let speech) = asset, model.speechModels.needsLoad(speech) {
+            Button("Retry") { Task { await model.speechModels.choose(speech) } }
+                .morseButton()
+                .disabled(AppDefaults.snapshotting)
+                .accessibilityLabel("Retry loading " + asset.name)
         } else {
             Button(library.failure == asset ? "Retry" : "Download") {
                 library.download(asset)

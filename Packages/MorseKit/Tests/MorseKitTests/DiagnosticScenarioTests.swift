@@ -71,12 +71,12 @@ import Testing
             let defaults = try #require(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let models = SpeechModels(defaults: defaults) { model, _ in
-                if model == .verbatim { throw CleanupError.offline }
+                if model == .tinyASR { throw CleanupError.offline }
                 return FixedSpeech(text: "")
             }
-            await models.choose(.clean)
-            await models.choose(.verbatim)
-            #expect(models.active == .clean && models.failure != nil)
+            await models.choose(.ultra)
+            await models.choose(.tinyASR)
+            #expect(models.active == .ultra && models.failure != nil)
         case .drawingQuestions:
             var history = RecentDictations()
             let planner = ScriptedPlanner(pieces: ["The balancer sends requests to B."])
