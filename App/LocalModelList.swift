@@ -59,7 +59,9 @@ struct LocalModelList: View {
 
     private func detail(_ option: LocalModelOption) -> String {
         let asset = option.asset
-        if library.failure == asset && !model.ready(asset) { return model.detail(for: asset) }
+        if library.needsRepair(asset) || (library.failure == asset && !model.ready(asset)) {
+            return model.detail(for: asset)
+        }
         switch option {
         case .cleanup(.apple): return "Built into macOS"
         case .speech(let speech):
@@ -229,6 +231,7 @@ extension AppModel {
     func detail(for asset: LocalAsset) -> String {
         if asset == .text(.apple) { return "Built into macOS" }
         if ready(asset) { return "Downloaded" }
+        if library.needsRepair(asset) { return "The model failed verification. Retry to download a verified copy." }
         if library.failure == asset { return "Download failed. Check your connection and free space." }
         return asset.size + " download"
     }
@@ -266,12 +269,13 @@ struct DownloadControl: View {
                 .disabled(AppDefaults.snapshotting)
                 .accessibilityLabel("Retry loading " + asset.name)
         } else {
-            Button(library.failure == asset ? "Retry" : "Download") {
+            let action = library.failure == asset || library.needsRepair(asset) ? "Retry" : "Download"
+            Button(action) {
                 library.download(asset)
             }
             .morseButton()
             .disabled(library.active != nil || AppDefaults.snapshotting)
-            .accessibilityLabel("Download " + asset.name)
+            .accessibilityLabel(action + " " + asset.name)
         }
     }
 }

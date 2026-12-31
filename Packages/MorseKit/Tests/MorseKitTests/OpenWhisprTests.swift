@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import Synchronization
 import Testing
 
 @testable import MorseDictation
@@ -33,8 +35,7 @@ import Testing
         }
     }
 
-    @Test func warmWorkerAndTimeout() async throws {
-        let folder = TestFolder()
+    private func fixture(in folder: TestFolder) throws -> (helper: URL, pin: PinnedModel, model: URL) {
         let helper = folder.url.appending(path: "helper")
         let directory = folder.url.appending(path: "test")
         let model = directory.appending(path: PinnedModel.editFile)
@@ -54,6 +55,7 @@ import Testing
                 case "$line" in
                     Hello) echo Hello ;;
                     block) read -r next ;;
+                    fail) exit 1 ;;
                     empty) echo ;;
                     *) echo "$count" ;;
                 esac
@@ -61,6 +63,123 @@ import Testing
             """
         try script.write(to: helper, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: helper.path)
+        return (helper, pin, model)
+    }
+
+    @Test func aDiscardedWorkersDeadlineCannotEvictItsReplacement() async throws {
+        let folder = TestFolder()
+        let (helper, pin, _) = try fixture(in: folder)
+        let queue = DispatchQueue(label: "test.idle")
+        let deadlines = Mutex<[DispatchGroup]>([])
+        let engine = OpenWhispr(
+            store: folder.url, helper: helper, pin: pin,
+            scheduleIdle: { item in
+                let deadline = DispatchGroup()
+                deadline.enter()
+                deadline.notify(queue: queue, work: item)
+                deadlines.withLock { $0.append(deadline) }
+            })
+        await engine.prewarm()
+        await #expect(throws: CleanupError.unusable) {
+            try await engine.generate(instructions: "", prompt: "fail", limit: 512) { _ in }
+        }
+        let discarded = deadlines.withLock { $0 }
+        await engine.prewarm()
+        #expect(engine.isReady)
+        for deadline in discarded { deadline.leave() }
+        queue.sync {}
+        #expect(engine.isReady)
+        try await engine.generate(instructions: "", prompt: "still warm", limit: 512) { piece in
+            #expect(piece == "2")
+        }
+        for deadline in deadlines.withLock({ $0.dropFirst(discarded.count) }) { deadline.leave() }
+        queue.sync {}
+        #expect(!engine.isReady)
+    }
+
+    @Test func rejectedWeightsStayUnavailableUntilTheFileChanges() async throws {
+        let folder = TestFolder()
+        let (helper, pin, model) = try fixture(in: folder)
+        let checks = Mutex(0)
+        let engine = OpenWhispr(
+            store: folder.url, helper: helper, pin: pin,
+            digest: { url in
+                checks.withLock { $0 += 1 }
+                return PinnedModel.sha256(of: url)
+            })
+        try Data("changed".utf8).write(to: model)
+        #expect(engine.isInstalled)
+        await engine.prewarm()
+        #expect(!engine.isInstalled)
+        await engine.prewarm()
+        #expect(checks.withLock { $0 } == 1)
+        #expect(!engine.isReady)
+        try Data("weights".utf8).write(to: model, options: .atomic)
+        #expect(engine.isInstalled)
+        await engine.prewarm()
+        #expect(checks.withLock { $0 } == 2)
+        #expect(engine.isReady)
+    }
+
+    @Test func selectedModelCanBeRepairedAfterASameSizeMismatch() async throws {
+        let folder = TestFolder()
+        let (helper, pin, model) = try fixture(in: folder)
+        let checks = Mutex(0)
+        let engine = OpenWhispr(
+            store: folder.url, helper: helper, pin: pin,
+            digest: { url in
+                checks.withLock { $0 += 1 }
+                return PinnedModel.sha256(of: url)
+            })
+        let asset = LocalAsset.text(.downloaded)
+        let account = ProviderFixture()
+        let settings = ProviderSettings(defaults: account.defaults, keys: account.keys, cleaner: engine)
+        let written = AsyncStream<Void>.makeStream()
+        let verifying = AsyncStream<Void>.makeStream()
+        let library = LocalLibrary(cleaner: engine) { requested, _ in
+            defer { written.continuation.finish() }
+            #expect(requested == asset)
+            try await engine.prepare { download in
+                #expect(download.files.map(\.path) == [PinnedModel.editFile])
+                #expect(checks.withLock { $0 } == 1)
+                try Data("weights".utf8).write(to: model, options: .atomic)
+                written.continuation.yield()
+                for await _ in verifying.stream {}
+            }
+        }
+        try #require(settings.selectLocalCleanup(.downloaded))
+        await library.refresh { [asset] }
+        let changed = Mutex(false)
+        withObservationTracking {
+            #expect(library.ready.contains(asset))
+        } onChange: {
+            changed.withLock { $0 = true }
+        }
+        try Data("changed".utf8).write(to: model, options: .atomic)
+        #expect(await settings.cleanup.prewarmLocal() == false)
+        #expect(changed.withLock { $0 })
+        #expect(!library.ready.contains(asset))
+        await library.refresh { [asset] }
+        #expect(!library.ready.contains(asset))
+        #expect(library.needsRepair(asset))
+        #expect(settings.usesDownloadedText)
+        #expect(settings.problem(for: .cleanup) != nil)
+        let repair = try #require(library.download(asset))
+        for await _ in written.stream { break }
+        #expect(!library.ready.contains(asset))
+        verifying.continuation.finish()
+        await repair.value
+        #expect(checks.withLock { $0 } == 2)
+        #expect(library.ready.contains(asset))
+        #expect(!library.needsRepair(asset))
+        #expect(settings.usesDownloadedText)
+        #expect(settings.problem(for: .cleanup) == nil)
+        #expect(await settings.cleanup.prewarmLocal())
+    }
+
+    @Test func warmWorkerAndTimeout() async throws {
+        let folder = TestFolder()
+        let (helper, pin, model) = try fixture(in: folder)
         let engine = OpenWhispr(store: folder.url, helper: helper, pin: pin)
         await engine.prewarm()
         try #require(engine.isReady)

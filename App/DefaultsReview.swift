@@ -1,4 +1,5 @@
 import MorseModels
+import MorseShell
 import MorseSpeech
 import SwiftUI
 
@@ -154,7 +155,9 @@ struct DefaultsReview: View {
         if single == nil && item.isChatGPT {
             Text("Speech to text stays as it is.").settingsNote()
         }
-        if !plan.selected.isEmpty && item == .onDevice { Text("These tasks run on this Mac.").settingsNote() }
+        if item == .onDevice, let note = plan.localNote(hasWriter: !settings.localWriters.isEmpty) {
+            Text(note).settingsNote()
+        }
         ForEach(proposals ?? [], id: \.choice.task) { row in
             if ticked(row.choice.task) && !row.message.isEmpty {
                 if row.choice.task == .summaries {

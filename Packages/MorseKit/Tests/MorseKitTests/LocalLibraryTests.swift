@@ -132,6 +132,18 @@ import Testing
         #expect(!settings.cleanup.enabled)
     }
 
+    @Test func localDefaultsExplainWhenMeetingsWillOnlyHaveTranscripts() {
+        let settings = ProviderFixture().providers
+        let changes = settings.recommended(from: .onDevice, appleAvailable: false).filter { $0.task != .speech }
+        let both = ModelPlan(changes, ticks: [:], ready: { _ in false })
+        #expect(both.downloads == [.text(.downloaded)])
+        #expect(both.localNote(hasWriter: false)?.contains("transcripts only") == true)
+        #expect(both.localNote(hasWriter: true) == "These tasks run on this Mac.")
+        let cleanup = ModelPlan(changes, ticks: [.summaries: false], ready: { _ in false })
+        #expect(cleanup.downloads == [.text(.downloaded)])
+        #expect(cleanup.localNote(hasWriter: false) == "These tasks run on this Mac.")
+    }
+
     @Test("A stale credential blocks the whole review.")
     func stale() throws {
         let fixture = ProviderFixture()

@@ -1,5 +1,6 @@
 import Foundation
 import MorseModels
+import Observation
 import Synchronization
 
 extension PinnedModel {
@@ -11,13 +12,20 @@ extension PinnedModel {
 }
 
 /// The worker owns its prompt. Only a single raw transcript crosses each way.
-public final class OpenWhispr: LocalTextEngine {
+@Observable public final class OpenWhispr: LocalTextEngine {
     private let pin: PinnedModel
+    private let digest: @Sendable (URL) -> String?
     private let directory: URL
     private let helper: URL
     private let queue = DispatchQueue(label: "morse.cleaner", qos: .userInitiated)
+    private let scheduleIdle: @Sendable (DispatchWorkItem) -> Void
     private let worker = Mutex<Worker?>(nil)
     private let ready = Mutex(false)
+    private struct Rejection: Sendable {
+        let stamps: [String: FileStamp]
+        let files: Set<URL>
+    }
+    private let rejected = Mutex<Rejection?>(nil)
 
     public static let bundledHelper = Bundle.main.bundleURL.appending(path: "Contents/Helpers/morse-cleaner")
 
@@ -25,23 +33,50 @@ public final class OpenWhispr: LocalTextEngine {
         self.init(store: store, helper: helper, pin: .openWhispr)
     }
 
-    init(store: URL, helper: URL, pin: PinnedModel) {
+    init(
+        store: URL, helper: URL, pin: PinnedModel,
+        digest: @escaping @Sendable (URL) -> String? = PinnedModel.sha256,
+        scheduleIdle: (@Sendable (DispatchWorkItem) -> Void)? = nil
+    ) {
+        self.scheduleIdle = scheduleIdle ?? { [queue] in queue.asyncAfter(deadline: .now() + 90, execute: $0) }
+        self.digest = digest
         self.pin = pin
         directory = store.appending(path: pin.folder)
         self.helper = helper
     }
 
+    /// A size check must not restore files a full verification rejected.
+    var needsRepair: Bool {
+        access(keyPath: \.needsRepair)
+        guard let bad = rejected.withLock({ $0 }) else { return false }
+        return bad.stamps == FileStamp.files(in: directory)
+    }
+
     public var isInstalled: Bool {
-        FileManager.default.isExecutableFile(atPath: helper.path) && pin.isPresent(in: directory)
+        FileManager.default.isExecutableFile(atPath: helper.path) && pin.isPresent(in: directory) && !needsRepair
     }
 
     public var isReady: Bool { ready.withLock { $0 } }
 
-    static func download(progress: @escaping @Sendable (Double) -> Void) async throws {
-        let pin = PinnedModel.openWhispr
-        let directory = CohereSpeech.store.appending(path: pin.folder)
-        try await CohereSpeech.prepare(pin, in: directory, model: LocalTextModel.downloaded.name) { download in
+    func download(progress: @escaping @Sendable (Double) -> Void) async throws {
+        try await prepare { download in
             try await download.run(into: directory, progress: progress)
+        }
+    }
+
+    func prepare(download: (ModelDownload) async throws -> Void) async throws {
+        let bad = rejected.withLock { $0 }
+        try await CohereSpeech.prepare(
+            pin, in: directory, model: LocalTextModel.downloaded.name,
+            digest: { url in
+                // Reuse only a negative result. A replacement must pass the full check.
+                if let bad, bad.files.contains(url), bad.stamps == FileStamp.files(in: directory) { return nil }
+                return digest(url)
+            }, download: download)
+        if let bad {
+            withMutation(keyPath: \.needsRepair) {
+                rejected.withLock { if $0?.stamps == bad.stamps { $0 = nil } }
+            }
         }
     }
 
@@ -77,6 +112,19 @@ public final class OpenWhispr: LocalTextEngine {
         }
     }
 
+    private func releaseWhenIdle(_ live: Worker) {
+        let idle = DispatchWorkItem { [weak self, weak process = live.process] in
+            guard let self, let process else { return }
+            worker.withLock { current in
+                guard current?.process === process else { return }
+                current = nil
+                ready.withLock { $0 = false }
+            }
+        }
+        live.idle = idle
+        scheduleIdle(idle)
+    }
+
     private func exchange(_ text: String?, ticket: Ticket) throws -> String {
         try worker.withLock { current in
             try ticket.check()
@@ -84,21 +132,24 @@ public final class OpenWhispr: LocalTextEngine {
             if current?.stamps != stamps || current?.process.isRunning != true {
                 current = nil
                 ready.withLock { $0 = false }
-                guard !stamps.isEmpty, isInstalled, pin.mismatches(in: directory).isEmpty,
-                    stamps == FileStamp.files(in: directory)
-                else { throw CleanupError.localUnavailable }
+                guard !stamps.isEmpty, isInstalled else { throw CleanupError.localUnavailable }
+                let wrong = pin.mismatches(in: directory, digest: digest)
+                guard stamps == FileStamp.files(in: directory) else { throw CleanupError.localUnavailable }
+                if !wrong.isEmpty {
+                    let files = Set(wrong.map { directory.appendingPathComponent($0) })
+                    withMutation(keyPath: \.needsRepair) {
+                        rejected.withLock { $0 = Rejection(stamps: stamps, files: files) }
+                    }
+                    throw CleanupError.localUnavailable
+                }
+                rejected.withLock { $0 = nil }
                 try ticket.check()
                 current = try Worker(
                     helper: helper, model: directory.appending(path: PinnedModel.editFile), stamps: stamps)
             }
             guard let live = current else { throw CleanupError.localUnavailable }
             live.idle?.cancel()
-            let idle = DispatchWorkItem { [weak self] in
-                self?.worker.withLock { $0 = nil }
-                self?.ready.withLock { $0 = false }
-            }
-            live.idle = idle
-            defer { queue.asyncAfter(deadline: .now() + 90, execute: idle) }
+            defer { if current === live { releaseWhenIdle(live) } }
             if text == nil, isReady { return "" }
             do {
                 try ticket.start(live.process)
@@ -164,6 +215,7 @@ private final class Worker {
     }
 
     deinit {
+        idle?.cancel()
         try? input.fileHandleForWriting.close()
         if process.isRunning { process.terminate() }
     }

@@ -160,9 +160,10 @@ final class AppModel {
                     image: { try await appEmbeddings.imageVector($0.pixels) },
                     audio: { try await appEmbeddings.audioVector($0) }))
         }
-        library = LocalLibrary(text: text, appIndex: active ? appIndex : nil)
+        let cleaner = OpenWhispr()
+        library = LocalLibrary(text: text, cleaner: cleaner, appIndex: active ? appIndex : nil)
         providers = ProviderSettings(
-            defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, cleaner: OpenWhispr(), localText: text)
+            defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, cleaner: cleaner, localText: text)
         dictation = DictationSession(
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         meetings = MeetingDesk(speech: speechModels, library: library, providers: providers)
