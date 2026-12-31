@@ -55,44 +55,48 @@ public final class SummaryChoice {
     /// it's recorded, and goes there only while this is still the same. Nil on this Mac.
     public private(set) var grant: UUID?
 
-    private enum Keys {
-        static let provider = "meetingSummaryProvider"
-        static let model = "meetingSummaryModel"
-        static let address = "meetingSummaryAddress"
-        static let grant = "meetingSummaryGrant"
+    /// One value, so quitting part-way through a change can't give one account another's permission.
+    private struct Saved: Codable {
+        let provider: String
+        let model: String
+        var address: String?
+        let grant: UUID
     }
+    private static let key = "meetingSummary"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
         model = .onThisMac
-        guard let saved = defaults.string(forKey: Keys.grant).flatMap(UUID.init(uuidString:)),
-            let provider = defaults.string(forKey: Keys.provider),
-            let id = defaults.string(forKey: Keys.model), !id.isEmpty
+        guard let saved = defaults.data(forKey: Self.key).flatMap({ try? JSONDecoder().decode(Saved.self, from: $0) }),
+            !saved.model.isEmpty
         else { return }
-        if let preset = CleanupProvider(id: provider), let address = defaults.string(forKey: Keys.address) {
-            model = .api(preset, id, address: address)
-        } else if provider.hasPrefix("chatGPT."), let account = UUID(uuidString: String(provider.dropFirst(8))) {
-            model = .plan(account, id)
+        if let preset = CleanupProvider(id: saved.provider), let address = saved.address {
+            model = .api(preset, saved.model, address: address)
+        } else if saved.provider.hasPrefix("chatGPT."),
+            let account = UUID(uuidString: String(saved.provider.dropFirst(8)))
+        {
+            model = .plan(account, saved.model)
         }
-        grant = model == .onThisMac ? nil : saved
+        grant = model == .onThisMac ? nil : saved.grant
     }
 
     func use(_ new: SummaryModel) {
         if new == .onThisMac { grant = nil } else if !new.sameDestination(as: model) { grant = UUID() }
         model = new
-        let provider: String?
-        var address: String?
-        switch new {
-        case .onThisMac: provider = nil
-        case .api(let preset, _, let server): (provider, address) = (preset.id, server)
-        case .plan(let id, _): provider = ProviderConnection.chatGPT(id).slot
+        let saved: Saved? = grant.flatMap { grant in
+            switch new {
+            case .onThisMac: nil
+            case .api(let preset, let id, let server):
+                Saved(provider: preset.id, model: id, address: server, grant: grant)
+            case .plan(let account, let id):
+                Saved(provider: ProviderConnection.chatGPT(account).slot, model: id, grant: grant)
+            }
         }
-        for (key, value) in [
-            (Keys.provider, provider), (Keys.model, provider == nil ? nil : new.id), (Keys.address, address),
-            (Keys.grant, grant?.uuidString),
-        ] {
-            if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+        if let data = saved.flatMap({ try? JSONEncoder().encode($0) }) {
+            defaults.set(data, forKey: Self.key)
+        } else {
+            defaults.removeObject(forKey: Self.key)
         }
     }
 }

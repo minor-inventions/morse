@@ -6,7 +6,7 @@ extension Meetings {
     /// Only `writer` tries. Until it finishes, and if it can't, the notes and title stay as they are.
     @discardableResult
     public func rewrite(_ id: Meeting.ID, with writer: NotesWriter) -> Task<Void, Never>? {
-        guard writing != id, let meeting = all.first(where: { $0.id == id }), meeting.stage == .done,
+        guard pending[id] == nil, let meeting = all.first(where: { $0.id == id }), meeting.stage == .done,
             !meeting.transcript.isEmpty
         else { return nil }
         cancelRewrite(id)

@@ -11,10 +11,13 @@ package struct ReplyLimits: Sendable {
     var capsOpenAI = false
     /// Bytes of reply. More than this isn't what was asked for.
     var bytes = Int.max
+    /// Cleanup takes a 403 to mean the key is bad. An account can also have a good key and not be allowed a model.
+    var forbiddenMeansBadKey = true
 
     package static let cleanup = ReplyLimits()
     /// Notes run to a page. A model can read and think about an hour-long call for a while before it starts.
-    package static let notes = ReplyLimits(quiet: 180, tokens: 16_000, capsOpenAI: true, bytes: 200_000)
+    package static let notes = ReplyLimits(
+        quiet: 180, tokens: 16_000, capsOpenAI: true, bytes: 200_000, forbiddenMeansBadKey: false)
     static let notesDeadline = Duration.seconds(600)
 }
 
@@ -27,6 +30,21 @@ extension ProviderSettings {
         if case .api(let provider, _, let address) = summary.model, address != cleanup.address(for: provider) {
             summary.use(.onThisMac)
         }
+    }
+
+    /// Signed out, or its key deleted, while this copy of Morse wasn't looking. Connecting again is a new decision.
+    /// A Keychain that can't be read right now, or a plan that has lapsed, says neither.
+    func checkSummaryAccount() {
+        let item = summary.model.item
+        let gone =
+            switch summary.model {
+            case .onThisMac: false
+            case .plan(let id, _):
+                accounts.keys.isMissing(ChatGPTAccounts.account(id)) || profile(item)?.status == .signedOut
+            case .api(let provider, _, _):
+                cleanup.needsKey(for: provider) && account(item).map(accounts.keys.isMissing) == true
+            }
+        if gone { summary.use(.onThisMac) }
     }
 
     public func canUseSummary(_ model: SummaryModel) -> Bool { reaches(model) && lists(model) }
@@ -158,6 +176,8 @@ extension ProviderSettings {
             guard canUse(provider) else { throw hasKey(model.item) ? CleanupError.badKey : .noKey }
             guard lists(model) else { throw CleanupError.badModel }
             let key = account(model.item).flatMap(accounts.keys.key)
+            // The Keychain can say it has a key and still not give it.
+            guard key?.isEmpty == false || !cleanup.needsKey(for: provider) else { throw CleanupError.noKey }
             let write: @Sendable () async throws -> String
             if provider.api == .anthropicMessages {
                 guard let settings = model.known else { throw CleanupError.badModel }

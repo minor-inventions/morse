@@ -56,7 +56,7 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
             case .busy: "it was busy, or your account is out of credit"
             case .planLimit: "you reached your ChatGPT usage limit"
             case .planAccess: "ChatGPT needs you to sign in again"
-            case .noKey: "it has no key"
+            case .noKey: "Morse couldn’t find its key"
             case .badKey: "its key wasn’t accepted"
             case .noModel, .badModel: "that model isn’t available"
             case .noZeroRetention: "nobody offers it with zero data retention"
@@ -65,6 +65,7 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
             case .badAddress, .unreachable: "Morse couldn’t reach it"
             case .unusable, .changedMeaning: "its reply couldn’t be used"
             case .localUnavailable: "it isn’t available on this Mac"
+            case .server(403): "your account doesn’t allow it"
             case .server(let status): "it had a problem (error \(status))"
             }
         }

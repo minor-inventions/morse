@@ -133,7 +133,7 @@ struct MeetingsPage: View {
             } label: {
                 VStack(alignment: .leading, spacing: Look.Space.x4) {
                     Text(meeting.title).font(Look.rowTitle).lineLimit(1)
-                    Text(MeetingDetail.summary(meeting, writing: notes.writing == meeting.id))
+                    Text(MeetingDetail.summary(meeting, in: notes))
                         .font(Look.callout).foregroundStyle(Look.quiet).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -154,11 +154,13 @@ private struct MeetingDetail: View {
     let back: () -> Void
     let delete: () -> Void
 
-    static func summary(_ meeting: Meeting, writing: Bool) -> String {
+    static func summary(_ meeting: Meeting, in notes: Meetings) -> String {
         var parts = [meeting.started.formatted(date: .abbreviated, time: .shortened)]
         parts.append("\(max(1, Int((meeting.seconds / 60).rounded()))) min")
-        if writing {
+        if notes.writing == meeting.id {
             parts.append("Writing it up…")
+        } else if notes.isPending(meeting.id) {
+            parts.append("Waiting to be written up")
         } else if meeting.stage == .recorded {
             parts.append("Not written up yet")
         } else if !meeting.people.isEmpty {
@@ -186,9 +188,9 @@ private struct MeetingDetail: View {
         Text(meeting.title).font(Look.pageTitle).textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
-        Text(Self.summary(meeting, writing: writing)).font(Look.callout).foregroundStyle(Look.quiet)
+        Text(Self.summary(meeting, in: notes)).font(Look.callout).foregroundStyle(Look.quiet)
             .fixedSize(horizontal: false, vertical: true)
-        if meeting.stage == .done, !meeting.transcript.isEmpty, !writing {
+        if meeting.stage == .done, !meeting.transcript.isEmpty, !notes.isPending(meeting.id) {
             MeetingWriterRow(model: model, meeting: meeting, notes: notes)
         }
         if meeting.missedCall {
@@ -207,15 +209,17 @@ private struct MeetingDetail: View {
                 Text(
                     meeting.stage == .recorded
                         ? "The recording is saved but not transcribed yet."
-                        : notes.canWriteNotes(meeting)
-                            ? "Morse couldn’t write a summary."
-                            : model.providers.rewriteWriters.isEmpty
-                                ? "No summary. It needs Apple Intelligence, Gemma from Settings → Local models, or a provider you choose."
-                                : "No summary. Choose a model for it in “Write with…”."
+                        : meeting.transcript.isEmpty
+                            ? "No speech was transcribed, so there’s no summary."
+                            : notes.canWriteNotes(meeting)
+                                ? "Morse couldn’t write a summary."
+                                : model.providers.rewriteWriters.isEmpty
+                                    ? "No summary. It needs Apple Intelligence, Gemma from Settings → Local models, or a provider you choose."
+                                    : "No summary. Choose a model for it in “Write with…”."
                 )
                 .foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
-                if meeting.stage == .recorded || notes.canWriteNotes(meeting) {
-                    Button("Try again") { notes.retry(meeting.id) }.morseButton()
+                if meeting.stage == .recorded || !meeting.transcript.isEmpty && notes.canWriteNotes(meeting) {
+                    Button("Try again") { notes.retry(meeting.id) }.morseButton().disabled(!notes.canRetry(meeting))
                 }
             }
         }

@@ -118,7 +118,7 @@ final class SettingsNavigation {
         switch settings.next(after: item, from: task, known: known) {
         case .task: stack = Array(stack.prefix(through: taskIndex ?? 0))
         // They asked for the review, then had to sign in.
-        case _ where screen?.isDefaults == true: stack = [.defaults(item)]
+        case _ where screen?.isDefaults == true: stack[stack.count - 1] = .defaults(item)
         case .review: stack = page + [.defaults(item)]
         case .connection:
             guard screen != .connection(item) else { return }

@@ -8,6 +8,8 @@ public protocol KeyStore: Sendable {
     func key(for account: String) -> String?
     /// Whether a key is saved, without reading it.
     func contains(_ account: String) -> Bool
+    /// Whether there's certainly none. A store that can't be asked right now doesn't know.
+    func isMissing(_ account: String) -> Bool
     /// Saves `key`, or deletes it when nil.
     func setKey(_ key: String?, for account: String) throws
 }
@@ -15,6 +17,7 @@ public protocol KeyStore: Sendable {
 extension KeyStore {
     public var isSharedAcrossProcesses: Bool { false }
     public func contains(_ account: String) -> Bool { key(for: account) != nil }
+    public func isMissing(_ account: String) -> Bool { !contains(account) }
 }
 
 /// API keys as generic passwords in the user's login Keychain, never in a
@@ -46,12 +49,15 @@ public struct Keychain: KeyStore {
         return String(data: data, encoding: .utf8)
     }
 
+    public func contains(_ account: String) -> Bool { find(account) == errSecSuccess }
+    public func isMissing(_ account: String) -> Bool { find(account) == errSecItemNotFound }
+
     /// Asks only whether the item exists, so macOS never prompts for it.
-    public func contains(_ account: String) -> Bool {
+    private func find(_ account: String) -> OSStatus {
         var query = base(account)
         query[kSecReturnAttributes as String] = true
         var item: CFTypeRef?
-        return SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess
+        return SecItemCopyMatching(query as CFDictionary, &item)
     }
 
     /// Updates an existing key in place, so a failed save never loses the old one.

@@ -57,7 +57,10 @@ extension HTTP {
             guard (200..<300).contains(response.statusCode) else {
                 var data = Data()
                 for try await line in lines { data.append(contentsOf: line.utf8) }
-                try Self.check(response.statusCode, data, refine: refine)
+                try Self.check(response.statusCode, data) { status, message in
+                    refine(status, message)
+                        ?? (status == 403 && !limits.forbiddenMeansBadKey ? .server(status) : nil)
+                }
                 throw CleanupError.server(response.statusCode)
             }
             var text = ""

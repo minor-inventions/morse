@@ -794,6 +794,7 @@ Screen & System Audio Recording**.
 After the call Morse writes a transcript, then a summary with decisions and to-dos. On this Mac, the summary
 needs Gemma (**Settings → Local models**) or Apple Intelligence. With both, Morse uses Gemma, then Apple
 Intelligence if Gemma can't write it. Without a model you still get the transcript.
+If nothing anyone said was transcribed, the meeting says so and has no summary.
 Morse says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
 **Show in Finder** opens the meeting as a Markdown file.
 
@@ -807,12 +808,13 @@ provider their text, with what everyone said and their names. If you use an onli
 If the model you chose can't write a summary (you're offline, say, or it reached a limit), a model on this Mac
 does and the meeting says so. By then the provider may already have some or all of the text. Morse never sends a
 meeting to a different provider instead. Removing the key, signing out or changing a server's address puts
-summaries back on this Mac, and they stay here until you choose again. Replacing a key keeps your choice: the
+summaries back on this Mac, and they stay here until you choose again. If the key or sign-in went away while Morse
+was closed, the same happens at the next launch. Replacing a key keeps your choice: the
 new key is used from then on. If you turn summaries off and on again, meetings recorded before that stay on this Mac.
 
 Each meeting says which model wrote its notes. **Write again with…** beside that has another model write them
 again. Choosing a provider's model there sends that one meeting's text to it. If it fails, or you cancel, the
-notes and title stay as they were. Meetings from before Morse kept the model's name don't show one.
+notes and title stay as they were. **Try again**, on a meeting without a summary, waits for any call still being written up. Meetings from before Morse kept the model's name don't show one.
 
 **While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
 for yourself, choose **Add a note** on the notch or the pill, speak, then choose **Done** or unmute.
@@ -1006,7 +1008,7 @@ Morse goes online for these purposes:
 - Meeting summaries send a meeting's transcript, with names, to the provider you picked for them, once the
   call has ended. **Write again with…** sends one meeting's to the provider you name. A very long meeting, or
   any but a short one with a server you set up yourself, goes in several requests: its parts, then the points the
-  model drew from them. If one fails, what went before it has already been sent. Deleting a meeting stops the rest. Morse asks OpenAI not to store what goes through a ChatGPT plan. With OpenRouter,
+  model drew from them. If one fails, what went before it has already been sent. Deleting a meeting stops the rest and drops the request under way. Morse asks OpenAI not to store what goes through a ChatGPT plan. With OpenRouter,
   the routing rules below apply. Until you pick a provider, summaries stay on your Mac.
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or text when you load models and when preparing to use a model. It reuses public routing

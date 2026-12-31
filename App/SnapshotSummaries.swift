@@ -89,6 +89,10 @@
                 notes.shown = meeting.id
                 await shot(window, "meeting-\(name)\(look)", folder)
             }
+            let silent = Meetings.sample("Zoom call", platform: "zoom", people: [], transcript: [], notes: nil)
+            notes.showForSnapshot([silent])
+            notes.shown = silent.id
+            await shot(window, "meeting-no-speech\(look)", folder)
             await shootMenu(window, "meeting-written-by-menu\(look)", folder)
             await shootRewrite(window, look, folder)
             notes.showForSnapshot([written])

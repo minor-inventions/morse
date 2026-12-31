@@ -48,6 +48,7 @@ final class ProviderCredentials: KeyStore {
 
     var isSharedAcrossProcesses: Bool { store.isSharedAcrossProcesses }
     func contains(_ account: String) -> Bool { store.contains(account) }
+    func isMissing(_ account: String) -> Bool { store.isMissing(account) }
     func key(for account: String) -> String? { isRejected(account) ? nil : store.key(for: account) }
     func isRejected(_ account: String) -> Bool { rejected.withLock { $0.contains(account) } }
     func reject(_ account: String) { rejected.withLock { _ = $0.insert(account) } }

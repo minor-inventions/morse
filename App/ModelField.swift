@@ -168,7 +168,7 @@ struct CatalogPicker: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 needsLogin = source == .claudeCLI && (settings.needsClaudeLogin(error) || signingIn)
-                message = signingIn ? "Sign-in didn’t finish. Try again." : modelLoadFailure(error)
+                message = signingIn ? "Sign-in didn’t finish. Try again." : modelLoadFailure(error, from: source)
             }
         }
         .onChange(of: message ?? signInProblem) { _, value in
@@ -177,9 +177,12 @@ struct CatalogPicker: View {
     }
 }
 
-func modelLoadFailure(_ error: any Error) -> String {
+func modelLoadFailure(_ error: any Error, from source: ProviderConnection) -> String {
     if case AssistantError.notSetUp(let message) = error { return message }
     if case AssistantError.badKey = error { return "Key rejected. Replace the key in Settings." }
+    if case AssistantError.server(403) = error, !source.usesPublicCatalog {
+        return "This key can’t list its models. Morse can still use it."
+    }
     return "Couldn’t load models. Try again."
 }
 

@@ -161,7 +161,6 @@ struct DefaultsReview: View {
 
     private func load() async {
         proposals = nil
-        excluded = []
         unlisted = false
         if single == nil, let source = settings.connection(item),
             settings.catalogs[source] == nil || reload > 0

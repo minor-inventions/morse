@@ -12,13 +12,29 @@ extension Meetings {
 
     /// Writes meetings up one at a time, in order.
     func write(_ id: Meeting.ID, after closing: Task<Void, Never>? = nil) {
+        guard pending[id] == nil else { return }
         let before = queue
-        queue = Task { [weak self] in
+        let turn = Task { [weak self] in
             await before?.value
             await closing?.value
-            await self?.writeUp(id)
-            self?.settleNotice(id)
+            await self?.takeTurn(id)
+            self?.pending[id] = nil
         }
+        pending[id] = turn
+        queue = turn
+    }
+
+    /// Much can have changed while it waited.
+    private func takeTurn(_ id: Meeting.ID) async {
+        guard let meeting = all.first(where: { $0.id == id }) else { return }
+        if meeting.stage == .recorded {
+            await writeUp(id)
+        } else if meeting.notes == nil {
+            writing = id
+            await addNotes(to: id)
+            writing = nil
+        }
+        settleNotice(id)
     }
 
     func settleNotice(_ id: Meeting.ID) {
@@ -55,17 +71,19 @@ extension Meetings {
         await addNotes(to: id)
     }
 
-    /// Tries a recording again, or writes the notes again.
+    /// Whether there's something to try again, and nothing already on it.
+    public func canRetry(_ meeting: Meeting) -> Bool {
+        guard pending[meeting.id] == nil, rewriting[meeting.id] == nil else { return false }
+        return meeting.stage == .recorded
+            || meeting.notes == nil && !meeting.transcript.isEmpty && canWriteNotes(meeting)
+    }
+
+    /// Tries a recording again, or the notes it didn't get, once the meetings before it are done.
     public func retry(_ id: Meeting.ID) {
+        guard let meeting = all.first(where: { $0.id == id }), canRetry(meeting) else { return }
         problem = nil
         rewriteProblem[id] = nil
-        guard writing == nil, rewriting[id] == nil, let meeting = all.first(where: { $0.id == id }) else { return }
-        if meeting.stage == .recorded { return write(id) }
-        writing = id
-        queue = Task { [weak self] in
-            await self?.addNotes(to: id)
-            self?.writing = nil
-        }
+        write(id)
     }
 
     func addNotes(to id: Meeting.ID) async {

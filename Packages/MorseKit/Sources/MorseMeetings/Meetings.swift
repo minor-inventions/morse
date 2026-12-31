@@ -62,6 +62,10 @@ public final class Meetings {
     /// Whether a model may write this meeting's notes without the user naming one.
     public func canWriteNotes(_ meeting: Meeting) -> Bool { !writers(meeting.grant).isEmpty }
 
+    /// Meetings being written up or waiting for their turn.
+    var pending: [Meeting.ID: Task<Void, Never>] = [:]
+    public func isPending(_ id: Meeting.ID) -> Bool { pending[id] != nil }
+
     public let library: MeetingLibrary
     private let defaults: UserDefaults
     /// Turns a piece of audio into text.
@@ -325,6 +329,8 @@ public final class Meetings {
         do {
             try library.delete(id)
             cancelRewrite(id)
+            // The next meeting shouldn't wait for an answer nobody wants.
+            pending[id]?.cancel()
             rewriteProblem[id] = nil
             all.removeAll { $0.id == id }
             if notice?.meeting == id { notice = nil }

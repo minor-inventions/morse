@@ -78,6 +78,7 @@ public final class ProviderSettings {
         accounts.onAccountChange = { [weak self] in self?.accountChanged($0) }
         cleanup.onAddressChange = { [weak self] in self?.checkSummaryServer() }
         checkSummaryServer()
+        checkSummaryAccount()
     }
 
     public var all: [ProviderItem] {
@@ -163,6 +164,8 @@ public final class ProviderSettings {
     public func saveKey(_ value: String?, for item: ProviderItem) throws {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let key = account(item), trimmed != "" else { throw CleanupError.badAddress }
+        // Before the key goes, so quitting in between can't leave a permission for the next key to revive.
+        if trimmed == nil, summariesNeedKey(of: item) { summary.use(.onThisMac) }
         try accounts.keys.setKey(trimmed, for: key)
         if trimmed != nil, case .api(let server) = item, server.editableAddress, !cleanup.hasServer(server) {
             cleanup.setAddress(cleanup.address(for: server), for: server)
@@ -175,9 +178,14 @@ public final class ProviderSettings {
             }
         }
         if case .api = item { cleanup.credentialChanged(key) }
-        // A key saved later is a new decision, so meetings don't start going out again by themselves.
-        if trimmed == nil, summariesNeedKey(of: item) { summary.use(.onThisMac) }
         accounts.keysChanged += 1
+    }
+
+    /// Returns false if the user also needs to disconnect Morse in ChatGPT settings.
+    public func signOut(_ id: UUID) async throws -> Bool {
+        // First, as when a key is removed.
+        if summary.model.item == .chatGPT(id) { summary.use(.onThisMac) }
+        return try await accounts.providers.chatGPT.signOut(id)
     }
 
     /// Removing `item`'s key puts meeting summaries back on this Mac.
@@ -252,6 +260,8 @@ public final class ProviderSettings {
             if source == .claudeCLI { catalogs[source] = nil }
             switch error {
             case AssistantError.badKey: rejectKey(item)
+            // The key may still write, so nothing is wrong with the provider. OpenRouter's list takes no key.
+            case AssistantError.server(403) where !source.usesPublicCatalog: issues[item] = nil
             default: issues[item] = "Can’t check right now"
             }
             throw error

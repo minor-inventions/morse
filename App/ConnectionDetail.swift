@@ -145,7 +145,7 @@ struct ConnectionDetail: View {
                             try await settings.load(source)
                             message = "Models are ready to use in Settings."
                         } catch {
-                            if !Task.isCancelled { message = modelLoadFailure(error) }
+                            if !Task.isCancelled { message = modelLoadFailure(error, from: source) }
                         }
                     }
             }
@@ -159,14 +159,16 @@ struct ConnectionDetail: View {
 
     private func changeConnection(_ change: Change) {
         do {
+            let known = settings.configured.contains(item)
             switch change {
             case .server:
                 if case .api(let provider) = item {
                     model.cleanup.setAddress(address, for: provider)
                     address = model.cleanup.address(for: provider)
+                    // Nothing more to fill in, as after saving a key.
+                    if settings.canUse(provider) { show(item, known) }
                 }
             case .replace, .remove:
-                let known = settings.configured.contains(item)
                 try settings.saveKey(change == .remove ? nil : key, for: item)
                 key = ""
                 if change == .replace { show(item, known) }

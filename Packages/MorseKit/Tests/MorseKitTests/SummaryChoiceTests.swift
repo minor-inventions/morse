@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import MorseChatGPT
@@ -197,33 +196,27 @@ import Testing
         #expect(SummaryModel.plan(UUID(), "other").purpose.isEmpty)
     }
 
-    /// Counts how often the Keychain is asked.
-    final class CountingKeys: KeyStore, Sendable {
-        private let asked = Mutex(0)
-        var count: Int { asked.withLock { $0 } }
-        func key(for account: String) -> String? {
-            asked.withLock { $0 += 1 }
-            return account.contains("openrouter") ? "key" : nil
-        }
-        func setKey(_ key: String?, for account: String) throws {}
-    }
-
-    @Test("However many models OpenRouter lists, the Keychain is asked as often and only the picked one is offered")
-    func manyModels() throws {
-        func reads(_ count: Int) -> (menu: Int, options: Int) {
-            let keys = CountingKeys()
-            let settings = ProviderSettings(defaults: ProviderFixture().defaults, keys: keys)
+    @Test("However many models an account lists, the Keychain is asked as often")
+    func manyModels() async throws {
+        func reads(_ count: Int) async throws -> (menu: Int, options: Int) {
+            let fixture = ProviderFixture(), auth = try ChatGPTFixture()
+            let settings = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })
+            let plan = try await Self.plan(in: settings, auth, models: (0..<count).map { "plan-\($0)" })
+            try settings.saveKey("key", for: .api(.openRouter))
             settings.catalogs[.openRouter] = (0..<count).map { .init(id: "some/\($0)", name: "\($0)") }
-            #expect(
+            try #require(
                 settings.selectSummary(
                     .api(.openRouter, "some/0", address: settings.cleanup.address(for: .openRouter))))
-            let start = keys.count
-            #expect(settings.rewriteWriters.filter { $0.provider != nil }.map(\.id) == ["openrouter/some/0"])
-            let menu = keys.count
+            let keys = fixture.keys
+            let start = keys.reads.withLock { $0 }
+            let online = settings.rewriteWriters.filter { $0.provider != nil }
+            // OpenRouter lists hundreds, so only the picked one is offered.
+            #expect(online.map(\.id) == (0..<count).map { "\(plan)/plan-\($0)" } + ["openrouter/some/0"])
+            let menu = keys.reads.withLock { $0 }
             #expect(settings.summaryOptions(.api(.openRouter)).count == count)
-            return (menu - start, keys.count - menu)
+            return (menu - start, keys.reads.withLock { $0 } - menu)
         }
-        let few = reads(1), many = reads(200)
+        let few = try await reads(1), many = try await reads(200)
         #expect(few == many)
         #expect(many.options <= 2)
     }

@@ -187,7 +187,7 @@ struct ChatGPTAccountField: View {
     private func signOut(_ account: ChatGPTAccount) {
         Task {
             do {
-                let revoked = try await accounts.signOut(account.id)
+                let revoked = try await settings.signOut(account.id)
                 message =
                     revoked
                     ? "Signed out."
