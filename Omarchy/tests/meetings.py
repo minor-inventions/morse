@@ -1,0 +1,142 @@
+"""Exercise the Linux recording adapter with synthetic streams only."""
+import json
+import os
+import subprocess
+from datetime import datetime
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop"))
+import meetings
+
+
+def node(kind, serial):
+    return {"type": "PipeWire:Interface:Node", "info": {"props": {
+        "media.class": kind, "object.serial": serial, "node.name": "test",
+        "application.name": "App", "application.process.id": 333, "media.name": "private title",
+    }}}
+
+
+class Recording(unittest.TestCase):
+    def test_never_offers_a_whole_output_or_window_title(self):
+        nodes = [node("Audio/Sink", 22), node("Audio/Source", 53), node("Stream/Output/Audio", 77)]
+        self.assertEqual(meetings.sources(nodes), [
+            {"id": "53", "label": "test", "mic": True},
+            {"id": "77", "label": "App", "mic": False},
+        ])
+
+    def test_gone_or_changed_source_fails_before_recording(self):
+        with patch.object(meetings, "devices", return_value=[{"id": "77", "mic": True}]):
+            for call, mic in [("77", ""), ("78", "77"), ("", "")]:
+                with self.assertRaises(ValueError):
+                    meetings.select(call, mic)
+            self.assertEqual(meetings.select("", "77"), {"mic": "77"})
+
+    def test_notes_are_private_and_audio_is_not_in_the_library(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "meetings"
+            name = meetings.publish(root, {"call": "[0:00.0] Hello"}, datetime(2026, 12, 31, 9, 30))
+            self.assertTrue(name.startswith("2026-12-31 09.30.00-"))
+            self.assertEqual(list(root.iterdir()), [root / name])
+            self.assertEqual(root.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((root / name).stat().st_mode & 0o777, 0o600)
+
+
+    def test_record_stop_discard_and_window_close(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            library = home / "library"
+            (home / "cohere-nano.gguf").touch()
+            nodes = [node("Audio/Source", 11), node("Stream/Output/Audio", 12)]
+            programs = {
+                "pw-dump": "print(" + repr(json.dumps(nodes)) + ")",
+                "pw-record": """import os, sys, time
+assert sys.argv[1] == '--target'
+assert 'node.dont-fallback=true' in sys.argv[4] and 'node.dont-reconnect=true' in sys.argv[4]
+os.write(1, sys.argv[2].encode())
+time.sleep(10)""",
+                "morse": """import sys
+assert sys.argv[1] == '--meeting'
+print('[0:00.0] Track ' + sys.stdin.read())""",
+            }
+            for name, body in programs.items():
+                path = home / name
+                path.write_text("#!" + sys.executable + "\n" + body + "\n")
+                path.chmod(0o700)
+            env = dict(os.environ, PATH=folder, MORSE_HOME=folder, MORSE_MODEL=str(home / "cohere-nano.gguf"))
+            for action in ("discard", "", "save"):
+                with subprocess.Popen([sys.executable, "-I", meetings.__file__, "record", str(library), "12", "11"],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as p:
+                    self.assertEqual(p.stdout.readline(), "ready\n")
+                    output, _ = p.communicate(action + "\n" if action else "", timeout=5)
+                    self.assertEqual(p.returncode, 0)
+                if action != "save":
+                    self.assertFalse(library.exists())
+            self.assertTrue(output.startswith("writing\n"))
+            saved, = library.iterdir()
+            self.assertEqual(json.loads(saved.read_text()), {"mic": "[0:00.0] Track 11\n", "call": "[0:00.0] Track 12\n"})
+
+
+    def test_call_monitor_rejects_ambiguous_streams_and_fails_closed(self):
+        call = node("Stream/Output/Audio", 70)
+        app = node("Stream/Input/Audio", 71)
+        app["id"] = 30
+        app["info"]["state"] = "running"
+        app["info"]["params"] = {"Props": [{"mute": False}]}
+        self.assertNotIn("follow", meetings.sources([call])[0])
+        self.assertEqual(meetings.sources([call, app])[0]["follow"], "71")
+        self.assertNotIn("follow", meetings.sources([call, app, app])[0])
+        gate = meetings.MuteGate(30, "71")
+        self.assertTrue(gate.muted)
+        gate.update([app])
+        self.assertFalse(gate.muted)
+        app["info"]["params"]["Props"][0]["mute"] = True
+        gate.update([app])
+        self.assertTrue(gate.muted)
+        app["info"]["params"]["Props"][0]["mute"] = False
+        gate.update([app])
+        self.assertFalse(gate.muted)
+        gate.update([{"id": 30, "info": None}])
+        self.assertTrue(gate.muted)
+
+    def test_mute_erases_pending_audio_and_holds_back_unmute(self):
+        import io
+        from contextlib import redirect_stdout
+        gate = meetings.MuteGate(30, "71")
+        with redirect_stdout(io.StringIO()):
+            pcm = io.BytesIO()
+            pcm.write(b"a" * 16000)
+            gate.apply(pcm)
+            self.assertEqual(pcm.getvalue(), b"a" * 6400 + bytes(9600))
+            self.assertEqual(gate.filter(b"secret"), bytes(6))
+            gate.muted = False
+            gate.manual = True
+            self.assertEqual(gate.filter(b"private"), bytes(7))
+            gate.manual = False
+            self.assertEqual(gate.filter(b"b" * 10000), bytes(9600) + b"b" * 400)
+
+    def test_incomplete_and_ambiguous_metadata_do_not_offer_mute_sync(self):
+        call = node("Stream/Output/Audio", 11)
+        app = node("Stream/Input/Audio", 12)
+        app["id"] = 20
+        call["info"]["props"]["media.role"] = "Communication"
+        del app["info"]["props"]["object.serial"]
+        choice, = meetings.sources([call, app, {"type": call["type"], "info": None}])
+        self.assertTrue(choice["call"])
+        self.assertNotIn("follow", choice)
+        app["info"]["props"]["object.serial"] = 12
+        del app["info"]["props"]["application.process.id"]
+        self.assertNotIn("follow", meetings.sources([call, app])[0])
+
+    def test_chunking_never_drops_tail_or_splits_utf8(self):
+        text = "Tomorrow 🧭 " * 700 + "Sam signs on Friday."
+        parts = meetings.chunks(text, 850)
+        self.assertEqual(" ".join(parts), text.strip())
+        self.assertTrue(all(len(p.encode()) <= 850 for p in parts))
+
+
+if __name__ == "__main__":
+    unittest.main()

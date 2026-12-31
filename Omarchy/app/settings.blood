@@ -1,7 +1,7 @@
 namespace morse_omarchy
 
-priv const WIDTH: f32 = 800.0
-priv const HEIGHT: f32 = 526.0
+priv const WIDTH: f32 = 880.0
+priv const HEIGHT: f32 = 560.0
 priv fn caption(id: str) -> str {
     for item in morse.text.settings("labels") {
         if item.id == id { return item.label.clone() }
@@ -9,12 +9,19 @@ priv fn caption(id: str) -> str {
     id.clone()
 }
 
-priv fn page_title(index: u64) -> str {
-    if index == 0 { return "General" }
-    if index == 1 { return caption("dictation") }
-    if index == 2 { return "Models" }
-    if index == 3 { return caption("vocabulary") }
-    "History"
+pub fn page_title(page: u64) -> str {
+    for entry in morse.text.sidebar(false) {
+        if destination(entry.id) == page { return entry.label.clone() }
+    }
+    morse.text.settings("footer")[0].label.clone()
+}
+
+/// Bind the shared IDs to native screens. Settings has three local tabs.
+priv fn destination(id: str) -> u64 {
+    if id == "home" { return 4 }
+    if id == "words" { return 3 }
+    if id == "meetings" { return MEETINGS }
+    0
 }
 
 priv enum Action {
@@ -38,7 +45,6 @@ priv enum Action {
 priv struct Panel {
     buddy: Buddy = Buddy {}
     theme: Look
-    panel: ui.Color
     highlight: ui.Color
     prefs: Preferences
     page: u64 = 0
@@ -48,6 +54,7 @@ priv struct Panel {
     devices: Vec<InputDevice> = []
     login: bool = false
     speech: bool = false
+    gemma: bool = false
     cleaner: bool = false
     disabled: bool = false
     downloading: str = ""
@@ -155,6 +162,8 @@ priv fn models(mut v: ui.View<Action>, p: Panel) {
     label(mut v, "cleanup", std.text.upper(caption("cleanup")), p.theme.accent, 12.0)
     model_row(mut v, p, "edit", "OpenWhispr Text Edit 0.8B", "529 MB   /   Optional   /   AGPL-3.0", p.cleaner)
     rule(mut v, p, "end")
+    label(mut v, "summaries", "MEETING SUMMARIES", p.theme.accent, 12.0)
+    model_row(mut v, p, "gemma", "Gemma 4 E2B", "2.84 GB   /   Optional", p.gemma)
     label(mut v, "info", "Downloads come from Hugging Face. Audio stays local.", p.theme.ink, 13.0)
 }
 
@@ -202,35 +211,54 @@ priv fn history(mut v: ui.View<Action>, p: Panel) {
     }
 }
 
+pub const MEETINGS: u64 = 5
+
+pub fn navigation(mut v: ui.View<u64>, t: Look, buddy: Buddy, page: u64) {
+    let panel = color(t.raw, "dark_background", t.bg)
+    let highlight = color(t.raw, "lighter_background", t.accent.with_alpha(0.2))
+    let side = v.style(ui.Style { bg: .Some(panel), pad: ui.Insets.xy(16.0, 30.0) })
+    v.col("sidebar", ui.Box { w: .Fixed { pt: 198.0 }, h: .Fill, gap: 8.0, style: side }) { mut v =>
+        v.row("brand", ui.Box { align: .Center, gap: 10.0, h: .Fixed { pt: 38.0 } }) { mut v =>
+            v.canvas("morse", ui.Size { w: 48.0, h: 30.0 }) { mut c, _ =>
+                buddy.paint(mut c, t.accent, panel)
+            }
+            v.text("name", "Morse", v.style(ui.Style { color: .Some(t.ink), font: font(22.0) }))
+        }
+        v.spacer("gap", .Fill, .Fixed { pt: 20.0 })
+        for footer in [false, true] {
+            if footer { v.space() }
+            let pages = if footer { morse.text.settings("footer") } else { morse.text.sidebar(false) }
+            for entry in pages {
+                let i = destination(entry.id)
+                let active = if page <= 2 { i == 0 } else { page == i }
+                let style = v.style(ui.Style {
+                    color: .Some(if active { t.bg } else { t.ink }),
+                    bg: .Some(if active { t.accent } else { panel }),
+                    hover_bg: .Some(if active { t.accent } else { highlight }),
+                    font: font(15.0), pad: ui.Insets.xy(12.0, 10.0), radius: t.radius,
+                })
+                v.button_box("page${entry.id}", entry.label, .Fill, .Fixed { pt: 42.0 }, style, i)
+            }
+        }
+    }
+}
+
 priv fn draw_settings(p: Panel, mut v: ui.View<Action>) {
     let t = p.theme
     let base = v.style(ui.Style { bg: .Some(t.bg) })
-    let side = v.style(ui.Style { bg: .Some(p.panel), pad: ui.Insets.xy(16.0, 30.0) })
     v.row("settings", ui.Box { h: .Fill, style: base }) { mut v =>
-        v.col("sidebar", ui.Box { style: side, w: .Fixed { pt: 198.0 }, h: .Fill, gap: 8.0 }) { mut v =>
-            v.row("brand", ui.Box { align: .Center, gap: 10.0, h: .Fixed { pt: 38.0 } }) { mut v =>
-                v.canvas("morse", ui.Size { w: 48.0, h: 30.0 }) { mut c, _ =>
-                    p.buddy.paint(mut c, t.accent, p.panel)
-                }
-                label(mut v, "name", "Morse", t.ink, 22.0)
-            }
-            v.spacer("gap", .Fill, .Fixed { pt: 20.0 })
-            for i in 0..5 {
-                let active = p.page == i
-                let style = v.style(ui.Style {
-                    color: .Some(if active { t.bg } else { t.ink }),
-                    bg: .Some(if active { t.accent } else { p.panel }),
-                    hover_bg: .Some(if active { t.accent } else { p.highlight }),
-                    font: font(15.0), pad: ui.Insets.xy(12.0, 10.0), radius: t.radius,
-                })
-                v.button_box("page$i", page_title(i), .Fill, .Fixed { pt: 42.0 }, style, .Page { index: i })
-            }
-            v.space()
-            label(mut v, "device", "ON DEVICE", t.accent, 12.0)
-            label(mut v, "platform", "Omarchy", t.ink, 14.0)
+        v.scope("nav", |move i: u64| -> Action { .Page { index: i } }) { mut nav =>
+            navigation(mut nav, t, p.buddy, p.page)
         }
         v.col("content", ui.Box { h: .Fill, gap: 18.0, pad: ui.Insets.all(30.0) }) { mut v =>
             label(mut v, "heading", page_title(p.page), t.ink, 25.0)
+            if p.page <= 2 {
+                v.row("tabs", ui.Box { gap: 8.0 }) { mut v =>
+                    button(mut v, p, "general", "General", p.page == 0, .Page { index: 0 })
+                    button(mut v, p, "dictation", caption("dictation"), p.page == 1, .Page { index: 1 })
+                    button(mut v, p, "models", "Models", p.page == 2, .Page { index: 2 })
+                }
+            }
             rule(mut v, p, "head")
             v.scroll("body${p.page}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
                 if p.page == 0 { general(mut v, p) }
@@ -271,6 +299,7 @@ priv fn present(path: str, executable: bool = false) -> bool needs { std.sys.Fs 
 priv fn installed(mut p: Panel, dir: str) needs { std.sys.Fs, std.sys.Env } {
     let path = std.sys.Env.var("MORSE_MODEL") ?? "$dir/cohere-nano.gguf"
     p.speech = present(path)
+    p.gemma = present(std.sys.Env.var("MORSE_GEMMA") ?? "$dir/gemma.gguf")
     p.cleaner = present("$dir/openwhispr-small.gguf") && present("$dir/cleaner/morse-cleaner", true)
 }
 
@@ -406,23 +435,23 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
     }
 }
 
-pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let .Some(theme) = read_look(home, .None) else { return 2 }
-    let panel = color(theme.raw, "dark_background", theme.bg)
     let highlight = color(theme.raw, "lighter_background", theme.accent.with_alpha(0.2))
-    let p = Panel { theme, panel, highlight, prefs: current_preferences() }
-    let snapshot = std.sys.Env.var("MORSE_SETTINGS_PREVIEW") ?? ""
+    let p = Panel { theme, highlight, prefs: current_preferences() }
+    let snapshot = std.sys.Env.var(if meetings { "MORSE_MEETINGS_PREVIEW" } else { "MORSE_SETTINGS_PREVIEW" }) ?? ""
+    if meetings { p.page = MEETINGS }
     let dir = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
-    if snapshot.is_empty() { p.devices = microphones() }
+    if snapshot.is_empty() && !meetings { p.devices = microphones() }
     p.disabled = cleaner_dir().is_empty()
     installed(mut p, dir)
     p.login = out_text("systemctl", ["--user", "is-enabled", "morse-dictation.service"]).trim() == "enabled"
-    let mode: ui.SurfaceMode = if snapshot.is_empty() { .Standard { min_w_pt: 780.0, min_h_pt: 450.0 } } else { .Headless { scale: .Scale1x } }
-    let win = ui.Window.open(WIDTH, HEIGHT, "Morse Settings", .Dark, mode)
+    let mode: ui.SurfaceMode = if snapshot.is_empty() { .Standard { min_w_pt: 820.0, min_h_pt: 510.0 } } else { .Headless { scale: .Scale1x } }
+    let win = ui.Window.open(WIDTH, HEIGHT, "Morse", .Dark, mode)
     if !win.is_open() { return 2 }
     defer win.close()
     let scene = ui.Scene.open<Action>(256, WIDTH, HEIGHT)
-    if !snapshot.is_empty() {
+    if !meetings && !snapshot.is_empty() {
         for i in 0..5 {
             p.page = i
             scene.invalidate()
@@ -439,21 +468,21 @@ pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.s
     let checked: u64 = 0
     let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     loop {
+        if p.page == MEETINGS {
+            let .Some(index) = meetings_page(home, mut win, p.theme, mut p.buddy, snapshot) else { break }
+            if index == MEETINGS { return 3 }
+            if index == 0 { p.devices = microphones() }
+            p.action = .Page { index }
+            apply(mut p, dir)
+            scene.invalidate()
+        }
         let frame = scene.step_host_with(p, mut win, draw_settings)
         let _ = win.present(mut scene, frame, scene.wants_frame())
         let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
         // poll_inputs_with routes the batch but returns only whether to stay open.
         for i in 0..into.len { into[i].kind = 0 }
-        let active = p.buddy.fast()
-        let asleep = p.buddy.asleep()
-        if !win.poll_inputs_with(if active { 32 } else { 100 }, mut into, mut scene, mut p, ui.OutlineText { advance: 8.4 }, draw_settings, receive) { break }
-        p.buddy.tick(std.sys.Clock.now() / 1_000_000)
-        for ev in into {
-            if ev.kind == 0 { break }
-            p.buddy.event(ev)
-            if !p.buddy.reduced && (ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_BLUR) { scene.invalidate() }
-        }
-        if active || p.buddy.fast() || asleep != p.buddy.asleep() { scene.invalidate() }
+        if !win.poll_inputs_with(if p.buddy.fast() { 32 } else { 100 }, mut into, mut scene, mut p, ui.OutlineText { advance: 8.4 }, draw_settings, receive) { break }
+        if p.buddy.update(std.sys.Clock.now() / 1_000_000, into) { scene.invalidate() }
         if !(p.action is .None) {
             apply(mut p, dir)
             scene.invalidate()
@@ -463,7 +492,7 @@ pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.s
             checked = now
             if !p.downloading.is_empty() && !success("systemctl", ["--user", "is-active", "--quiet", "morse-download-${p.downloading}.service"]) {
                 installed(mut p, dir)
-                let ok = if p.downloading == "nano" { p.speech } else { p.cleaner }
+                let ok = if p.downloading == "nano" { p.speech } else if p.downloading == "gemma" { p.gemma } else { p.cleaner }
                 p.notice = if ok { "Download verified" } else { "Download failed. Try again." }
                 p.downloading = ""
                 scene.invalidate()
@@ -473,7 +502,6 @@ pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.s
                 scene.invalidate()
             }
             if read_look(home, .Some(p.theme.clone())) is .Some(next) {
-                p.panel = color(next.raw, "dark_background", next.bg)
                 p.highlight = color(next.raw, "lighter_background", next.accent.with_alpha(0.2))
                 p.theme = next
                 scene.invalidate()
@@ -483,17 +511,30 @@ pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.s
     0
 }
 
+test "every shared sidebar entry opens its own native page" {
+    for entry in morse.text.sidebar(false) {
+        let page = destination(entry.id)
+        assert page > 2 && page_title(page) == entry.label
+    }
+    for entry in morse.text.settings("footer") {
+        assert entry.id == "settings" && destination(entry.id) == 0
+    }
+}
+
 @tag("native")
 test "settings navigation, dictation switch and vocabulary field receive input" {
     let c = ui.Color.srgb(10, 20, 30, 1.0)
     let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
-    let p = Panel { theme, panel: c, highlight: c, prefs: Preferences {} }
+    let p = Panel { theme, highlight: c, prefs: Preferences {} }
     let scene = ui.Scene.open<Action>(256, WIDTH, HEIGHT)
     let window = ui.Window.headless(.Dark)
     let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)
     scene.input_with(mut p, .Down { x: 75.0, y: 173.0 }, draw_settings, receive)
     scene.input_with(mut p, .Up { x: 75.0, y: 173.0 }, draw_settings, receive)
-    assert p.action is .Page { index: 1 }
+    assert p.action is .Page { index: 5 }
+    scene.input_with(mut p, .Focus { id: ui.key("settings").child("nav").child("sidebar").child("pagehome") }, draw_settings, receive)
+    scene.input_with(mut p, .Key { key: .Enter }, draw_settings, receive)
+    assert p.action is .Page { index: 4 }
     p.page = 1
     scene.invalidate()
     let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)
@@ -516,7 +557,7 @@ test "settings survive reopening, vocabulary edits keep comments and history nee
         assert !root.is_empty() && config_dir() == "$root/morse"
         let c = ui.Color.srgb(10, 20, 30, 1.0)
         let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
-        let p = Panel { theme, panel: c, highlight: c, prefs: Preferences {} }
+        let p = Panel { theme, highlight: c, prefs: Preferences {} }
         p.action = .Paste
         apply(mut p, root)
         p.action = .Clean

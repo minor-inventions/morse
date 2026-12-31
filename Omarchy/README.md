@@ -1,9 +1,9 @@
 # Morse for Omarchy
 
-Dictation on Omarchy, on this machine only: hold the key, talk, and the words land in the window in front.
+Local dictation and meeting notes on Omarchy. Hold the key to dictate into the front window. Choose Meetings in the sidebar to record a conversation.
 Not released, and there's no package yet.
 
-`app/` contains the Blood app, including settings, the pill, the microphone, pasting, and Morse's shared text rules from
+`app/` contains the Blood app, including settings, the pill, the microphone, pasting, the Meetings page and Morse's shared rules from
 `Core/`. `ears.c` passes sound to the speech engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp),
 which runs Cohere Transcribe 2 Nano on the graphics chip, or on the processor without one.
 `desktop/` is how it joins Omarchy.
@@ -23,16 +23,16 @@ starts it at login. `omarchy default dictation superwhisper` goes back, then
 ## Settings
 
 Open **Morse Settings** from the launcher or run `morse settings`. The window follows the Omarchy theme.
-Opening it leaves the microphone closed. Changes apply on the next dictation.
+The main sidebar opens Dictation, Meetings, Dictionary and Settings. Opening it leaves the microphone closed. Changes apply on the next dictation.
 
-- **General** selects the microphone and controls whether the service starts at login.
+- **Settings → General** selects the microphone and controls whether the service starts at login.
   Omarchy owns the recording shortcuts, which are shown for reference.
-- **Dictation** switches between pasting and copying, and turns local cleanup on or off.
+- **Settings → Dictation** switches between pasting and copying, and turns local cleanup on or off.
   Recognition currently uses English.
-- **Models** lists the installed models and downloads missing ones with checksum verification.
+- **Settings → Models** lists the installed models and downloads missing ones with checksum verification.
 - **Dictionary** adds and removes rules in the same file as `morse words`. A duplicate leaves the original
   spelling in place. Edit the file to replace it.
-- **History** starts off. Enabling it saves the last 20 dictations as plain text in
+- **Dictation** shows recent texts. History starts off. Enabling it saves the last 20 dictations as plain text in
   `~/.config/morse/history` with owner-only file permissions. No audio is saved.
   Turning it off stops new entries. Use **Clear history** to delete existing entries.
   Uninstalling preserves settings, vocabulary and any saved history.
@@ -45,7 +45,39 @@ To test the UI after building, run `./build.sh test-settings`. To open the build
 run `LD_LIBRARY_PATH="$PWD/.build/out/lib" .build/out/morse --settings` from this directory.
 It shares your settings with the installed app. An older service needs updating to read them.
 
-## Meeting recordings
+## Meetings
+
+Choose **Meetings** in the sidebar. The **Morse Meetings** launcher and `morse meetings` open the same
+page directly. It needs Python 3, PipeWire’s `pw-dump` and
+`pw-record`, and the installed speech model. The window works without the dictation service.
+
+1. Start audio in the call app. The Meetings page checks PipeWire every four seconds.
+   A communication stream or an app with a single pair of audio streams appears as a **Possible call**.
+   Check the app before recording. Select its playback stream, a microphone,
+   or both. Neither is selected by default. A number distinguishes streams with the same name.
+   A stream can include more than one tab. Use headphones to keep the call out of the mic.
+2. Get permission and choose **Start recording**. For a matching pair, Morse follows the call
+   microphone’s PipeWire mute state and silences the mic if that stream disappears. Other sources
+   record independently. **Use Mute in Morse for private conversations.** Some apps keep mute
+   internal. Closing the window during recording discards the take.
+3. Choose **Stop and transcribe**. If a selected stream ends, Morse stops both tracks.
+   Transcription runs locally. **You** means microphone, **Them** means app audio.
+4. Open a saved meeting by date. Add a note and choose **Save**. **Copy transcript** leaves
+   notes and summaries out. **Delete** asks for confirmation.
+5. For offline summaries, download Gemma 4 E2B (2.84 GB) in **Morse Settings → Models** or run
+   `morse meetings-model`. Choose **Summarize locally** on a saved transcript. Review the result
+   against the transcript. You can regenerate it without changing your own note.
+
+Morse uses private temporary audio files until transcription finishes. A failure can lose the take.
+Only timestamped transcripts, notes and summaries persist, as plain text in owner-only JSON files under
+`$XDG_STATE_HOME/morse/meetings` (normally `~/.local/state/morse/meetings`). They survive uninstall.
+Detection runs only while choosing sources. There is no speaker recognition or automatic recording.
+
+To try a fresh build from the Omarchy directory with the installed speech model, run
+`MORSE_HOME="$PWD/.build/out" MORSE_MODEL="$HOME/.local/share/morse/cohere-nano.gguf" desktop/morse meetings`.
+This uses the same meeting library as the installed app.
+
+## Existing recordings
 
 Run `morse meeting call.wav` to print a timestamped transcript from a local file.
 Use `morse meeting call.wav > notes.txt` to save it. WAV and MP3 need FFmpeg.
@@ -53,8 +85,7 @@ Files ending in `.pcm` must be 16 kHz mono signed 16-bit little-endian audio.
 The installed speech model and your dictionary work offline. Morse cuts at pauses
 using the same code as on Mac. It leaves the clipboard and dictation history alone.
 
-This command only reads a recording you already have. Call detection, recording,
-the meeting library and summaries are still Mac-only.
+This command prints the transcript without adding a meeting to the library.
 
 ## Use
 

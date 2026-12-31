@@ -3,16 +3,28 @@ namespace morse.text
 pub struct Item { pub id: str, pub label: str }
 priv fn item(id: str, label: str) -> Item { Item { id: id.clone(), label: label.clone() } }
 
+priv const DICTATION: str = "Dictation"
+priv const DICTIONARY: str = "Dictionary"
+
+/// Stable page IDs also preserve saved Mac selections. Native apps supply capabilities.
+pub fn sidebar(insights: bool) -> Vec<Item> {
+    let pages = [item("home", DICTATION), item("meetings", "Meetings"), item("words", DICTIONARY)]
+    if insights { pages.push(item("insights", "Insights")) }
+    pages
+}
+
 /// Stable control IDs let each native renderer bind the same ordered form.
 pub fn settings(section: str) -> Vec<Item> {
+    if section == "sidebar" { return sidebar(true) }
+    if section == "footer" { return [item("settings", "Settings")] }
     if section == "word" { return [item("spoken", "You say"), item("spelling", "Write"), item("add", "Add")] }
     if section != "labels" { return [] }
     [
-        item("vocabulary", "Dictionary"), item("remove", "Remove"),
+        item("vocabulary", DICTIONARY), item("remove", "Remove"),
         item("duplicate", "\"{phrase}\" is already in your words."),
         item("invalid", "What you say can't contain an arrow or start with \"# \"."),
         item("cleanup", "Cleanup"), item("speech", "Speech to text"),
-        item("dictation", "Dictation"), item("mic", "Microphone"),
+        item("dictation", DICTATION), item("mic", "Microphone"),
         item("login", "Launch at login"), item("paste", "Paste automatically"),
     ]
 }

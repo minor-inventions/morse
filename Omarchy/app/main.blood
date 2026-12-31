@@ -161,6 +161,7 @@ priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>, pre
 priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
     let home = std.sys.Env.var("HOME") ?? ""
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--settings" { return settings_window(home) }
+    if std.sys.Env.arg(0) is .Some(arg) && arg == "--meetings" { return settings_window(home, true) }
     let model = std.sys.Env.var("MORSE_MODEL") ?? "$home/.local/share/morse/cohere-nano.gguf"
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--meeting" {
         let .Some(ears) = open_ears(model) else { return 5 }

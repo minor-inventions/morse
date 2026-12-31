@@ -1,5 +1,16 @@
 namespace morse.text
 
+test "Meetings follows Dictation on every desktop, with Settings below the page list" {
+    let mac = settings("sidebar")
+    let linux = sidebar(false)
+    assert mac.len() == 4 && mac[3].id == "insights"
+    assert linux.len() == 3 && linux[0].id == "home" && linux[1].id == "meetings" && linux[2].id == "words"
+    for i in 0..linux.len() {
+        assert linux[i].id == mac[i].id && linux[i].label == mac[i].label
+    }
+    assert settings("footer")[0].id == "settings"
+}
+
 test "a form adds without overwriting, replaces in place and preserves source lines" {
     let raw = "# kept\r\nUse Effect → useEffect\r\nother -> Other"
     assert word_edit(0, raw, "Use  effect", "wrong", "").status == 2

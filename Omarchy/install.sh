@@ -26,7 +26,7 @@ if [[ ${1:-} == --remove ]]; then
         text=$(grep -vxF -- "$row" "$menu")
         new_menu "$text"
     fi
-    rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/morse-settings.desktop"
+    rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/morse-"{settings,meetings}.desktop
     rm -rf "$unit" "$home" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
     systemctl --user daemon-reload
     echo "Removed. Your settings, words and any saved history are still in $config/morse."
@@ -40,7 +40,8 @@ if [[ ${MORSE_CLEANUP:-} != off ]]; then MORSE_HOME="$home" desktop/morse-model 
 install -m 755 desktop/morse-model "$home/"
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$apps"
-install -m 644 desktop/morse-settings.desktop "$apps/"
+install -m 644 desktop/morse-{settings,meetings}.desktop "$apps/"
+install -m 644 desktop/meetings.py "$home/"
 
 # Copied whole before the old ones go, so a failed copy leaves a working Morse.
 rm -rf "$home/cleaner.new"

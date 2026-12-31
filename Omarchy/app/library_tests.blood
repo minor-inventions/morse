@@ -1,0 +1,40 @@
+namespace morse_omarchy
+
+test "new meetings require a deliberate choice, changing sources leaves the mic off" {
+    let selection = Sources {}
+    assert !selection.ready()
+    selection.choose(AudioSource { label: "Test", id: "30", mic: false })
+    assert selection.call == "30" && selection.mic.is_empty()
+    selection.choose(AudioSource { label: "Test", id: "31", mic: true })
+    assert selection.call == "30" && selection.mic == "31"
+    selection.choose(AudioSource { label: "Test", id: "31", mic: true })
+    assert selection.mic.is_empty()
+}
+
+@tag("native")
+test "opening, annotating and deleting a meeting leaves dictation and unrelated files alone" {
+    provide { std.sys.Host, Engine } {
+        let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
+        let folder = "$root/library"
+        let name = "2026-01-10 09.20.30-abcdefgh.json"
+        let raw = "{\"call\":\"[0:01.0] Hello\"}"
+        std.sys.Fs.create_dir_mode(folder, 448) catch { _ => { assert false; return } }
+        assert write_meeting_file(folder, name, raw)
+        assert write_meeting_file(folder, "other.json", raw)
+        assert saved_meetings(folder).len() == 1
+        let .Some(doc) = open_meeting(folder, name) else { assert false; return }
+        assert doc.call == "[0:01.0] Hello"
+        assert doc.annotate(folder, name, "Send agenda")
+        let .Some(reopened) = open_meeting(folder, name) else { assert false; return }
+        assert reopened.note == "Send agenda" && reopened.call == doc.call
+        assert doc.store(folder, name, "Send agenda", "Sam will send the agenda.")
+        assert !reopened.annotate(folder, name, "Stale")
+        assert doc.annotate(folder, name, "New note")
+        let .Some(updated) = open_meeting(folder, name) else { assert false; return }
+        assert updated.note == "New note" && updated.summary == "Sam will send the agenda."
+        assert delete_meeting(folder, name)
+        assert !doc.annotate(folder, name, "stale")
+        assert saved_meetings(folder).is_empty()
+        assert std.sys.Fs.exists("$folder/other.json") ?? false
+    }
+}
