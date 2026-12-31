@@ -5,25 +5,20 @@ import Testing
 
 @Suite("Morse's light: its color, and how it follows a voice")
 @MainActor struct PillLightTests {
-    private let done = PillMood(.assistant(.ended(.done, "Sent")))
+    private let done = PillMood(.meeting(.init(.ready("Notes"), opened: true)))
     private let start = Date(timeIntervalSinceReferenceDate: 0)
 
-    @Test("Only a finished task is green and only a problem is amber")
+    @Test("Only finished meeting notes are green and only a problem is amber")
     func meaning() {
+        #expect(done.finished == 1 && done.trouble == 0)
         for face: NotchFace in [
-            .assistant(.ended(.done, "Sent")), .chat(.assistant(.ended(.done, "Sent"))),
-        ] {
-            #expect(PillMood(face).finished == 1 && PillMood(face).trouble == 0)
-        }
-        for face: NotchFace in [
-            .problem(.noSound), .chat(.problem(.noSound)), .assistant(.ended(.failed, "No")),
-            .chat(.assistant(.ended(.failed, "No"))),
+            .problem(.noSound), .meeting(.init(.failed("No", opens: true), opened: true)),
         ] {
             #expect(PillMood(face).trouble == 1 && PillMood(face).finished == 0)
         }
         for face: NotchFace in [
-            .offer, .listening, .working, .pasted, .copied("Hi", revision: false), .chat(.chat(.ready)),
-            .assistant(.ended(.stopped, "Stopped")),
+            .offer, .listening, .working, .pasted, .copied("Hi", revision: false),
+            .meeting(.init(.ready("Notes"), opened: false)), .meeting(.init(.writing, opened: true)),
         ] {
             #expect(PillMood(face).finished + PillMood(face).trouble == 0)
         }
@@ -32,7 +27,7 @@ import Testing
     @Test("A color holds while the glass closes and is there at once when it opens again")
     func color() {
         let light = PillLight()
-        let working = light.tone(PillMood(.assistant(.working("Sending"))))
+        let working = light.tone(PillMood(.working))
         #expect(working.finished == 0 && working.fresh)
         let ended = light.tone(done)
         #expect(ended.finished == 1 && !ended.fresh)

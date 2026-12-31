@@ -80,7 +80,7 @@ public enum Shortcut: Codable, Hashable, Sendable {
     }
 }
 
-/// The keys for one action (dictating, or asking the assistant): one key that
+/// The keys for one action (dictating, or searching): one key that
 /// holds or taps, or separate keys for each.
 public struct KeyBindings: Codable, Equatable, Sendable {
     public var one: Shortcut?

@@ -10,11 +10,9 @@ struct MeetingWriter: Sendable {
         let call = try await lines(in: folder.call, speaker: MeetingTranscript.them)
         // Talking on through an unmute must not carry what was said before it into the transcript. What was
         // said while muted, outside a note, is never even transcribed.
-        var mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you, cutAt: who.micCuts) {
+        let mic = try await lines(in: folder.mic, speaker: MeetingTranscript.you, cutAt: who.micCuts) {
             who.place(from: $0, to: $1) != .nowhere
         }
-        // Telling Morse to stop isn't part of the meeting.
-        if let last = mic.last, MeetingOrder(last.text, recording: true) == .stop { mic.removeLast() }
         return (
             Self.tidied(MeetingTranscript.merge(mic: mic, call: call, who: who)),
             Self.tidied(MeetingTranscript.asides(mic: mic, call: call, who: who))

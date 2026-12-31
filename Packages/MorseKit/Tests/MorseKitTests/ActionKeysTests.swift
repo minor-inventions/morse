@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import MorseKeys
@@ -36,14 +37,18 @@ import Testing
         #expect(Action.dictate.suggestions(except: nil) { _ in false }.isEmpty)
     }
 
-    @Test("Assistant offers only combinations, with its default first and conflicts removed")
-    func assistantSuggestions() {
-        let all = Shortcut.assistantSuggestions(except: nil) { _ in true }
-        #expect(all.first == .assistantDefault)
-        #expect(!all.contains { $0.isLone })
-        let available = Shortcut.assistantSuggestions(except: .assistantDefault) { $0 != all.last }
-        #expect(!available.isEmpty && !available.contains(.assistantDefault))
-        #expect(available == Array(all.dropFirst().dropLast()))
-        #expect(Shortcut.assistantSuggestions(except: nil) { _ in false }.isEmpty)
+    @Test("Search takes over the Assistant's key: the default, one someone chose, or off")
+    func searchKeySurvivesAnUpgrade() throws {
+        let name = "ActionKeysTests-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(Shortcut.savedSearch(in: defaults) == .searchDefault && !Shortcut.choseSearch(in: defaults))
+        // As the Assistant saved it.
+        KeyBindings(one: Self.controlSpace).save(to: defaults, key: "controlShortcut")
+        #expect(Shortcut.savedSearch(in: defaults) == Self.controlSpace)
+        KeyBindings(one: nil).save(to: defaults, key: "controlShortcut")
+        #expect(Shortcut.savedSearch(in: defaults) == nil && Shortcut.choseSearch(in: defaults))
+        Shortcut.saveSearch(.searchDefault, in: defaults)
+        #expect(Shortcut.savedSearch(in: defaults) == .searchDefault)
     }
 }

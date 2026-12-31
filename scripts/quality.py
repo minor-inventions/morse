@@ -12,11 +12,8 @@ import diagnostic_health
 
 SUITES = {
     "dictation": ["WordErrorTests", "PipelineTests", "DictationSessionTests", "PasteTargetTests"],
-    "visuals": ["VisualVersionsTests", "VisualConversationTests", "VisualBenchmarkTests", "VisualRoutingTests", "VisualSessionTests", "VisualIntegrationTests", "VisualFlowTests",
-                "VisualSceneTests", "VisualInteractionTests", "VisualQualityTests", "VisualGuideTests"],
-    "assistant": ["AgentRunTests", "AgentSessionTests", "RichReplyTests"],
     "setup": ["SetupTests", "SetupPracticeTests", "PrivacyEntryTests", "SpeechModelSwitchingTests"],
-    "diagnostics": ["VisualDiagnosticsTests", "DiagnosticScenarioTests"],
+    "diagnostics": ["DiagnosticsTests", "DiagnosticScenarioTests"],
 }
 SPEECH_METRICS = {"modelOpenMs", "transcribeP95Ms", "proseWERPercent", "proseNamesWERPercent",
                   "fastNamesCodeWordsWrong", "gateMissed"} | {
@@ -24,23 +21,6 @@ SPEECH_METRICS = {"modelOpenMs", "transcribeP95Ms", "proseWERPercent", "proseNam
         "WERPercent", "PlainWERPercent", "CodeWordsWrong", "CodeWordsWrittenWrong",
         "CodeWordsMisheard", "NamesCodeWordsMisheard")
 }
-VISUALS = "plane servers edit flight cycle story family chart bars room art poster trails recipe rhythm diff signed kite portions".split()
-
-
-def visual_results(path):
-    if not path.is_file() or path.stat().st_size > 65536:
-        raise ValueError("Expected the standard visual results.txt")
-    lines = path.read_text().splitlines()
-    if not lines or lines[-1] != "done":
-        raise ValueError("Visual evaluation did not finish")
-    failed = []
-    for name in VISUALS:
-        expected = [i for i, line in enumerate(lines) if line.startswith(name + " expects ")]
-        rendered = [i for i, line in enumerate(lines) if line.startswith(name + " rendered ")]
-        if len(expected) != 1 or rendered != [expected[0] + 1]:
-            failed.append(name)
-    return dict(status="failed" if failed else "passed", passed=len(VISUALS)-len(failed),
-                total=len(VISUALS), failed=failed)
 
 
 def field_report(args):
@@ -175,10 +155,6 @@ def display(report):
             print(" ", result["tests"], "tests")
         for area, counts in result.get("areas", {}).items():
             print(" ", area, counts)
-        if name == "visualResults" and "total" in result:
-            print(" ", result["passed"], "of", result["total"], "rendered and validated")
-            if result["failed"]:
-                print("  Failed cases", *result["failed"])
         if name == "accuracy" and "metrics" in result:
             print(" ", result["model"], result["folder"])
             for metric in ("syntheticWERPercent", "holdoutWERPercent", "proseWERPercent", "transcribeP95Ms"):
@@ -197,7 +173,6 @@ def main():
     parser.add_argument("--dev", action="store_true", help="include local Morse Dev health")
     parser.add_argument("--build")
     parser.add_argument("--base-build")
-    parser.add_argument("--visual-results", type=Path, help="standard 19-case visual results.txt")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--accuracy", action="store_true", help="run the local speech scoreboard")
     mode.add_argument("--scoreboard-dir", type=Path, help="check a saved speech scoreboard")
@@ -213,11 +188,9 @@ def main():
         parser.error("Use a current export for comparisons or --dev alone for local health")
     if (args.base_build and not args.baseline) or (args.build and not (args.current or args.dev)):
         parser.error("Build filters need corresponding diagnostic sources")
-    checks = {name: {"status": "not_run"} for name in ("accuracy", "visualResults", "field")}
+    checks = {name: {"status": "not_run"} for name in ("accuracy", "field")}
     if args.current or args.dev:
         checks["field"] = field_report(args)
-    if args.visual_results:
-        checks["visualResults"] = visual_results(args.visual_results)
     if args.accuracy or args.scoreboard_dir:
         checks["accuracy"] = accuracy(args)
     checks["swift"] = swift_checks()

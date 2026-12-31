@@ -10,8 +10,8 @@ This updates the speech and voice parts of [`model-providers.md`](model-provider
 (2026-11-25) for the new direction: users pick providers in both directions with their own keys,
 and Savi picks which providers Morse offers. It builds on what's already measured here:
 [`speech-providers.md`](speech-providers.md) (Deepgram, Whisper, Qwen3-ASR, Moonshine, Voxtral
-against Parakeet), [`cohere-transcribe.md`](cohere-transcribe.md) (Cohere 2B and Nano),
-[`assistant.md`](assistant.md) §5 (voices) and [`../quality/scoreboard.md`](../quality/scoreboard.md).
+against Parakeet), [`cohere-transcribe.md`](cohere-transcribe.md) (Cohere 2B and Nano)
+and [`../quality/scoreboard.md`](../quality/scoreboard.md).
 
 Full notes with a source link on every line, one file per group:
 [`research/speech-landscape/notes/`](../../research/speech-landscape/notes/) (`stt-cloud.md`,

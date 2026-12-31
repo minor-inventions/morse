@@ -1,6 +1,5 @@
 import AppKit
 import MorseAgentWaiting
-import MorseDo
 import MorseShell
 import Observation
 
@@ -30,16 +29,11 @@ extension PillPanel {
         @ObservationIgnored var click: () -> Void = {}
         @ObservationIgnored var fix: () -> Void = {}
         @ObservationIgnored var dismiss: () -> Void = {}
-        @ObservationIgnored var cancel: () -> Void = {}
-        @ObservationIgnored var now: () -> Void = {}
         /// A meeting's button.
         @ObservationIgnored var meet: (Pill.MeetAction) -> Void = { _ in }
         var recordsMeeting = false
         /// A meeting is recorded while the pill shows something else.
         var recordsBehind: Bool { recordsMeeting && stage.meet == nil }
-        /// The pointer in the window that shows, from its bottom left, and that window's height.
-        @ObservationIgnored var pointerInWindow: () -> (CGPoint, height: CGFloat) = { (.zero, 0) }
-        @ObservationIgnored var replacingTyping = false
         var reduceOverride: Bool?
         /// Morse at rest beside the camera: where its eyes look, and whether it's asleep. The eyes
         /// take it from `idleEyes`, past SwiftUI, so a pointer move redraws no view; views watch
@@ -67,81 +61,6 @@ extension PillPanel {
         var waiting: Bool { !agents.isEmpty }
         /// It shows in the notch rather than in the bottom pill. Only that one draws.
         var atTop = false
-        /// The notch's card as tall as what's in it, and how much of that is the conversation.
-        var cardHeight: CGFloat = 0 {
-            didSet { drawnChanged() }
-        }
-        @ObservationIgnored var transcriptHeight: CGFloat = 0
-        /// Clicking the idle pill opens the chat, rather than starting dictation.
-        var opensChat = false
-        /// The chat above the card, oldest first.
-        var chat: [Chat.Turn] = []
-        var canvas: VisualPanel?
-        var expansion = Chat.Expansion()
-        var canExpand: Bool {
-            if case .assistant(.confirming) = chatPill { return false }
-            return chat.last?.driving != true
-        }
-        @ObservationIgnored var typingAreas: [CGRect] = [] {
-            didSet { drawnChanged() }
-        }
-        /// The chat shows: the card is open, or a request sent from it runs.
-        var showsChat: Bool {
-            get { chatOrigin != nil }
-            set { chatOrigin = newValue ? stage : nil }
-        }
-        /// Keep the hover tint and material when the field takes focus.
-        private(set) var chatOrigin: PillStage?
-        /// What's written in the card.
-        var recovery: Chat.Recovery? {
-            didSet { if recovery != oldValue { recoveryNotice = nil } }
-        }
-        var continuing = false
-        var memoryNote: Chat.MemoryNote?
-        @ObservationIgnored var undoMemory: (Chat.MemoryNote) -> Void = { _ in }
-        /// Nothing said in this chat is saved.
-        var isPrivate = false
-        @ObservationIgnored var togglePrivate: () -> Void = {}
-        var recoveryNotice: String?
-        var revisionDraft: Chat.RevisionDraft?
-        @ObservationIgnored var recover: (Chat.Recovery) -> Void = { _ in }
-        func cancelRevision() {
-            guard let revisionDraft else { return }
-            editor = revisionDraft.saved
-            self.revisionDraft = nil
-        }
-        var editor = Chat.Draft()
-        @ObservationIgnored var revealCaret: () -> Void = {}
-        var composerGrowth: CGFloat = 0
-        var sendReview: SendReview?
-        var hearingReview = false
-        @ObservationIgnored var decideSend: (UUID, Bool) -> Void = { _, _ in }
-        var replyTo: UUID?
-        var stopControl: Chat.Stop?
-        var visualStopNotice: String?
-        @ObservationIgnored var stopTask: (UUID) -> Void = { _ in }
-        var progress: Pill?
-        var chatPill: Pill { progress ?? stage.pill }
-        /// The card's field shows.
-        var composing: Bool { if case .chat = stage.pill { true } else { false } }
-        /// Answers take a click only while the card waits for a request: never mid-dictation, and
-        /// not over words written in the field, which a click would throw away.
-        var answering: Bool {
-            stage.pill == .chat(.ready) && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-        var draft: String {
-            get { editor.text }
-            set { editor.edit(newValue, during: replyTo) }
-        }
-        /// The dictation key, named in the mic's tooltip.
-        var dictationKey = ""
-        @ObservationIgnored var send: (String) -> Void = { _ in }
-        /// One of a question's answers, clicked.
-        @ObservationIgnored var answer: (String) -> Void = { _ in }
-        @ObservationIgnored var close: () -> Void = {}
-        @ObservationIgnored var clearChat: () -> Void = {}
-        /// The card's mic: dictation into the card, hands-free.
-        @ObservationIgnored var dictate: () -> Void = {}
     }
 }
 

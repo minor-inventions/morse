@@ -32,31 +32,23 @@ import Testing
         #expect(fixture.reopen().configured == [.api(.ollama)])
     }
 
-    @Test("Adding and browsing change nothing. A switch publishes one complete destination.")
+    @Test("Adding accounts and browsing change nothing")
     func independentChoices() throws {
         let settings = test.reopen(
             http: ProviderTestHTTP { _ in
                 Issue.record("Browsing contacted a provider")
                 throw URLError(.badURL)
             })
-        let assistant = settings.assistant
         let cleanup = settings.cleanup
-        var changes: [ModelSelection?] = []
-        assistant.onSelectionChange = { _ in changes.append(assistant.selection) }
         try settings.saveKey("one", for: .api(.openAI))
-        try settings.saveKey("two", for: .api(.anthropic))
+        try settings.saveKey("two", for: .api(.gemini))
         #expect(settings.configured.count == 2)
-        #expect(changes.isEmpty && !assistant.isOn && !cleanup.enabled)
-        let first = ModelSelection(connection: .openAI, modelID: "manual")
-        let second = ModelSelection(connection: .anthropic, modelID: "other")
-        #expect(settings.select(first))
-        #expect(settings.select(second))
-        #expect(settings.select(first))
-        #expect(changes == [first, second, first])
-        let restored = test.reopen().assistant
-        #expect(restored.selection == first)
-        #expect(restored.model(for: .anthropic) == second.modelID)
         #expect(!cleanup.enabled && cleanup.provider == nil)
+        #expect(settings.selectCleanup(.openAI, model: "manual", address: cleanup.address(for: .openAI)))
+        #expect(settings.selectCleanup(.gemini, model: "other", address: cleanup.address(for: .gemini)))
+        let restored = test.reopen().cleanup
+        #expect(restored.enabled && restored.provider == .gemini && restored.model == "other")
+        #expect(restored.model(for: .openAI) == "manual")
     }
 }
 
@@ -68,28 +60,22 @@ extension ProviderSettingsTests {
                 #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer old")
                 return (401, "{}")
             })
-        let assistant = settings.assistant
         let cleanup = settings.cleanup
         let api = ProviderItem.api(.openAI)
         try settings.saveKey("old", for: api)
         try settings.saveKey("keep", for: .api(.anthropic))
-        let choice = ModelSelection(connection: .openAI, modelID: "custom")
-        #expect(settings.select(choice))
         #expect(settings.selectCleanup(.openAI, model: "cleanup", address: cleanup.address(for: .openAI)))
-        #expect(settings.usedFor(api) == ["Assistant", "Cleanup"])
+        #expect(settings.usedFor(api) == ["Cleanup"])
         await #expect(throws: AssistantError.badKey) { try await settings.load(.openAI) }
         #expect(settings.problem(api) == "Key rejected")
-        #expect(!settings.canUse(choice) && !settings.canUse(.openAI))
+        #expect(!settings.canUse(.openAI))
         try settings.saveKey("new", for: api)
         #expect(settings.problem(api) == nil && settings.hasKey(api))
-        #expect((try assistant.makePlanner() as? ResponsesPlanner)?.key == "new")
         #expect((cleanup.makeCleanup() as? OpenAICompatibleCleanup)?.key == "new")
         try settings.saveKey(nil, for: api)
         #expect(!settings.hasKey(api))
-        #expect(throws: AssistantError.self) { try assistant.makePlanner() }
         #expect((cleanup.makeCleanup() as? Unavailable)?.reason == .noKey)
-        #expect(!settings.select(choice))
-        #expect(assistant.selection == choice && cleanup.provider == .openAI)
+        #expect(cleanup.provider == .openAI && cleanup.model == "cleanup")
         #expect(settings.hasKey(.api(.anthropic)))
     }
 
@@ -99,21 +85,17 @@ extension ProviderSettingsTests {
             http: ProviderTestHTTP { _ in
                 throw URLError(.notConnectedToInternet)
             })
-        let assistant = settings.assistant
+        let cleanup = settings.cleanup
         try settings.saveKey("one", for: .api(.openAI))
-        let choice = ModelSelection(connection: .openAI, modelID: "custom")
-        #expect(settings.select(choice))
-        let revision = assistant.selectionRevision
+        #expect(settings.selectCleanup(.openAI, model: "custom", address: cleanup.address(for: .openAI)))
         await #expect(throws: AssistantError.self) { try await settings.load(.openAI) }
-        #expect(settings.canUse(choice))
-        #expect(assistant.selectionRevision == revision)
-        #expect(assistant.selection == choice && settings.hasKey(.api(.openAI)))
+        #expect(settings.canUse(.openAI) && settings.hasKey(.api(.openAI)))
+        #expect(cleanup.enabled && cleanup.model == "custom")
     }
 
     @Test("A custom address cannot borrow the previous server’s key or change an open choice")
     func serverIsolation() throws {
         let settings = test.providers
-        let assistant = settings.assistant
         let cleanup = settings.cleanup
         let original = "https://example.org/v1"
         cleanup.setAddress(original, for: .other)
@@ -122,95 +104,57 @@ extension ProviderSettingsTests {
         #expect(!settings.canUse(.other))
         try settings.saveKey("second", for: .api(.other))
         #expect(!settings.selectCleanup(.other, model: "model", address: original))
-        #expect(!cleanup.enabled && assistant.selection == nil)
+        #expect(!cleanup.enabled)
     }
 }
 
 extension ProviderSettingsTests {
-    @Test("Profiles use distinct models. Signing out of the inactive plan never chooses a different default.")
+    @Test("Each plan keeps its own models, and signing out of one never moves cleanup to the other or to a key")
     func plans() async throws {
         let fixture = try ChatGPTFixture()
         let settings = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
-        let assistant = settings.assistant
+        let cleanup = settings.cleanup
         try settings.saveKey("paid-key", for: .api(.openAI))
-        assistant.cloudModel = "paid"
-        let accounts = assistant.providers.chatGPT
+        let accounts = settings.accounts.providers.chatGPT
         let a = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         let b = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
-        #expect(a.id != b.id && assistant.selection == nil)
+        #expect(a.id != b.id && !cleanup.enabled)
         for profile in [a, b] {
             #expect(profile.label == "person@example.com · " + profile.id.uuidString.prefix(6))
         }
-        #expect(assistant.chatGPTIDs == [a.id, b.id])
-        let first = ModelSelection(connection: .chatGPT(a.id), modelID: "one")
-        let second = ModelSelection(connection: .chatGPT(b.id), modelID: "two")
-        try await settings.load(first.connection) { [.init(id: "one", name: "One")] }
-        try await settings.load(second.connection) { [.init(id: "two", name: "Two")] }
-        #expect(settings.select(first))
-        #expect(settings.select(second))
-        #expect(assistant.model(for: first.connection) == "one")
+        #expect(settings.accounts.chatGPTIDs == [a.id, b.id])
+        try await settings.load(.chatGPT(a.id)) { [.init(id: "one", name: "One")] }
+        try await settings.load(.chatGPT(b.id)) { [.init(id: "two", name: "Two")] }
+        #expect(settings.selectPlanCleanup(a.id, model: "one"))
+        #expect(!settings.selectPlanCleanup(b.id, model: "one"))
+        #expect(settings.selectPlanCleanup(b.id, model: "two"))
         let restored = test.reopen()
-        #expect(restored.assistant.selection == second)
-        #expect(restored.assistant.model(for: .openAI) == "paid")
-        #expect(restored.assistant.chatGPTIDs == [a.id, b.id])
-        #expect(restored.assistant.chatGPTHostID == assistant.chatGPTHostID)
-        #expect(restored.select(first) && restored.assistant.selection == first)
-        #expect(restored.select(second))
+        #expect(restored.cleanup.source == .chatGPT(b.id) && restored.cleanup.model == "two")
+        #expect(restored.accounts.chatGPTIDs == [a.id, b.id])
+        #expect(restored.accounts.chatGPTHostID == settings.accounts.chatGPTHostID)
         #expect(!test.defaults.dictionaryRepresentation().values.contains { "\($0)".contains("paid-key") })
-        let revision = assistant.selectionRevision
         _ = try await accounts.signOut(a.id)
-        #expect(!settings.select(first))
-        #expect(assistant.selection == second && assistant.selectionRevision == revision)
-        #expect(test.reopen().assistant.selection == second)
+        #expect(!settings.selectPlanCleanup(a.id, model: "one"))
+        #expect(cleanup.enabled && cleanup.source == .chatGPT(b.id))
+        #expect(test.reopen().cleanup.enabled)
         _ = try await accounts.signOut(b.id)
-        #expect(!settings.select(second))  // The cached menu item must not reactivate the plan.
-        #expect(!assistant.isOn && assistant.selectedItem == nil && assistant.chatGPTAccount?.status == .signedOut)
-        #expect(throws: AssistantError.self) { try assistant.makePlanner() }
+        #expect(!settings.selectPlanCleanup(b.id, model: "two"))  // A cached menu item can't bring it back.
+        #expect(!cleanup.enabled && cleanup.forDictation == nil)
         #expect(settings.problem(.chatGPT(b.id)) == "Sign in again")
-        #expect(test.reopen().assistant.selectedItem == nil)
         _ = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: b.id)
-        #expect(assistant.chatGPTAccount?.status != .signedOut && !assistant.isOn)
+        #expect(!cleanup.enabled)
         #expect(settings.status(.chatGPT(b.id)) == "Signed in")
-        #expect(settings.select(second) && assistant.isOn)
+        try await settings.load(.chatGPT(b.id)) { [.init(id: "two", name: "Two")] }
+        #expect(settings.selectPlanCleanup(b.id, model: "two"))
         await #expect(throws: ChatGPTError.usageLimit) {
             try await accounts.withAccess(to: b.id) { _ -> Void in throw ChatGPTError.usageLimit }
         }
         let renewed = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: b.id)
-        #expect(renewed.status == .limited && !assistant.isOn)
+        #expect(renewed.status == .limited && settings.problem(.chatGPT(b.id)) == "Plan limit reached")
         try await accounts.resume(b.id)
-        #expect(assistant.selection == second && assistant.isOn)
-        #expect(settings.select(ModelSelection(connection: .openAI, modelID: "paid")))
-        #expect((try assistant.makePlanner() as? ResponsesPlanner)?.key == "paid-key")
-    }
-}
-
-extension ProviderSettingsTests {
-    @Test("Quick switching needs two configured assistants and rechecks activity, credentials and revision")
-    func quickSwitch() throws {
-        let settings = test.providers
-        let assistant = settings.assistant
-        let cleanup = settings.cleanup
-        let first = ModelSelection(connection: .openAI, modelID: "manual")
-        let other = ModelSelection(connection: .anthropic, modelID: AssistantSettings.Cloud.anthropic.suggestedModel)
-        try settings.saveKey("one", for: .api(.openAI))
-        #expect(settings.quickItems.isEmpty)
-        #expect(settings.select(first))
-        #expect(settings.quickItems.isEmpty)
-        try settings.saveKey("two", for: .api(.anthropic))
-        #expect(Set(settings.quickItems) == [.api(.openAI), .api(.anthropic)])
-        let revision = assistant.selectionRevision
-        #expect(!settings.quickSwitch(other, revision: revision, busy: true))
-        #expect(assistant.selection == first)
-        #expect(settings.quickSwitch(other, revision: revision, busy: false))
-        #expect(!settings.quickSwitch(first, revision: revision, busy: false))
-        #expect(assistant.selection == other && !cleanup.enabled)
-        try settings.saveKey(nil, for: .api(.openAI))
-        #expect(settings.quickItems.isEmpty)
-        #expect(!settings.quickSwitch(first, revision: assistant.selectionRevision, busy: false))
-        try settings.saveKey("one", for: .api(.openAI))
-        assistant.brain = .off
-        #expect(settings.quickItems.isEmpty)
-        #expect(!settings.quickSwitch(first, revision: assistant.selectionRevision, busy: false))
+        #expect(settings.problem(.chatGPT(b.id)) == nil && cleanup.source == .chatGPT(b.id))
+        #expect(settings.selectCleanup(.openAI, model: "paid", address: cleanup.address(for: .openAI)))
+        #expect((cleanup.forDictation as? OpenAICompatibleCleanup)?.key == "paid-key")
     }
 }
 
@@ -250,18 +194,18 @@ extension ProviderSettingsTests {
     func missingSignIn() async throws {
         let fixture = try ChatGPTFixture()
         let settings = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
-        let accounts = settings.assistant.providers.chatGPT
+        let accounts = settings.accounts.providers.chatGPT
         let a = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         let b = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         let item = try #require(test.keys.key(for: ChatGPTAccounts.account(b.id)))
         try test.keys.setKey(nil, for: ChatGPTAccounts.account(b.id))
-        #expect(settings.assistant.chatGPTIDs == [a.id])
+        #expect(settings.accounts.chatGPTIDs == [a.id])
         #expect(settings.problem(.chatGPT(b.id)) == "Choose a model")
         let restored = test.reopen()
-        #expect(restored.assistant.chatGPTIDs == [a.id])
-        #expect(restored.all.filter { $0.cloud == .chatGPT } == [.chatGPT(a.id), .chatGPT(nil)])
+        #expect(restored.accounts.chatGPTIDs == [a.id])
+        #expect(restored.all.filter { $0.isChatGPT } == [.chatGPT(a.id), .chatGPT(nil)])
         try test.keys.setKey(item, for: ChatGPTAccounts.account(b.id))
-        #expect(settings.assistant.chatGPTIDs == [a.id, b.id])
-        #expect(test.reopen().assistant.chatGPTIDs == [a.id, b.id])
+        #expect(settings.accounts.chatGPTIDs == [a.id, b.id])
+        #expect(test.reopen().accounts.chatGPTIDs == [a.id, b.id])
     }
 }

@@ -48,21 +48,16 @@ struct LineBuffer {
     }
 }
 
-/// A helper or planner's pipes: newline-framed JSON in and out,
-/// with a deadline per request. All blocking I/O runs on its owner's serial queue. Neither a
+/// A command-line tool's pipes: newline-framed JSON in and out,
+/// with one deadline. All blocking I/O runs on its owner's serial queue. Neither a
 /// line of its output nor its command line should ever appear in the app log.
 package final class AgentProcess {
     private let child: Process
     private let input = Pipe()
     private let output = Pipe()
     private let job: AgentJob
-    private var deadline: ContinuousClock.Instant
+    private let deadline: ContinuousClock.Instant
     private var pending = LineBuffer()
-
-    /// One serial owner, and a separate deadline per transaction (`beginRequest`).
-    package convenience init(helper child: Process, timeout: TimeInterval) throws {
-        try self.init(child, job: AgentJob(), timeout: timeout)
-    }
 
     init(_ child: Process, job: AgentJob, timeout: TimeInterval) throws {
         self.child = child
@@ -76,13 +71,6 @@ package final class AgentProcess {
         guard fcntl(writer, F_SETFL, O_NONBLOCK) == 0 else { throw AssistantError.unreachable }
         try job.check()
         try child.run()
-    }
-
-    package var interrupt: @Sendable () -> Void { { [job] in job.cancel() } }
-    package func beginRequest(timeout: TimeInterval) throws {
-        try job.check()
-        guard child.isRunning else { throw AssistantError.cutOff }
-        deadline = .now + .seconds(timeout)
     }
 
     package func close() {

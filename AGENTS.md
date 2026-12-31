@@ -1,6 +1,6 @@
 # Morse
 
-Open-source macOS voice assistant: ⌥Space dictates, ⌃⇧Space gives a computer command.
+Open-source macOS dictation, meeting notes and search: ⌥Space dictates, ⌃⇧Space searches.
 Direction: `VISION.md`, `docs/PLAN.md`, `SCOPE.md` (ideas already declined: `.out-of-scope/`).
 
 Act as CTO. Say no when warranted. Explain results plainly with proof.
@@ -8,7 +8,7 @@ Your user decides scope; update `SCOPE.md`.
 
 ## Working here
 
-- For UI bugs use `bug-hunt` and `just hunt` on a free Mac. For drawing issues use
+- For UI bugs use `bug-hunt` and `just hunt` on a free Mac. For field reports use
   `just diagnose [ZIP]`, then `just trace ID [ZIP]`. See docs/development.md.
 - See `justfile`. Use `just test --filter`, `just build` or `just snapshots`.
   Bare `swift test` drops Sparkle and KeyboardShortcuts pins. Never run `just check` on Macs.

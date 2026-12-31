@@ -210,8 +210,7 @@ public final class CleanupSettings {
     }
 
     /// The Keychain item for a provider's key: one for Anthropic, one per server for the
-    /// rest. The assistant reads the same items,
-    /// so a key is saved once.
+    /// rest. A key is saved once.
     nonisolated static func account(for api: CleanupProvider.API, server: URL?) -> String? {
         switch api {
         case .anthropicMessages: "anthropic"

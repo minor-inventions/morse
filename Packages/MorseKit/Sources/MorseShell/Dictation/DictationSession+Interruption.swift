@@ -21,7 +21,7 @@ extension DictationSession {
     }
 
     /// The partial text goes only to the transient, Mac-only clipboard. No
-    /// cleanup provider, assistant, automatic paste, history or transcript log.
+    /// cleanup provider, automatic paste, history or transcript log.
     func recoverInterrupted(_ samples: [Float], job: ReleasedTake) async {
         guard isCurrent(job) else { return }
         guard job.practice == nil, !job.privacy.refresh(field: false),

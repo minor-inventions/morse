@@ -27,8 +27,7 @@ reading Morse's items would make macOS ask for the other signature, and a ChatGP
 token works once, so two copies sharing one could sign each other out. Morse Dev originally copied settings, history, daily counts and words on
 first launch. That put private text in development builds without asking. The one-time
 copy now requires explicit opt-in (`just run --here MORSE_IMPORT_RELEASE=1`).
-Existing Dev data stays in place. Downloaded models (`Morse/Models`, `FluidAudio/`), recordings for evals and the
-assistant's debug files stay in the shared folder, because they are large or are read by
+Existing Dev data stays in place. Downloaded models (`Morse/Models`, `FluidAudio/`), and recordings for evals stay in the shared folder, because they are large or are read by
 the repo's tools rather than by an app. The log subsystem stays `fyi.savi.morse` for both,
 and the process name tells them apart. Both may be installed. Opening Morse still quits Dev to take
 the shortcuts. Dev leaves Morse running and takes input only when launched alone.

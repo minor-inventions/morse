@@ -20,18 +20,18 @@ struct SetupTests {
             #expect(first.engine == nil && first.failure != nil)
             var setup = Setup()
             setup.request(.microphone)
-            setup.refresh(mic: .denied, accessibility: true, screen: false)
+            setup.refresh(mic: .denied, accessibility: true)
             #expect(setup.nextPermission == .microphone)
             setup.saveOnQuit(in: defaults)
         }
 
         var setup = Setup.resume(in: defaults) ?? Setup()
         if interrupted {
-            setup.refresh(mic: .denied, accessibility: true, screen: false)
+            setup.refresh(mic: .denied, accessibility: true)
             #expect(setup.nextPermission == .microphone)
             setup.request(.microphone)
         }
-        setup.refresh(mic: .allowed, accessibility: true, screen: false)
+        setup.refresh(mic: .allowed, accessibility: true)
         #expect(setup.nextPermission == .practice)
         let models = SpeechModels(defaults: defaults) { _, _ in FixedSpeech(text: "See you tomorrow.") }
         await models.start()

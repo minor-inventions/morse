@@ -39,7 +39,7 @@ static float2 lit_behind(float2 p, float2 size, float rise, float corner, float 
     float push = voice * mood.x, busy = saturate(mood.x + mood.y + mood.z + mood.w);
 
     // Nearly even all the way round, and a little fuller under the middle. The taller the glass, the less gets to
-    // the top: a pill is surrounded, and a full chat has as little up there as the notch.
+    // the top: a pill is surrounded, and a tall card has as little up there as the notch.
     float height = saturate(p.y / max(1.0, size.y - corner * 0.3));
     float top = rise > 0 ? 0 : 1 - smoothstep(60.0, 360.0, size.y);
     float round = mix(smoothstep(0.0, 0.42, height), 1.0, top) * mix(0.66, 1.0, height);

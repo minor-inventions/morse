@@ -6,7 +6,6 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorseDictation
-import MorseDo
 import MorseKeys
 import MorseModels
 import MorseSearch
@@ -14,11 +13,11 @@ import MorseShell
 import MorseSpeech
 import Observation
 
-/// Connects the two feature hosts to macOS, the shared pill, settings and history.
+/// Connects the features to macOS, the shared pill, settings and history.
 @MainActor
 @Observable
 final class AppModel {
-    let diagnostics: VisualDiagnostics
+    let diagnostics: Diagnostics
     var phase = Pill.Phase.loading {
         didSet {
             if phase != .problem { currentProblem = nil }
@@ -48,32 +47,19 @@ final class AppModel {
     let history: HistoryStore
     var recent: RecentDictations { history.recent }
     var totals: DailyTotals { history.totals }
-    var aboutYou: AboutYou { history.aboutYou }
     var suggestedSpelling: FollowUp.Spelling?
-    var rememberAboutYou = AppDefaults.shared.object(forKey: AppModel.rememberKey) as? Bool ?? true {
-        didSet { AppDefaults.shared.set(rememberAboutYou, forKey: Self.rememberKey) }
-    }
-    var memoryNote: Chat.MemoryNote?
-    @ObservationIgnored var privateSince = Date.now
     var keepHistory: Bool {
         get { history.keepHistory }
         set {
             guard newValue != history.keepHistory else { return }
-            doing.visualPacing.clear()
             diagnostics.clear(persist: newValue)
-            if !newValue { memoryNote = nil }
             history.keepHistory = newValue
         }
     }
 
     /// The menu bar mark: idle, listening, working or a problem, each a template image in `Assets.xcassets`.
     var mark: Mark {
-        switch doing.session.phase {
-        case .listening: return .listening
-        case .thinking, .acting, .confirming: return .working
-        default: break
-        }
-        return switch phase {
+        switch phase {
         case .idle: .idle
         case .listening: .listening
         case .loading, .working: .working
@@ -102,28 +88,27 @@ final class AppModel {
         }
     }
 
+    /// Opens the search window. Saved, and used straight away when changed. Nil is off.
+    var searchKey = Shortcut.savedSearch(in: AppDefaults.shared) {
+        didSet {
+            guard searchKey != oldValue else { return }
+            Shortcut.saveSearch(searchKey, in: AppDefaults.shared)
+            useSearchKey()
+        }
+    }
+
     let speechModels = SpeechModels(defaults: AppDefaults.shared, loader: SpeechEngines.loader)
     // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
     let providers: ProviderSettings
     let library: LocalLibrary
-    private let intentModel: DownloadedText
-    var intentEngine: (any LocalTextEngine)? {
-        intentModel.isInstalled && !intentModel.needsReplacing ? intentModel : nil
-    }
     let appEmbeddings = AppEmbeddings()
     let localFiles: LocalFiles
     let fileWindow = FileSearchWindow()
     var cleanup: CleanupSettings { providers.cleanup }
-    var assistant: AssistantSettings { providers.assistant }
+    var accounts: ProviderAccounts { providers.accounts }
     let keyMonitor = KeyMonitor()
-    /// The do-it key: Morse does what you say on your Mac.
-    let doing = DoCoordinator()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     let pill = PillPanel()
-    /// The pill is open into the card, to write a request (`AppModel+Chat.swift`).
-    var chatOpen = false
-    /// A request sent from the card is running: the chat stays up above the pill.
-    var chatFollowsRun = false
     /// The panel beside System Settings while a permission is asked for.
     let privacyHelper = PrivacyHelper()
     /// Feeds the pill's voice level while listening.
@@ -139,8 +124,6 @@ final class AppModel {
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestAudio = LiveTestAudio(environment: ProcessInfo.processInfo.environment)
-        /// `just do-suite` only: a made-up app's task, which must never reach a real one.
-        var liveTestAlone = false
     #endif
     let log = Log.make("app")
     /// Coding-agent sessions that told Morse they're done or need you. Memory only.
@@ -157,7 +140,6 @@ final class AppModel {
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
         let text = DownloadedText.app(removesReplaced: !testing && AppDefaults.launch.acceptsInput)
-        intentModel = text
         let active = !testing && AppDefaults.launch.acceptsInput
         let searchDirectory =
             active
@@ -166,7 +148,7 @@ final class AppModel {
         localFiles = LocalFiles(directory: searchDirectory)
         let appIndex = AppIndex(onRemoval: { [localFiles] in localFiles.useEncoder(nil) }) {
             [appEmbeddings, localFiles] progress in
-            let apps = await MacWorkspace().installedApps()
+            let apps = await AppInventory.installed()
             try Task.checkCancellation()
             try await appEmbeddings.prepare(descriptions: apps.map(\.searchText), progress: progress)
             try Task.checkCancellation()
@@ -189,40 +171,25 @@ final class AppModel {
             folder: AppDefaults.snapshotting
                 ? FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
                 : AppIdentity.current.folder, automaticallyPrunes: !AppDefaults.snapshotting)
-        diagnostics = VisualDiagnostics(
+        diagnostics = Diagnostics(
             file: active ? AppIdentity.current.folder.appendingPathComponent("visual-diagnostics.json") : nil,
             persist: history.keepHistory)
         if AppDefaults.startupCheck { return }
         if keepHistory || !testing { history.load() }
-        history.onExpiry = { [weak self] in
-            guard let self else { return }
-            endStalePrivateChat()
-            if pill.showsChat { showPill() }
-        }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         dictation.host = self
         dictation.diagnostics = diagnostics
         observeModelLoads()
-        doing.model = self
         library.searchEnabled = localFiles.enabled
         localFiles.onEnabledChange = { [weak self] enabled in
             self?.library.searchEnabled = enabled
-            if !enabled { self?.fileWindow.close() }
         }
         if active { localFiles.startWatching() }
         if active { dictation.quiet = QuietSound(defaults: AppDefaults.shared) }
         if active { listenForAgents() }
         localFiles.refreshIfIdle()
         Task { await library.refresh() }
-        keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
-        keyMonitor.keepsEscape = { [weak self] in self?.doing.holdsEscape ?? false }
-        assistant.onSelectionChange = { [weak self] activationChanged in
-            self?.doing.settingsChanged()
-            if activationChanged {
-                self?.doing.useKey()
-                self?.showPill()
-            }
-        }
+        keyMonitor.onSearch = { [weak self] in self?.showSearch() }
         useKeys()
         if AppDefaults.launch != .companion {
             Task { await prepare() }
@@ -231,15 +198,6 @@ final class AppModel {
             status = AppDefaults.companionStatus
         }
         pill.onClick = { [weak self] in self?.pillClicked() }
-        doing.canvas.model = self
-        pill.model.canvas = doing.canvas
-        pill.model.recover = { [weak self] recovery in self?.recover(recovery) }
-        pill.onSend = { [weak self] text in self?.sendChat(text) }
-        pill.onAnswer = { [weak self] text in self?.answerChat(text) }
-        pill.onClose = { [weak self] in self?.closeChat() }
-        pill.onClearChat = { [weak self] in self?.clearChat() }
-        pill.model.togglePrivate = { [weak self] in self?.togglePrivateChat() }
-        pill.model.undoMemory = { [weak self] note in self?.undoMemory(note) }
         pill.model.discardTake = { [weak self] id in self?.dictation.discard(id) }
         pill.model.finishTake = { [weak self] id in
             guard let self, self.phase == .listening, self.dictation.activeTake == id else { return }
@@ -247,13 +205,8 @@ final class AppModel {
             self.resetDictationKeys()
             self.dictation.finish(trimQuiet: trim)
         }
-        pill.onDictate = { [weak self] in self?.handle(.click) }
         pill.onFix = { [weak self] in self?.fixProblem() }
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
-        pill.model.stopTask = { [weak self] id in self?.doing.stopFromChat(id) }
-        pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
-        pill.model.decideSend = { [weak self] id, sending in self?.decideSend(id, sending: sending) }
-        pill.onNow = { [weak self] in self?.doing.goNow() }
         meetings.show(in: self)
         if AppDefaults.launch.acceptsInput { watchSecureInput() }
         watchDownload()
@@ -261,23 +214,6 @@ final class AppModel {
             if AppDefaults.launch.acceptsInput { watchLiveTest() }
         #endif
         #if DEBUG
-            if AppDefaults.launch.acceptsInput, let path = ProcessInfo.processInfo.environment["MORSE_VISUAL_EVAL"] {
-                Task { await evaluateVisuals(in: URL(fileURLWithPath: path)) }
-            }
-            if AppDefaults.launch.acceptsInput, let path = ProcessInfo.processInfo.environment["MORSE_LOOK_EVAL"] {
-                let folder = URL(fileURLWithPath: path)
-                if let script = ProcessInfo.processInfo.environment["MORSE_LOOK_LIVE"] {
-                    Task { await evaluateLiveLooks(script, into: folder) }
-                } else if let set = ProcessInfo.processInfo.environment["MORSE_TALK_SET"] {
-                    Task { await evaluateConversation(URL(fileURLWithPath: set), into: folder) }
-                } else if let set = ProcessInfo.processInfo.environment["MORSE_MEMORY_SET"] {
-                    Task { await evaluateMemory(URL(fileURLWithPath: set), into: folder) }
-                } else if let set = ProcessInfo.processInfo.environment["MORSE_REQUEST_SET"] {
-                    Task { await evaluateRequests(URL(fileURLWithPath: set), into: folder) }
-                } else if let set = ProcessInfo.processInfo.environment["MORSE_LOOK_SET"] {
-                    Task { await evaluateLooks(URL(fileURLWithPath: set), into: folder) }
-                }
-            }
             testReopen()
             watchPillStage()
         #endif
@@ -339,7 +275,7 @@ final class AppModel {
     /// Setup temporarily replaces the sidebar and its pages in the Morse window.
     var setupReminder: Task<Void, Never>?
     var setupStart: SetupStart.Path?
-    var setupAccess = Setup(mode: .computer)
+    var setupAccess = Setup()
     var setupOpen = false {
         didSet { if !AppDefaults.snapshotting { showPill() } }
     }

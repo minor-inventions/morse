@@ -40,14 +40,14 @@ struct SetupView: View {
 
     var tapKey: String? { model.activeKeys.tapKey?.label }
     var listening: Bool { page == .practice && model.phase == .listening }
-    private var hasFooter: Bool { page != .goodbye && page != .welcome && page != .macPractice }
+    private var hasFooter: Bool { page != .goodbye && page != .welcome }
 
     var body: some View {
         GeometryReader { window in
             if let start = model.setupStart {
                 SetupStart(model: model, path: start) {
                     model.setupStart = nil
-                    model.setupAccess.select(.dictation)
+                    model.setupAccess.cancelRequest()
                     model.refreshSetup()
                     if model.setupAccess.missing == nil { go(.practice) }
                 }.id(start)
@@ -88,7 +88,7 @@ struct SetupView: View {
         .task {
             guard !AppDefaults.snapshotting else { return }
             while !Task.isCancelled {
-                if model.setupStart == nil && (page == .practice || page == .macPractice || page == .welcome) {
+                if model.setupStart == nil && (page == .practice || page == .welcome) {
                     model.refreshSetup()
                     if page == .practice && model.setupAccess.missing != nil { go(.welcome, backwards: true) }
                 }
@@ -155,15 +155,12 @@ struct SetupView: View {
         case .welcome:
             SetupPermissions(model: model) {
                 model.refreshSetup()
-                if model.setupAccess.mode == .computer || model.setupAccess.missing == nil {
+                if model.setupAccess.missing == nil {
                     model.privacyHelper.close()
                     go(model.setupAccess.nextPermission)
                 }
             }
             .transition(transition)
-        case .macPractice:
-            SetupMacPractice(model: model) { go(.welcome, backwards: true) }
-                .transition(transition)
         case .draft, .result:
             VStack(alignment: .leading, spacing: 24) {
                 HStack {

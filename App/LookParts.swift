@@ -63,7 +63,7 @@ struct PageBar<Controls: View>: View {
                     Image(systemName: "chevron.left").font(Look.bodyStrong)
                         .frame(width: Look.Row.compact, height: Look.Row.compact)
                         .contentShape(.circle)
-                        .assistantGlass(in: Circle(), interactive: true)
+                        .controlGlass(in: Circle(), interactive: true)
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut("[", modifiers: .command)

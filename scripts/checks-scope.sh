@@ -40,7 +40,7 @@ merge_group)
 pull_request)
     if standalone_only; then
         scope false "only docs or standalone files changed, so tests and build skip (the merge queue runs them)"
-    elif unchanged "${standalone[@]}" ':(exclude)scripts/live-do' ':(exclude)scripts/live-test' \
+    elif unchanged "${standalone[@]}" ':(exclude)scripts/live-test' \
         ':(exclude)scripts/release.sh' ':(exclude)scripts/beta_publish.py' ':(exclude)scripts/test-beta-publish.py' \
         ':(exclude).github/workflows/beta.yml' ':(exclude).github/workflows/stable.yml' \
         ':(exclude).github/workflows/auto-merge.yml' ':(exclude).github/workflows/pr-ready.yml'; then

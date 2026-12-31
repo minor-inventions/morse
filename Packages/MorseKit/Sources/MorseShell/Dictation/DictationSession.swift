@@ -13,7 +13,6 @@ public protocol DictationHost: AnyObject {
     var phase: Pill.Phase { get set }
     var howTo: String { get }
     func micAllowed() -> Bool
-    func beginDictation() -> Chat.Draft.Recording?
     func dictationSource() -> (any AudioSource)?
     func resetDictationKeys()
     func showPill()
@@ -23,7 +22,6 @@ public protocol DictationHost: AnyObject {
     func showCopied(_ text: String, revision: Bool)
     func showResult(problem: Problem?, status: String, landed: Bool)
     func askForAccessibilityOnce()
-    func writeDraft(_ text: String, from recording: Chat.Draft.Recording)
     func dictated()
     func listDictation(_ text: String, front: FrontApp?)
     func countDictation(_ count: DailyTotals.Dictation)
@@ -31,11 +29,10 @@ public protocol DictationHost: AnyObject {
     func saveDictation()
 }
 
-/// One dictation at a time. Capture the chat destination on press and freeze the
-/// cleanup choice on release. The assistant uses only the shared audio queue and models.
+/// One dictation at a time. Freeze the cleanup choice on release.
 @MainActor
 public final class DictationSession {
-    public weak var diagnostics: VisualDiagnostics?
+    public weak var diagnostics: Diagnostics?
     public weak var host: (any DictationHost)?
     public var quiet: QuietSound?
     let audio: DispatchQueue
@@ -53,7 +50,6 @@ public final class DictationSession {
     var expiry: Task<Void, Never>?
     var typedFix: Task<Void, Never>?
     var practiceTake: SetupDraft?
-    var chatTake: Chat.Draft.Recording?
     var preparedContext: Task<PreparedContext, Never>?
     static let longestContextWait: Duration = .milliseconds(100)
     static let slowCleanupAfter: Duration = .milliseconds(1500)
@@ -83,7 +79,6 @@ public final class DictationSession {
     }
 
     public var busy: Bool { !takes.isEmpty }
-    public var recordingDraft: Bool { takes.recording != nil && chatTake != nil }
 
     public func loudness(lastSeconds: Double) -> Float {
         recorder.loudness(lastSeconds: lastSeconds)
@@ -113,8 +108,7 @@ public final class DictationSession {
             return false
         }
         let asked = recorder.ask()
-        chatTake = host.beginDictation()
-        practiceTake = chatTake == nil ? practice : nil
+        practiceTake = practice
         host.phase = .listening
         quiet?.begin()
         lookUpContext(front)
@@ -148,7 +142,7 @@ public final class DictationSession {
         _ = privacy.check(
             current: FrontApp.current(), passwordField: start.focus == .password,
             secureInput: SecureInput.isSecret(front:))
-        if privacy.secret || chatTake != nil || previous?.app != front { forgetPrevious() }
+        if privacy.secret || previous?.app != front { forgetPrevious() }
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
             "front: \(front?.bundleID ?? "none", privacy: .public) as \(place.rawValue, privacy: .public), password field \(self.privacy.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.privacy.secureInput, privacy: .public)"
@@ -298,7 +292,7 @@ public final class DictationSession {
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: mode, trace: trace,
                 followUp: job.practice == nil && !secret && previous?.take == job.id - 1,
-                allowInlineEdit: job.practice == nil && !secret && job.chat == nil,
+                allowInlineEdit: job.practice == nil && !secret,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
             guard isCurrent(job) else { return }
             switch result.outcome {

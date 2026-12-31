@@ -8,6 +8,16 @@ import Testing
 /// Explicit opt-in only. Uses the local Claude Code login and synthetic speech, never the clipboard.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["MORSE_CLAUDE_TIMING"] == "1"))
 struct ClaudeCleanupTimingTests {
+    private struct ClaudeCleanup: Cleanup {
+        let client: ClaudeCLI
+        let name: String
+
+        func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
+            try await client.reply(
+                to: CleanupPrompt.message(text), instructions: CleanupPrompt.system, model: name)
+        }
+    }
+
     @Test func synthetic() async throws {
         let client = try #require(
             ClaudeCLI.installed(
@@ -21,7 +31,7 @@ struct ClaudeCleanupTimingTests {
         }
         let model = try #require(models.first { $0.id.contains("haiku") } ?? models.first { $0.id.contains("sonnet") })
         print("Claude discovery \(start.duration(to: .now)), model \(model.id)")
-        let engine = ClaudePolish(planner: ClaudeCLIPlanner(client: client, model: model.id))
+        let engine = ClaudeCleanup(client: client, name: model.id)
         let samples = [
             ("short", "um send it to the the design team"),
             ("medium", LiveCleanupTimingTests.medium),

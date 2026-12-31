@@ -5,7 +5,7 @@ import SwiftUI
 /// `PillBackdrop` draws the glass one.
 struct PillSurface: View {
     let stage: PillStage
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
 
     private var frosted: Bool { stage.surface == .frosted }
 
@@ -29,13 +29,13 @@ struct PillSurface: View {
     }
 }
 
-/// The pill's outline: a capsule, which becomes the card's rounded corners once it's taller
-/// than 52 pt. Read from the size as drawn, so the capsule opening into the card is one shape
+/// The pill's outline: a capsule, which keeps rounded corners once it's taller
+/// than 52 pt. Read from the size as drawn, so growing is one shape
 /// changing, never a swap.
 struct PillShape: InsettableShape {
     var inset: CGFloat = 0
 
-    /// The card's corners, and the most a capsule's ends round.
+    /// The most a capsule's ends round.
     static let cardRadius: CGFloat = 26
 
     func path(in rect: CGRect) -> Path {

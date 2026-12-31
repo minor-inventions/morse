@@ -19,15 +19,7 @@ extension AppModel: DictationHost {
         else { return trigger.reset() }
     }
 
-    func beginDictation() -> Chat.Draft.Recording? {
-        let destination = chatOpen ? pill.draft.recording(during: doing.session.replyID) : nil
-        if chatOpen { doing.canvas.stopTour() }
-        return destination
-    }
-
     func dictationSource() -> (any AudioSource)? {
-        // The take has the mic, so a task on screen ends here. A press that's refused leaves it alone.
-        if doing.visible && !chatOpen { doing.yield() }
         announceStart()
         #if DEBUG || LIVE_TEST
             return liveTestAudio.dictationSource()
@@ -40,10 +32,6 @@ extension AppModel: DictationHost {
         trigger.reset()
         timer?.cancel()
         keyMonitor.catchEscape(false)
-    }
-
-    func writeDraft(_ text: String, from recording: Chat.Draft.Recording) {
-        pill.write(text, from: recording)
     }
 
     func listDictation(_ text: String, front: FrontApp?) {

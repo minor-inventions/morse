@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-@testable import MorseDo
 @testable import MorseModels
 
 @Suite struct ClaudeCLICancellationTests {
@@ -61,7 +60,7 @@ import Testing
         #expect(!received.contains(0x0A), "The child received a complete newline-delimited task")
     }
 
-    private static func wait(for name: String, in scratch: TestFolder, _ limit: Duration) async throws {
+    static func wait(for name: String, in scratch: TestFolder, _ limit: Duration) async throws {
         let deadline = ContinuousClock.now + limit
         while !FileManager.default.fileExists(atPath: scratch.url.appending(path: name).path) {
             try #require(ContinuousClock.now < deadline, "\(name) never appeared")
@@ -81,28 +80,5 @@ import Testing
         }
         try writer.close()
         #expect(try pipe.fileHandleForReading.readToEnd() == nil)
-    }
-
-    private struct Failing: SessionPlanner, PlannerSession {
-        let provider = "Fixture"
-        let model = "synthetic"
-
-        func openSession() -> any PlannerSession { self }
-
-        func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
-            AsyncThrowingStream { $0.finish(throwing: AssistantError.refused) }
-        }
-
-        func close() async {
-            #expect(RunReplies.current?.submit("late correction") == false)
-        }
-    }
-
-    @Test("A failed request rejects late corrections before waiting for session cleanup")
-    func lateCorrection() async throws {
-        let run = AgentRun(task: "Synthetic", planner: Failing(), observer: FixedObserver(), executor: DryRunExecutor())
-        await #expect(throws: AssistantError.refused) {
-            try await RunReplies.$current.withValue(RunReplies()) { _ = try await run.run { _ in } }
-        }
     }
 }

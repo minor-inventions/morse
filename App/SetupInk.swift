@@ -191,7 +191,7 @@ extension SetupView {
                     DragGesture(minimumDistance: 0).updating($touching) { _, active, _ in active = true }.onChanged {
                         _ in
                         guard !holding, model.trigger.state == .idle, model.phase != .working,
-                            MainWindow.window?.isKeyWindow == true, model.setupDraft === draft, !model.chatOpen
+                            MainWindow.window?.isKeyWindow == true, model.setupDraft === draft
                         else { return }
                         model.handle(.practiceDown)
                         holding = true
@@ -203,9 +203,7 @@ extension SetupView {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityLabel(listening ? "Stop dictation" : "Start dictation")
                 .accessibilityAction {
-                    guard MainWindow.window?.isKeyWindow == true, model.setupDraft === draft, !model.chatOpen else {
-                        return
-                    }
+                    guard MainWindow.window?.isKeyWindow == true, model.setupDraft === draft else { return }
                     model.handle(.click)
                 }
         }

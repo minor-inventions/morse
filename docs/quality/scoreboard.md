@@ -249,8 +249,7 @@ release to the next, but it isn't how Savi talks, and it says nothing about a re
 room. The numbers that matter most for testers need his voice:
 
 1. **Record the 30 synthetic prompts** with `just record-evals` (issue #12; the same sitting
-   also records the messy dictations below and the assistant questions in
-   `evals/questions-mine.json`, about 15 minutes in all). Then `just eval --mine` gives WER
+   also records the messy dictations below). Then `just eval --mine` gives WER
    and code words on his voice and mic.
 2. **Ten messy dictations of his own**, said the way he'd really say them: two with "um" or
    "uh", two with a repeated word, three corrections ("Tuesday, no, Wednesday"), and three

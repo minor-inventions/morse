@@ -1,7 +1,6 @@
 #if DEBUG
     import AppKit
     import MorseCore
-    import MorseDo
     import MorseShell
     import os
 
@@ -28,12 +27,25 @@
             }
         }
 
+        /// The notch, then dictation in the bottom pill, light and dark, each handed to `save` with its name.
+        func snapshotPlaces(notchOnly: Bool = false, _ save: (NSWindow, String) -> Void) async {
+            defer {
+                pill.reduceOverride = nil
+                NSApp.appearance = nil
+                snapshotPillDone()
+            }
+            for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                await snapshotNotch(look, save: save)
+                if !notchOnly { await snapshotDictation(look, save: save) }
+            }
+        }
+
         /// Exercise the real notch window even on a Mac without a camera cutout.
         func snapshotNotch(_ look: String, save: (NSWindow, String) -> Void) async {
             guard let screen = NSScreen.main else { return }
             let model = PillPanel.Model()
             model.atTop = true
-            model.opensChat = true
             var panel = NotchPanel(model: model, onPointer: {})
             defer { panel.hide(now: true) }
             let camera = PillHousing(
@@ -68,15 +80,12 @@
             await capture("idle-hat", on: tab)
             model.levels = [0.1, 0.5, 0.85, 0.3, 1, 0.65, 0.2]
             for (name, pill) in [
-                ("listening-hat", Pill.listening), ("done-hat", .assistant(.ended(.done, "Turned on Do Not Disturb"))),
+                ("listening-hat", Pill.listening), ("done-hat", .meeting(.init(.ready("Standup"), opened: true))),
+                ("working-hat", .working),
             ] {
                 _ = model.stage.show(pill, landed: false)
                 await capture(name, on: tab)
             }
-            _ = model.stage.show(
-                .assistant(.working("Checking your calendar for a time that works for everyone next week")),
-                landed: false)
-            await capture("working-hat", on: tab)
             _ = model.stage.show(.copied("Let’s move the review to tomorrow morning", revision: false), landed: false)
             await capture("copied-hat", on: tab)
             _ = model.stage.show(.idle, landed: false)
@@ -122,14 +131,9 @@
             await capture("listening", on: tab)
             _ = model.stage.show(.working, landed: false)
             await capture("transcribing", on: tab)
-            _ = model.stage.show(
-                .assistant(.working("Checking your calendar for a time that works for everyone next week")),
-                landed: false)
-            await capture("working", on: tab)
             let states: [(String, Pill)] = [
-                ("confirming", .assistant(.confirming(label: "Archive in Gmail", remaining: 2))),
-                ("done", .assistant(.ended(.done, "Turned on Do Not Disturb"))),
-                ("failed", .assistant(.ended(.failed, "Couldn’t find that calendar"))),
+                ("cleaning", .cleaning("Claude")),
+                ("done", .meeting(.init(.ready("Standup"), opened: true))),
                 ("problem", .problem(.micNotAllowed)),
                 ("copied", .copied("Let’s move the review to tomorrow morning", revision: false)),
             ]
@@ -137,42 +141,14 @@
                 _ = model.stage.show(pill, landed: false)
                 await capture(name, on: tab)
             }
-            model.showsChat = true
-            model.chat = Chat.turns(history: Self.snapshotChat.entries, live: nil)
-            model.draft = "Can you move the design review to tomorrow morning and let everyone know?"
-            _ = model.stage.show(.chat(.ready), landed: false)
-            await capture("chat", on: tab)
-            for (name, pill) in [("chat-listening", Pill.Compose.listening), ("chat-transcribing", .working)] {
-                _ = model.stage.show(.chat(pill), landed: false)
-                await capture(name, on: tab)
-            }
-            model.draft = ""
-            _ = model.stage.show(.chat(.ready), landed: false)
-            if let last = model.chat.last.flatMap({ Int($0.id) }) {
-                model.recovery = Chat.Recovery(entry: last, generation: 0, kind: .edit(UUID(), "Use a dashed line."))
-                await capture("chat-recovery", on: tab)
-                model.recovery = nil
-            }
-            let session = AgentSession()
-            session.preview(.thinking("Draft a note asking to move it to 3."))
-            var live = Chat.Live(
-                id: 1, request: "Draft a note asking to move it to 3.", steps: ["Opened Mail", "Drafting note"])
-            live.progress = .step("Drafting note")
-            model.chat = Chat.turns(history: [], live: live)
-            model.progress = .assistant(.working("Drafting note"))
-            model.stopControl = Chat.Stop(session: session, drive: false, route: nil, hasSteps: true)
-            await capture("chat-stop", on: tab)
-            (model.stopControl, model.progress) = (nil, nil)
-            if model.cardHeight <= 0 { Log.make("snapshots").error("snapshot failed for notch chat height") }
             let contrast = Look.snapshotContrast
             Look.snapshotContrast = true
             // A view reads the setting once, so it takes a new one.
             panel.hide(now: true)
             panel = NotchPanel(model: model, onPointer: {})
-            model.chat = Chat.turns(history: Self.snapshotChat.entries, live: nil)
-            await capture("chat-contrast", on: tab)
-            model.showsChat = false
-            _ = model.stage.show(.assistant(.ended(.done, "Turned on Do Not Disturb")), landed: false)
+            _ = model.stage.show(.problem(.micNotAllowed), landed: false)
+            await capture("problem-contrast", on: tab)
+            _ = model.stage.show(.meeting(.init(.ready("Standup"), opened: true)), landed: false)
             await capture("done-contrast", on: tab)
             Look.snapshotContrast = contrast
             _ = model.stage.show(.idle, landed: false)

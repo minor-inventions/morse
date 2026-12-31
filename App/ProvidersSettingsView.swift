@@ -18,14 +18,11 @@ struct SettingsOverview: View {
             Text("Features").font(Look.section).accessibilityAddTraits(.isHeader)
             feature("Dictation", detail: dictationDetail, status: dictationStatus, page: .dictation)
             feature(
-                "Assistant", detail: assistantDetail,
-                status: model.assistant.brain == .macCommands
-                    ? "Mac commands"
-                    : settings.problem(for: .assistant) ?? settings.title(model.assistant.selectedItem),
-                page: .task(.assistant))
-            feature(
                 "Meetings", detail: "Call detection and recording",
                 status: model.meetings.notes.startMode.rawValue, page: .meetings)
+            feature(
+                "Search this Mac", detail: "Apps, files, photos and recordings",
+                status: model.localFiles.enabled ? "On" : model.localFiles.configured ? "Off" : "Set up", page: .search)
         }
         general
         connections
@@ -50,11 +47,6 @@ struct SettingsOverview: View {
         return model.cleanup.enabled && model.cleanup.source != .onDevice ? "On" : "On this Mac"
     }
 
-    private var assistantDetail: String {
-        if model.assistant.isOn { return "Model, memory and Mac access" }
-        return "Use Mac commands or choose a model"
-    }
-
     private func feature(_ title: String, detail: String, status: String, page: SettingsNavigation.Screen) -> some View
     {
         SettingsRow {
@@ -77,7 +69,7 @@ struct SettingsOverview: View {
             } label: {
                 Text("Shortcuts").font(Look.rowTitle)
                 Spacer()
-                Text("Dictation and Assistant").foregroundStyle(Look.windowHint)
+                Text("Dictation and search").foregroundStyle(Look.windowHint)
             }
             SettingsRow {
                 navigation.push(.position)
@@ -165,6 +157,7 @@ struct DictationSettings: View {
             }
             taskRow(.cleanup)
             taskRow(.speech)
+            if settings.offersClaudeSetup { taskRow(.polish) }
             SettingsRow {
                 navigation.push(.local)
             } label: {
@@ -199,7 +192,7 @@ struct ProvidersSettingsView: View {
     private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
-        Text("Manage connections here. Choose how to use them in Dictation or Assistant.").settingsNote()
+        Text("Manage connections here. Choose how to use them in Dictation.").settingsNote()
         VStack(alignment: .leading, spacing: 0) {
             ForEach(settings.visibleProviders.filter { $0 != .onDevice }, id: \.self) { item in
                 ProviderRow(settings: settings, item: item, detail: status(item)) {
@@ -207,8 +200,8 @@ struct ProvidersSettingsView: View {
                 }
             }
             if settings.offersClaudeSetup, !settings.visibleProviders.contains(.claudeCLI) {
-                ProviderRow(settings: settings, item: .claudeCLI, detail: "Set up Assistant…") {
-                    navigation.push(.editor(.assistant, .claudeCLI))
+                ProviderRow(settings: settings, item: .claudeCLI, detail: "Set up…") {
+                    navigation.push(.editor(.polish, .claudeCLI))
                 }
             }
             Button {
@@ -240,9 +233,9 @@ struct ProvidersSettingsView: View {
     }
 
     private var defaults: [ProviderItem] {
-        let featured = settings.visibleProviders.filter { $0.cloud == .chatGPT }
+        let featured = settings.visibleProviders.filter { $0.isChatGPT }
         let others = settings.visibleProviders.filter {
-            $0 != .onDevice && $0.cloud != .chatGPT && !settings.recommended(from: $0).isEmpty
+            $0 != .onDevice && !$0.isChatGPT && !settings.recommended(from: $0).isEmpty
         }
         return featured + [.onDevice] + others
     }
@@ -326,7 +319,7 @@ struct AddProvider: View {
 
     private func detail(_ item: ProviderItem) -> String {
         if item == .chatGPT(nil) {
-            return model.assistant.chatGPTIDs.isEmpty ? "Use your plan" : "Add another account"
+            return model.accounts.chatGPTIDs.isEmpty ? "Use your plan" : "Add another account"
         }
         if model.providers.configured.contains(item) { return model.providers.status(item) }
         return item.purpose
@@ -346,9 +339,7 @@ extension ProviderItem {
     }
 
     var purpose: String {
-        var tasks = ProviderTask.allCases.filter(supports).map(\.rawValue)
-        if supportsModel(.decisions) { tasks.append("Decision model") }
-        return tasks.joined(separator: ", ")
+        ProviderTask.allCases.filter(supports).map(\.rawValue).joined(separator: ", ")
     }
 }
 

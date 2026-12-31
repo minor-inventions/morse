@@ -3,10 +3,6 @@ import MorseDesign
 import MorseShell
 import SwiftUI
 
-#if canImport(MorseOverlay)
-    import MorseOverlay
-#endif
-
 #if canImport(MorseCore)
     import MorseCore
 #endif

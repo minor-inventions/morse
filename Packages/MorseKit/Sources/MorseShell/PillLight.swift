@@ -6,17 +6,15 @@ public struct PillMood: Equatable, Sendable {
     public var awake: Double
     public var listening = 0.0
     public var working = 0.0
-    /// A task ended well: the green check. Pasted text stays white.
+    /// Meeting notes are ready: the green check. Pasted text stays white.
     public var finished = 0.0
     public var trouble = 0.0
 
     public init(_ face: NotchFace) {
         awake = face == .resting ? 0 : 1
         switch face {
-        case .listening, .handsFree, .assistant(.listening), .chat(.chat(.listening)): listening = 1
-        case .working, .cleaning, .assistant(.working), .assistant(.saying), .chat(.chat(.working)),
-            .chat(.assistant(.working)), .chat(.assistant(.saying)):
-            working = 1
+        case .listening, .handsFree: listening = 1
+        case .working, .cleaning: working = 1
         case .meeting(let meet):
             // Small, it may be there for hours: no light.
             guard meet.opened else {
@@ -29,9 +27,7 @@ public struct PillMood: Equatable, Sendable {
             case .failed: trouble = 1
             case .offer, .recording: break
             }
-        case .assistant(.ended(.done, _)), .chat(.assistant(.ended(.done, _))): finished = 1
-        case .problem, .chat(.problem), .assistant(.ended(.failed, _)), .chat(.assistant(.ended(.failed, _))):
-            trouble = 1
+        case .problem: trouble = 1
         default: break
         }
     }

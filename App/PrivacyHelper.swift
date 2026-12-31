@@ -118,7 +118,7 @@ final class PrivacyHelper {
             save(panel, folder.appendingPathComponent("privacy-docked.png"))
             let lines: [(String, PrivacyPage, Bool)] = [
                 ("accessibility", .accessibility, false), ("stale", .accessibility, true),
-                ("screen-recording", .screenRecording, false), ("microphone", .microphone, false),
+                ("microphone", .microphone, false),
             ]
             for (name, contrast, dark) in Look.snapshotLooks {
                 Look.snapshotLook(contrast: contrast, dark: dark)
@@ -258,9 +258,7 @@ struct PrivacyHelperView: View {
                     Text(model.page.line(retry: true, app: model.app))
                 }
             } else {
-                Text(
-                    model.page.reopens
-                        ? "Choose Quit & Reopen if asked." : "Confirm with Touch ID or your password if asked.")
+                Text("Confirm with Touch ID or your password if asked.")
             }
             HStack {
                 Button("Show app again") {
@@ -317,11 +315,11 @@ struct PrivacyHelperView: View {
 
 #if DEBUG
     extension AppModel {
-        /// `MORSE_SNAPSHOT_PRIVACY=1`: open Screen Recording for real and shoot only the
+        /// `MORSE_SNAPSHOT_PRIVACY=1`: open Accessibility for real and shoot only the
         /// panel beside System Settings. False, doing nothing, when it isn't set.
         func snapshotPrivacy(into folder: URL, save: (NSWindow, URL) -> Void) async -> Bool {
             guard ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_PRIVACY"] != nil else { return false }
-            openScreenRecording()
+            openAccessibility()
             await privacyHelper.snapshot(into: folder, save: save)
             return true
         }

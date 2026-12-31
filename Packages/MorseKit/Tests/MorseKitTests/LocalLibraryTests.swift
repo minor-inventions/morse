@@ -113,13 +113,6 @@ import Testing
         }
     }
 
-    @Test("Starting Assistant never requests a voice download")
-    func silentAssistant() {
-        let assistant = ProviderChoice.assistant(.init(connection: .openAI, modelID: "test"))
-        let plan = ModelPlan([assistant], excluding: [], ready: { _ in false })
-        #expect(plan.downloads.isEmpty)
-    }
-
     @Test("The review needs each download once and unchecked tasks never block or change another choice")
     func review() throws {
         let fixture = ProviderFixture()
@@ -128,13 +121,13 @@ import Testing
         let missing = ModelPlan(choices, excluding: [.speech], ready: { _ in false })
         #expect(missing.downloads == [.text(.downloaded)])
         #expect(missing.validated(using: settings) == nil)
-        let checked = ModelPlan(choices, excluding: [.cleanup, .assistant], ready: { _ in true })
+        let checked = ModelPlan(choices, excluding: [.cleanup], ready: { _ in true })
         #expect(checked.downloads.isEmpty)
         let changes = try #require(checked.validated(using: settings))
         #expect(Set(changes.map(\.task)) == [.speech])
         let empty = ModelPlan(choices, excluding: Set(ProviderTask.allCases), ready: { _ in true })
         #expect(empty.validated(using: settings) == nil)
-        #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
+        #expect(!settings.cleanup.enabled)
     }
 
     @Test("A stale credential blocks the whole review.")
@@ -143,11 +136,11 @@ import Testing
         let settings = fixture.providers
         try settings.saveKey("test", for: .api(.openAI))
         let choices = settings.recommended(from: .api(.openAI))
-        let plan = ModelPlan(choices, excluding: [.cleanup], ready: { _ in true })
-        #expect(plan.validated(using: settings)?.map(\.task) == [.assistant])
+        let plan = ModelPlan(choices, excluding: [], ready: { _ in true })
+        #expect(plan.validated(using: settings)?.map(\.task) == [.cleanup])
         try settings.saveKey(nil, for: .api(.openAI))
         #expect(plan.validated(using: settings) == nil)
-        #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
+        #expect(!settings.cleanup.enabled)
     }
 
     @Test("The text model is one verified download. A download alone leaves preferences alone")
@@ -168,7 +161,7 @@ import Testing
         await job.value
         #expect(library.ready.contains(.text(.downloaded)))
         #expect(library.active == nil)
-        #expect(!settings.assistant.isOn && !settings.cleanup.enabled)
+        #expect(!settings.cleanup.enabled)
         #expect(library.download(.text(.downloaded)) == nil)
     }
 

@@ -28,8 +28,7 @@ extension AppModel {
         if let resumed = Setup.resume(in: AppDefaults.shared) {
             log.notice("setup: resuming after permission restart")
             diagnostics.signal(
-                .onboarding, resumed.recovered == .screenRecording ? .screen : .accessibility,
-                .resumed, outcome: .passedThrough)
+                .onboarding, .accessibility, .resumed, outcome: .passedThrough)
             if AppDefaults.shared.string(forKey: MainWindow.pageKey) == MainView.Page.settings.rawValue {
                 MainWindow.settings.presentSetup()
             }
@@ -37,15 +36,6 @@ extension AppModel {
             return true
         }
         #if DEBUG
-            if ProcessInfo.processInfo.environment["MORSE_TEST_REOPEN"] == "screen-setup" {
-                // Exercise the actual termination checkpoint without changing any permissions.
-                var interrupted = Setup(mode: .computer)
-                interrupted.request(.screenRecording)
-                beginSetup(interrupted)
-                log.notice("test: reopening from Screen Recording setup")
-                reopenWhenIdle()
-                return true
-            }
             if ProcessInfo.processInfo.environment["MORSE_SHOW_SETUP"] == "1" {
                 beginSetup()
                 return true
@@ -61,7 +51,7 @@ extension AppModel {
 
     func beginSetup(_ access: Setup? = nil) {
         setupStart = access == nil ? .welcome : nil
-        if let access { setupAccess = access } else { setupAccess.select(.computer) }
+        setupAccess = access ?? Setup()
         refreshSetup()
         setupOpen = true
     }
@@ -74,26 +64,21 @@ extension AppModel {
     func refreshSetup() {
         var access = setupAccess
         access.refresh(
-            mic: micAccess, accessibility: setupAccessibility,
-            screen: access.mode == .computer ? ScreenFrame.isAllowed : access.screen)
+            mic: micAccess, accessibility: setupAccessibility)
         if setupAccess != access { setupAccess = access }
     }
 
     func allowInSetup(_ page: PrivacyPage) {
         guard setupOpen, !AppDefaults.snapshotting else { return }
         refreshSetup()
-        guard setupAccess.required.contains(page), !setupAccess.allowed(page) else { return }
+        guard !setupAccess.allowed(page) else { return }
         privacyHelper.close()
         if page.takesDrag && PrivacyEntry.isTranslocated(Bundle.main.bundlePath) {
             fail(.notInApplications)
             return
         }
         setupAccess.request(page)
-        if page == .screenRecording {
-            diagnostics.signal(.onboarding, .screen, .waiting, outcome: .passedThrough)
-        } else {
-            diagnostics.setupPage(page == .microphone ? .microphone : .accessibility)
-        }
+        diagnostics.setupPage(page == .microphone ? .microphone : .accessibility)
         if page == .microphone && micAccess == .notAsked {
             Task { await askForMic() }
             return
@@ -105,21 +90,19 @@ extension AppModel {
                 guard let self else { return false }
                 switch page {
                 case .accessibility: return setupAccessibility
-                case .screenRecording: return ScreenFrame.isAllowed
                 case .microphone: return micAccess == .allowed
                 }
             }
         ) { [weak self] in
             self?.refreshSetup()
-            guard !page.reopens, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == SettingsWindow.bundleID
+            guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == SettingsWindow.bundleID
             else { return }
             NSApp.activate()
             MainWindow.window?.makeKeyAndOrderFront(nil)
         }
     }
 
-    /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`),
-    /// and an assistant saved as Codex moves to a signed-in ChatGPT plan (`moveCutBrain`).
+    /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`).
     /// Qwen3 1.7B goes once nothing uses it, and Decider Flash and Ask's debug snapshots once,
     /// each behind its own flag.
     /// Not in snapshot or live-test runs, which must leave the Mac as they found it.
@@ -143,15 +126,10 @@ extension AppModel {
         removingLeftovers = true
         let keys = AppDefaults.providerKeys
         Task {
-            var outcome = await Task.detached(priority: .utility) { Leftovers.remove(keys: keys) }.value
-            let cut = assistant.cutBrain
-            if !(await providers.moveCutBrain()) { outcome.complete = false }
+            let outcome = await Task.detached(priority: .utility) { Leftovers.remove(keys: keys) }.value
             Leftovers.record(outcome, in: AppDefaults.shared)
             if outcome.removed > 0 {
                 log.notice("launch: removed \(outcome.removed, privacy: .public) leftovers of cut features")
-            }
-            if let cut, assistant.cutBrain == nil, assistant.cloud == .chatGPT {
-                log.notice("launch: moved the assistant from \(cut, privacy: .public) to ChatGPT")
             }
         }
     }
@@ -202,28 +180,12 @@ extension AppModel {
         return true
     }
 
-    /// Screen Recording, for Do it: the page and the drag panel. True if
-    /// it's already allowed.
-    @discardableResult
-    func openScreenRecording() -> Bool {
-        if ScreenFrame.isAllowed { return true }
-        if PrivacyEntry.isTranslocated(Bundle.main.bundlePath) {
-            fail(.notInApplications)
-            return false
-        }
-        showPrivacyPage(.screenRecording, granted: { ScreenFrame.isAllowed }) { [weak self] in
-            self?.reopenWhenIdle()
-        }
-        return false
-    }
-
-    /// Screen Recording takes effect only in a new Morse. Once nothing is in progress (a take
-    /// or a Do it request finishes first), Morse quits and opens itself again.
-    /// Settings are already saved; macOS's own Quit & Reopen does the same if it comes first.
+    /// A grant may only show in a new Morse. Once nothing is in progress (a take finishes
+    /// first), Morse quits and opens itself again. Settings are already saved.
     func reopenWhenIdle(resumeSetup: Bool = false) {
         guard !AppDefaults.snapshotting else { return }
         Task { [weak self] in
-            while let self, ![.idle, .problem, .loading].contains(phase) || doing.visible {
+            while let self, ![.idle, .problem, .loading].contains(phase) {
                 try? await Task.sleep(for: .milliseconds(500))
             }
             guard let self else { return }
@@ -256,10 +218,9 @@ extension AppModel {
         then: (@MainActor () -> Void)? = nil
     ) {
         NSWorkspace.shared.open(page.url)
-        let stage: VisualDiagnostics.Stage =
+        let stage: Diagnostics.Stage =
             switch page {
             case .accessibility: .accessibility
-            case .screenRecording: .screen
             case .microphone: .microphone
             }
         diagnostics.signal(.permissions, stage, .requested, outcome: .passedThrough)

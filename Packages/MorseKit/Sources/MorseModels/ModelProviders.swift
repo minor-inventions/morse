@@ -2,8 +2,7 @@ import Foundation
 import MorseModelCore
 import Synchronization
 
-/// A destination, independent of the job using it. API key connections use the same
-/// fixed Keychain slots as cleanup.
+/// A destination, independent of the job using it.
 public enum ProviderConnection: Hashable, Sendable {
     case api(CleanupProvider)
     case chatGPT(UUID)
@@ -39,52 +38,27 @@ public enum ProviderConnection: Hashable, Sendable {
     }
 }
 
-/// A job chooses its own destination and model. Providers look up the credential when needed.
-public struct ModelSelection: Hashable, Sendable {
-    public let connection: ProviderConnection
-    public let modelID: String
-
-    var catalogEfforts: [ThinkingEffort] = []
-
-    public init(connection: ProviderConnection, modelID: String) {
-        self.connection = connection
-        self.modelID = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
 /// Rejection applies to the shared key, including presets on the same host.
 /// Keep the Keychain item visible for repair, but don't send it again.
 final class ProviderCredentials: KeyStore {
     private let store: any KeyStore
-    private struct State {
-        var rejected = false
-        var generation = 0
-    }
-    private let accounts = Mutex<[String: State]>([:])
+    private let rejected = Mutex<Set<String>>([])
 
     init(_ store: any KeyStore) { self.store = store }
 
     var isSharedAcrossProcesses: Bool { store.isSharedAcrossProcesses }
     func contains(_ account: String) -> Bool { store.contains(account) }
     func key(for account: String) -> String? { isRejected(account) ? nil : store.key(for: account) }
-    func isRejected(_ account: String) -> Bool { accounts.withLock { $0[account]?.rejected == true } }
-    func generation(_ account: String) -> Int { accounts.withLock { $0[account]?.generation ?? 0 } }
-    func reject(_ account: String) { invalidate(account, rejected: true) }
-
-    private func invalidate(_ account: String, rejected: Bool) {
-        accounts.withLock {
-            $0[account, default: State()].generation += 1
-            $0[account]?.rejected = rejected
-        }
-    }
+    func isRejected(_ account: String) -> Bool { rejected.withLock { $0.contains(account) } }
+    func reject(_ account: String) { rejected.withLock { _ = $0.insert(account) } }
 
     func setKey(_ key: String?, for account: String) throws {
         try store.setKey(key, for: account)
-        invalidate(account, rejected: false)
+        rejected.withLock { _ = $0.remove(account) }
     }
 }
 
-/// Resolves a specific selection. No global active provider, conversation or tool permissions.
+/// Resolves a specific selection. No global active provider.
 public struct ModelProviders: Sendable {
     let localText: (any LocalTextEngine)?
     let keys: any KeyStore

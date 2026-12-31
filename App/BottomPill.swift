@@ -3,14 +3,14 @@ import MorseCore
 import MorseShell
 import SwiftUI
 
-/// The pill and the chat at the bottom of the screen. `PillPanel` decides when it shows.
+/// The pill at the bottom of the screen. `PillPanel` decides when it shows.
 @MainActor
 final class BottomPill {
     let window = PlaceWindow(size: PillPanel.size)
     private let model: PillPanel.Model
     private var leaving: Task<Void, Never>?
     private var contentFrame: CGRect {
-        window.frame.divided(atDistance: PillPanel.chatShadowRoom, from: .minYEdge).remainder
+        window.frame.divided(atDistance: PillPanel.lightRoom, from: .minYEdge).remainder
     }
 
     init(model: PillPanel.Model) {
@@ -24,7 +24,7 @@ final class BottomPill {
         window.contentView = host
     }
 
-    /// Only one place draws the state, so only one field takes the typing.
+    /// Only one place draws the state.
     private struct Content: View {
         let model: PillPanel.Model
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -33,7 +33,7 @@ final class BottomPill {
             let reduced = model.reduceOverride ?? reduceMotion
             ZStack {
                 if !model.atTop {
-                    PillView(model: model).padding(.bottom, PillPanel.chatShadowRoom)
+                    PillView(model: model).padding(.bottom, PillPanel.lightRoom)
                         // One piece, so his black rises with him.
                         .geometryGroup()
                         .transition(
@@ -59,7 +59,7 @@ final class BottomPill {
         leaving?.cancel()
         leaving = nil
         var frame = Pill.frame(size: PillPanel.size, screen: screen.frame, visible: screen.visibleFrame)
-        frame.origin.y -= Pill.shadowRoom + PillPanel.chatShadowRoom
+        frame.origin.y -= Pill.shadowRoom + PillPanel.lightRoom
         if window.frame != frame { window.setFrame(frame, display: true) }
         if !window.isVisible { window.orderFrontRegardless() }
     }
@@ -90,20 +90,7 @@ final class BottomPill {
             return Pill.idleContains(mouse, panel: contentFrame, drawn: size, expanded: model.stage.hovering)
         }
         return Pill.clickArea(
-            model.stage.pill, panel: contentFrame, drawn: model.drawn, canReply: model.replyTo != nil)?
+            model.stage.pill, panel: contentFrame, drawn: model.drawn)?
             .contains(mouse) == true
-    }
-
-    /// Where the conversation scrolls, on the screen. Nil while the pill has something else.
-    var transcript: CGRect? {
-        let above: CGFloat
-        switch model.stage.pill {
-        case .chat: above = model.drawn.height + Look.Space.x4
-        case .assistant: above = 0
-        default: return nil
-        }
-        return CGRect(
-            x: window.frame.midX - ChatCardGlass.width / 2, y: contentFrame.minY + Pill.shadowRoom + above,
-            width: ChatCardGlass.width, height: CardInset.chatHeight - (model.composing ? model.composerGrowth : 0))
     }
 }

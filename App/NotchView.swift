@@ -9,11 +9,11 @@ struct NotchView: View {
     let model: PillPanel.Model
     let housing: PillHousing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
     @State private var light = PillLight()
 
     private var face: NotchFace {
-        model.atTop ? NotchFace(model.stage, chat: model.showsChat, camera: housing.camera) : .resting
+        model.atTop ? NotchFace(model.stage, camera: housing.camera) : .resting
     }
     private var out: Bool { model.atTop && housing.out }
     private var camera: CGSize { housing.rect.size }
@@ -25,15 +25,15 @@ struct NotchView: View {
         let face = face
         // `out`, not the housing's own: on his way to the bottom of another screen the strip leaves with him.
         let form = NotchForm(
-            face, housing.presented(fullScreen: false, out: out), card: model.cardHeight, agents: agentLines)
-        let mark = NotchMark.Shape(face, progress: model.progress)
+            face, housing.presented(fullScreen: false, out: out), agents: agentLines)
+        let mark = NotchMark.Shape(face)
         let motion = motion(face), scene = Lit.Scene(mood: PillMood(face), light: light)
         let edge = UnevenRoundedRectangle(
             bottomLeadingRadius: form.corner, bottomTrailingRadius: form.corner, style: .continuous)
         ZStack(alignment: .top) {
             Heard(model: model) { NotchGlass(form: form, scene: scene, sound: $0, motion: motion) }
             NotchWords(face: face, model: model, camera: camera, width: form.width)
-                .frame(width: form.width, height: form.height - form.apron)
+                .frame(width: form.width, height: form.height)
                 .frame(height: form.height, alignment: .top)
                 .clipShape(edge)
                 .animation(motion, value: form)
@@ -46,7 +46,7 @@ struct NotchView: View {
                     .opacity(beside(face) ? 1 : 0)
                     .animation(motion, value: beside(face))
                 NotchCompanion(
-                    face: face, progress: model.progress, camera: camera, middle: middle, out: out, model: model
+                    face: face, camera: camera, middle: middle, out: out, model: model
                 )
                 .animation(motion, value: form)
                 if model.recordsBehind, out || face != .resting {
@@ -68,7 +68,6 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
-        .readsLightMode()
         .environment(\.lit, solid ? nil : scene)
         .contentShape(Rectangle())
         .onTapGesture { if clicks(face) { model.click() } }
@@ -84,8 +83,6 @@ struct NotchView: View {
         guard !reduceMotion else { return nil }
         return switch face {
         case .resting: .spring(duration: 0.34, bounce: 0.06)
-        // The tallest shape: the same bounce would throw it.
-        case .chat: .spring(duration: 0.48, bounce: 0.12)
         default: .spring(duration: 0.46, bounce: 0.24)
         }
     }
@@ -105,8 +102,7 @@ struct NotchView: View {
     private func clicks(_ face: NotchFace) -> Bool {
         switch face {
         case .resting: out
-        case .offer, .locked, .hint, .handsFree, .assistant(.ended): true
-        case .assistant(.working), .assistant(.saying): model.replyTo != nil
+        case .offer, .locked, .hint, .handsFree: true
         // At rest a click does what it does without a meeting.
         case .meeting(let meet): !meet.opened
         default: false
@@ -115,7 +111,7 @@ struct NotchView: View {
 
     private func controls(_ face: NotchFace) -> Bool {
         switch face {
-        case .problem, .chat, .assistant(.confirming): true
+        case .problem: true
         case .meeting(let meet): meet.opened
         default: false
         }
@@ -126,7 +122,7 @@ struct NotchView: View {
         case .resting, .offer:
             model.waiting
                 ? "\(model.agentsSpoken) Click to go to the first."
-                : model.opensChat ? "Message Morse" : "Talk to Morse"
+                : "Talk to Morse"
         case .locked(let app, _): Pill.lockMessage(app: app, key: model.key)
         case .hint(let key): Pill.hintMessage(key: key, tapKey: model.key)
         case .download(let download): download.message
@@ -137,11 +133,6 @@ struct NotchView: View {
         case .cleaning(let provider): Pill.cleaningMessage(provider: provider)
         case .pasted: "Pasted"
         case .copied(let text, let revision): "\(text). \(revision ? "Revision copied" : "Copied to the clipboard")"
-        case .assistant(.listening(let heard)): "Morse is listening: \(heard)"
-        case .assistant(.working(let step)): "Morse is working: \(step)"
-        case .assistant(.saying(let step, let words)): "\(step). Morse says: \(words)"
-        case .assistant(.ended(_, let text)): text
-        case .assistant(.confirming), .chat: "Morse"
         case .meeting(let meet): meet.words
         }
     }
@@ -150,7 +141,6 @@ struct NotchView: View {
 /// One face throughout, always on his side of the camera.
 private struct NotchCompanion: View {
     let face: NotchFace
-    let progress: Pill?
     let camera: CGSize
     let middle: CGFloat
     let out: Bool
@@ -211,7 +201,7 @@ private struct NotchCompanion: View {
 
     private var happy: Bool {
         switch face {
-        case .pasted, .assistant(.ended(.done, _)): true
+        case .pasted: true
         case .meeting(let meet): if case .ready = meet.state { true } else { false }
         default: false
         }
@@ -219,17 +209,11 @@ private struct NotchCompanion: View {
 
     private var expression: CompanionExpression {
         switch face {
-        case .listening, .handsFree, .assistant(.listening), .chat(.chat(.listening)): .listening
-        case .working, .cleaning, .assistant(.working), .chat(.chat(.working)): .thinking
+        case .listening, .handsFree: .listening
+        case .working, .cleaning: .thinking
         case .meeting(let meet): meet.state.expression
-        case .pasted, .assistant(.ended(.done, _)): .landed
+        case .pasted: .landed
         case .copied: .speaking
-        case .assistant(.saying): .thinking
-        case .chat(let pill):
-            switch progress ?? pill {
-            case .assistant(.working), .assistant(.saying): .thinking
-            default: .rest
-            }
         default: .rest
         }
     }
@@ -242,17 +226,12 @@ private struct NotchMark: View {
         case recording(Pill.Meet.Voice)
         case badge(PillBadge.Kind)
 
-        init(_ face: NotchFace, progress: Pill?) {
+        init(_ face: NotchFace) {
             switch face {
             case .listening, .handsFree: self = .bars
             case .working, .cleaning: self = .dots
             case .locked: self = .badge(.lock)
-            case .assistant(let assist): self = Shape(assist)
-            case .problem, .chat(.problem): self = .badge(.problem)
-            case .chat(.chat(.listening)): self = .bars
-            case .chat(.chat(.working)): self = .dots
-            case .chat(let pill):
-                if case .assistant(let assist) = progress ?? pill { self = Shape(assist) } else { self = .dot }
+            case .problem: self = .badge(.problem)
             case .meeting(let meet):
                 switch meet.state {
                 case .offer: self = .badge(.question)
@@ -262,17 +241,6 @@ private struct NotchMark: View {
                 case .failed: self = .badge(.problem)
                 }
             case .resting, .offer, .hint, .download, .pasted, .copied: self = .dot
-            }
-        }
-
-        private init(_ assist: Pill.Assist) {
-            switch assist {
-            case .listening: self = .bars
-            case .working, .saying: self = .dots
-            case .confirming: self = .dot
-            case .ended(.done, _): self = .badge(.done)
-            case .ended(.failed, _): self = .badge(.failed)
-            case .ended(.stopped, _): self = .badge(.stopped)
             }
         }
     }
@@ -325,7 +293,7 @@ private struct NotchMark: View {
             } else {
                 NotchBars(
                     levels: levels.indices.map { index in
-                        // The newest sound is in the middle and moves out to both ends, as in the chat.
+                        // The newest sound is in the middle and moves out to both ends.
                         let away = abs(index - levels.count / 2)
                         return levels[levels.count - 1 - away] * [1, 0.86, 0.62, 0.38][min(3, away)]
                     }, open: shape == .bars, ink: lit == nil ? Look.capsuleInk : .white,

@@ -2,17 +2,6 @@ import Foundation
 
 /// A view of the existing history rows. No separate history or index.
 public struct HistorySearch: Sendable {
-    public enum Scope: Sendable {
-        case dictations, questions
-
-        public func includes(_ entry: RecentDictations.Entry) -> Bool {
-            switch self {
-            case .dictations: entry.answer == nil
-            case .questions: entry.answer != nil
-            }
-        }
-    }
-
     public struct App: Identifiable, Equatable, Sendable {
         public let id: String
         public let name: String
@@ -22,7 +11,7 @@ public struct HistorySearch: Sendable {
     public static func apps(in recent: RecentDictations) -> [App] {
         var seen = Set<String>()
         return recent.entries.compactMap { entry in
-            guard Scope.dictations.includes(entry), let id = entry.bundleID,
+            guard let id = entry.bundleID,
                 id.contains(where: { !$0.isWhitespace }), entry.app.contains(where: { !$0.isWhitespace }),
                 seen.insert(id).inserted
             else { return nil }
@@ -38,12 +27,11 @@ public struct HistorySearch: Sendable {
     public let days: [Day]
 
     public init(
-        _ recent: RecentDictations, query: String, scope: Scope? = nil, bundleID: String? = nil,
+        _ recent: RecentDictations, query: String, bundleID: String? = nil,
         calendar: Calendar = .current
     ) {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let matches = recent.entries.filter { entry in
-            if let scope, !scope.includes(entry) { return false }
             guard bundleID == nil || entry.bundleID == bundleID else { return false }
             return terms.allSatisfy {
                 entry.text.localizedCaseInsensitiveContains($0) || entry.app.localizedCaseInsensitiveContains($0)
@@ -64,16 +52,5 @@ public struct HistorySearch: Sendable {
         guard let index = entries.firstIndex(where: { $0.id == selected }) else { return entries.first }
         let next = index + (direction == .down ? 1 : -1)
         return entries.indices.contains(next) ? entries[next] : entries[index]
-    }
-}
-
-extension RecentDictations.Entry {
-    public var hasCopyableAnswer: Bool {
-        answer?.contains(where: { !$0.isWhitespace }) == true
-    }
-
-    public var historyCopyText: String {
-        if let answer, hasCopyableAnswer { return answer }
-        return text
     }
 }

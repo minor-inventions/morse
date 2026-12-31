@@ -36,7 +36,7 @@ struct SetupProviders: View {
                 }
             } else {
                 option(.onDevice, "On this Mac")
-                ForEach(model.assistant.chatGPTIDs, id: \.self) { id in
+                ForEach(model.accounts.chatGPTIDs, id: \.self) { id in
                     option(.chatGPT(id), settings.title(.chatGPT(id)))
                 }
                 option(.chatGPT(nil), "Continue with ChatGPT")
@@ -110,7 +110,7 @@ struct SetupProviders: View {
                 }
             }
             if case .api(let provider) = source, provider.api == .openAIChat, choices.isEmpty {
-                AssistantModelField(settings: settings, task: .cleanup, item: source, previous: nil, submit: select)
+                ModelField(settings: settings, task: .cleanup, item: source, previous: nil, submit: select)
             }
         }
     }

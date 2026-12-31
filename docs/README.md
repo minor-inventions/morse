@@ -8,23 +8,21 @@ that adds a doc.
 | Doc | What it's for | Read it when |
 |---|---|---|
 | [README.md](../README.md) | What Morse is, how to install it, what it does, privacy in short, how to build it | First |
-| [guide.md](guide.md) | For users: every feature and setting, the assistant, Do it, and the full privacy list | When you want to know how something works |
+| [guide.md](guide.md) | For users: every feature and setting, and the full privacy list | When you want to know how something works |
 | [development.md](development.md) | Building from source, where the `just` recipes are, how MorseDictation turns speech into a paste, where things live | Before your first build |
 | [AGENTS.md](../AGENTS.md) | The judgment calls no check makes, and where things are. `CLAUDE.md` links to it. The checked rules are in `scripts/guards.sh` and the other checks `scripts/check.sh` runs | Before changing any code |
 | [Agent evals](../evals/agent/README.md) | Replay development tool failures in an isolated Claude Code fixture | Before changing agent instructions, skills or tool behavior |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How outside contributors can help | Before opening an issue or PR |
 | [SCOPE.md](../SCOPE.md) | What's being built now, next, and not at all | Before proposing a feature |
 | [.out-of-scope/](../.out-of-scope/README.md) | Ideas we've said no to, one file each, with why | Before proposing a feature |
-| [VISION.md](../VISION.md) | Where Morse is going: dictation, then "show me", then "do it" | To understand the long game |
+| [VISION.md](../VISION.md) | Where Morse is going | To understand the long game |
 | [SECURITY.md](../SECURITY.md) | How to report a vulnerability privately | When you find one |
 
 ## In docs/
 
 | Doc | What it's for | Read it when |
 |---|---|---|
-| [computer-use.md](computer-use.md) | Do it work tracker, acceptance criteria, benchmarks and design references | Before changing how Morse acts or verifies a result |
 | [PLAN.md](PLAN.md) | The plan from 2026-11-23: research, stack, the four weeks, risks. A status section at the top says what has shipped | To see where the roadmap stands |
-| [Remembered workflows](design/remembered-workflows.md) | Retention, rollback and review for user-taught commands | Before saving a workflow |
 | [security/threat-model.md](security/threat-model.md) | What an attacker or a careless bug could do through each permission, file, key and dependency; what stops it; the privacy promise checked against the code; ranked briefs for what's open | Before touching permissions, the clipboard, keys, history, downloads, updates or releases |
 | [check-host.md](check-host.md) | Running `just run`, `snapshots`, `live-test` and `install` on another Mac of yours over SSH: setup, signing, grants | Before `just check-host-setup`, or when something runs somewhere unexpected |
 | [RELEASING.md](RELEASING.md) | How betas and stable releases build and publish on GitHub, and where the keys are | Before running `just beta` or `just stable` |
@@ -32,23 +30,15 @@ that adds a doc.
 | [qa/compat-matrix.md](qa/compat-matrix.md) | Which apps dictation works in, what was tested how, bugs found, hand tests | Before a release, or a change to pasting, places or password handling |
 | [quality/scoreboard.md](quality/scoreboard.md) | Speed and accuracy, one row per release, and the budgets `just scoreboard` holds them to | Before a release, or to see if a change made Morse slower or less accurate |
 | [adr/README.md](adr/README.md) | The few decisions that are hard to reverse, why each was made, and when to write one | Before changing what one covers (`scripts/adr-check.sh` says), and before writing one |
-| [research/computer-use.md](research/computer-use.md) | Mac pilot, phases 7–12 and proposed 210-case benchmark | Before expanding Do it shortcuts, verification or undo |
-| [research/intent.md](research/intent.md) | Local request classification, capability checks, training data and evaluation results | Before changing assistant routing |
-| [research/mail-search.md](research/mail-search.md) | Can Morse find a message in Apple Mail without Full Disk Access: Spotlight measured from a signed build (no Mail results), outside reports, which route Milestone 3 should take, and the AppleScript timings still to measure | Before building Mail search or replies |
-| [research/assistant.md](research/assistant.md) | History (Ask was removed once Do it replaced it): Morse as a voice assistant that answers about the screen and draws on it: prior art, dictation vs question, seeing the screen, local and cloud models, voices, the overlay, privacy, measured numbers, the proposed stages and phases, and every decision for Savi | Before building any part of the assistant |
-| [research/assistant-latency.md](research/assistant-latency.md) | Historical (before the 2026-12-16 cuts): where the assistant's wait went on Savi's setup: the brain's first token measured, prompt caching checked on OpenAI and Anthropic, Fish Audio's first sound, the early start's saving and cost, and where the slow 10% comes from | Before working on the assistant's speed |
 | [research/cleanup-latency.md](research/cleanup-latency.md) | Where cleanup's time goes, measured against OpenAI | Before working on cleanup speed |
 | [research/cleanup-models.md](research/cleanup-models.md) | Which local model should clean up dictation: what other projects measured and other apps ship, and Qwen3 1.7B against Qwen3.5 2B, Gemma 4 E4B and E2B, and Apple's model on Morse's cleanup set, before and after the local check was fixed, E2B on spoken self-corrections, and what reading its instructions once saves | Before changing the local cleanup model or its check |
 | [research/model-providers.md](research/model-providers.md) | Which speech, language and voice providers Morse could support, by API shape | Before adding a provider |
 | [research/cohere-transcribe.md](research/cohere-transcribe.md) | Cohere Transcribe 2 and Nano against Parakeet on Morse's test sets: accuracy split as the scoreboard does, speed on Core ML, MLX and transformers, memory, noise, what adopting it would take | Before adding or switching a speech engine |
-| [research/assistant-locator.md](research/assistant-locator.md) | History (the locator went with Ask): pointing exactly: the locator (Accessibility, then text read off the picture) against v2's pixels, Set-of-Mark numbers, a local grounding model and OpenAI's computer-use model, on mock windows and ScreenSpot-Pro's macOS screens; hits, wrong marks, latency; the debug snapshot | Before changing how Morse finds what to point at |
-| [research/speech-providers.md](research/speech-providers.md) | Parakeet against Deepgram and newer local speech models, measured on one Mac; what LiveKit is for | Before adding a speech engine, or planning the assistant or a remote stage |
+| [research/speech-providers.md](research/speech-providers.md) | Parakeet against Deepgram and newer local speech models, measured on one Mac; what LiveKit is for | Before adding a speech engine or a remote stage |
 | [research/speech-landscape.md](research/speech-landscape.md) | Every cloud speech-to-text and voice provider worth considering, open models on the Mac measured here, LiveKit's lists, a ranked shortlist and the order to add them | Before adding a speech provider, a voice, or a local speech model |
 | [research/wake-word.md](research/wake-word.md) | History (Morse dropped the wake word on 2026-12-16): saying "hey Morse" instead of pressing the key, six detector families measured on one Mac, the mic dot, energy, how dictation ends | Before any always-listening feature |
 | [research/open-source-and-free-runners.md](research/open-source-and-free-runners.md) | Making the repo public so betas and checks run on GitHub's free `xcode-27` runner: which Xcode each free image has and when 27.3 lands, what it costs, a history scan for secrets and personal details, the beta workflow's settings in public, and a step-by-step path | Before changing repo visibility, where betas build, or adding CI checks on PRs |
-| [design/pill-motion.md](design/pill-motion.md) | How the pill moves between states, the listening meter, the assistant's chat card, Reduce Motion and how to film each transition | Before changing the pill or adding a state to it |
-| [design/visual-answers.md](design/visual-answers.md) | Visual answer routing, rendering, interaction and storage | Before adding diagrams or charts to assistant replies |
-| [design/marks.md](design/marks.md) | The marks guide mode draws: the look options and the pick, each mark's shape, the motion, and when marks show and go | Before changing how Morse points or draws |
+| [design/pill-motion.md](design/pill-motion.md) | How the pill moves between states, the listening meter, Reduce Motion and how to film each transition | Before changing the pill or adding a state to it |
 | [design/system.md](design/system.md) | The design system: Look's tokens and shared parts, how to use them, the literal check, and the link to the full reference | Before building or changing any UI |
 | [brand/](brand/) | The companion in all four states as SVG and the wordmark as PNG, drawn by `just brand` | When you need the logo |
 
@@ -58,7 +48,7 @@ that adds a doc.
 |---|---|---|
 | [iPhone](../iPhone/README.md) | Local voice control experiment, permissions and test coverage | Before working on the iPhone app or its Live Activity |
 | [.agents/skills/](../.agents/skills/) | Commands a person starts by name: `/grill-me`, `/to-spec`, `/to-tickets`, `/concept-loop`, `/release`, `/qa` | Before a feature, a design or a release |
-| [evals/](../evals/) | Test sets for `just eval`: what `say` speaks and the expected text; `decisions/`, the decision model's labelled checks for `just decide-eval`; `looks/`, when a text answer should ask to see the screen | Before changing the pipeline, a word list or the decision rules |
+| [evals/](../evals/) | Test sets for `just eval`: what `say` speaks and the expected text; `screens/`, the picture fixtures | Before changing the pipeline or a word list |
 
 ## Decisions (ADRs)
 

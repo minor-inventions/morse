@@ -3,13 +3,14 @@ import MorseCore
 import MorseModels
 
 public enum ProviderTask: String, CaseIterable, Sendable {
-    case speech = "Speech to text", cleanup = "Cleanup", assistant = "Assistant"
+    case speech = "Speech to text", cleanup = "Cleanup", polish = "Polish with Claude"
 }
 
 /// A concrete model, including its billing identity. A draft changes nothing by itself.
 public enum ProviderChoice: Equatable, Sendable {
     case speech(SpeechModel)
-    case assistant(ModelSelection)
+    /// Claude Code, for polishing one past dictation when asked.
+    case polish(String)
     case cleanup(CleanupProvider, String, String)
     case planCleanup(UUID, String)
     case localCleanup(LocalTextModel)
@@ -18,7 +19,7 @@ public enum ProviderChoice: Equatable, Sendable {
     public var task: ProviderTask {
         switch self {
         case .speech: .speech
-        case .assistant: .assistant
+        case .polish: .polish
         case .cleanup, .planCleanup, .localCleanup: .cleanup
         case .off(let task): task
         }
@@ -26,7 +27,7 @@ public enum ProviderChoice: Equatable, Sendable {
 
     public var item: ProviderItem? {
         switch self {
-        case .assistant(let choice): choice.connection.item
+        case .polish: .claudeCLI
         case .cleanup(let provider, _, _): .api(provider)
         case .planCleanup(let id, _): .chatGPT(id)
         case .speech, .localCleanup: .onDevice
@@ -37,8 +38,7 @@ public enum ProviderChoice: Equatable, Sendable {
     public var id: String {
         switch self {
         case .speech(let model): model.id
-        case .assistant(let choice): choice.modelID
-        case .cleanup(_, let id, _), .planCleanup(_, let id): id
+        case .cleanup(_, let id, _), .planCleanup(_, let id), .polish(let id): id
         case .localCleanup(let model): model.rawValue
         case .off: ""
         }
@@ -50,7 +50,7 @@ extension ProviderItem {
         switch task {
         case .speech: self == .onDevice
         case .cleanup: supportsModel(.cleanup)
-        case .assistant: supportsModel(.assistant)
+        case .polish: supportsModel(.polish)
         }
     }
 }
@@ -71,13 +71,13 @@ extension ProviderSettings {
     public var visibleProviders: [ProviderItem] {
         let connected = configured
         var result: [ProviderItem] = [.onDevice]
-        let accounts = connected.filter { $0.cloud == .chatGPT }
+        let accounts = connected.filter { $0.isChatGPT }
         if !accounts.isEmpty {
             result += accounts
         } else {
             result.append(.chatGPT(nil))
         }
-        return result + connected.filter { $0.cloud != .chatGPT }
+        return result + connected.filter { !$0.isChatGPT }
     }
 
     /// More than one thing to pick for `task`, here or from a provider that could be added:
@@ -88,22 +88,22 @@ extension ProviderSettings {
 
     public func items(for task: ProviderTask, localReady: Bool = true) -> [ProviderItem] {
         let items = visibleProviders.filter { $0.supports(task) }
-        let plans = items.filter { $0.cloud == .chatGPT && profile($0)?.status == .ready }
+        let plans = items.filter { $0.isChatGPT && profile($0)?.status == .ready }
         let remaining = items.filter { !plans.contains($0) && $0 != .onDevice }
-        let ready = remaining.filter { $0.cloud != .chatGPT && !options($0, for: task).isEmpty && problem($0) == nil }
+        let ready = remaining.filter { !$0.isChatGPT && !options($0, for: task).isEmpty && problem($0) == nil }
         let local: [ProviderItem] = items.contains(.onDevice) ? [.onDevice] : []
         let available = localReady ? local + ready : ready + local
         return plans + available + remaining.filter { !ready.contains($0) }
     }
 
-    /// An unavailable Assistant model must not replace working models in other rows.
+    /// An unavailable model must not replace working models in other rows.
     public func problem(for task: ProviderTask) -> String? {
         switch task {
         case .speech: return nil
-        case .assistant: return assistant.selectedItem.flatMap { problem($0) }
+        case .polish: return problem(.claudeCLI)
         case .cleanup:
             guard cleanup.enabled, let item = cleanup.source else { return nil }
-            if let issue = problem(item, checkingAssistant: false) { return issue }
+            if let issue = problem(item, checkingCatalog: false) { return issue }
             if cleanup.model.isEmpty { return "Choose a model" }
             if item == .onDevice {
                 guard let model = LocalTextModel(rawValue: cleanup.model) else { return "Choose a model" }
@@ -118,8 +118,8 @@ extension ProviderSettings {
     public func current(_ task: ProviderTask, speech: SpeechModel) -> ProviderChoice {
         switch task {
         case .speech: return .speech(speech)
-        case .assistant:
-            if let choice = assistant.selection { return .assistant(choice) }
+        case .polish:
+            if !accounts.claudeModel.isEmpty { return .polish(accounts.claudeModel) }
         case .cleanup:
             if cleanup.enabled {
                 if let provider = cleanup.provider { return .cleanup(provider, cleanup.model, cleanup.address) }
@@ -145,7 +145,7 @@ extension ProviderSettings {
     }
 
     public func accountLabel(_ profile: ChatGPTAccount) -> String {
-        assistant.chatGPTIDs.count > 1 ? profile.label : profile.name
+        accounts.chatGPTIDs.count > 1 ? profile.label : profile.name
     }
 
     public func label(_ choice: ProviderChoice) -> String {
@@ -157,7 +157,7 @@ extension ProviderSettings {
             return name
         }
         if case .api(let provider) = choice.item { return provider.model(choice.id)?.name ?? choice.id }
-        if choice.item?.cloud == .chatGPT {
+        if choice.item?.isChatGPT == true {
             return CleanupProvider.openAI.model(choice.id)?.name ?? (choice.id.isEmpty ? "Choose a model" : choice.id)
         }
         return choice.id
@@ -168,13 +168,12 @@ extension ProviderSettings {
         if item == .onDevice {
             switch task {
             case .speech: return LocalModelOption.speechOptions.compactMap(\.choice)
-            case .assistant: return []
+            case .polish: return []
             case .cleanup: return LocalModelOption.cleanupOptions.compactMap(\.choice)
             }
         }
         switch task {
-        case .assistant:
-            return assistantOptions(item).map(ProviderChoice.assistant)
+        case .polish: return models(.claudeCLI, for: .polish).map { .polish($0.id) }
         case .cleanup:
             if case .chatGPT(let id?) = item, profile(item)?.status == .ready {
                 return models(.chatGPT(id), for: .cleanup).map { .planCleanup(id, $0.id) }
@@ -195,7 +194,7 @@ extension ProviderSettings {
         }
     }
 
-    /// Prefer the fast model for edits and the more capable one for answers. Never
+    /// Prefer the fast model for edits. Never
     /// invent a model ID on an account whose list is missing or different.
     public func recommended(
         from item: ProviderItem, appleAvailable: Bool = LocalTextModel.appleAvailable
@@ -219,8 +218,7 @@ extension ProviderSettings {
         let advertised = connection(item).flatMap { catalogs[$0] }.map { Set($0.map(\.id)) }
         return ProviderTask.allCases.compactMap { task in
             let choices = options(item, for: task).filter { advertised?.contains($0.id) ?? true }
-            let desired = task == .assistant ? models.dropFirst().first?.id : models.first?.id
-            return choices.first { $0.id == desired } ?? choices.first
+            return choices.first { $0.id == models.first?.id } ?? choices.first
         }
     }
 }
@@ -230,13 +228,13 @@ extension ProviderSettings {
     /// The UI also checks any pending downloads and changes to permissions.
     public func isValid(_ choice: ProviderChoice) -> Bool {
         switch choice {
-        case .assistant(let selection): return canUse(selection)
+        case .polish(let model): return canUseClaude(model)
         case .planCleanup(let id, let model): return canSelectPlanCleanup(id, model: model)
         case .localCleanup(let model): return canSelectLocalCleanup(model)
         case .cleanup(let provider, let id, let address):
             return cleanupID(provider, model: id, address: address) != nil
         case .speech: return true
-        case .off(let task): return task == .cleanup || task == .assistant
+        case .off(let task): return task != .speech
         }
     }
 }

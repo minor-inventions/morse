@@ -3,7 +3,7 @@ import MorseShell
 import SwiftUI
 
 struct SetupStart: View {
-    enum Path { case welcome, meetings, assistant }
+    enum Path { case welcome, meetings }
     let model: AppModel
     let path: Path
     let dictate: () -> Void
@@ -12,13 +12,11 @@ struct SetupStart: View {
     @State private var keepAutomatic = false
     @State private var meetingStep = Setup.MeetingStep.preference
     @State private var tapped = false
-    @State private var answered = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @AppStorage(MainWindow.pageKey, store: AppDefaults.shared) private var destination = MainView.Page.home
 
     private var revisiting: Bool { MainWindow.settings.presentingSetup }
     private var meetings: Bool { path == .meetings || (path == .welcome && selection == 1) }
-    private var assistant: Bool { path == .assistant || (path == .welcome && selection == 2) }
     private var title: String {
         switch path {
         case .welcome: "What would you like to try?"
@@ -30,7 +28,6 @@ struct SetupStart: View {
             case .recording: "Watch the red dot"
             case .notes: "Your notes are ready"
             }
-        case .assistant: "Ask Morse"
         }
     }
 
@@ -57,13 +54,11 @@ struct SetupStart: View {
                             Button {
                                 if let previous = meetingStep.back {
                                     meetingStep = previous
-                                } else if answered {
-                                    answered = false
                                 } else {
                                     model.setupStart = .welcome
                                 }
                             } label: {
-                                Label(meetings ? "Meeting notes" : "Assistant", systemImage: "chevron.left")
+                                Label("Meeting notes", systemImage: "chevron.left")
                             }.buttonStyle(.plain).keyboardShortcut("[", modifiers: .command)
                         }
                         Text(title).font(Look.setupTitle(narrow)).tracking(-1)
@@ -74,7 +69,6 @@ struct SetupStart: View {
                             case .welcome:
                                 row("Dictate text", "waveform", 0)
                                 row("Take meeting notes", "calendar", 1)
-                                row("Ask Morse", "bubble.left.and.bubble.right", 2)
                             case .meetings:
                                 if meetingStep != .preference {
                                     Text(meetingDetail).font(Look.setupBody).foregroundStyle(Look.windowHint)
@@ -87,9 +81,6 @@ struct SetupStart: View {
                                         row("Keep automatic recording", "record.circle", 2)
                                     }
                                 }
-                            case .assistant:
-                                row("Split a bill", "receipt", 0)
-                                row("Plan a weekend", "map", 1)
                             }
                         }.padding(.top, Look.SetupStyle.sectionGap)
                         Spacer(minLength: 32)
@@ -106,7 +97,7 @@ struct SetupStart: View {
                     if !narrow || path != .welcome {
                         VStack(spacing: 24) {
                             SetupCompanion(
-                                page: tapped || answered || meetingStep == .notes ? .draft : .welcome, listening: false,
+                                page: tapped || meetingStep == .notes ? .draft : .welcome, listening: false,
                                 levels: [], small: true
                             )
                             .frame(width: 96).scaleEffect(tapped && !reduced ? 1.12 : 1)
@@ -121,7 +112,6 @@ struct SetupStart: View {
         }
         .animation(reduced ? nil : .easeOut(duration: 0.22), value: selection)
         .animation(reduced ? nil : .easeOut(duration: 0.22), value: meetingStep)
-        .animation(reduced ? nil : .easeOut(duration: 0.2), value: answered)
         .animation(reduced ? nil : .spring(duration: 0.32), value: tapped)
         .task(id: tapped) {
             guard tapped else { return }
@@ -132,7 +122,6 @@ struct SetupStart: View {
             .onChange(of: model.snapshotStart, initial: true) { _, name in
                 guard AppDefaults.snapshotting else { return }
                 ask = name == "offer"
-                answered = name == "answer"
                 meetingStep =
                     [
                         "consent": Setup.MeetingStep.consent, "practiceCall": .practice,
@@ -152,7 +141,6 @@ struct SetupStart: View {
         return Button {
             if path == .meetings { ask = index == 1; keepAutomatic = index == 2 } else { selection = index }
             tapped = false
-            answered = false
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: icon).font(Look.SetupStyle.optionIcon).frame(width: 24)
@@ -221,24 +209,6 @@ struct SetupStart: View {
                     .background(Look.sheet, in: RoundedRectangle(cornerRadius: Look.SetupStyle.paperRadius))
                     .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
             }.buttonStyle(.plain).accessibilityHint("Preview only. No recording starts.")
-        } else if assistant {
-            let bill = path == .welcome || selection == 0
-            VStack(alignment: .leading, spacing: 16) {
-                if answered {
-                    Text(bill ? "$28 each." : "Walk the waterfront, stop for lunch, then explore the ferry building.")
-                        .font(Look.setupBody)
-                }
-                HStack {
-                    Text(bill ? "Split $84 three ways" : "Plan a Saturday in San Francisco")
-                    Spacer()
-                    Button {
-                        answered.toggle()
-                    } label: {
-                        Image(systemName: "arrow.up.circle.fill").font(.title)
-                    }.buttonStyle(.plain).accessibilityLabel("Preview answer")
-                }
-            }.padding(20).frame(maxWidth: 370).background(
-                Look.sheet, in: RoundedRectangle(cornerRadius: Look.SetupStyle.paperRadius))
         } else {
             Text("“It was $84 for the three of us.”").font(.custom("Georgia", size: 28))
                 .padding(Look.SetupStyle.paperInset).frame(maxWidth: 400, minHeight: 180)
@@ -262,8 +232,6 @@ struct SetupStart: View {
         if meetingStep == .practice { return "Start practice" }
         if meetingStep == .recording { return "Stop" }
         if meetingStep == .notes { return revisiting ? "Done" : "Open Meetings" }
-        if path == .assistant && !answered { return "Try question" }
-        if path == .assistant { return model.canOpenChat ? "Open Chat" : "Set up Assistant" }
         return "Continue"
     }
 
@@ -272,8 +240,6 @@ struct SetupStart: View {
         case .welcome:
             if meetings {
                 model.setupStart = .meetings
-            } else if assistant {
-                model.setupStart = .assistant
             } else {
                 dictate()
             }
@@ -284,16 +250,6 @@ struct SetupStart: View {
             }
             if !revisiting { destination = .meetings }
             model.setupOpen = false
-        case .assistant:
-            if !answered { answered = true; return }
-            if !revisiting { destination = .assistant }
-            model.setupOpen = false
-            if model.canOpenChat {
-                model.openChat()
-            } else {
-                MainWindow.settings.show(.assistant, returningTo: revisiting ? nil : .assistant)
-                destination = .settings
-            }
         }
     }
 }

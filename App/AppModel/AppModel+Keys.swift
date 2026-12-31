@@ -15,7 +15,13 @@ extension AppModel {
     /// Recording a shortcut temporarily disables global keys, including Escape.
     /// Keep the original key available until it finishes the current take.
     var shortcutEditorBusy: Bool {
-        AppDefaults.launch == .companion || doing.visible || (phase != .loading && switchingBusy) || trigger.isListening
+        let taking =
+            switch phase {
+            case .loading: false
+            case .idle, .problem: dictation.busy
+            case .listening, .working: true
+            }
+        return AppDefaults.launch == .companion || taking || trigger.isListening
     }
 
     func keysChanged(from old: KeyBindings, to new: KeyBindings) {
@@ -47,11 +53,11 @@ extension AppModel {
     }
 
     /// Why `action` can't have a new shortcut, in a few words for under its field: it's the
-    /// do-it key, or macOS's. Nil when it's free.
+    /// search key, or macOS's. Nil when it's free.
     func refusal(for action: Action) -> (Shortcut) -> String? {
         { [weak self] shortcut in
             guard let self else { return nil }
-            if shortcut == doing.shortcut { return "That’s the do-it key." }
+            if shortcut == searchKey { return "That’s the search key." }
             if SystemShortcuts.enabled().contains(shortcut) { return "macOS already uses \(shortcut.label)." }
             return nil
         }
@@ -59,7 +65,7 @@ extension AppModel {
 
     func useKeys() {
         useDictationKeys()
-        doing.useKey()
+        useSearchKey()
         showPill()
     }
 
@@ -83,19 +89,6 @@ extension AppModel {
     func handle(_ event: Trigger.Event, for action: Action? = nil) {
         guard AppDefaults.launch.acceptsInput else { return }
         if case .down = event, action != nil, !dictationEnabled { return }
-        // A reply uses the mic without dismissing the task. Esc still belongs to the assistant.
-        if event == .escape, doing.holdsEscape {
-            doing.escape()
-            if !doing.session.phase.isRunning && trigger.isListening { dictation.cancel() }
-            return
-        }
-        if doing.visible && !chatOpen {
-            switch event {
-            case .down, .up, .interrupted, .mouseDown, .tick: break
-            case .escape: return doing.escape()
-            default: return
-            }
-        }
         let listening = phase == .listening || trigger.isListening
         if event == .click, !listening, !dictationEnabled { return }
         let handsFree = trigger.isHandsFree
@@ -106,8 +99,6 @@ extension AppModel {
         let commands = trigger.handle(
             event, at: ProcessInfo.processInfo.systemUptime,
             frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
-        // A modifier down may still be the start of a capital letter or ⌘Return.
-        if doing.visible && !chatOpen && !commands.contains(.listen) { return schedule() }
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(event) → \(commands)"
             log.debug("key \(line, privacy: .public)")

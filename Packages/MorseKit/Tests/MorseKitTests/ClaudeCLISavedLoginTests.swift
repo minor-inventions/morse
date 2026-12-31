@@ -23,10 +23,7 @@ import Testing
             check: #"test "${USER:-}" = "\#(localUser)""#, status: Self.savedStatus)
         _ = try await cli.client.models()
         #expect(cli.client.signInMethod == "Claude.ai")
-        let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
-        var reply = ""
-        for try await piece in planner.plan(ClaudeCLITests.turn) { reply += piece }
-        #expect(reply == "OK")
+        #expect(try await cli.ask() == "OK")
         #expect(try cli.userFrames().count == 1)
         #expect(try cli.lines("statusChecks").count == 2)
         #expect(try !cli.lines("arguments").joined().contains("fixture-login"))
@@ -62,7 +59,7 @@ import Testing
     }
 
     @Test(
-        "Missing or changed identity after discovery stops text and images before model selection",
+        "Missing or changed identity after discovery stops the text before model selection",
         arguments: [
             #"{"apiProvider":"firstParty"}"#,
             #"{"apiProvider":"firstParty","email":"test@example.invalid","tokenSource":"claude.ai"}"#,
@@ -76,10 +73,7 @@ import Testing
                 """, status: Self.savedStatus)
         _ = try await cli.client.models()
         try Data().write(to: cli.root.appending(path: "changed"))
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(ClaudeCLITests.turn, model: "claude-test") { _ in Issue.record("Unexpected reply")
-            }
-        }
+        await #expect(throws: AssistantError.self) { try await cli.ask() }
         #expect(try cli.userFrames().isEmpty)
         #expect(try !cli.requests().contains { $0["subtype"] == "set_model" })
     }

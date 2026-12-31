@@ -7,7 +7,7 @@ import Testing
 @testable import MorseModels
 
 @Suite @MainActor struct PlanCleanupTests {
-    @Test("Cleanup uses the chosen ChatGPT plan, only this transcript, and no assistant thread or API key")
+    @Test("Cleanup uses the chosen ChatGPT plan, only this transcript, and no API key")
     func standalone() async throws {
         let store = ProviderFixture()
         let fixture = try ChatGPTFixture()
@@ -36,7 +36,7 @@ import Testing
         }
         let settings = store.reopen(http: http)
         try settings.saveKey("paid-key", for: .api(.openAI))
-        let accounts = settings.assistant.providers.chatGPT
+        let accounts = settings.accounts.providers.chatGPT
         let account = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         let plan = ProviderConnection.chatGPT(account.id)
         try await settings.load(plan) { [.init(id: "quick", name: "Quick")] }
@@ -46,7 +46,6 @@ import Testing
         #expect(settings.usedFor(plan.item) == ["Cleanup"])
         #expect(settings.usedFor(.api(.openAI)).isEmpty)
         let reopened = store.reopen(http: http)
-        #expect(reopened.assistant.selection == nil)
         let engine = try #require(reopened.cleanup.forDictation)
         #expect(!engine.allowsBackup)
         #expect(try await engine.clean("um move it") == "Move it.")
@@ -111,7 +110,7 @@ import Testing
         let unavailable = try #require(settings.cleanup.forDictation)
         await #expect(throws: CleanupError.noModel) { try await unavailable.clean("test") }
         try #require(settings.selectPlanCleanup(profile.id, model: "new"))
-        _ = try await settings.assistant.providers.chatGPT.signOut(profile.id)
+        _ = try await settings.accounts.providers.chatGPT.signOut(profile.id)
         #expect(settings.cleanup.forDictation == nil)
         #expect(store.reopen().cleanup.forDictation == nil)
     }
@@ -144,7 +143,7 @@ import Testing
         }
         await #expect(throws: CancellationError.self) { try await task.value }
         http.resume.continuation.finish()
-        let accounts = settings.assistant.providers.chatGPT
+        let accounts = settings.accounts.providers.chatGPT
         #expect(try await accounts.accessToken(for: profile.id) == "renewed")
         #expect(http.sent.withLock { $0 } == 0)
     }

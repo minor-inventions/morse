@@ -172,8 +172,6 @@ struct PillPlaceTests {
             (.handsFree, .handsFree(finish: false), true), (.working, .working, true),
             (.cleaning("Groq"), .cleaning("Groq"), true),
             (.copied("Hi", revision: true), .copied("Hi", revision: true), true),
-            (.assistant(.working("Clicking")), .assistant(.working("Clicking")), true),
-            (.chat(.ready), .chat(.chat(.ready)), true),
             (.meeting(.init(.writing, opened: true)), .meeting(.init(.writing, opened: true)), false),
         ] as [(Pill, NotchFace, Bool)])
     func faces(pill: Pill, face: NotchFace, holds: Bool) {
@@ -192,15 +190,6 @@ struct PillPlaceTests {
         _ = stage.hover(true)
         #expect(NotchFace(stage, camera: false) == .locked("Terminal", explains: true))
         #expect(!NotchFace(stage).opens)
-    }
-
-    @Test("The conversation stays up over whatever happens while it's open")
-    func chat() {
-        var stage = PillStage()
-        for pill in [Pill.assistant(.working("Clicking")), .problem(.noSound), .chat(.listening)] {
-            _ = stage.show(pill)
-            #expect(NotchFace(stage, chat: true) == .chat(pill))
-        }
     }
 
     @Test("Hovering offers the click, explains the lock and finishes hands-free; a paste shows for a moment")

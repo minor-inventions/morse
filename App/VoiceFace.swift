@@ -25,7 +25,7 @@ struct DesktopCompanion: View {
     var agents = IdleMorse.Agents()
     /// The pill just opened under the pointer.
     var greets = false
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// One more for each "needs you" glance: the eyes pop once as they open.
     @SwiftUI.State private var pops = 0

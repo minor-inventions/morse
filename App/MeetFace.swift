@@ -111,7 +111,7 @@ struct MeetRow: View {
     var body: some View {
         HStack(spacing: Look.Space.x8) {
             if case .recording(let since, _) = meet.state {
-                // As without a meeting, a click on him opens the chat or starts dictation.
+                // As without a meeting, a click on him starts dictation.
                 Button(action: model.click) {
                     HStack(spacing: Look.Space.x6) {
                         Text(meet.words).font(Look.bodyMedium).fixedSize()
@@ -119,7 +119,7 @@ struct MeetRow: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .accessibilityHint(model.opensChat ? "Message Morse" : "Talk to Morse")
+                .accessibilityHint("Talk to Morse")
             } else {
                 Text(verbatim: meet.words).font(Look.bodyMedium).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)

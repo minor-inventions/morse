@@ -52,7 +52,7 @@ extension ProviderSettings {
     package func canSelectLocalCleanup(_ model: LocalTextModel) -> Bool {
         switch model {
         case .apple: LocalTextModel.appleAvailable
-        case .downloaded: assistant.providers.downloadedEngine != nil
+        case .downloaded: accounts.providers.downloadedEngine != nil
         }
     }
 

@@ -15,8 +15,6 @@ struct PillMeetingTests {
         #expect(Pill(.idle, handsFree: false, blockedBy: "Terminal", meeting: muted) == shown)
         #expect(Pill(.listening, handsFree: false, meeting: muted) == .listening)
         #expect(Pill(.idle, handsFree: false, copied: "Hi", meeting: muted) == .copied("Hi", revision: false))
-        #expect(SharedPill.shown(dictation: shown, session: .init(.idle), chatOpen: true) == .chat(.ready))
-        #expect(SharedPill.shown(dictation: shown, session: .init(.idle)) == shown)
     }
 
     @Test func thePointerOpensThem() {

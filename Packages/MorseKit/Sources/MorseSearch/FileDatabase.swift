@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 
-/// Only the index actor opens this store. The shared service has no network or planner dependency.
+/// Only the index actor opens this store. The shared service has no network dependency.
 final class FileDatabase {
     enum Failure: Error { case storage }
     private let db: OpaquePointer

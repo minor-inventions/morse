@@ -1,4 +1,4 @@
-import MorseOverlay
+import MorseCore
 import SwiftUI
 
 /// The share card's look (spec #251, board P7) and the sheet around it (P6). The card is

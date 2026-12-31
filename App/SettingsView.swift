@@ -13,7 +13,7 @@ struct SettingsView: View {
     @AppStorage("chatGPTPlanExplained", store: AppDefaults.shared) private var explained = false
 
     private var readyPlans: [UUID] {
-        model.assistant.chatGPTIDs.filter { model.providers.profile(.chatGPT($0))?.status == .ready }
+        model.accounts.chatGPTIDs.filter { model.providers.profile(.chatGPT($0))?.status == .ready }
     }
 
     var body: some View {
@@ -85,9 +85,6 @@ struct SettingsView: View {
         case .meetings: MeetingPreferences(notes: model.meetings.notes)
         case .dictation: DictationSettings(model: model)
         case .accounts: ProvidersSettingsView(model: model)
-        case .assistantModels: ModelPicker(model: model, task: .assistant, changingAssistant: true)
-        case .macAccess: AssistantAccessSettings(model: model)
-        case .memory: MemorySettings(model: model)
         case .updates: UpdateSettings(updates: updates)
         case .local: LocalModelList(model: model)
         case .search: FileSettings(model: model)
@@ -99,7 +96,7 @@ struct SettingsView: View {
                 if let connected { navigation.connected(connected) } else { navigation.back() }
             }
         case .editor(let task, let item, let draft):
-            AssistantModelField(settings: model.providers, task: task, item: item, previous: draft) { choice in
+            ModelField(settings: model.providers, task: task, item: item, previous: draft) { choice in
                 navigation.push(.review(choice))
             }
         }

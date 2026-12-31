@@ -175,8 +175,8 @@ timed out on its first beta, and Savi doesn't want to pursue it. Option (a) cove
   which ships its licence file.
 - Downloaded at run time, not in the repo: Parakeet (CC-BY-4.0, attribution needed in the
   app's credits), Cohere Transcribe 2 Nano (Apache-2.0 per `cohere-transcribe.md`), Kokoro
-  and Phonon voices (Apache-2.0), LocalVQE (Apache-2.0). Cua Driver is fetched by
-  `scripts/cua.sh`, which pins its `LICENSE.md` by hash and ships it in the bundle. The
+  and Phonon voices (Apache-2.0), LocalVQE (Apache-2.0). Cua Driver was
+  fetched and shipped with its licence until the Assistant was removed on 2026-12-30. The
   openWakeWord models (CC BY-NC-SA) were only ever tried in research and never committed.
 
 ### The beta workflow in public

@@ -98,20 +98,11 @@ final class ClaudeSession {
         guard selected["model"] as? String == model else { throw AssistantError.badModel }
     }
 
-    func plan(_ turn: PlannerTurn, model: String, receive: (String) -> Void) throws {
+    func send(_ text: String, model: String, receive: (String) -> Void) throws {
         // Also neutralize token-leading file mentions without rewriting email addresses.
-        var blocks: [Object] = ([turn.text] + turn.corrections).map {
-            ["type": "text", "text": $0.replacingOccurrences(of: #"(?<!\S)@"#, with: "＠", options: .regularExpression)]
-        }
-        if let frame = turn.frame {
-            blocks.insert(
-                [
-                    "type": "image",
-                    "source": ["type": "base64", "media_type": "image/jpeg", "data": frame.base64EncodedString()],
-                ], at: 1)
-        }
+        let safe = text.replacingOccurrences(of: #"(?<!\S)@"#, with: "＠", options: .regularExpression)
         try pipe.send([
-            "type": "user", "message": ["role": "user", "content": blocks],
+            "type": "user", "message": ["role": "user", "content": [["type": "text", "text": safe]]],
             "session_id": "", "parent_tool_use_id": NSNull(),
         ])
         do {
@@ -123,7 +114,7 @@ final class ClaudeSession {
     }
 }
 
-/// The model and session must stay the same across all turns on one pipe.
+/// The model and session must stay the same for the whole reply.
 struct ClaudeReply {
     private typealias Object = [String: Any]
     private var confirmed = false
@@ -171,8 +162,7 @@ struct ClaudeReply {
                 {
                     throw AssistantError.refused
                 }
-                guard let text = try AnthropicPlanner.event(event)?.text, !text.isEmpty else { continue }
-                if bytes == 0, event["type"] as? String == "content_block_start" { continue }
+                guard let text = try Self.text(event, first: bytes == 0), !text.isEmpty else { continue }
                 bytes += text.utf8.count
                 guard bytes <= 128 * 1024 else { throw AssistantError.cutOff }
                 receive(text)
@@ -184,6 +174,17 @@ struct ClaudeReply {
                 return
             default: break
             }
+        }
+    }
+
+    /// Each text block after the first starts on a new line.
+    private static func text(_ event: Object, first: Bool) throws -> String? {
+        if event["type"] as? String == "content_block_start" {
+            let isText = (event["content_block"] as? Object)?["type"] as? String == "text"
+            return isText && !first ? "\n" : nil
+        }
+        do { return try AnthropicCleanup.event(event)?.text } catch let error as CleanupError {
+            throw AssistantError(error)
         }
     }
 
@@ -223,6 +224,6 @@ private struct CLIModelList {
         let title = (label as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let name = title.isEmpty ? id : title
         return ProviderModel(
-            id: id, name: names.insert(name).inserted ? name : "\(name) (\(id))", operations: [.assistant])
+            id: id, name: names.insert(name).inserted ? name : "\(name) (\(id))", operations: [.polish])
     }
 }

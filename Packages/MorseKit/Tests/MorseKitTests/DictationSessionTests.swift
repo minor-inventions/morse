@@ -82,16 +82,6 @@ import Testing
         #expect(take.withheldCleanup)
     }
 
-    @Test("An assistant reply keeps its draft destination and skips cleanup after the card closes")
-    func reply() {
-        let session = session()
-        session.chatTake = Chat.Draft().recording(during: UUID())
-        let take = DictationSession.ReleasedTake(session)
-        session.chatTake = nil
-        #expect(take.chat?.skipsCleanup == true)
-        #expect(session.cleanupForTake(take) == nil)
-    }
-
     @Test("A password discovered after release still blocks cleanup for that take")
     func password() {
         let session = session()
@@ -130,7 +120,7 @@ import Testing
     // The app ends a task on screen when the session asks where the audio comes from.
     @Test("A press while an earlier take is still going, or without the microphone, never reaches the audio")
     func refusedPress() {
-        let host = DraftHost()
+        let host = TestDictationHost()
         host.phase = .idle
         let busy = session()
         busy.host = host
@@ -148,7 +138,7 @@ import Testing
 
     @Test("A press that starts asks for the audio once, already listening, so the pill times the new take")
     func startedPress() {
-        let host = DraftHost()
+        let host = TestDictationHost()
         host.phase = .idle
         host.allowed = true
         host.source = SilentSource()
@@ -168,7 +158,7 @@ import Testing
     @Test("An error during recording stops the mic without replacing the error", arguments: StopEvent.allCases)
     func recordingError(event: StopEvent) async throws {
         let session = session()
-        let host = DraftHost()
+        let host = TestDictationHost()
         session.host = host
         let mic = SilentSource()
         let started = session.takes.begin()
@@ -195,7 +185,7 @@ import Testing
     @Test("A normal release keeps the take for transcription when the host switches to working")
     func normalRelease() throws {
         let session = session()
-        let host = DraftHost()
+        let host = TestDictationHost()
         session.host = host
         host.session = session
         let mic = SilentSource()
@@ -214,7 +204,7 @@ import Testing
 
     @Test func cancelBeforeRecorderReturns() throws {
         let session = session()
-        let host = DraftHost()
+        let host = TestDictationHost()
         session.host = host
         let started = session.takes.begin()
         let id = try #require(started)
@@ -228,29 +218,12 @@ import Testing
         #expect(session.activeTake == next && next != nil)
     }
 
-    @Test("Switching private mode replaces the draft while speech is still in flight")
-    func discardedDraft() throws {
+    @Test("Coming back after a private app switch cannot restore delivery")
+    func privateSwitch() throws {
         let session = session()
-        let host = DraftHost()
-        session.host = host
-        session.chatTake = host.draft.recording(during: nil)
-        let job = try release(session)
-        host.draft = Chat.Draft()
-        host.draft.edit("New question", during: nil)
-        session.paste(
-            "private detail", samples: [], changes: [], job: job, cleanup: nil, by: nil,
-            backupSent: false, signals: [])
-        #expect(host.draft.text == "New question")
-    }
-
-    @Test("Returning to the draft after a private app switch cannot restore delivery")
-    func privateDraftSwitch() throws {
-        let session = session()
-        let host = DraftHost()
+        let host = TestDictationHost()
         host.expectedProblem = .privatePasteStopped
         session.host = host
-        host.draft.edit("Existing question", during: nil)
-        session.chatTake = host.draft.recording(during: nil)
         let chat = FrontApp(name: "Chat", bundleID: nil, pid: 41)
         session.privacy = TakePrivacy(front: chat)
         let job = try release(session)
@@ -261,30 +234,26 @@ import Testing
             "private detail", samples: [], changes: [], job: job, cleanup: nil, by: nil,
             backupSent: false, signals: [])
         #expect(host.reportedProblem == .privatePasteStopped)
-        #expect(host.draft.text == "Existing question")
         #expect(job.result == .discarded)
     }
 
-    @Test func cancelledTranscriptCannotOverwriteDraft() throws {
+    @Test("A transcript that arrives after a cancel is pasted, counted and saved nowhere")
+    func cancelledTranscript() throws {
         let session = session()
-        let host = DraftHost()
+        let host = TestDictationHost()
         session.host = host
-        let run = UUID()
-        host.draft.edit("What should I pack", during: run)
-        session.chatTake = host.draft.recording(during: run)
         let job = try release(session)
         session.discard(job.id)
         session.paste(
             "for the hike?", samples: [], changes: [], job: job, cleanup: nil, by: nil,
             backupSent: false, signals: [])
-        #expect(host.draft.text == "What should I pack")
-        #expect(host.draft.destination == .reply(run))
         #expect(!session.isCurrent(job))
+        #expect(job.result != .completed)
     }
 
     @Test func cancelDuringRecordingStopsOnce() throws {
         let session = session()
-        let host = DraftHost()
+        let host = TestDictationHost()
         session.host = host
         let mic = SilentSource()
         let started = session.takes.begin()
@@ -314,7 +283,7 @@ import Testing
 
     @Test func diagnosticsPrivacyAndFailures() async throws {
         let session = session()
-        let store = VisualDiagnostics()
+        let store = Diagnostics()
         session.diagnostics = store
         let job = try release(session)
         let samples: [Float] = [0, 1, -1, 1]
@@ -344,30 +313,6 @@ import Testing
         _ = secret.privacy.check(current: nil, passwordField: true) { _ in false }
         await session.diagnose(.init(take: secret, samples: samples, interrupted: false, levels: nil))
         #expect(store.records.isEmpty)
-    }
-
-    @Test("A released reply reaches the original draft without touching history")
-    func draftDelivery() async throws {
-        let session = session()
-        let diagnostics = VisualDiagnostics()
-        session.diagnostics = diagnostics
-        let host = DraftHost()
-        session.host = host
-        let run = UUID()
-        session.chatTake = host.draft.recording(during: run)
-        let job = try release(session)
-        session.chatTake = nil
-        _ = try #require(job.chat)
-        session.paste(
-            "keep going", samples: [], changes: [], job: job, cleanup: nil, by: nil, backupSent: false, signals: [])
-        #expect(host.draft.destination == .reply(run))
-        #expect(host.draft.text == "keep going")
-        await session.diagnose(.init(take: job, samples: [], interrupted: false, levels: nil))
-        let row = try #require(diagnostics.records.first)
-        #expect(row.chat && row.outcome == .committed && row.feature == .dictation)
-        #expect(row.durationMS == job.trace.total?.milliseconds)
-        #expect(!String(decoding: try diagnostics.report(), as: UTF8.self).contains("keep going"))
-        #expect(host.phase == .idle)
     }
 }
 

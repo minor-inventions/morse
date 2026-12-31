@@ -1,5 +1,4 @@
 import AppKit
-import MorseDo
 import MorseKeys
 import MorseShell
 
@@ -20,60 +19,11 @@ extension AppModel {
                 let feed = note.object as? String
                 MainActor.assumeIsolated { self?.liveTestAudio.receive(feed) }
             }
-            #if DEBUG
-                if let marker = ProcessInfo.processInfo.environment["MORSE_TYPED_SUITE"],
-                    UUID(uuidString: marker) != nil
-                {
-                    DistributedNotificationCenter.default().addObserver(
-                        forName: .init(marker), object: nil, queue: .main
-                    ) { [weak self] note in
-                        guard let id = note.object as? String, let input = LiveDoFixture.pages[id],
-                            let pid = note.userInfo?["pid"] as? Int32
-                        else { return }
-                        MainActor.assumeIsolated {
-                            guard let self, !self.keepHistory, self.liveTestAlone,
-                                self.doing.takesRequests, !self.doing.session.phase.isRunning,
-                                let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier == pid,
-                                front.bundleIdentifier == "com.google.Chrome", let trace = self.doing.liveTrace()
-                            else { return }
-                            self.doing.clearForRequest(self)
-                            trace.heard(input.request)
-                            self.doing.send(input.request)
-                        }
-                    }
-                }
-            #endif
-            // `just do-suite`: each task starts with nothing said before it. Only with history off,
-            // so nothing saved is ever cleared. "alone": it works in a made-up app, so nothing else opens.
-            DistributedNotificationCenter.default().addObserver(
-                forName: .init("fyi.savi.morse.live-test.fresh"), object: nil, queue: .main
-            ) { [weak self] note in
-                let alone = note.object as? String == "alone"
-                MainActor.assumeIsolated {
-                    guard let self, !self.keepHistory else { return }
-                    self.liveTestAlone = alone
-                    self.history.recent.removeAll()
-                    self.memoryNote = nil
-                    self.doing.resetVisuals()
-                    self.doing.choices = nil
-                    self.log.notice("live test: started fresh")
-                }
-            }
-        }
-
-        /// Refuses to open anything: "reply to Ana and send it" is for the made-up mail, never a real account.
-        struct NothingElse: Workspace {
-            private static let refusal = StepRefusal("nothing else can be opened during this test")
-            func open(_ url: URL) async throws { throw Self.refusal }
-            func application(named name: String) async -> URL? { nil }
-            func installedApps() async -> [InstalledApp] { [] }
-            func launch(_ app: URL) async throws { throw Self.refusal }
-            func openClaudeCode(in app: URL) async throws { throw Self.refusal }
         }
     #endif
 
     #if DEBUG
-        /// `just run MORSE_TEST_REOPEN=1`: reopen once, as switching Screen Recording on does,
+        /// `just run MORSE_TEST_REOPEN=1`: reopen once, as a permission change can need,
         /// to check Morse comes back. The copy it opens has no such setting, so it stays.
         func testReopen() {
             let mode = ProcessInfo.processInfo.environment["MORSE_TEST_REOPEN"]
@@ -83,7 +33,7 @@ extension AppModel {
                 return
             }
             guard mode == "1" else { return }
-            log.notice("test: reopening as Screen Recording would")
+            log.notice("test: reopening")
             reopenWhenIdle()
         }
 

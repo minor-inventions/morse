@@ -111,7 +111,7 @@ public enum Leftovers {
     }
 
     /// Set once the old Ask assistant's debug snapshots are gone or were never here: screen
-    /// pictures and what was sent, kept only behind a hidden switch. Do it replaced Ask.
+    /// pictures and what was sent, kept only behind a hidden switch.
     public static let removedAskDebugKey = "askDebugRemoved"
     /// `~/Library/Application Support/Morse`, where Ask kept `Debug/`.
     public static var askFolder: URL {

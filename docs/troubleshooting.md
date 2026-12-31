@@ -9,22 +9,19 @@ that fixes it. This page covers what that button can’t.
 Return to **Settings → Set up Morse** to check access. macOS lists these permissions
 in System Settings → Privacy & Security.
 
-For “Open Calculator”, choose **Use Mac commands** in **Settings → Assistant**.
-Try **Open Chat** if the microphone is unavailable. A direct app launch or file
-search skips Screen Recording and Accessibility. Named controls need Accessibility.
-
-- **Screen Recording**, to see your screen during computer tasks. Dictation skips this.
-
 - **Microphone**, to hear you.
 - **Accessibility**, to press ⌘V in the app you're in. Without it Morse copies ordinary
   dictation for you to paste yourself. It discards private dictation. A modifier on
   its own as the dictation key (Right ⌥, Fn) also needs this permission for macOS to
   tell Morse the key was pressed.
+- **Photos**, only if you search Apple Photos.
+- **Screen & System Audio Recording**, only for the other side of a call in meeting notes.
+
+Searching for an app or a file needs none of these. macOS may ask before Morse reads a folder you chose.
 
 **Morse is on in the list but it still doesn't work.** Check that the row matches
 the app you opened. Morse and Morse Dev have separate permissions. Choose **Already
-listed?** then **Already on?** in the helper and reopen Morse. For Screen Recording,
-choose **Quit & Reopen** if macOS asks. If access is still missing after a restart,
+listed?** then **Already on?** in the helper and reopen Morse. If access is still missing after a restart,
 check that you’re running the copy in Applications. An older copy signed differently
 can leave a stale row. Remove that row with −, add the current copy and turn it on.
 
@@ -55,6 +52,12 @@ can leave a stale row. Remove that row with −, add the current copy and turn i
   other apps' shortcuts: if a key does nothing, another app probably holds it.
 - **A modifier worked until you switched apps.** If you change apps before a tap
   or hold starts recording, release the key and try again in the intended app.
+
+## Search opens nothing
+
+- **No files show up.** File search is off until you set it up in **Settings → Search this Mac**. Apps work without it.
+- **⌃⇧Space does nothing.** If you had no shortcut for the Assistant in an earlier version, search has none
+  either. Set one in **Settings → Shortcuts**.
 
 ## The text didn't paste
 

@@ -23,14 +23,8 @@ public struct Recordings: Sendable {
         Recordings(folder: folder.appendingPathComponent(name, isDirectory: true))
     }
 
-    /// The spoken questions (`evals/questions-mine.json`), which `turn-bench mine` replays.
-    public static var questions: Recordings { standard.part("questions") }
-
     /// The messy dictations (`evals/mine-messy.json`), for the cleanup gate and guard.
     public static var messy: Recordings { standard.part("messy") }
-
-    /// Requests that name apps (`evals/apps-mine.json`), for `just eval-assistant --mine apps`.
-    public static var apps: Recordings { standard.part("apps") }
 
     public var listURL: URL { folder.appendingPathComponent("recordings.json") }
 
@@ -75,8 +69,7 @@ public struct Recordings: Sendable {
         if let place { set.place = place }
         let recorded = Prompt(
             id: prompt.id, say: nil, audio: clipURL(for: prompt.id).lastPathComponent,
-            expected: prompt.expected, codeWords: prompt.codeWords, cleanup: prompt.cleanup,
-            pauseAfter: prompt.pauseAfter)
+            expected: prompt.expected, codeWords: prompt.codeWords, cleanup: prompt.cleanup)
         if let index = set.prompts.firstIndex(where: { $0.id == prompt.id }) {
             set.prompts[index] = recorded
         } else {

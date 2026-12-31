@@ -26,14 +26,6 @@ public enum FocusedField {
         case missing, unknown, password, role(String)
     }
 
-    /// A visual answer needs only the role, never a caret or the contents.
-    @MainActor public static func focusKind() -> Focus {
-        let (field, error) = focusedElement()
-        guard let field else { return error == .noValue ? .missing : .unknown }
-        guard let kind = ScreenReader.kind(of: field) else { return .unknown }
-        return kind.secure ? .password : .role(kind.role)
-    }
-
     /// Compare only concrete text controls. A web area or group may stand in
     /// for many editors. Never use a title, URL, value or caret as identity.
     package struct Identity: Equatable {

@@ -1,0 +1,86 @@
+import Foundation
+
+/// Finds the installed apps someone means by a name or a description. Everything stays on this
+/// Mac, and only an app found here can be opened.
+public enum AppSearch {
+    /// How well each description fits the query, from the local model.
+    public typealias Scores = @Sendable (String, [String]) async throws -> [Float]
+
+    static let most = 4
+
+    /// Apps whose name, or a word in it, starts with what was typed. The whole name comes first,
+    /// then the start of a name; equal matches put running and recent apps first.
+    public static func named(_ typed: String, in apps: [InstalledApp]) -> [InstalledApp] {
+        let query = target(typed)
+        guard query.count > 1 else { return [] }
+        let wanted = [query] + [aliases[query]].compactMap { $0?.lowercased() }
+        let ranked = apps.compactMap { app -> (rank: Int, app: InstalledApp)? in
+            wanted.compactMap { rank($0, app) }.min().map { ($0, app) }
+        }
+        return Array(
+            ranked.sorted { $0.rank != $1.rank ? $0.rank < $1.rank : $0.app.preferred(to: $1.app) }
+                .map(\.app).prefix(most))
+    }
+
+    /// Apps that fit a description such as "database manager" or "app for slides", best first.
+    /// Empty when nothing is a clear match: a weak guess is worse than none.
+    public static func described(_ typed: String, in apps: [InstalledApp], scores: Scores) async throws
+        -> [InstalledApp]
+    {
+        let query = target(typed)
+        guard isDescription(query), !apps.isEmpty else { return [] }
+        let values = try await scores(typed, apps.map(\.searchText))
+        try Task.checkCancellation()
+        guard values.count == apps.count, values.allSatisfy(\.isFinite), let best = values.max(), best >= 0.70
+        else { return [] }
+        return Array(
+            zip(apps, values).filter { best - $0.1 < 0.035 }.sorted { a, b in
+                if a.0.running != b.0.running || a.0.lastUsed != b.0.lastUsed { return a.0.preferred(to: b.0) }
+                return a.1 != b.1 ? a.1 > b.1 : a.0.name < b.0.name
+            }.map(\.0).prefix(most))
+    }
+
+    private static func rank(_ query: String, _ app: InstalledApp) -> Int? {
+        ([app.name] + app.aliases).compactMap { name -> Int? in
+            let name = plain(name)
+            if name == query { return 0 }
+            if name.hasPrefix(query) { return 1 }
+            return name.contains(" " + query) ? 2 : nil
+        }.min()
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// "Open the Outlook app" means "outlook".
+    private static func target(_ typed: String) -> String {
+        var text = plain(typed)
+        for verb in ["open ", "launch "] where text.hasPrefix(verb) { text.removeFirst(verb.count) }
+        for article in ["the ", "my "] where text.hasPrefix(article) { text.removeFirst(article.count) }
+        if text.hasSuffix(" app") { text.removeLast(" app".count) }
+        return text
+    }
+
+    static func isDescription(_ name: String) -> Bool {
+        let words = name.split(separator: " ")
+        guard (2...16).contains(words.count), name.count <= 140 else { return false }
+        return [
+            "app for ", "app where ", "app i use ", "app that ", "app to ", "tool for ", "thing i use ", "program for ",
+            "application for ",
+        ]
+        .contains(where: name.hasPrefix)
+            || [
+                " manager", " editor", " viewer", " reader", " client", " tool", " browser", " player", " designer",
+                " recorder", " tracker", " calendar", " calculator", " converter",
+            ]
+            .contains(where: name.hasSuffix)
+    }
+
+    /// What people call apps whose own names don't start that way.
+    private static let aliases = [
+        "vs code": "Visual Studio Code", "vscode": "Visual Studio Code", "chat gpt": "ChatGPT",
+        "claude code": "Claude", "github": "GitHub Desktop",
+    ]
+}

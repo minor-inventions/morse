@@ -80,8 +80,7 @@ import Testing
         let files = LocalFiles(directory: directory)
         files.add(docs)
         await files.wait()
-        let request = try #require(FileRequest.parse("search my files for meeting notes"))
-        #expect(try await files.search(request.text).map(\.url.lastPathComponent) == ["Meeting Notes.md"])
+        #expect(try await files.search("meeting notes").map(\.url.lastPathComponent) == ["Meeting Notes.md"])
         #expect(FileQuery("meeting notes PDF").kind == "pdf")
         #expect(FileQuery("my podcast project").kind == "project")
         #expect(FileQuery("my podcast project").terms == ["podcast"])
@@ -259,22 +258,6 @@ import Testing
         }
     #endif
 
-    @Test("Direct file requests stay distinct from app, web and multi-step requests")
-    func routes() {
-        for task in [
-            "find my invoice from last month", "find the garden project", "show me my PDF about rates",
-            "open my receipts folder", "search my files for meeting notes", "find a lease on my Mac",
-        ] {
-            #expect(FileRequest.parse(task) != nil, "\(task)")
-        }
-        for task in [
-            "open Claude Code", "open my PDF viewer", "open my file manager", "find my phone",
-            "search the web for a file", "open the app for PDFs",
-            "find flights to Tokyo", "find my project then delete it", "open ~/Work/Notes.txt",
-        ] {
-            #expect(FileRequest.parse(task) == nil, "\(task)")
-        }
-    }
 }
 
 extension LocalFilesTests {

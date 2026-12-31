@@ -34,12 +34,10 @@ import Testing
                 .speech(.standard), .localCleanup(.downloaded),
             ])
         #expect(settings.recommended(from: .onDevice, appleAvailable: true)[1] == .localCleanup(.apple))
-        #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
+        #expect(!settings.cleanup.enabled)
         #expect(settings.items(for: .speech) == [.onDevice])
         #expect(!settings.items(for: .cleanup).contains(.api(.ollama)))
-        // Do it can't plan with the downloaded model, so the assistant never offers it.
-        #expect(!settings.items(for: .assistant).contains(.onDevice))
-        #expect(settings.options(.onDevice, for: .assistant).isEmpty)
+        #expect(settings.options(.onDevice, for: .polish).isEmpty)
     }
 
     @Test("Other providers… offers only what can be added for the task: nothing for speech")
@@ -47,10 +45,7 @@ import Testing
         let settings = ProviderFixture().providers
         #expect(settings.addable(for: .speech).isEmpty)
         #expect(settings.addable(for: .cleanup).contains(.api(.openAI)))
-        #expect(
-            Set(settings.addable(for: .assistant)) == [
-                .chatGPT(nil), .api(.openAI), .api(.anthropic), .api(.openRouter),
-            ])
+        #expect(settings.addable(for: .polish).isEmpty)
         #expect(!settings.addable(for: nil).contains(.onDevice))
     }
 
@@ -59,7 +54,7 @@ import Testing
         let fixture = ProviderFixture()
         let auth = try ChatGPTFixture()
         let settings = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })
-        let account = try await settings.assistant.providers.chatGPT.complete(
+        let account = try await settings.accounts.providers.chatGPT.complete(
             auth.attempt, callback: auth.callback, returning: nil)
         let id = account.id
         let plan = ProviderConnection.chatGPT(id)
@@ -69,13 +64,12 @@ import Testing
         }
         #expect(
             settings.recommended(from: plan.item) == [
-                .planCleanup(id, "gpt-6-luna"),
-                .assistant(.init(connection: plan, modelID: "gpt-6.1-terra")),
+                .planCleanup(id, "gpt-6-luna")
             ])
         try await settings.load(plan) { [.init(id: "custom", name: "Custom")] }
-        #expect(settings.recommended(from: plan.item).map(\.id) == ["custom", "custom"])
+        #expect(settings.recommended(from: plan.item).map(\.id) == ["custom"])
         #expect(!settings.items(for: .cleanup).contains(.chatGPT(nil)))
-        #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
+        #expect(!settings.cleanup.enabled)
     }
 
     @Test("API defaults follow the account's catalog and leave manual selection available")
@@ -85,10 +79,10 @@ import Testing
         try settings.saveKey("test", for: .api(.openAI))
         let luna = CleanupModel.gptLuna.id
         try await settings.load(.openAI) { [.init(id: luna, name: "Luna")] }
-        #expect(settings.recommended(from: .api(.openAI)).map(\.id) == [luna, luna])
+        #expect(settings.recommended(from: .api(.openAI)).map(\.id) == [luna])
         try await settings.load(.openAI) { [] }
         #expect(settings.recommended(from: .api(.openAI)).isEmpty)
-        #expect(settings.canUse(.init(connection: .openAI, modelID: "manual")))
+        #expect(settings.selectCleanup(.openAI, model: "manual", address: settings.cleanup.address(for: .openAI)))
     }
 
     @Test("A preset can use a remote host. Review names that host rather than this Mac")
@@ -120,20 +114,16 @@ import Testing
         try settings.saveKey("one", for: .api(.openAI))
         try settings.saveKey("two", for: .api(.gemini))
         #expect(settings.items(for: .cleanup).contains(.api(.gemini)))
-        #expect(!settings.items(for: .assistant).contains(.api(.gemini)))
-        #expect(settings.recommended(from: .api(.openAI)).map(\.task) == [.cleanup, .assistant])
+        #expect(settings.recommended(from: .api(.openAI)).map(\.task) == [.cleanup])
         #expect(settings.recommended(from: .api(.gemini)).map(\.task) == [.cleanup])
     }
 
-    @Test("An unavailable assistant does not hide other choices using the same provider")
+    @Test("A cleanup model that went away is named, and never touches speech")
     func taskProblems() async throws {
         let fixture = ProviderFixture()
-        fixture.defaults.set("onDevice", forKey: "assistantBrain")
         let settings = fixture.providers
         settings.cleanup.use(.onDevice, model: LocalTextModel.downloaded.rawValue)
         #expect(settings.problem(for: .cleanup) == "Download Gemma 4 E2B")
-        // The on-device assistant was cut: the saved choice reads as off, with nothing to fix.
-        #expect(settings.problem(for: .assistant) == nil)
         #expect(settings.problem(for: .speech) == nil)
         let auth = try ChatGPTFixture()
         let connected = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })
@@ -142,7 +132,6 @@ import Testing
         try await connected.load(source) { [.init(id: "active", name: "Active"), .init(id: "quick", name: "Quick")] }
         try #require(connected.selectPlanCleanup(id, model: "quick"))
         try await connected.load(source) { [.init(id: "quick", name: "Quick")] }
-        #expect(connected.problem(for: .assistant) != nil)
         #expect(connected.problem(for: .cleanup) == nil)
         try await connected.load(source) { [] }
         #expect(connected.problem(for: .cleanup) == "Choose a model")

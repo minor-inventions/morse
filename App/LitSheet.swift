@@ -14,8 +14,8 @@
                 if !plain {
                     row("Light", "Something is going on. Its color says how it went.") {
                         glow(.listening, "White", "almost always")
-                        glow(.assistant(.ended(.done, "")), "Green", "a task is finished")
-                        glow(.assistant(.ended(.failed, "")), "Amber", "a problem")
+                        glow(.meeting(.init(.ready("Standup"), opened: true)), "Green", "notes are ready")
+                        glow(.problem(.micWontStart), "Amber", "a problem")
                     }
                 }
                 row(
@@ -26,24 +26,15 @@
                 ) {
                     named("Still", "read it") { Text("Not now").litButton(.still) }
                     named("Press", "a button") { Text("Next →").litButton() }
-                    named("Ready", "press this next") { Text("Ask Morse").litButton(.ready) }
-                    named("Counting down", "it presses itself") {
-                        Text("Send").litInk(.ready, else: Look.capsule).frame(width: 130, height: 28)
-                            .background { CountdownFill(remaining: 2) }
-                    }
-                    named("Field", "you write here, so it’s solid") {
-                        Text("Message Morse").foregroundStyle(Look.capsuleInk.opacity(0.6))
-                            .padding(.horizontal, Look.Space.x12).frame(width: 170, height: 36, alignment: .leading)
-                            .background(Lit.field, in: Capsule())
-                    }
+                    named("Ready", "press this next") { Text("Take notes").litButton(.ready) }
                 }
                 row("Morse", plain ? "White." : "So full of light he’s white, until it turns green or amber.") {
                     morse(.offer, .rest, "Here")
                     morse(.listening, .listening, "Listening")
                     morse(.working, .thinking, "Working")
                     morse(.pasted, .landed, "Pasted", smiling: true)
-                    morse(.assistant(.ended(.done, "")), .landed, "Done", smiling: true)
-                    morse(.assistant(.ended(.failed, "")), .rest, "Problem")
+                    morse(.meeting(.init(.ready("Standup"), opened: true)), .landed, "Notes ready", smiling: true)
+                    morse(.problem(.micWontStart), .rest, "Problem")
                 }
                 row("Marks", "White, unless it’s how something went.") {
                     named("Voice") {
@@ -52,24 +43,7 @@
                     }
                     named("Done") { PillBadge(badge: .done) }
                     named("Problem") { PillBadge(badge: .problem) }
-                    named("Stopped") { PillBadge(badge: .stopped) }
                     named("Locked") { PillBadge(badge: .lock) }
-                }
-                row("Words", "White. Links are underlined and the best choice is bold.") {
-                    VStack(alignment: .leading, spacing: Look.Space.x16) {
-                        Request(text: "Which plan should I pick?", lift: false)
-                        ActivityLabel(status: .waiting, targets: [])
-                        ActivityLabel(status: .stopped, targets: [])
-                        ActivityLabel(status: .failed, targets: [])
-                    }
-                    .font(Look.detailLabel).frame(width: 300, alignment: .leading)
-                    RichChatAnswer(text: Self.answer, animate: false).frame(width: 520)
-                    Spacer(minLength: 0)
-                }
-                row("Drawings", "A picture has its own colors. These are for what it points out.") {
-                    swatch(Look.visualLine, "Lines", "the light’s white")
-                    swatch(Look.Artwork.gold, "Look here", "the part in question")
-                    swatch(Look.visualOffline, "Problem", "the part that’s broken")
                 }
             }
             .padding(Look.Space.x32)
@@ -79,19 +53,6 @@
             .environment(\.lit, scene(.offer))
             .environment(\.colorScheme, .dark)
         }
-
-        private static let link = "https://example.com/plans"  // network-ok: only drawn, never opened
-        private static let answer = """
-            1. Open **Settings**
-            2. Choose a plan
-
-            I’d pick **Team**. The [plan page](\(link)) has both.
-
-            | Plan | Price | Seats |
-            | --- | ---: | ---: |
-            | Solo | $8 | 1 |
-            | Team | $20 | 5 |
-            """
 
         private func scene(_ face: NotchFace) -> Lit.Scene? {
             plain ? nil : Lit.Scene(mood: PillMood(face), light: light)
@@ -138,10 +99,6 @@
                     .modifier(LitMorse(height: 32))
             }
             .environment(\.lit, scene(face))
-        }
-
-        private func swatch(_ color: Color, _ name: String, _ note: String) -> some View {
-            named(name, note) { Capsule().fill(color).frame(width: 120, height: 6) }
         }
 
         @MainActor static func save(into folder: URL) -> Bool {

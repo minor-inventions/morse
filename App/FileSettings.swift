@@ -4,7 +4,6 @@ import SwiftUI
 
 struct SearchSwitch: View {
     let model: AppModel
-    let showLink: Bool
     @State private var setup = false
     private var files: LocalFiles { model.localFiles }
 
@@ -24,10 +23,6 @@ struct SearchSwitch: View {
             )
             .disabled(AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
             .sheet(isPresented: $setup) { FileSetupSheet(files: files, library: model.library) }
-            if showLink {
-                Text("Find apps, files, photos and recordings by asking Morse.").settingsNote()
-                Button("Search settings…") { MainWindow.settings.push(.search) }.settingsLink()
-            }
             if files.status == .failed && !files.enabled { FileIndexStatus(files: files) }
         }
     }
@@ -40,7 +35,7 @@ struct FileSettings: View {
     @State private var setup = false
 
     var body: some View {
-        SearchSwitch(model: model, showLink: false)
+        SearchSwitch(model: model)
             .labeledContentStyle(RowLabeledContentStyle())
         if files.enabled {
             if files.configured {
@@ -105,7 +100,7 @@ struct FileSettings: View {
                 Text("Search in").font(Look.groupLabel).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if files.configured {
-                    Button("Search…") { model.fileWindow.show(files, query: "", library: model.library) }.settingsLink()
+                    Button("Search…") { model.showSearch() }.settingsLink()
                     Button("Add folder…") { chooseFolder(files) }.settingsLink()
                     Menu("More") {
                         Button("Exclude subfolder…") { chooseFolder(files, excluding: true) }.disabled(

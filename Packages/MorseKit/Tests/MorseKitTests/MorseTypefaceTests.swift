@@ -2,7 +2,7 @@ import AppKit
 import CoreText
 import Testing
 
-@testable import MorseOverlay
+@testable import MorseCore
 
 struct MorseTypefaceTests {
     private let app = morseRepository.appending(path: "App")

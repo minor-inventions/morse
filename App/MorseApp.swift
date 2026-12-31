@@ -4,8 +4,6 @@ import MorseCore
 import SwiftUI
 
 #if DEBUG
-    import MorseBenchmarks
-
     /// Discard physical input before it reaches capture windows, even a focused
     /// text field. Direct fixture actions on a view or window still work.
     final class SnapshotApplication: NSApplication {
@@ -21,38 +19,6 @@ import SwiftUI
 @main
 enum MorseMain {
     @MainActor static func main() {
-        #if DEBUG && !LIVE_TEST
-            if CommandLine.arguments.dropFirst().first == "--planner-benchmark" {
-                let application = NSApplication.shared
-                Task { @MainActor in
-                    let passed = await PlannerBenchmark.run()
-                    exit(passed ? EXIT_SUCCESS : EXIT_FAILURE)
-                }
-                application.run()
-                return
-            }
-            if CommandLine.arguments.dropFirst().first == "--page-eval" {
-                let application = NSApplication.shared
-                Task { @MainActor in exit(await PageEval.run() ? EXIT_SUCCESS : EXIT_FAILURE) }
-                application.run()
-                return
-            }
-            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CLAUDE"] == "1" {
-                guard AppDefaults.snapshotting, Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID else {
-                    exit(EXIT_FAILURE)
-                }
-                Task { @MainActor in
-                    do {
-                        try await ClaudeCodeTrial.run()
-                        exit(EXIT_SUCCESS)
-                    } catch {
-                        print("Claude Code fixture failed.")
-                        exit(EXIT_FAILURE)
-                    }
-                }
-                dispatchMain()
-            }
-        #endif
         #if DEBUG
             if AppDefaults.snapshotting {
                 guard SnapshotApplication.shared is SnapshotApplication else { exit(EXIT_FAILURE) }
@@ -83,9 +49,7 @@ struct MorseApp: App {
                 let debug = false
             #endif
             let environment = ProcessInfo.processInfo.environment
-            let testing =
-                AppDefaults.captureRequested || environment["MORSE_LIVE_TEST"] == "1"
-                || environment["MORSE_SNAPSHOT_CLAUDE"] != nil
+            let testing = AppDefaults.captureRequested || environment["MORSE_LIVE_TEST"] == "1"
             updates.followChannel { [weak model] status in
                 let available = status.offersClaudeCode(
                     launch: AppDefaults.launch, debug: debug, testing: testing)
@@ -190,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.meetings.notes.saveProgress()
         model.dictation.quiet?.end()
         Task {
-            await model.doing.stop()
+            await model.accounts.stopClaudeCode()
             while !(await model.history.flush()) {
                 let alert = NSAlert()
                 alert.messageText = "Morse couldn’t confirm that history was saved."

@@ -65,11 +65,6 @@
             results.append(
                 AppDefaults.shared.string(forKey: MainWindow.pageKey) == "home" ? "returned home" : "FAILED origin")
             MainWindow.openSettings(with: openWindow)
-            nav.push(.task(.assistant))
-            nav.push(.assistantModels)
-            nav.finish()
-            results.append(nav.stack == [.task(.assistant)] ? "saved to Assistant" : "FAILED Assistant return")
-            nav.back()
             nav.push(.local)
             nav.push(.defaults(.onDevice))
             nav.finish()
@@ -82,7 +77,7 @@
             results.append(nav.screen == .connection(.onDevice) ? "saved to connection" : "FAILED account return")
             nav.show()
             nav.push(.shortcuts)
-            nav.push(.task(.assistant))
+            nav.push(.task(.cleanup))
             nav.back()
             results.append(nav.screen == .shortcuts ? "returned to Shortcuts" : "FAILED shortcuts return")
             nav.back()
@@ -226,13 +221,12 @@
     /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but still works for an
     /// app's own windows without Screen Recording permission, which ScreenCaptureKit would need.
     enum Screen {
-        // Chat pixel checks address the panel in points. Exclude variable shadow cropping.
+        // Pixel checks address the panel in points. Exclude variable shadow cropping.
         @MainActor static func capture(_ window: NSWindow, to url: URL) -> Bool {
             guard window.windowNumber > 0 else { return false }
             return capture(
                 window: CGWindowID(window.windowNumber),
-                fullFrame: url.lastPathComponent.hasPrefix("pill-chat")
-                    || url.lastPathComponent.hasPrefix("pill-dictation-"),
+                fullFrame: url.lastPathComponent.hasPrefix("pill-dictation-"),
                 to: url)
         }
 
@@ -259,7 +253,9 @@
     @MainActor enum MenuBarPopover {
         /// Exclude the floating pill when looking for SwiftUI's popover.
         static var window: NSWindow? {
-            NSApp.windows.first { $0.isVisible && $0 is NSPanel && !($0 is PillWindow) && type(of: $0) != NSPanel.self }
+            NSApp.windows.first {
+                $0.isVisible && $0 is NSPanel && !($0 is PlaceWindow) && type(of: $0) != NSPanel.self
+            }
         }
 
         static var statusButton: NSStatusBarButton? { StatusMenu.statusButton }

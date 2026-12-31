@@ -6,35 +6,17 @@ import Testing
 
 private let evals = morseRepository.appendingPathComponent("evals")
 
-/// 100 ms slices: `loud` for speech, `room` for quiet.
-private let loud: Float = 0.05
-private let room: Float = 0.003
-
-/// Feeds slices of `level` to `end` for `seconds`, from `from`; the time it stopped, if it did.
-private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Double) -> Double? {
-    var time = from
-    while time < from + seconds - 1e-9 {
-        time += 0.1
-        if end.heard(loudness: level, at: time) { return time }
-    }
-    return nil
-}
-
 @Suite struct SittingTests {
     private let scratch = TestFolder()
     private var recordings: Recordings { Recordings(folder: scratch.url) }
 
-    @Test("The dictation clips stay where `just eval --mine` reads them; the others get their own folders")
+    @Test("The dictation clips stay where `just eval --mine` reads them; the messy ones get their own folder")
     func folders() throws {
         let root = recordings
         let sitting = try Sitting.standard(evals: evals, recordings: root)
-        try #require(sitting.parts.map(\.name) == ["synthetic", "questions", "messy", "apps"])
-        #expect(sitting.parts.map(\.stop) == [.key, .quiet, .key, .key])
+        try #require(sitting.parts.map(\.name) == ["synthetic", "messy"])
         #expect(sitting.parts[0].recordings.folder.path == root.folder.path)
-        #expect(sitting.parts[1].recordings.folder.path == root.folder.appendingPathComponent("questions").path)
-        #expect(sitting.parts[2].recordings.folder.path == root.folder.appendingPathComponent("messy").path)
-        #expect(sitting.parts[3].recordings.folder.path == root.folder.appendingPathComponent("apps").path)
-        #expect(Recordings.questions.folder.path.hasSuffix("/Application Support/Morse/Recordings/questions"))
+        #expect(sitting.parts[1].recordings.folder.path == root.folder.appendingPathComponent("messy").path)
     }
 
     @Test("Every prompt in the sitting has its own id, so `--redo <id>` finds one clip")
@@ -42,84 +24,23 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
         let sitting = try Sitting.standard(evals: evals, recordings: recordings)
         let ids = sitting.parts.flatMap { $0.prompts.map(\.id) }
         #expect(Set(ids).count == ids.count)
-        let found = try #require(sitting.find("ask-so-if-i"))
-        #expect(found.part.name == "questions")
+        let messy = try #require(sitting.parts.last?.prompts.first)
+        #expect(sitting.find(messy.id)?.part.name == "messy")
         #expect(sitting.find("nope") == nil)
     }
 
-    @Test("Each question is asked as is; the unfinished ones mark where the pause goes")
-    func questionSet() throws {
-        let set = try TestSet.load(evals.appendingPathComponent("questions-mine.json"))
-        #expect(set.prompts.allSatisfy { $0.say == $0.expected || $0.pauseAfter != nil })
-        let unfinished = set.prompts.filter { $0.pauseAfter != nil }
-        #expect(!unfinished.isEmpty)
-        for prompt in unfinished {
-            let pauseAfter = try #require(prompt.pauseAfter)
-            #expect(prompt.say?.contains("\(pauseAfter)…") == true, "\(prompt.id)")
-        }
-    }
-
-    @Test("A recorded prompt keeps its pause mark and cleanup label, and the list keeps the set's place")
+    @Test("A recorded prompt keeps its cleanup label, and the list keeps the set's place")
     func savedFieldsSurvive() throws {
         var prompt = Prompt(
-            id: "ask-how-do-i", say: "How do I… get this in?", audio: nil,
+            id: "how-do-i", say: "How do I, um, get this in?", audio: nil,
             expected: "How do I get this in?",
             codeWords: [])
-        prompt.pauseAfter = "How do I"
         prompt.cleanup = "clean"
         try recordings.save(testTone, for: prompt, place: "prose")
 
         let set = try recordings.load()
         #expect(set.place == "prose")
         let saved = try #require(set.prompts.first)
-        #expect(saved.pauseAfter == "How do I")
         #expect(saved.cleanup == "clean")
-    }
-
-    @Test("A take stops by itself 2.5 s after the last word, and a one-second thinking pause doesn't stop it")
-    func takeEndsAfterQuiet() {
-        var end = TakeEnd()
-        #expect(feed(&end, level: room, seconds: 0.5, from: 0) == nil)
-        #expect(feed(&end, level: loud, seconds: 1.0, from: 0.5) == nil)
-        #expect(feed(&end, level: room, seconds: 1.2, from: 1.5) == nil)
-        #expect(feed(&end, level: loud, seconds: 1.0, from: 2.7) == nil)
-        let stopped = feed(&end, level: room, seconds: 4, from: 3.7)
-        #expect(abs((stopped ?? 0) - 6.2) < 0.05)
-        #expect(end.heardSpeech)
-    }
-
-    @Test("Nobody talking for 6 s stops the take, and a take never runs past 20 s")
-    func takeEndsWithoutSpeech() {
-        var silent = TakeEnd()
-        let stopped = feed(&silent, level: room, seconds: 10, from: 0)
-        #expect(abs((stopped ?? 0) - TakeEnd.nothingSaid) < 0.05)
-        #expect(!silent.heardSpeech)
-
-        // Talking on and on, with a breath every second.
-        var talker = TakeEnd()
-        var time = 0.0
-        var capped: Double?
-        while capped == nil, time < 30 {
-            capped =
-                feed(&talker, level: room, seconds: 0.1, from: time)
-                ?? feed(&talker, level: loud, seconds: 0.9, from: time + 0.1)
-            time += 1
-        }
-        #expect(abs((capped ?? 0) - TakeEnd.longest) < 0.05)
-        #expect(talker.ranOut)
-        #expect(!silent.ranOut)
-    }
-
-    @Test("In a noisy room, speech is judged against the room's own level")
-    func noisyRoom() {
-        var end = TakeEnd()
-        // The first check often comes before any audio has arrived: an empty slice reads 0.
-        let emptyEnded = end.heard(loudness: 0, at: 0.1)
-        #expect(!emptyEnded)
-        // A loud room (0.02, above `Audio.quiet`) for half a second, then quiet-ish talk above it.
-        #expect(feed(&end, level: 0.02, seconds: 0.5, from: 0.1) == nil)
-        #expect(feed(&end, level: 0.08, seconds: 0.9, from: 0.6) == nil)
-        let stopped = feed(&end, level: 0.02, seconds: 4, from: 1.5)
-        #expect(abs((stopped ?? 0) - 4.0) < 0.05)
     }
 }

@@ -14,16 +14,22 @@ public enum Action: String, CaseIterable, Codable, Sendable {
 }
 
 extension Shortcut {
-    public static let assistantDefault = Shortcut.combo(key: 49, modifiers: [.control, .shift])
+    public static let searchDefault = Shortcut.combo(key: 49, modifiers: [.control, .shift])
 
-    /// Do it requires a combination and supports hold only.
-    public static func assistantSuggestions(except current: Shortcut?, allowed: (Shortcut) -> Bool) -> [Shortcut] {
-        let choices: [Shortcut] = [
-            assistantDefault, .combo(key: 49, modifiers: [.control, .option]),
-            .combo(key: 49, modifiers: [.option, .shift]),
-        ]
-        return choices.filter { $0 != current && allowed($0) }
+    /// The Assistant's key was saved here, so one someone chose, or turned off, carries over.
+    private static let searchKey = "controlShortcut"
+
+    /// The key that opens the search window. Nil is off.
+    public static func savedSearch(in defaults: UserDefaults) -> Shortcut? {
+        KeyBindings.load(from: defaults, key: searchKey, default: KeyBindings(one: searchDefault)).one
     }
+
+    public static func saveSearch(_ key: Shortcut?, in defaults: UserDefaults) {
+        KeyBindings(one: key).save(to: defaults, key: searchKey)
+    }
+
+    /// Whether someone picked the key or turned it off, rather than leaving the default.
+    public static func choseSearch(in defaults: UserDefaults) -> Bool { defaults.data(forKey: searchKey) != nil }
 }
 
 extension KeyBindings {

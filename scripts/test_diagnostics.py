@@ -34,8 +34,6 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(self.run_cli("failures", "--last", "1h")["total"], 0)
         with self.assertRaises(ValueError):
             self.run_cli("trace", "abcd00")
-        with self.assertRaises(ValueError):
-            self.run_cli("replay", "abcd")
 
     def test_mixed_results_and_ambiguous_prefix(self):
         good = dict(self.row, id="abcd4567-23ab-48fe-8234-123456789abc", outcome="committed",
@@ -52,17 +50,10 @@ class DiagnosticsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_cli("diagnose")
 
-    def test_capture_list_is_metadata_only(self):
-        item = dict(id=self.row["id"], program="sensitive", attempt=0)
-        self.source.write_text(json.dumps(dict(replaySchema=1, items=[item])))
-        self.assertEqual(self.run_cli("replay"), [dict(id=self.row["id"], attempt=0)])
-        with self.assertRaises(ValueError):
-            self.run_cli("diagnose")
-
     def test_reason_and_schema(self):
-        self.row["events"].insert(0, dict(stage="renderer", code="rejected", quality="motion", ms=0))
-        self.row["events"].pop(1)
-        self.assertEqual(cli.finding(self.row), ("renderer.motion", "SpatialQuality.swift"))
+        self.assertEqual(cli.finding(self.row), ("privacy.blocked", "Diagnostics.swift"))
+        new = {k: v for k, v in self.row.items() if k not in ("route", "chat")}
+        self.assertEqual(cli.records(dict(schema=1, records=[new]))[0]["route"], "local")
         for invalid in [dict(schema=2, records=[]), dict(schema=1, records=[dict(self.row, prompt="private")])]:
             with self.assertRaises(ValueError):
                 cli.records(invalid)
@@ -159,30 +150,6 @@ class DiagnosticsTests(unittest.TestCase):
         self.source.write_text(json.dumps(dict(schema=1, records=rows)))
         return self.run_cli("investigate", *args)
 
-    def test_repeated_drawing_clarifications(self):
-        def clarify(t):
-            return dict(self.incident("visual", "clarification", [("routing", "start")], started=t), route="clarify")
-        first, second, third = map(clarify, [1, 10, 21])
-        issue, = self.investigate([first, second, third])["issues"]
-        self.assertEqual((issue["signal"], issue["count"]), ("clarification.repeat", 2))
-        self.assertEqual(issue["scenario"], "drawingQuestions")
-        answer = dict(self.incident("visual", "playback", [], started=5), route="explain")
-        for rows in [[first], [first, clarify(62)], [first, answer, second], [first, dict(second, chat=False)]]:
-            self.assertFalse(self.investigate(rows)["issues"])
-
-    def test_assistant_preflight(self):
-        signals = {"audio.incomplete": "Hold the shortcut", "audio.limit": "shorter command",
-                   "audio.interrupted": "Recording ended", "transcribe.noWords": "returned no words",
-                   "transcribe.failed": "speech engine", "screen.blocked": "Screen Recording"}
-        rows = [self.incident("assistant", "failed", [signal.split(".")]) for signal in signals]
-        issues = self.investigate(rows)["issues"]
-        self.assertEqual(len(issues), len(signals))
-        for issue in issues:
-            self.assertIn(signals[issue["signal"]], issue["assessment"])
-            expected = "Ready" if issue["signal"] == "screen.blocked" else "Take"
-            self.assertEqual(issue["inspect"], f"DoCoordinator+{expected}.swift")
-            self.assertIsNone(issue["scenario"])
-
     def test_paste_evidence_is_local_to_launch(self):
         launch = self.incident("permissions", "passedThrough", [
             ("setup", "start"), ("accessibility", "granted"), ("postEvents", "blocked")], started=0)
@@ -242,13 +209,10 @@ class DiagnosticsTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     cli.investigation.run(self.source)
 
-    def test_renderer_evidence(self):
-        failed = self.incident("visual", "degraded", [("renderer", "rejected"), ("spatial", "switchedFormat")])
-        failed["events"][0].update(quality="visibility", attempt=2)
-        issue, = self.investigate([failed, dict(failed, id=str(uuid.uuid4()), outcome="recovered")])["issues"]
-        self.assertEqual(issue["signal"], "renderer.visibility")
-        self.assertEqual(issue["replay"], dict(id=failed["id"], attempt=2, expect="visibility"))
-        self.assertEqual(issue["count"], 1)
+    def test_old_assistant_records_are_counted_without_a_cause(self):
+        row = self.incident("assistant", "failed", [("planner", "timeout")])
+        issue, = self.investigate([row])["issues"]
+        self.assertEqual((issue["signal"], issue["confidence"], issue["scenario"]), ("planner.timeout", "low", None))
 
 
 if __name__ == "__main__":

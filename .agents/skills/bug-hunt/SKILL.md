@@ -12,8 +12,8 @@ Start from the requested area. Otherwise inspect the latest changes (`git log -1
 
 Check `just --show hunt` first. On older branches without that recipe, use the focused tests available there. If a sibling worktree has the runner, use its offline inspection mode for compatible artifacts. A live run in a different checkout tests that checkout only.
 
-- On a free local desktop, run `just hunt windows --json` for the menu, navigation and Settings, or `just hunt composer --json` for the pill, dictation recovery and chat. `just hunt` runs both. These can take focus. Leave a running Dev app and other sessions alone.
-- Else use `just hunt windows --inspect FOLDER --json` or the composer equivalent on an existing suite folder. A blocked run, an old fixture missing a new assertion, a failed build or a missing screenshot isn't evidence of a product bug. Continue with focused MorseKit tests, saved synthetic evidence or code inspection.
+- On a free local desktop, run `just hunt windows --json` for the menu, navigation and Settings. It can take focus. For the pill and dictation recovery, look at `just snapshots`. Leave a running Dev app and other sessions alone.
+- Else use `just hunt windows --inspect FOLDER --json` on an existing suite folder. A blocked run, an old fixture missing a new assertion, a failed build or a missing screenshot isn't evidence of a product bug. Continue with focused MorseKit tests, saved synthetic evidence or code inspection.
 - For reported incidents use morse-debug when available. For non-UI bugs prefer the smallest deterministic Swift test with synthetic data. Never inspect real dictations, post global keystrokes, send provider requests or change permissions to hunt for bugs.
 
 ## Try something the existing tests don't

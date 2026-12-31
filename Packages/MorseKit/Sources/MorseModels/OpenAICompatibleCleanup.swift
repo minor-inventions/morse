@@ -19,7 +19,7 @@ public struct OpenAICompatibleCleanup: Sendable {
 
     package func preparingRoute() async throws -> Self {
         guard await allowed(), !Task.isCancelled else { throw CancellationError() }
-        _ = try await router.resolve(model, for: .cleanup)
+        _ = try await router.resolve(model)
         var copy = self
         copy.prepared = true
         return copy
@@ -58,7 +58,7 @@ public struct OpenAICompatibleCleanup: Sendable {
         if usesRouter {
             if !prepared { _ = try await preparingRoute() }
             guard await allowed(), !Task.isCancelled else { throw CancellationError() }
-            body["provider"] = try await router.currentRoute(model, for: .cleanup).routing
+            body["provider"] = try await router.currentRoute(model).routing
         }
         var headers: [String: String] = [:]
         if let key, !key.isEmpty { headers["Authorization"] = "Bearer \(key)" }

@@ -6,44 +6,27 @@ extension ProviderSettings {
     public func usingSameKey(as item: ProviderItem) -> [String] {
         guard let key = account(item) else { return usedFor(item) }
         var jobs = usedFor(item)
-        if assistant.connection?.keyAccount == key && !jobs.contains("Assistant") { jobs.append("Assistant") }
         if cleanup.enabled && cleanup.account == key && !jobs.contains("Cleanup") { jobs.append("Cleanup") }
         return jobs
     }
 
     /// Joining Beta only discovers the executable. Leaving invalidates even an
-    /// in-flight catalog request, an open selection review or an active planner.
+    /// in-flight catalog request, an open selection review or a running polish.
     public func setClaudeCodeAvailable(_ available: Bool) {
         offersClaudeSetup = available
         if available {
-            assistant.offerInstalledClaudeCode(
+            accounts.offerInstalledClaudeCode(
                 home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"),
                 environment: ProcessInfo.processInfo.environment)
         } else {
-            assistant.installationTask?.cancel()
-            defaults.removeObject(forKey: Self.claudeChoiceKey)
-            guard assistant.claudeCodePath != nil else { return }
+            accounts.installationTask?.cancel()
+            forgetClaudeChoice()
+            guard accounts.claudeCodePath != nil else { return }
             requests[.claudeCLI] = nil
             catalogs[.claudeCLI] = nil
             issues[.claudeCLI] = nil
-            assistant.withdrawClaudeCode()
-            if assistant.brain == .cloud, assistant.cloud == .claudeCLI { assistant.brain = .off }
+            accounts.withdrawClaudeCode()
         }
-    }
-
-    /// A successful check can offer a catalog before the first model is chosen. A list of models on one account still counts as one choice.
-    public var quickItems: [ProviderItem] {
-        guard assistant.isOn, let current = assistant.selection else { return [] }
-        let ready = all.filter { $0 != .claudeCLI && !assistantOptions($0).isEmpty }
-        return ready.count > 1 && ready.contains(current.connection.item) ? ready : []
-    }
-
-    public func quickSwitch(_ choice: ModelSelection, revision: Int, busy: Bool) -> Bool {
-        guard !busy, assistant.selectionRevision == revision,
-            quickItems.contains(choice.connection.item),
-            assistantOptions(choice.connection.item).contains(choice)
-        else { return false }
-        return select(choice)
     }
 }
 

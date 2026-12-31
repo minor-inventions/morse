@@ -29,33 +29,8 @@ public enum Pill: Equatable, Sendable {
     /// The speech model is downloading, or being made ready: after the download, or when
     /// macOS compiles it again (after a macOS update, or once it cleared its caches).
     case download(Download)
-    /// Clicked with the assistant on: the pill opens into a card to type (or dictate) a
-    /// request, with the chat above it.
-    case chat(Compose)
-    /// The assistant at work (the do-it key), in the same pill: what it hears, does and says,
-    /// and the step it's about to take.
-    case assistant(Assist)
     /// Meeting notes: the offer, the recording while a call goes on, and the notes once they're written.
     case meeting(Meet)
-
-    /// What the card's dictation is doing: ⌥Space writes into the card while it's open.
-    public enum Compose: Equatable, Sendable { case ready, listening, working }
-
-    /// What the assistant's session shows. MorseShell decides it from the session.
-    public enum Assist: Equatable, Sendable {
-        /// The key is held: what's been heard so far, "" before the first words.
-        case listening(String)
-        /// What it's doing now, as one line: "Opening mail.google.com".
-        case working(String)
-        /// A step and the assistant’s text.
-        case saying(step: String, words: String)
-        /// The action button counts down in the pill or the chat.
-        case confirming(label: String, remaining: Int)
-        /// It ended: how, and the words for it.
-        case ended(Ending, String)
-
-        public enum Ending: Sendable { case done, failed, stopped }
-    }
 
     public enum Download: Equatable, Sendable {
         /// 0...1 of the whole first-time setup.
@@ -132,18 +107,15 @@ public enum Pill: Equatable, Sendable {
 
     /// Where the pill takes clicks inside its panel: the pill as drawn, and only in states
     /// with something to click (the idle line and the hint start talking, hands-free
-    /// finishes, a problem has its fix and ✕, a countdown its two buttons, the card is
-    /// typed in). The faint idle line counts as at least 100 by 30, so it's easy to hit.
+    /// finishes, a problem has its fix and ✕). The faint idle line counts as at least 100 by 30, so it's easy to hit.
     /// Everywhere else, clicks reach what's underneath.
-    public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize, canReply: Bool = false) -> CGRect? {
+    public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
-        // The card open: the whole panel, so a click beside it closes it.
-        case .chat: return panel
         // The bottom pill has explicit controls. The notch keeps its own hit policy.
         case .listening, .working: break
-        default: guard pill.takesClicks(canReply: canReply) else { return nil }
+        default: guard pill.takesClicks else { return nil }
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)
@@ -164,20 +136,16 @@ public enum Pill: Equatable, Sendable {
     /// The mic is on and the bars follow it.
     public var hears: Bool {
         switch self {
-        case .listening, .handsFree, .chat(.listening), .assistant(.listening): true
+        case .listening, .handsFree: true
         default: false
         }
     }
 
     /// Whether there's something to click.
-    public func takesClicks(canReply: Bool) -> Bool {
+    public var takesClicks: Bool {
         switch self {
-        // A request's ending opens the chat on click.
-        case .idle, .locked, .handsFree, .problem, .hint, .chat, .assistant(.confirming),
-            .assistant(.ended), .meeting:
-            true
-        case .assistant(.working), .assistant(.saying): canReply
-        case .copied, .listening, .working, .cleaning, .download, .assistant(.listening): false
+        case .idle, .locked, .handsFree, .problem, .hint, .meeting: true
+        case .copied, .listening, .working, .cleaning, .download: false
         }
     }
 

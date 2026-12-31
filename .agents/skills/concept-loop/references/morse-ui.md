@@ -17,7 +17,7 @@ a choice. Change a rule only with the requester, in this file.
   12 pt, footnote/caption 10–11 pt, headline 13 pt semibold, title3 15 pt. Nothing under
   10 pt. A display face only where the token plan names it.
 - **Sizes today**: popover 320 pt wide, 5 pt padding, rows like a menu (9 pt sides). One Morse window for Dictation,
-  Assistant, models and Settings, 1100×720 by default, sidebar plus content.
+  Meetings, Dictionary, Insights and Settings, 1100×720 by default, sidebar plus content.
 - **The mark**: the upright companion. Beside the face, show a dot at rest,
   sound bars while listening, three dots while working and `!` on a problem. Template
   images in `App/Assets.xcassets`, 22 × 16 pt, drawn by `scripts/brand.swift`. In the menu bar

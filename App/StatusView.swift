@@ -20,9 +20,8 @@ struct StatusView: View {
     /// Enough to find what you just said. History shows the last week.
     static let shown = 6
 
-    /// Dictations only: an earlier Morse's Ask kept questions and answers in the same history.
     private var entries: [RecentDictations.Entry] {
-        Array(model.recent.entries.lazy.filter { $0.answer == nil }.prefix(Self.shown))
+        Array(model.recent.entries.prefix(Self.shown))
     }
 
     var body: some View {
@@ -57,7 +56,6 @@ struct StatusView: View {
                 }
                 Hairline().padding(.vertical, 6)
             }
-            AssistantSwitchRow(model: model)
             MenuItem(model.meetings.notes.recording == nil ? "Take Meeting Notes Now" : "Stop Taking Notes") {
                 StatusMenu.dismiss()
                 model.meetings.toggle()
@@ -73,18 +71,6 @@ struct StatusView: View {
                 model.exportDiagnostics()
             }
             #if DEBUG
-                if model.diagnostics.capture.session != nil {
-                    if !model.diagnostics.capture.items.isEmpty {
-                        MenuItem("Save Visual Replay…") {
-                            model.saveReplay()
-                        }
-                    }
-                    MenuItem("Discard Visual Capture") { model.diagnostics.capture.clear() }
-                } else {
-                    MenuItem("Capture Visuals for Replay…") {
-                        model.confirmCapture()
-                    }
-                }
                 // Agents waiting, until the idle face shows them: each row goes back to its
                 // session and clears it, as a click on the face will.
                 ForEach(model.agentsWaiting.items) { item in

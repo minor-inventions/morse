@@ -31,7 +31,7 @@ import Testing
         }
     }
 
-    @Test("Leaving Beta interrupts a blocked stream and invalidates retained planners, models and reviews")
+    @Test("Leaving Beta interrupts a reply in progress and forgets the model and its catalog")
     func leave() async throws {
         let scratch = TestFolder()
         defer { _ = scratch }
@@ -40,69 +40,63 @@ import Testing
             answer: """
                 echo '{"type":"system","subtype":"init","model":"claude-test","tools":[],"skills":[],"mcp_servers":[]}'
                 echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Hi"}}}'
+                touch "$dir/streaming"
                 receive
                 receive || touch "$dir/closed"
                 """)
         try cli.install(in: scratch)
         let fixture = ProviderFixture()
         let settings = fixture.providers
-        let assistant = settings.assistant
-        assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
+        let accounts = settings.accounts
+        accounts.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
         #expect(!cli.launched)
         try await settings.load(.claudeCLI)
-        let choice = try #require(settings.assistantOptions(.claudeCLI).first)
         let credentials = settings.credentialRevision
-        try #require(settings.select(choice))
-        let planner = try assistant.makePlanner()
-        var iterator = planner.plan(ClaudeCLITests.turn).makeAsyncIterator()
-        try #require(try await iterator.next() == "Hi")
+        let revision = accounts.claudeRevision
+        try #require(settings.selectClaude("claude-test"))
+        let providers = accounts.providers
+        let pending = Task { try await providers.polish("Hello", instructions: "Fixed", model: "claude-test") }
+        try await cli.waitUntilStreaming()
         settings.setClaudeCodeAvailable(false)
-        #expect(!assistant.isOn)
-        #expect(assistant.selection == nil)
+        #expect(accounts.claudeModel.isEmpty && accounts.claudeRevision != revision)
         #expect(!settings.all.contains(.claudeCLI))
         #expect(settings.claudeSignInMethod == nil)
-        #expect(!settings.select(choice))
+        #expect(!settings.selectClaude("claude-test"))
         #expect(settings.credentialRevision != credentials)
-        await assistant.stopClaudeCode()
+        await accounts.stopClaudeCode()
+        await #expect(throws: CancellationError.self) { try await pending.value }
         #expect(FileManager.default.fileExists(atPath: cli.root.appending(path: "closed").path))
         #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
         await #expect(throws: CancellationError.self) {
-            for try await _ in planner.plan(ClaudeCLITests.turn) { Issue.record("Unexpected reply") }
+            try await providers.polish("Hello", instructions: "Fixed", model: "claude-test")
         }
-        let reopened = fixture.reopen()
-        #expect(!reopened.assistant.isOn)
-        #expect(!reopened.all.contains(.claudeCLI))
-        assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
-        #expect(!settings.select(choice))
+        #expect(!fixture.reopen().all.contains(.claudeCLI))
+        accounts.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
+        #expect(!settings.selectClaude("claude-test"))
         #expect(try cli.lines("workspace").count == 2)
         try await settings.load(.claudeCLI)
-        #expect(!assistant.isOn)
-        #expect(settings.select(choice))
+        #expect(accounts.claudeModel.isEmpty)
+        #expect(settings.selectClaude("claude-test"))
         #expect(try cli.userFrames().count == 1)
     }
 
-    @Test("A catalog from an earlier Beta session cannot complete after rejoining or switch an API user")
+    @Test("A catalog from an earlier Beta session cannot complete after rejoining")
     func stale() async throws {
         let scratch = TestFolder()
         defer { _ = scratch }
         let cli = try ClaudeFixture(scratch)
         try cli.install(in: scratch)
-        let fixture = ProviderFixture()
-        let settings = fixture.providers
-        let assistant = settings.assistant
-        try settings.saveKey("synthetic", for: .api(.anthropic))
-        let api = try #require(settings.assistantOptions(.api(.anthropic)).first)
-        try #require(settings.select(api))
-        assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
+        let settings = ProviderFixture().providers
+        let accounts = settings.accounts
+        accounts.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
         await #expect(throws: CancellationError.self) {
             try await settings.load(.claudeCLI) {
                 settings.setClaudeCodeAvailable(false)
-                assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
+                accounts.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
                 return [ProviderModel(id: "stale", name: "Stale")]
             }
         }
-        #expect(!settings.hasCatalog(.claudeCLI, for: .assistant))
-        #expect(assistant.selection == api)
+        #expect(!settings.hasCatalog(.claudeCLI))
         #expect(!cli.launched)
     }
 }

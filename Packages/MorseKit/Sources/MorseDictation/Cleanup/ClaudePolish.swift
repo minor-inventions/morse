@@ -2,41 +2,24 @@ import Foundation
 import MorseModels
 
 /// One explicit history request. Never registered as an automatic dictation provider.
-struct ClaudePolish: Cleanup {
-    let planner: any Planner
-    var name: String { planner.model }
-
-    func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
-        let turn = PlannerTurn(instructions: CleanupPrompt.system, text: CleanupPrompt.message(text), frame: nil)
-        var reply = ""
-        for try await piece in planner.plan(turn) {
-            if reply.isEmpty && !piece.isEmpty { firstText() }
-            reply += piece
-        }
-        try Task.checkCancellation()
-        return reply
-    }
-}
-
 extension ProviderSettings {
     public var claudePolishModel: String? {
-        guard assistant.connection == .claudeCLI, claudeSignInMethod == "Claude.ai",
-            let choice = assistant.selection, canUse(choice)
-        else { return nil }
-        return choice.modelID
+        guard claudeSignInMethod == "Claude.ai", canUseClaude(accounts.claudeModel) else { return nil }
+        return accounts.claudeModel
     }
 
     @MainActor public func polishDictation(_ text: String, revision: Int) async throws -> String {
-        guard !text.isEmpty, revision == assistant.selectionRevision, claudePolishModel != nil else {
+        guard !text.isEmpty, revision == accounts.claudeRevision, let model = claudePolishModel else {
             throw CleanupError.noModel
         }
-        let engine = ClaudePolish(planner: try assistant.makePlanner())
+        let providers = accounts.providers
         let reply = try await withTimeout(.seconds(30), .real) {
             try Task.checkCancellation()
-            return try await engine.clean(text)
+            return try await providers.polish(
+                CleanupPrompt.message(text), instructions: CleanupPrompt.system, model: model)
         }
         try Task.checkCancellation()
-        guard revision == assistant.selectionRevision, claudePolishModel == engine.name else {
+        guard revision == accounts.claudeRevision, claudePolishModel == model else {
             throw CleanupError.noModel
         }
         let cleaned = Pipeline.trimmed(reply)

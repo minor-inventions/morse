@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The main window: Dictation, Assistant, Meetings, Dictionary, Insights and Settings, or setup on the first launch.
+/// The main window: Dictation, Meetings, Dictionary, Insights and Settings, or setup on the first launch.
 struct MainView: View {
     let model: AppModel
     let updates: Updates
@@ -41,11 +41,6 @@ struct MainView: View {
             case .home:
                 HomeView(model: model, state: home) {
                     MainWindow.settings.show(.dictation, returningTo: .home)
-                    timedPage.wrappedValue = .settings
-                }
-            case .assistant:
-                AssistantPage(model: model) {
-                    MainWindow.settings.show(.assistant, returningTo: .assistant)
                     timedPage.wrappedValue = .settings
                 }
             case .settings: SettingsView(model: model, updates: updates)

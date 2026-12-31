@@ -18,26 +18,12 @@ public enum ProviderItem: Hashable, Sendable {
     }
 
     public func supportsModel(_ operation: ProviderModel.Operation) -> Bool {
-        switch self {
-        case .api(let provider):
-            switch operation {
-            case .cleanup: true
-            case .assistant: provider.assistant != nil
-            case .decisions: provider.decisions != nil
-            }
-        case .chatGPT: operation != .decisions
-        case .claudeCLI: operation == .assistant
-        case .onDevice: operation == .cleanup
-        }
+        self == .claudeCLI ? operation == .polish : operation == .cleanup
     }
 
-    public var cloud: AssistantSettings.Cloud? {
-        switch self {
-        case .api(let provider): provider.assistant
-        case .chatGPT: .chatGPT
-        case .claudeCLI: .claudeCLI
-        default: nil
-        }
+    public var isChatGPT: Bool {
+        if case .chatGPT = self { return true }
+        return false
     }
 }
 
@@ -52,7 +38,7 @@ extension ProviderConnection {
 
     var slot: String {
         if case .chatGPT(let id) = self { return "chatGPT.\(id.uuidString)" }
-        return item.cloud?.rawValue ?? name
+        return name
     }
 }
 
@@ -64,26 +50,13 @@ extension ProviderSettings {
     }
 }
 
-extension AssistantSettings {
-    public func model(for connection: ProviderConnection) -> String {
-        cloudModels[connection.slot] ?? connection.item.cloud?.suggestedModel ?? ""
-    }
-
-    public var selectedItem: ProviderItem? {
-        guard brain == .cloud else { return nil }
-        return connection?.item ?? chatGPTID.map { .chatGPT($0) }
-    }
-}
-
 @Observable
 @MainActor
 public final class ProviderSettings {
-    public let assistant: AssistantSettings
+    public let accounts: ProviderAccounts
     public let cleanup: CleanupSettings
-    public var credentialRevision: Int { assistant.keysChanged + assistant.profileRevision }
+    public var credentialRevision: Int { accounts.keysChanged + accounts.profileRevision }
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
-    private var judgments: [ProviderConnection: [ProviderModel]] = [:]
-    private var judgmentRequests: [ProviderConnection: UUID] = [:]
     /// A problem to show beside a provider: "Model unavailable", "Can’t check right now".
     var issues: [ProviderItem: String] = [:]
     public internal(set) var offersClaudeSetup = false
@@ -91,36 +64,36 @@ public final class ProviderSettings {
     private let credentials: ProviderCredentials
     var requests: [ProviderItem: UUID] = [:]
 
-    /// Ask and cleanup must share one Keychain and one preferences domain.
     public init(
         defaults: UserDefaults, keys: any KeyStore,
         localText: (any LocalTextEngine)? = nil,
-        http: any HTTP = URLSession.cleanup  // network-ok: Reuses the assistant's HTTP client.
+        http: any HTTP = URLSession.cleanup  // network-ok: Reuses cleanup's HTTP client.
     ) {
         self.defaults = defaults
         credentials = ProviderCredentials(keys)
-        assistant = AssistantSettings(defaults: defaults, keys: credentials, http: http, localText: localText)
-        cleanup = CleanupSettings(defaults: defaults, keys: credentials, providers: assistant.providers)
-        assistant.onAccountChange = { [weak self] in self?.accountChanged($0) }
+        accounts = ProviderAccounts(defaults: defaults, keys: credentials, http: http, localText: localText)
+        cleanup = CleanupSettings(defaults: defaults, keys: credentials, providers: accounts.providers)
+        accounts.onAccountChange = { [weak self] in self?.accountChanged($0) }
     }
 
     public var all: [ProviderItem] {
-        let plans: [ProviderItem] = assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
-        let cli: [ProviderItem] = assistant.claudeCodePath == nil ? [] : [.claudeCLI]
+        let plans: [ProviderItem] = accounts.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
+        let cli: [ProviderItem] = accounts.claudeCodePath == nil ? [] : [.claudeCLI]
         return plans + CleanupProvider.all.map(ProviderItem.api) + cli
     }
 
     public func profile(_ item: ProviderItem) -> ChatGPTAccount? {
         guard case .chatGPT(let id?) = item else { return nil }
-        _ = assistant.profileRevision
-        return ChatGPTAccounts.savedProfile(id, keys: assistant.keys)
+        _ = accounts.profileRevision
+        return ChatGPTAccounts.savedProfile(id, keys: accounts.keys)
     }
 
     public func connection(_ item: ProviderItem) -> ProviderConnection? {
         switch item {
         case .chatGPT(let id?): return .chatGPT(id)
-        case .claudeCLI: return assistant.claudeCodePath == nil ? nil : .claudeCLI
-        default: return item.cloud?.apiConnection
+        case .claudeCLI: return accounts.claudeCodePath == nil ? nil : .claudeCLI
+        case .api(let provider): return provider.catalog == nil ? nil : .api(provider)
+        default: return nil
         }
     }
 
@@ -136,23 +109,21 @@ public final class ProviderSettings {
     public func keyAccount(for item: ProviderItem) -> String? { account(item) }
 
     public func hasKey(_ item: ProviderItem) -> Bool {
-        _ = assistant.keysChanged
-        return account(item).map(assistant.keys.contains) ?? false
+        _ = accounts.keysChanged
+        return account(item).map(accounts.keys.contains) ?? false
     }
 
     public func usedFor(_ item: ProviderItem) -> [String] {
         var tasks: [String] = []
-        if assistant.selectedItem == item {
-            tasks.append("Assistant")
-        }
         if cleanup.enabled && cleanup.source == item {
             tasks.append("Cleanup")
         }
+        if item == .claudeCLI && !accounts.claudeModel.isEmpty { tasks.append("Polish with Claude") }
         return tasks
     }
 
-    public func problem(_ item: ProviderItem, checkingAssistant: Bool = true) -> String? {
-        _ = assistant.keysChanged
+    public func problem(_ item: ProviderItem, checkingCatalog: Bool = true) -> String? {
+        _ = accounts.keysChanged
         if let key = account(item), credentials.isRejected(key) { return "Key rejected" }
         if case .chatGPT(let id?) = item {
             switch profile(.chatGPT(id))?.status {
@@ -164,18 +135,11 @@ public final class ProviderSettings {
             case .ready: break
             }
         }
-        if checkingAssistant, let issue = issues[item] { return issue }
+        if checkingCatalog, let issue = issues[item] { return issue }
         if case .api(let provider) = item, provider.editableAddress, cleanup.enabled,
             cleanup.provider == provider, cleanup.server == nil
         {
             return "Server unavailable"
-        }
-        if checkingAssistant && item == assistant.selectedItem && assistant.selection == nil { return "Choose a model" }
-        if checkingAssistant, let source = connection(item), source.requiresCatalog, let models = catalogs[source],
-            !assistant.model(for: source).isEmpty,
-            !models.contains(where: { $0.id == assistant.model(for: source) && $0.supports(.assistant) })
-        {
-            return "Model unavailable"
         }
         if account(item) != nil && !hasKey(item) && !usedFor(item).isEmpty {
             if case .api(let provider) = item, !cleanup.needsKey(for: provider) { return nil }
@@ -197,7 +161,7 @@ public final class ProviderSettings {
     public func saveKey(_ value: String?, for item: ProviderItem) throws {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let key = account(item), trimmed != "" else { throw CleanupError.badAddress }
-        try assistant.keys.setKey(trimmed, for: key)
+        try accounts.keys.setKey(trimmed, for: key)
         if trimmed != nil, case .api(let server) = item, server.editableAddress, !cleanup.hasServer(server) {
             cleanup.setAddress(cleanup.address(for: server), for: server)
         }
@@ -206,99 +170,30 @@ public final class ProviderSettings {
             issues[affected] = nil
             if let source = connection(affected) {
                 catalogs[source] = nil
-                judgments[source] = nil
-                judgmentRequests[source] = nil
             }
         }
         if case .api = item { cleanup.credentialChanged(key) }
-        assistant.credentialChanged(key)
+        accounts.keysChanged += 1
     }
 
     public func rejectKey(_ item: ProviderItem) {
         guard let key = account(item), !credentials.isRejected(key) else { return }
         credentials.reject(key)
         cleanup.credentialChanged(key)
-        assistant.credentialChanged(key)
-    }
-
-    /// Keep a running gate on its original account. Never rebind a pending step
-    /// to a replacement credential, even if the same key has been saved again.
-    package func decisionConnection(_ provider: ProviderPreset) -> (String, DecisionsTransport)? {
-        guard provider.decisions != nil, let account = provider.keyAccount,
-            let key = credentials.key(for: account), !key.isEmpty
-        else { return nil }
-        let generation = credentials.generation(account)
-        let transport = DecisionsTransport(providers: assistant.providers) { [credentials] in
-            credentials.generation(account) == generation
-        }
-        return (key, transport)
+        accounts.keysChanged += 1
     }
 
     public func canUse(_ provider: CleanupProvider) -> Bool {
         let item = ProviderItem.api(provider)
-        _ = assistant.keysChanged
+        _ = accounts.keysChanged
         guard let key = account(item), !credentials.isRejected(key) else { return false }
         return !cleanup.needsKey(for: provider) || hasKey(item)
     }
 
-    public func hasCatalog(_ source: ProviderConnection, for operation: ProviderModel.Operation) -> Bool {
-        operation == .decisions ? judgments[source] != nil : catalogs[source] != nil
-    }
+    public func hasCatalog(_ source: ProviderConnection) -> Bool { catalogs[source] != nil }
 
     public func models(_ source: ProviderConnection, for operation: ProviderModel.Operation) -> [ProviderModel] {
-        guard source.item.supportsModel(operation) else { return [] }
-        let list = operation == .decisions ? judgments[source] : catalogs[source]
-        return list?.filter { $0.supports(operation) } ?? []
-    }
-
-    /// Resolve credentials once per menu group. Catalogs can contain hundreds of models.
-    public func assistantOptions(_ item: ProviderItem) -> [ModelSelection] {
-        guard let source = connection(item) else { return [] }
-        if source.requiresCatalog, catalogs[source] != nil {
-            let rows = models(source, for: .assistant)
-            guard let first = rows.first, canUse(ModelSelection(connection: source, modelID: first.id)) else {
-                return []
-            }
-            return rows.map { row in
-                var choice = ModelSelection(connection: source, modelID: row.id)
-                choice.catalogEfforts = row.efforts
-                return choice
-            }
-        }
-        var ids = [assistant.model(for: source)]
-        if case .api(let provider) = item { ids += provider.models.map(\.id) }
-        if let models = catalogs[source] {
-            ids += models.filter { $0.supports(.assistant) }.map(\.id)
-        }
-        var seen = Set<String>()
-        let choices = ids.compactMap { id -> ModelSelection? in
-            let choice = assistant.modelSelection(source, id: id)
-            return !choice.modelID.isEmpty && seen.insert(choice.modelID).inserted ? choice : nil
-        }
-        guard let first = choices.first, canUse(first) else { return [] }
-        return choices
-    }
-
-    public func selection(_ source: ProviderConnection, model: String) -> ModelSelection {
-        var choice = assistant.modelSelection(source, id: model)
-        if let row = catalogs[source]?.first(where: { $0.id == choice.modelID }) {
-            choice.catalogEfforts = row.efforts
-        }
-        return choice
-    }
-
-    public func canUse(_ choice: ModelSelection) -> Bool {
-        let source = choice.connection
-        guard source.item.supportsModel(.assistant), !choice.modelID.isEmpty else { return false }
-        switch source {
-        case .claudeCLI:
-            guard assistant.claudeCodePath != nil, catalogs[source] != nil else { return false }
-        case .api(let provider):
-            guard canUse(provider) else { return false }
-        case .chatGPT:
-            guard profile(source.item)?.status == .ready else { return false }
-        }
-        return eligible(source, id: choice.modelID, for: .assistant, saved: assistant.model(for: source))
+        catalogs[source]?.filter { $0.supports(operation) } ?? []
     }
 
     func eligible(
@@ -310,45 +205,17 @@ public final class ProviderSettings {
         return models.contains { $0.id == id && $0.supports(operation) }
     }
 
-    @discardableResult
-    public func select(_ choice: ModelSelection) -> Bool {
-        guard canUse(choice) else { return false }
-        let choice = selection(choice.connection, model: choice.modelID)
-        if assistant.selection != choice {
-            issues[choice.connection.item] = nil
-            let item = choice.connection.item
-            let account = profile(item)
-            if case .chatGPT = item, account?.status != .ready { return false }
-            assistant.apply(choice, profile: account)
-            rememberClaudeChoice(choice)
-        }
-        return true
-    }
-
     public var claudeSignInMethod: String? {
-        catalogs[.claudeCLI] == nil ? nil : assistant.providers.claudeCLI?.signInMethod
+        catalogs[.claudeCLI] == nil ? nil : accounts.providers.claudeCLI?.signInMethod
     }
 
     /// Discovery is explicit. A stale request cannot overwrite a newer catalog or a replaced credential.
-    public func load(_ source: ProviderConnection, for operation: ProviderModel.Operation = .assistant) async throws {
-        guard source != .claudeCLI || source.item.supportsModel(operation) else { throw AssistantError.badModel }
-        if operation == .decisions {
-            guard source.usesPublicCatalog, source.item.supportsModel(operation),
-                case .api(let preset) = source, canUse(preset)
-            else { throw AssistantError.badModel }
-            let token = UUID()
-            judgmentRequests[source] = token
-            let list = try await assistant.providers.router.models(for: operation, refresh: true)
-            guard judgmentRequests[source] == token, canUse(preset) else { throw CancellationError() }
-            judgments[source] = list
-            return
-        }
-        try await load(source) { try await assistant.providers.models(for: source) }
+    public func load(_ source: ProviderConnection) async throws {
+        try await load(source) { try await accounts.providers.models(for: source) }
     }
 
     func load(_ source: ProviderConnection, fetch: @MainActor () async throws -> [ProviderModel]) async throws {
         let item = source.item
-        let revision = assistant.selectionRevision
         let token = UUID()
         requests[item] = token
         do {
@@ -357,15 +224,12 @@ public final class ProviderSettings {
             guard requests[item] == token else { throw CancellationError() }
             catalogs[source] = list
             guard connection(item) == source else { return }
-            // Only a successful account catalog can confirm that a saved model was retired.
-            let removed =
-                revision == assistant.selectionRevision && source.requiresCatalog
-                && assistant.connection == source && !assistant.cloudModel.isEmpty
-                && !list.contains { $0.id == assistant.cloudModel && $0.supports(.assistant) }
-            if source.usesPublicCatalog, !removed, !assistant.model(for: source).isEmpty {
-                assistant.rememberEfforts(selection(source, model: assistant.model(for: source)))
+            // Only a successful catalog can confirm that a saved model was retired.
+            let removed = source == .claudeCLI && !accounts.claudeModel.isEmpty && !canUseClaude(accounts.claudeModel)
+            if removed {
+                accounts.claudeModel = ""
+                forgetClaudeChoice()
             }
-            if removed { assistant.cloudModel = "" }
             issues[item] = removed ? "Model unavailable" : nil
             checkCleanupCatalog(source, list: list)
         } catch {
