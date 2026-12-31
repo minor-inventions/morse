@@ -224,9 +224,6 @@ follow-up expire. Check that the rim clears every time. Repeat with each
 accessibility option separately. See [pill motion](pill-motion.md) for timing
 and the native film recipe.
 
-Marks are drawn in `MorseOverlay`, which can't import `App/`; their colors in `MarkStyle`
-copy `Look`'s by hand, so change both together.
-
 ## The check
 
 `scripts/guards.sh` counts design literals per `App/` file: fixed font sizes, raw colors and named
