@@ -50,6 +50,21 @@ import Testing
         #expect(names("Claude Code", [app("Claude", running: true), app("Claude Code")]) == ["Claude Code", "Claude"])
     }
 
+    @Test("Typing an app's name exactly finds it first, even when the name has a word Morse skips")
+    func literal() {
+        let unarchiver = [app("Extractor", ["CFBundleName": "Unarchiver"], running: true), app("The Unarchiver")]
+        for typed in ["The Unarchiver", "open the unarchiver"] {
+            #expect(names(typed, unarchiver) == ["The Unarchiver", "Extractor"], "\(typed)")
+        }
+        #expect(names("unarchiver", unarchiver) == ["Extractor", "The Unarchiver"])
+        let windows = [app("Parallels", ["CFBundleName": "Windows"], running: true), app("Windows App")]
+        for typed in ["Windows App", "launch Windows App"] {
+            #expect(names(typed, windows) == ["Windows App", "Parallels"], "\(typed)")
+        }
+        #expect(names("My Notes", [app("Notes", running: true), app("My Notes")]) == ["My Notes", "Notes"])
+        #expect(names("Open Scanner", [app("Scanner", used: 1), app("Open Scanner", used: 2)]).first == "Open Scanner")
+    }
+
     @Test("Said as people say it: open, the, my, app, other names and accents")
     func phrasing() {
         let apps = [
