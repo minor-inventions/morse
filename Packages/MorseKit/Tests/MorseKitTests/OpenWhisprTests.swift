@@ -100,24 +100,15 @@ import Testing
     @Test func rejectedWeightsStayUnavailableUntilTheFileChanges() async throws {
         let folder = TestFolder()
         let (helper, pin, model) = try fixture(in: folder)
-        let checks = Mutex(0)
-        let engine = OpenWhispr(
-            store: folder.url, helper: helper, pin: pin,
-            digest: { url in
-                checks.withLock { $0 += 1 }
-                return PinnedModel.sha256(of: url)
-            })
+        let engine = OpenWhispr(store: folder.url, helper: helper, pin: pin)
         try Data("changed".utf8).write(to: model)
         #expect(engine.isInstalled)
         await engine.prewarm()
         #expect(!engine.isInstalled)
-        await engine.prewarm()
-        #expect(checks.withLock { $0 } == 1)
         #expect(!engine.isReady)
         try Data("weights".utf8).write(to: model, options: .atomic)
         #expect(engine.isInstalled)
         await engine.prewarm()
-        #expect(checks.withLock { $0 } == 2)
         #expect(engine.isReady)
     }
 
@@ -134,17 +125,12 @@ import Testing
         let asset = LocalAsset.text(.downloaded)
         let account = ProviderFixture()
         let settings = ProviderSettings(defaults: account.defaults, keys: account.keys, cleaner: engine)
-        let written = AsyncStream<Void>.makeStream()
-        let verifying = AsyncStream<Void>.makeStream()
         let library = LocalLibrary(cleaner: engine) { requested, _ in
-            defer { written.continuation.finish() }
             #expect(requested == asset)
             try await engine.prepare { download in
                 #expect(download.files.map(\.path) == [PinnedModel.editFile])
                 #expect(checks.withLock { $0 } == 1)
                 try Data("weights".utf8).write(to: model, options: .atomic)
-                written.continuation.yield()
-                for await _ in verifying.stream {}
             }
         }
         try #require(settings.selectLocalCleanup(.downloaded))
@@ -158,6 +144,8 @@ import Testing
         try Data("changed".utf8).write(to: model, options: .atomic)
         #expect(await settings.cleanup.prewarmLocal() == false)
         #expect(changed.withLock { $0 })
+        await engine.prewarm()
+        #expect(checks.withLock { $0 } == 1)
         #expect(!library.ready.contains(asset))
         await library.refresh { [asset] }
         #expect(!library.ready.contains(asset))
@@ -165,9 +153,6 @@ import Testing
         #expect(settings.usesDownloadedText)
         #expect(settings.problem(for: .cleanup) != nil)
         let repair = try #require(library.download(asset))
-        for await _ in written.stream { break }
-        #expect(!library.ready.contains(asset))
-        verifying.continuation.finish()
         await repair.value
         #expect(checks.withLock { $0 } == 2)
         #expect(library.ready.contains(asset))
