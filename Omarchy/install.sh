@@ -26,8 +26,13 @@ if [[ ${1:-} == --remove ]]; then
         text=$(grep -vxF -- "$row" "$menu")
         new_menu "$text"
     fi
-    rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/morse-settings.desktop"
-    rm -rf "$unit" "$home" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
+    rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/morse-"{settings,meetings}.desktop
+    # State and app data can share a directory. A meeting must outlive the app.
+    rm -rf "$home"/{cleaner,lib}
+    rm -f "$home"/{morse,morse-model,meetings.py,starter-words.txt,starter-code-only.txt}
+    rm -f "$home"/{cohere-nano,openwhispr-small,gemma}.gguf
+    rmdir "$home" 2>/dev/null || true
+    rm -f "$unit" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
     systemctl --user daemon-reload
     echo "Removed. Your settings, words and any saved history are still in $config/morse."
     exit
@@ -40,7 +45,8 @@ if [[ ${MORSE_CLEANUP:-} != off ]]; then MORSE_HOME="$home" desktop/morse-model 
 install -m 755 desktop/morse-model "$home/"
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$apps"
-install -m 644 desktop/morse-settings.desktop "$apps/"
+install -m 644 desktop/morse-{settings,meetings}.desktop "$apps/"
+install -m 644 desktop/meetings.py "$home/"
 
 # Copied whole before the old ones go, so a failed copy leaves a working Morse.
 rm -rf "$home/cleaner.new"

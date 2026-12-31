@@ -7,16 +7,18 @@ struct MainSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
-            ForEach(MainView.Page.allCases.filter { $0 != .settings }) { item in
+            ForEach(MainView.Page.sidebar) { item in
                 SidebarButton(title: item.title, symbol: item.symbol, selected: page == item) { page = item }
             }
             Spacer(minLength: 0)
-            SidebarButton(title: "Settings", symbol: "gearshape", selected: page == .settings, shortcut: "⌘,") {
-                MainWindow.settings.show()
-                page = .settings
+            ForEach(MainView.Page.footer) { item in
+                SidebarButton(title: item.title, symbol: item.symbol, selected: page == item, shortcut: "⌘,") {
+                    MainWindow.settings.show()
+                    page = item
+                }
+                .help("\(item.title) (⌘,)")
+                .padding(.bottom, Look.Space.x8)
             }
-            .help("Settings (⌘,)")
-            .padding(.bottom, Look.Space.x8)
         }
         .padding(.horizontal, Look.Space.x8)
         .padding(.top, Look.Space.x4)
@@ -30,15 +32,12 @@ extension MainView {
         case home, meetings, words, insights, settings
         var id: Self { self }
 
-        var title: String {
-            switch self {
-            case .home: SettingsPresentation.label(.dictation)
-            case .meetings: "Meetings"
-            case .words: SettingsPresentation.label(.vocabulary)
-            case .insights: "Insights"
-            case .settings: "Settings"
-            }
-        }
+        static let sidebar = SettingsPresentation.sidebar.compactMap { Page(rawValue: $0.0) }
+        static let footer = SettingsPresentation.footer.compactMap { Page(rawValue: $0.0) }
+        private static let titles = Dictionary(
+            uniqueKeysWithValues: SettingsPresentation.sidebar + SettingsPresentation.footer)
+
+        var title: String { Self.titles[rawValue] ?? rawValue }
 
         var symbol: String {
             switch self {

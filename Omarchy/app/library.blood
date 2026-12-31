@@ -1,0 +1,90 @@
+namespace morse_omarchy
+
+@derive(std.Json)
+pub struct AudioSource { id: str, label: str, mic: bool, call: bool = false, follow: str = "" }
+
+pub struct Sources { call: str = "", mic: str = "" }
+
+pub fn Sources.ready(s: Sources) -> bool { !s.call.is_empty() || !s.mic.is_empty() }
+
+pub fn Sources.selected(s: Sources, source: AudioSource) -> bool {
+    source.id == (if source.mic { s.mic } else { s.call })
+}
+
+pub fn Sources.choose(mut s: Sources, source: AudioSource) {
+    let id = if s.selected(source) { "" } else { source.id.clone() }
+    if source.mic { s.mic = id } else { s.call = id }
+}
+
+@derive(std.Json)
+pub struct MeetingFile {
+    call: str = ""
+    mic: str = ""
+    note: str = ""
+    summary: str = ""
+}
+
+priv fn recording(name: str) -> bool {
+    if name.len() != 33 || !name.ends_with(".json") { return false }
+    let pattern = "0000-00-00 00.00.00-"
+    for i in 0..pattern.len() {
+        if pattern.byte(i) == 48 {
+            if name.byte(i) < 48 || name.byte(i) > 57 { return false }
+        } else if name.byte(i) != pattern.byte(i) { return false }
+    }
+    for i in 20..28 {
+        let b = name.byte(i)
+        if !(b >= 97 && b <= 122 || b >= 48 && b <= 57 || b == 95) { return false }
+    }
+    true
+}
+
+pub fn saved_meetings(dir: str) -> Vec<str> needs { std.sys.Fs } {
+    let items = std.sys.Fs.list(dir) catch { _ => return [] }
+    let names: Vec<str> = []
+    for item in items {
+        if item.kind is .File && recording(item.name) { names.push(item.name.clone()) }
+    }
+    names.sort_by({ (a: str, b: str) -> std.Ordering => std.bytes.cmp(b, a) })
+    names
+}
+
+pub fn open_meeting(dir: str, name: str) -> Option<MeetingFile> needs { std.sys.Fs } {
+    if !recording(name) { return .None }
+    let raw = std.sys.Fs.read_text("$dir/$name") catch { _ => return .None }
+    try std.json.decode<MeetingFile>(raw)
+}
+
+priv fn current(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.Fs } {
+    let .Some(latest) = open_meeting(dir, name) else { return false }
+    latest.summary == doc.summary && latest.note == doc.note && latest.mic == doc.mic && latest.call == doc.call
+}
+
+pub fn MeetingFile.annotate(mut doc: MeetingFile, dir: str, name: str, note: str) -> bool needs { std.sys.Fs } {
+    let .Some(latest) = open_meeting(dir, name) else { return false }
+    if latest.call != doc.call || latest.mic != doc.mic || latest.note != doc.note { return false }
+    if !latest.store(dir, name, note, latest.summary.clone()) { return false }
+    doc = move latest
+    true
+}
+
+pub fn MeetingFile.store(mut doc: MeetingFile, dir: str, name: str, note: str, summary: str) -> bool needs { std.sys.Fs } {
+    let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
+    defer std.sys.Fs.Lock.release(move lock)
+    if !current(doc, dir, name) { return false }
+    let updated = doc.clone()
+    updated.note = note.trim()
+    updated.summary = summary.clone()
+    let raw = std.json.encode(updated)
+    if !save_file("$dir/$name", raw) { return false }
+    doc = move updated
+    true
+}
+
+pub fn MeetingFile.delete(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.Fs } {
+    let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
+    defer std.sys.Fs.Lock.release(move lock)
+    if !current(doc, dir, name) { return false }
+    std.sys.Fs.remove("$dir/$name") catch { _ => return false }
+    true
+}

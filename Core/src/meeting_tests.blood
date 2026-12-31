@@ -38,3 +38,12 @@ test "a pause at the forced cut never emits an extra empty piece" {
     assert segment(0.0, false, mut levels, mut state) == 1
     assert segment(0.0, true, mut levels, mut state) == 1
 }
+
+test "the library keeps both tracks in time order, including overlapping speech" {
+    let lines = timeline("[0:02.0] Hello\n[10:00.0] Later\n", "[0:02.0] Yes\n[9:59.9] Ready\n")
+    assert lines.len() == 4
+    assert lines[0].speaker == "Them" && lines[0].text == "Hello"
+    assert lines[1].speaker == "You" && lines[1].text == "Yes"
+    assert lines[2].stamp == "9:59.9" && lines[3].text == "Later"
+    assert timeline("", "").is_empty()
+}

@@ -2,6 +2,12 @@ import MorseText
 import Testing
 
 struct SettingsPresentationTests {
+    @Test func sidebarUsesSavedPageIDs() {
+        #expect(SettingsPresentation.sidebar.map { $0.0 } == ["home", "meetings", "words", "insights"])
+        #expect(SettingsPresentation.sidebar.map { $0.1 } == ["Dictation", "Meetings", "Dictionary", "Insights"])
+        #expect(SettingsPresentation.footer.map { $0.0 } == ["settings"])
+    }
+
     @Test func dictionaryForm() {
         let items = SettingsPresentation.word
         #expect(items.map(\.id) == [.spoken, .spelling, .add])

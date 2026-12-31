@@ -1,0 +1,586 @@
+namespace morse_omarchy
+
+priv enum BookAction {
+    Navigate { index: u64 }
+    New
+    Refresh
+    Select { index: u64 }
+    Open { index: u64 }
+    Start
+    Stop
+    Mute
+    Summary
+    Cancel
+    Note { value: str }
+    DiscardDraft
+    Save
+    Delete
+    Keep
+    Copy
+    Jump { page: u64 }
+    Shelf { offset: u64 }
+    None
+}
+
+@derive(Copy, Eq)
+priv enum Stage { Idle, Connecting, Recording, Ended, Writing, Closing, Summarizing }
+
+priv struct Book {
+    buddy: Buddy = Buddy {}
+    theme: Look
+    dir: str
+    adapter: str
+    names: Vec<str> = []
+    offset: u64 = 0
+    selected: str = ""
+    doc: MeetingFile = MeetingFile {}
+    draft: str = ""
+    turns: Vec<morse.meeting.Turn> = []
+    page: u64 = 0
+    confirm: bool = false
+    sources: Vec<AudioSource> = []
+    chosen: Sources = Sources {}
+    stage: Stage = .Idle
+    seconds: u64 = 0
+    manual: bool = false
+    muted: bool = false
+    notice: str = ""
+    action: BookAction = .None
+}
+
+priv fn book_text(mut v: ui.View<BookAction>, key: str, text: str, ink: ui.Color, size: f32) {
+    let style = v.style(ui.Style { color: .Some(ink), font: ui.Font { size_pt: size, face: ui.FACE_MONO } })
+    v.text_box(key, text, .Fill, .Hug, style)
+}
+
+priv fn control(mut v: ui.View<BookAction>, key: str, text: str, t: Look, active: bool, move action: BookAction) {
+    let style = v.style(ui.Style {
+        color: .Some(if active { t.bg } else { t.ink }),
+        bg: .Some(if active { t.accent } else { t.ink.with_alpha(0.08) }),
+        hover_bg: .Some(if active { t.ink } else { t.accent.with_alpha(0.24) }),
+        pad: ui.Insets.xy(12.0, 9.0), radius: t.radius,
+        font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO },
+    })
+    v.button_styled(key, text, style, move action)
+}
+
+priv fn date_label(name: str) -> str {
+    "${name[0..10]}  ${name[11..16].clone().replace(".", ":")}"
+}
+
+priv fn recent(mut v: ui.View<BookAction>, b: Book) {
+    if b.names.is_empty() { return }
+    book_text(mut v, "recent", "RECENT MEETINGS", b.theme.accent, 13.0)
+    for i in b.offset..std.num.min<u64>(b.offset + 30, b.names.len()) {
+        control(mut v, "entry$i", date_label(b.names[i]), b.theme, false, .Open { index: i })
+    }
+    if b.offset >= 30 { control(mut v, "newer", "Newer", b.theme, false, .Shelf { offset: b.offset - 30 }) }
+    if b.offset + 30 < b.names.len() { control(mut v, "older", "Older", b.theme, false, .Shelf { offset: b.offset + 30 }) }
+}
+
+priv fn monitor(b: Book) -> str {
+    if b.chosen.mic.is_empty() { return "" }
+    for source in b.sources { if source.id == b.chosen.call { return source.follow.clone() } }
+    ""
+}
+
+priv fn setup(mut v: ui.View<BookAction>, b: Book) {
+    let t = b.theme
+    v.row("top", ui.Box { align: .Center }) { mut v =>
+        book_text(mut v, "heading", page_title(MEETINGS), t.ink, 25.0)
+        control(mut v, "refresh", "Refresh", t, false, .Refresh)
+    }
+    book_text(mut v, "intro", "Choose an app, a microphone, or both. Get everyone’s permission before recording.", t.ink, 14.0)
+    v.scroll("choices", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        for mic in [false, true] {
+            book_text(mut v, if mic { "mic" } else { "app" }, if mic { "MICROPHONE" } else { "CALL AUDIO" }, t.accent, 13.0)
+            let found = false
+            for i in 0..b.sources.len() {
+                let source = b.sources[i]
+                if source.mic != mic { continue }
+                found = true
+                let check = if b.chosen.selected(source) { "✓ " } else { "" }
+                let duplicate = false
+                for other in b.sources {
+                    if other.id != source.id && other.label == source.label && other.mic == mic { duplicate = true; break }
+                }
+                let caption = if duplicate { "$check${source.label}  ·  ${source.id}" } else { "$check${source.label}" }
+                let title = if source.call { "$caption   ·   Possible call" } else { caption.clone() }
+                control(mut v, "source$i", title, t, b.chosen.selected(source), .Select { index: i })
+            }
+            if !found {
+                book_text(mut v, if mic { "noMic" } else { "noCall" }, if mic { "No microphone available." } else { "Waiting for app audio…" }, t.ink.with_alpha(0.7), 14.0)
+            }
+        }
+        recent(mut v, b)
+    }
+    if !b.chosen.mic.is_empty() {
+        let follows = !monitor(b).is_empty()
+        let warning = if follows { "Follows PipeWire mute. Use Mute here if the app hides its mute state." }
+            else { "Independent microphone. Muting the call app won’t mute Morse." }
+        book_text(mut v, "warning", warning, if follows { t.ink } else { t.urgent }, 14.0)
+    }
+    book_text(mut v, "privacy", "Only the transcript, notes and optional summary are kept.", t.ink.with_alpha(0.8), 13.0)
+    control(mut v, "start", "Start recording", t, b.chosen.ready(), .Start)
+}
+
+priv fn progress(mut v: ui.View<BookAction>, b: Book) {
+    let t = b.theme
+    v.space()
+    if b.stage == .Summarizing {
+        book_text(mut v, "summarizing", "Writing a local summary…", t.ink, 21.0)
+        control(mut v, "cancel", "Cancel", t, false, .Cancel)
+    } else if b.stage == .Recording {
+        let secs = b.seconds % 60
+        let pad = if secs < 10 { "0" } else { "" }
+        book_text(mut v, "live", "● Recording   ${b.seconds / 60}:$pad$secs", t.urgent, 26.0)
+        if !b.chosen.mic.is_empty() {
+            let state = if b.manual { "Muted in Morse" } else if b.muted { "Muted by PipeWire" }
+                else if monitor(b).is_empty() { "Mic on independently of the call app" } else { "Mic on · following PipeWire mute" }
+            book_text(mut v, "mic", state, t.ink, 14.0)
+            if !monitor(b).is_empty() {
+                book_text(mut v, "hidden", "If the app hides its mute state, mute here too.", t.ink, 14.0)
+            }
+            control(mut v, "mute", if b.manual { "Unmute in Morse" } else { "Mute in Morse" }, t, false, .Mute)
+        }
+        v.row("actions", ui.Box { gap: 12.0 }) { mut v =>
+            control(mut v, "stop", "Stop and transcribe", t, true, .Stop)
+            if b.confirm {
+                control(mut v, "keep", "Keep recording", t, false, .Keep)
+                control(mut v, "discardNow", "Discard now", t, false, .Cancel)
+            } else { control(mut v, "discard", "Discard", t, false, .Delete) }
+        }
+        book_text(mut v, "exit", "Closing this window discards the recording.", t.ink.with_alpha(0.8), 13.0)
+    } else if b.stage == .Ended {
+        book_text(mut v, "ended", "Audio disconnected. Recording stopped.", t.ink, 18.0)
+        control(mut v, "save", "Transcribe recording", t, true, .Stop)
+        control(mut v, "discard", "Discard recording", t, false, .Cancel)
+        book_text(mut v, "exit", "Closing this window discards the recording.", t.ink, 13.0)
+    } else if b.stage == .Connecting {
+        book_text(mut v, "connecting", "Opening selected audio…", t.ink, 21.0)
+        control(mut v, "cancel", "Cancel", t, false, .Cancel)
+    } else {
+        book_text(mut v, "busy", if b.stage == .Writing { "Transcribing on this device…" } else { "Stopping…" }, t.ink, 21.0)
+    }
+    v.space()
+}
+
+priv fn detail(mut v: ui.View<BookAction>, b: Book) {
+    let t = b.theme
+    v.row("top", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+        control(mut v, "new", "‹ ${page_title(MEETINGS)}", t, false, .New)
+        book_text(mut v, "date", date_label(b.selected), t.ink, 17.0)
+        if b.confirm {
+            control(mut v, "keep", "Keep", t, false, .Keep)
+            control(mut v, "confirm", "Delete meeting", t, true, .Delete)
+        } else {
+            control(mut v, "copy", "Copy transcript", t, false, .Copy)
+            control(mut v, "remove", "Delete", t, false, .Delete)
+        }
+    }
+    book_text(mut v, "notes", "MY NOTES", t.accent, 13.0)
+    let style = v.style(ui.Style { bg: .Some(t.ink.with_alpha(0.08)), color: .Some(t.ink), font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO }, pad: ui.Insets.all(9.0) })
+    v.row("edit", ui.Box { gap: 10.0 }) { mut v =>
+        v.field("note${b.selected}", "Add a note or follow-up", b.draft, ui.FieldSpec { style }, |move value| .Note { value: move value })
+        if b.draft != b.doc.note { control(mut v, "discardDraft", "Discard draft", t, false, .DiscardDraft) }
+        control(mut v, "save", "Save", t, b.draft != b.doc.note, .Save)
+    }
+    v.row("summary", ui.Box { align: .Center }) { mut v =>
+        book_text(mut v, "transcript", "TRANSCRIPT", t.accent, 13.0)
+        if !b.turns.is_empty() { control(mut v, "generate", if b.doc.summary.is_empty() { "Summarize locally" } else { "Regenerate" }, t, false, .Summary) }
+    }
+    v.scroll("lines${b.selected}${b.page}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
+        if b.page == 0 && !b.doc.summary.is_empty() {
+            book_text(mut v, "generated", "AI SUMMARY  ·  GEMMA", t.accent, 13.0)
+            book_text(mut v, "summary", b.doc.summary, t.ink, 14.0)
+        }
+        if b.turns.is_empty() { book_text(mut v, "empty", "No speech detected.", t.ink, 14.0) }
+        for i in b.page..std.num.min<u64>(b.page + 40, b.turns.len()) {
+            let line = b.turns[i]
+            book_text(mut v, "by$i", "${line.stamp}   ${line.speaker}", if line.speaker == "You" { t.good } else { t.accent }, 13.0)
+            book_text(mut v, "text$i", line.text, t.ink, 15.0)
+        }
+    }
+    if b.turns.len() > 40 {
+        v.row("paging", ui.Box { gap: 8.0 }) { mut v =>
+            if b.page >= 40 { control(mut v, "prev", "Previous", t, false, .Jump { page: b.page - 40 }) }
+            if b.page + 40 < b.turns.len() { control(mut v, "next", "Next", t, false, .Jump { page: b.page + 40 }) }
+        }
+    }
+}
+
+priv fn draw_book(b: Book, mut v: ui.View<BookAction>) {
+    let base = v.style(ui.Style { bg: .Some(b.theme.bg) })
+    v.row("book", ui.Box { h: .Fill, style: base }) { mut v =>
+        if b.stage == .Idle {
+            v.scope("nav", |move i: u64| -> BookAction { .Navigate { index: i } }) { mut nav =>
+                navigation(mut nav, b.theme, b.buddy, MEETINGS)
+            }
+        }
+        v.col("content", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(28.0) }) { mut v =>
+            if b.stage != .Idle { progress(mut v, b) }
+            else if b.selected.is_empty() { setup(mut v, b) }
+            else { detail(mut v, b) }
+            if !b.notice.is_empty() { book_text(mut v, "notice", b.notice, b.theme.accent, 13.0) }
+        }
+    }
+}
+
+priv fn act(mut b: Book, move msg: BookAction, move cmds: ui.Cmds<BookAction>) -> ui.Cmds<BookAction> {
+    b.notice = ""
+    match move msg {
+        .Select { index } => {
+            if index < b.sources.len() { b.chosen.choose(b.sources[index]) }
+        }
+        .Note { value } => { b.draft = move value; b.confirm = false }
+        other => b.action = move other
+    }
+    move cmds
+}
+
+priv fn apply_sources(mut b: Book, raw: str) {
+    let choices = std.json.decode<Vec<AudioSource>>(raw) catch { _ => {
+        b.sources = []
+        b.chosen = Sources {}
+        b.notice = "Could not read PipeWire audio sources."
+        return
+    } }
+    let old_follow = monitor(b)
+    let retained: u64 = 0
+    for item in choices { if b.chosen.selected(item) { retained += 1 } }
+    if retained != (if b.chosen.call.is_empty() { 0u64 } else { 1u64 }) + (if b.chosen.mic.is_empty() { 0u64 } else { 1u64 }) {
+        b.chosen = Sources {}
+        b.notice = "A selected source disconnected. Choose audio again."
+    }
+    b.sources = move choices
+    if !b.chosen.mic.is_empty() && monitor(b) != old_follow {
+        b.chosen = Sources {}
+        b.notice = "The call microphone changed. Choose audio again."
+    }
+}
+
+priv fn show_meeting(mut b: Book, name: str) needs { std.sys.Fs } {
+    let .Some(doc) = open_meeting(b.dir, name) else { b.notice = "Could not open this meeting."; return }
+    b.selected = name.clone()
+    b.doc = move doc
+    b.draft = b.doc.note.clone()
+    b.page = 0
+    b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic)
+}
+
+priv fn new_page(mut b: Book) needs { std.sys.Fs } {
+    b.selected = ""
+    b.names = saved_meetings(b.dir)
+    b.offset = 0
+    b.turns = []
+    b.doc = MeetingFile {}
+    b.draft = ""
+    b.action = .Refresh
+}
+
+priv fn change(mut b: Book) needs { std.sys.Process, std.sys.Fs } {
+    let action = std.mem.replace(mut b.action, BookAction.None)
+    let confirm = b.confirm
+    b.confirm = false
+    if b.draft != b.doc.note && (action is .Open { .. } || action is .New) {
+        b.notice = "Save your note before switching meetings."
+        return
+    }
+    match move action {
+        .New => new_page(mut b)
+        .DiscardDraft => new_page(mut b)
+        .Start => b.notice = "Select an app or a microphone first."
+        .Open { index } => {
+            if index < b.names.len() { show_meeting(mut b, b.names[index].clone()) }
+        }
+        .Shelf { offset } => b.offset = offset
+        .Jump { page } => b.page = page
+        .Copy => {
+            let lines: Vec<str> = []
+            for turn in b.turns { lines.push("[${turn.stamp}] ${turn.speaker}: ${turn.text}") }
+            b.notice = if !lines.is_empty() && copy(text_clip(std.text.join(lines, "\n"), true)) { "Copied" } else { "Nothing copied" }
+        }
+        .Save => {
+            if b.doc.annotate(b.dir, b.selected, b.draft) {
+                b.draft = b.doc.note.clone()
+                b.notice = "Note saved"
+            } else { b.notice = "Could not save. The meeting may have changed." }
+        }
+        .Delete => {
+            if !confirm { b.confirm = true; b.notice = "Delete this meeting, notes and summary?" }
+            else if b.doc.delete(b.dir, b.selected) {
+                new_page(mut b)
+                b.notice = "Meeting deleted"
+            } else { b.notice = "Could not delete. Reopen the meeting to check for changes." }
+        }
+        _ => {}
+    }
+}
+
+priv fn step(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: Book) -> bool needs { ui.WindowHost, std.sys.Clock } {
+    let frame = scene.step_host_with(b, mut win, draw_book)
+    let _ = win.present(mut scene, frame, scene.wants_frame())
+    let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
+    if !win.poll_inputs_with(if b.buddy.fast() { 32 } else { 100 }, mut into, mut scene, mut b, ui.OutlineText { advance: 8.4 }, draw_book, act) { return false }
+    if b.stage == .Idle && b.buddy.update(std.sys.Clock.now() / 1_000_000, into) { scene.invalidate() }
+    true
+}
+
+priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: Book) -> bool
+    needs { ui.WindowHost, std.sys.Process, std.sys.Clock, std.sys.Fs } {
+    let summary = b.action is .Summary
+    b.action = .None
+    let cmd = std.sys.command("python3")
+    for a in ["-I", b.adapter.clone()] { std.sys.arg(mut cmd, a) }
+    let follow = monitor(b)
+    if summary {
+        std.sys.arg(mut cmd, "summary")
+    } else {
+        for a in ["record", b.dir.clone(), b.chosen.call.clone(), b.chosen.mic.clone()] { std.sys.arg(mut cmd, a) }
+        if !follow.is_empty() { std.sys.arg(mut cmd, follow.clone()) }
+    }
+    let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions {
+        stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true,
+    })
+    let .Some(child) = move started else { b.notice = "Could not start the recorder."; return true }
+    b.manual = false
+    b.muted = !follow.is_empty()
+    if summary {
+        let parts: Vec<str> = []
+        for turn in b.turns { parts.push("${turn.speaker}: ${turn.text}") }
+        let _ = try child.write_all(std.bytes.of_str(std.text.join(parts, "\n")))
+        child.close_stdin()
+        b.stage = .Summarizing
+    } else { b.stage = .Connecting }
+    b.seconds = 0
+    scene.invalidate()
+    let began = std.sys.Clock.now()
+    let bytes = std.bytes.Bytes.new()
+    let discarded = false
+    loop {
+        if !step(mut win, mut scene, mut b) {
+            child.close_stdin()
+            if b.stage == .Writing || b.stage == .Closing {
+                let _ = try child.wait()
+            } else { child.abort() }
+            return false
+        }
+        if summary && b.action is .Cancel {
+            child.abort()
+            b.action = .None
+            b.stage = .Idle
+            return true
+        }
+        if b.action is .Mute {
+            let sent: Option<()> = try {
+                let _ = child.write_all(std.bytes.of_str(if b.manual { "unmute\n" } else { "mute\n" }))?
+            }
+            if sent is .None {
+                child.abort()
+                b.stage = .Idle
+                b.notice = "Could not change mute. Recording stopped."
+                b.action = .None
+                return true
+            }
+            b.action = .None
+            scene.invalidate()
+        }
+        if b.action is .Delete || b.action is .Keep {
+            b.confirm = b.action is .Delete
+            b.action = .None
+            scene.invalidate()
+        }
+        if b.action is .Stop || b.action is .Cancel {
+            discarded = b.action is .Cancel
+            let _ = try child.write_all(std.bytes.of_str(if discarded { "discard\n" } else { "save\n" }))
+            child.close_stdin()
+            b.stage = .Closing
+            b.action = .None
+            scene.invalidate()
+        }
+        let count = try { child.read_stdout_within(mut bytes, 1_000_000)? } catch {
+            std.sys.IoError { kind, .. } => {
+                if kind is .TimedOut { 1u64 } else { 0u64 }
+            }
+        }
+        if count == 0 { break }
+        if summary { continue }
+        let messages = bytes.to_str() catch { _ => "" }
+        let next = (std.sys.Clock.now() - began) / 1_000_000_000
+        let previously_muted = b.muted
+        let manual = b.manual
+        for status in messages.lines() {
+            if status == "manual" || status == "muted" || status == "live" {
+                b.manual = status == "manual"
+                b.muted = status != "live"
+            }
+        }
+        if previously_muted != b.muted || manual != b.manual { scene.invalidate() }
+        if messages.contains("ended\n") && (b.stage == .Recording || b.stage == .Connecting) {
+            b.stage = .Ended
+            scene.invalidate()
+        }
+        if messages.contains("writing\n") && b.stage != .Writing {
+            b.stage = .Writing
+            scene.invalidate()
+        } else if b.stage == .Connecting && messages.contains("ready\n") {
+            b.stage = .Recording
+            scene.invalidate()
+        }
+        if b.seconds != next { b.seconds = next; scene.invalidate() }
+    }
+    let result: Option<std.sys.Exit> = try child.wait()
+    b.stage = .Idle
+    b.confirm = false
+    b.chosen = Sources {}
+    let messages = bytes.to_str() catch { _ => "" }
+    if summary {
+        let note = b.doc.note.clone()
+        if result is .Some(.Code { code: 0 }) && !messages.trim().is_empty() && b.doc.store(b.dir, b.selected, note, messages.trim()) {
+            b.page = 0
+            b.notice = "Summary saved. Check it against the transcript."
+        } else { b.notice = "Summary failed. The transcript is still saved." }
+        return true
+    }
+    let lines = messages.lines()
+    if result is .Some(.Code { code: 0 }) && messages.contains("writing\n") && lines.len() >= 3 {
+        b.names = saved_meetings(b.dir)
+        b.offset = 0
+        show_meeting(mut b, lines[lines.len() - 1])
+    } else if discarded { b.notice = "Recording discarded." }
+    else if messages.contains("writing") { b.notice = "Transcription failed. Audio was discarded." }
+    else { b.notice = "Check the speech model and refresh your audio sources." }
+    true
+}
+
+pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock } {
+    let b = Book { theme: theme.clone(), dir: "", adapter: "" }
+    let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
+    b.sources = [AudioSource { label: "Zoom", id: "53", mic: false, call: true, follow: "55" },
+                 AudioSource { label: "Studio microphone", id: "89", mic: true }]
+    b.names = ["2026-12-31 10.15.29-abcdefgh.json"]
+    for i in 0..3 {
+        if i == 1 {
+            for source in b.sources { b.chosen.choose(source) }
+        }
+        if i == 2 {
+            b.selected = b.names[0].clone()
+            b.doc = MeetingFile {
+                call: "[0:01.0] Let's test the new meeting window with two audio sources today. Can we have the recording ready by Friday?\n[0:12.4] Perfect. I'll try it on the Mac.",
+                mic: "[0:08.5] Yes. I'll send you the build tomorrow afternoon.",
+                summary: "The group agreed to test the meeting window on the Mac. You will send the build tomorrow afternoon.",
+                note: "Send the build tomorrow afternoon.",
+            }
+            b.draft = b.doc.note.clone()
+            b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic)
+        }
+        scene.invalidate()
+        let frame = scene.step_host_with(b, mut win, draw_book)
+        let _ = win.present_offscreen(mut scene, frame, false)
+        if !win.screenshot("$snapshot/$i.png") { return 3 }
+    }
+    0
+}
+
+pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy) -> Option<u64>
+    needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+    let state = std.sys.Env.var("XDG_STATE_HOME") ?? "$home/.local/state"
+    let dir = "$state/morse/meetings"
+    let app = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
+    let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
+    let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
+    new_page(mut b)
+    let gemma = "$app/gemma.gguf"
+    let checked: u64 = 0
+    let scanned: u64 = std.sys.Clock.now()
+    loop {
+        if !step(mut win, mut scene, mut b) { break }
+        let now = std.sys.Clock.now()
+        if now - checked >= 1_000_000_000 {
+            checked = now
+            if read_look(home, .Some(b.theme.clone())) is .Some(next) { b.theme = next; scene.invalidate() }
+        }
+        if b.action is .Refresh || now - scanned >= 4_000_000_000 && b.selected.is_empty() && b.action is .None {
+            if b.action is .Refresh { b.chosen = Sources {}; b.action = .None }
+            scanned = now
+            let adapter = b.adapter.clone()
+            let open = true
+            scope {
+                let pending = fork { out_text("python3", ["-I", adapter.clone(), "sources"]) }
+                while b.action is .None && !pending.is_finished() {
+                    if !step(mut win, mut scene, mut b) { open = false; break }
+                }
+                let raw = pending.join_ok()
+                if b.action is .None { apply_sources(mut b, raw) }
+            }
+            if !open { break }
+            scene.invalidate()
+        }
+        if b.action is .Navigate { index } {
+            b.action = .None
+            if b.draft != b.doc.note {
+                b.notice = "Save your note before switching pages."
+            } else if index != MEETINGS { buddy = b.buddy.clone(); return .Some(index) }
+            else { new_page(mut b) }
+            scene.invalidate()
+            continue
+        }
+        if b.action is .Summary && !present(gemma) {
+            b.action = .None
+            b.notice = "Download Gemma (2.84 GB) in Morse Settings → Models."
+            scene.invalidate()
+        } else if b.action is .Start && b.chosen.ready() || b.action is .Summary {
+            if !run_capture(mut win, mut scene, mut b) { break }
+            scene.invalidate()
+        } else if !(b.action is .None) { change(mut b); scene.invalidate() }
+    }
+    .None
+}
+
+@tag("native")
+test "meeting window selects a source, waits for the recorder and opens its saved transcript" {
+    provide { std.sys.Host, ui.WindowHost, Engine } {
+        let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
+        let script = "$root/recorder.py"
+        let name = "2026-12-31 10.20.45-abcdefgh.json"
+        let body = "import sys, time\nfrom pathlib import Path\nassert sys.argv[3:] == ['53', '']\nprint('ready', flush=True)\ntime.sleep(0.2)\nprint('writing', flush=True)\n(Path(sys.argv[2])/'$name').write_text('{\\\"call\\\":\\\"[0:00.0] Hello\\\"}')\nprint('$name')\n"
+        assert save_file("$root/recorder.py", body)
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let b = Book { theme, dir: root.clone(), adapter: script, sources: [
+            AudioSource { label: "Call", id: "53", mic: false },
+            AudioSource { label: "Mic", id: "54", mic: true },
+        ] }
+        let win = ui.Window.open(880.0, 560.0, "Test", .Dark, .Headless { scale: .Scale1x })
+        defer win.close()
+        let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
+        let _ = scene.step_host_with(b, mut win, draw_book)
+        let link = ui.key("book").child("nav").child("sidebar").child("pagewords")
+        scene.input_with(mut b, .Focus { id: link }, draw_book, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
+        assert b.action is .Navigate { index: 3 }
+        b.action = .None
+        let key = ui.key("book").child("content").child("choices").child("source0")
+        scene.input_with(mut b, .Focus { id: key }, draw_book, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
+        b.chosen.mic = "54"
+        let mic = ui.key("book").child("content").child("choices").child("source1")
+        scene.input_with(mut b, .Focus { id: mic }, draw_book, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
+        let _ = scene.step_host_with(b, mut win, draw_book)
+        let start = ui.key("book").child("content").child("start")
+        scene.input_with(mut b, .Focus { id: start }, draw_book, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
+        assert b.action is .Start && b.chosen.call == "53" && b.chosen.mic.is_empty()
+        assert run_capture(mut win, mut scene, mut b)
+        assert b.selected == name && b.turns.len() == 1 && b.stage == .Idle
+        assert save_file("$root/recorder.py", "import sys\nassert sys.argv[1:] == ['summary']\nassert 'Hello' in sys.stdin.read()\nprint('Meeting greeting.')\n")
+        b.action = .Summary
+        assert run_capture(mut win, mut scene, mut b)
+        assert b.doc.summary == "Meeting greeting." && b.turns.len() == 1
+        b.action = .Delete
+        change(mut b)
+        assert b.confirm && open_meeting(root, name) is .Some(_)
+    }
+}

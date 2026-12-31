@@ -2,6 +2,9 @@ import Foundation
 import MorseTextCore
 
 public enum SettingsPresentation {
+    public static let sidebar = items("sidebar")
+    public static let footer = items("footer")
+
     public enum Label: String, Sendable {
         case vocabulary, remove, duplicate, invalid, cleanup, speech, dictation, mic
     }

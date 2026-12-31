@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Morse Meetings
+Comment=Record selected call audio and take notes offline
+Exec=morse meetings
+Icon=audio-input-microphone
+Terminal=false
+Categories=Office;
+Keywords=Meetings;Voice;Transcription;Notes;

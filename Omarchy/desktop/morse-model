@@ -10,6 +10,12 @@ nano)
     url=https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf
     label='Cohere Transcribe 2 Nano (530 MB)'
     ;;
+gemma)
+    model=$home/gemma.gguf
+    sum=8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52
+    url=https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/2a8538c2e2d4687953a86c422c7c623cfd022880/gemma-4-E2B-it-Q4_0.gguf
+    label='Gemma 4 E2B (2.84 GB, meeting summaries)'
+    ;;
 edit)
     model=$home/openwhispr-small.gguf
     sum=ff8c0e370a6be9cc4e0cc7937fe2cc14a3257a657d73e72c688e6de5248733a2

@@ -1,0 +1,42 @@
+namespace morse.meeting
+
+pub struct Turn {
+    pub stamp: str
+    pub speaker: str
+    pub text: str
+}
+
+/// Each track is already chronological. Longer minute fields sort later.
+pub fn timeline(call: str, mic: str) -> Vec<Turn> {
+    let them = turns(call, "Them")
+    let you = turns(mic, "You")
+    let result: Vec<Turn> = []
+    let i: u64 = 0
+    let j: u64 = 0
+    while i < them.len() || j < you.len() {
+        if j == you.len() || i < them.len() && earlier(them[i].stamp, you[j].stamp) {
+            result.push(them[i].clone())
+            i += 1
+        } else {
+            result.push(you[j].clone())
+            j += 1
+        }
+    }
+    result
+}
+
+priv fn earlier(a: str, b: str) -> bool {
+    if a.len() != b.len() { return a.len() < b.len() }
+    a <= b
+}
+
+priv fn turns(track: str, speaker: str) -> Vec<Turn> {
+    let result: Vec<Turn> = []
+    for line in track.lines() {
+        let end = line.find("] ") ?? 0
+        if end > 1 && line.starts_with("[") && end + 2 < line.len() {
+            result.push(Turn { stamp: line[1..end].clone(), speaker: speaker.clone(), text: line[end + 2..line.len()].clone() })
+        }
+    }
+    result
+}

@@ -226,11 +226,11 @@ milliseconds, never text.
 - `ProviderAccounts` in `MorseModels` owns the accounts, keys and model lists. Dictation cleanup chooses
   from them with `CleanupSettings`. A new feature that needs a model should too.
 - `Core/`: what every platform's Morse shares, in [Blood](https://github.com/anomalyco/blood)
-  (ADR 0096). `MorseText` calls it through the C interface in `Core/src/cabi.blood`. The `just`
+  (ADR 0098). `MorseText` calls it through the C interface in `Core/src/cabi.blood`. The `just`
   recipes build it into `Packages/MorseKit/Binaries/` when it changed (`scripts/core.sh`), and the
   first time download the pinned compiler, about 140 MB (`scripts/blood.sh`). After a fresh clone, run a recipe
   before opening the package in Xcode. `just core-test` runs its tests, on a Mac or Linux.
-- `Omarchy/`: dictation on Omarchy, in Blood, on top of `Core/`. It isn't released. See its
+- `Omarchy/`: dictation and meeting notes on Omarchy, in Blood, on top of `Core/`. It isn't released. See its
   [README](../Omarchy/README.md). `Omarchy/build.sh test` runs its tests, on Linux only.
 - `evals/`: test sets for `just eval`.
 - `scripts/`: the release script, the live test, the script that draws the mark, and the

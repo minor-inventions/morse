@@ -76,6 +76,18 @@ pub fn Buddy.tick(mut b: Buddy, now: u64) {
     if !b.signal.is_empty() && now >= b.signal_start + b.signal.len() * morse.companion.timing(6) { b.signal = "" }
 }
 
+pub fn Buddy.update(mut b: Buddy, now: u64, events: [ui.engine.HostEvent]) -> bool {
+    let asleep = b.asleep()
+    let redraw = b.fast()
+    b.tick(now)
+    for ev in events {
+        if ev.kind == 0 { break }
+        b.event(ev)
+        if !b.reduced && (ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_BLUR) { redraw = true }
+    }
+    redraw || b.fast() || asleep != b.asleep()
+}
+
 pub fn Buddy.paint(b: Buddy, mut c: ui.canvas.Ctx, ink: ui.Color, paper: ui.Color) {
     let mood: Mood = .Rest
     let dx: f32 = 0.0

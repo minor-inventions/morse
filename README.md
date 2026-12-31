@@ -110,6 +110,11 @@ before using Morse with sensitive information.
 
 ## Build from source
 
+For Omarchy, see the [source build and setup guide](Omarchy/README.md) for local dictation and
+meeting notes. The Omarchy app is unreleased.
+
+### Mac
+
 Install Xcode 27.1 or later. From the root of your clone, install the build tools and run the tests.
 
 ```sh
@@ -163,7 +168,9 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
   The [cleanup worker](Cleaner/) runs it with [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).
 - [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) (Apache-2.0), in
   [mlx-community's 4-bit build](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit), run locally
-  through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for meeting notes and revisions.
+  through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for meeting notes and revisions on Mac.
+  Omarchy uses the optional [Q4_0 build](https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF)
+  with llama.cpp for offline meeting summaries.
 - [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Apache-2.0), in
   [Minor Inventions’ 8-bit build](https://huggingface.co/minor-inventions/embeddinggemma-2-mlx-8bit)
   based on [MLX Community’s conversion](https://huggingface.co/mlx-community/embeddinggemma-2-8bit),
