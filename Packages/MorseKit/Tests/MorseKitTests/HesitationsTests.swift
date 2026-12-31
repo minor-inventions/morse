@@ -24,7 +24,8 @@ import Testing
     @Test(
         "Answers, numbers and words meant twice stay",
         arguments: [
-            "Uh-huh.", "Mm-hmm, yes.", "She works in the ER.", "I think that that works.", "He had had enough.",
+            "Uh-huh.", "Mm-hmm, yes.", "Uh huh.", "She said uh uh.", "Uh uh", "Mm hmm.", "Um, hmm.", "HM HMM",
+            "She works in the ER.", "I think that that works.", "He had had enough.",
             "No, no, no.", "So do I, I think.", "It broke in the in the last build.",
             "When I tried it, it worked.", "If it's up to you, you should decide.",
             "Whatever it was, it was expensive.", "If you can, you can join.",
