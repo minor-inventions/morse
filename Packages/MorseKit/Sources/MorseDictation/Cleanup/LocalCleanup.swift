@@ -39,6 +39,7 @@ struct LocalCleanup: Cleanup {
     let engine: any LocalTextEngine
     /// Worked examples for a small downloaded model; Apple Intelligence gets none.
     let examples: Bool
+    let rawTranscript: Bool
     /// `CleanupGate.keepsLocalContent` refuses a reply with any other word in it.
     let rewords = false
     /// The evaluator's only: sees a reply the checks turned down. Nil in the app, which
@@ -46,18 +47,20 @@ struct LocalCleanup: Cleanup {
     var refused: (@Sendable (String) -> Void)?
 
     init(model: LocalTextModel, engine: any LocalTextEngine) {
-        self.init(name: model.name, engine: engine, examples: model == .downloaded)
+        self.init(name: model.name, engine: engine, examples: false, rawTranscript: model == .downloaded)
     }
 
-    init(name: String, engine: any LocalTextEngine, examples: Bool) {
+    init(name: String, engine: any LocalTextEngine, examples: Bool, rawTranscript: Bool = false) {
         self.name = name
         self.engine = engine
         self.examples = examples
+        self.rawTranscript = rawTranscript
     }
 
     /// A concrete correction helps the small downloaded model distinguish a
     /// replacement from a range, without applying a text rewrite to every number.
     var instructions: String {
+        if rawTranscript { return "" }
         guard examples else { return CleanupPrompt.system }
         return CleanupPrompt.system + """
 
@@ -82,7 +85,7 @@ struct LocalCleanup: Cleanup {
         let result = Mutex((reply: "", watch: ReplyWatch?.none))
         do {
             try await engine.generate(
-                instructions: instructions, prompt: CleanupPrompt.message(text), limit: 512
+                instructions: instructions, prompt: rawTranscript ? text : CleanupPrompt.message(text), limit: 512
             ) {
                 piece in
                 let (first, lost) = result.withLock { result -> (Bool, String?) in

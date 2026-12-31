@@ -50,9 +50,16 @@ extension ProviderSettings {
 
     /// Gemma first when it's downloaded, since it holds more of a call at once, then Apple Intelligence.
     public var localWriters: [NotesWriter] {
-        [LocalTextModel.downloaded, .apple].compactMap { model in
-            cleanup.engine(for: model).map { NotesWriter(id: model.rawValue, name: model.name, engine: $0) }
+        var writers: [NotesWriter] = []
+        if let engine = cleanup.providers.localText, engine.isInstalled {
+            let gemma = TextWeights.standard
+            writers.append(NotesWriter(id: gemma.pinned.folder, name: gemma.name, engine: engine))
         }
+        if let engine = cleanup.engine(for: .apple) {
+            let apple = LocalTextModel.apple
+            writers.append(NotesWriter(id: apple.rawValue, name: apple.name, engine: engine))
+        }
+        return writers
     }
 
     /// Every model ready to write one meeting's notes again. Naming one is permission for that meeting.

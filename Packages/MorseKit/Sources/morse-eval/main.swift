@@ -12,7 +12,7 @@ import Synchronization
 // how many prompts got every code word right, word accuracy, and speed.
 //
 //   morse-eval --set evals/synthetic.json [--model <id>] [--all] [--inline-edits] [--print-trials] [--place <place>] [--words <file>] [--project <folder>]
-//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b]
+//              [--nearby <file>] [--no-words] [--no-boost] [--no-code-words] [--no-near-misses] [--mine] [--json <file>] [--cleanup | --local-cleanup apple|openwhispr|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b]
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --model     the speech model, by its id in Settings: cohere-nano (default), parakeet-ultra,
@@ -41,7 +41,7 @@ import Synchronization
 // --json      also write the summary as JSON, for `just scoreboard`.
 // --cleanup   score the selected model and the meaning guard. Cloud usage can cost money.
 //             MORSE_CLEANUP_KEY overrides API keys only. Plans use their own credentials.
-// --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b   use a local model without reading
+// --local-cleanup apple|openwhispr|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b   use a local model without reading
 //             Morse's settings. Gemma 4 E2B, Qwen3 and the candidates (docs/research/cleanup-models.md)
 //             download at their pinned commits on first use.
 
@@ -126,10 +126,12 @@ func main() async throws {
             let id = arguments.popFirst()
             if id == "apple" {
                 localCleanup = .apple
+            } else if id == "openwhispr" {
+                localCleanup = .downloaded
             } else if let picked = weights.first(where: { $0.id == id }) {
                 candidate = picked
             } else {
-                let ids = (["apple"] + weights.map(\.id)).joined(separator: ", ")
+                let ids = (["apple", "openwhispr"] + weights.map(\.id)).joined(separator: ", ")
                 throw Failure(description: "--local-cleanup needs one of: \(ids).")
             }
             cleaning = true
@@ -307,7 +309,9 @@ func evaluationCleanup(local: LocalTextModel?, candidate: TextWeights?) async th
         return (cleanup, candidate.name)
     }
     // Plan renewals must reach the real Keychain. API-key overrides cannot fund a plan request.
-    let providers = ModelProviders(localText: DownloadedText(store: store ?? CohereSpeech.store, replacing: .qwen3))
+    let helper = ProcessInfo.processInfo.environment["MORSE_CLEANER"].map { URL(fileURLWithPath: $0) }
+    let cleaner = OpenWhispr(store: store ?? CohereSpeech.store, helper: helper ?? OpenWhispr.bundledHelper)
+    let providers = ModelProviders(cleaner: cleaner)
     if let local {
         do {
             return (try await providers.preparedLocalCleanup(local, refused: noteRefused), local.name)

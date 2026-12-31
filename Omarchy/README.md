@@ -3,7 +3,7 @@
 Dictation on Omarchy, on this machine only: hold the key, talk, and the words land in the window in front.
 Not released, and there's no package yet.
 
-`app/` is all of it, in Blood: the pill, the microphone, pasting, and Morse's shared text rules from
+`app/` contains the Blood app, including the pill, the microphone, pasting, and Morse's shared text rules from
 `Core/`. `ears.c` passes sound to the speech engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp),
 which runs Cohere Transcribe 2 Nano on the graphics chip, or on the processor without one.
 `desktop/` is how it joins Omarchy.
@@ -12,7 +12,7 @@ which runs Cohere Transcribe 2 Nano on the graphics chip, or on the processor wi
 
 ```sh
 ./build.sh                          # needs clang: `mise use -g conda:clang`. ./build.sh test runs the tests
-./install.sh                        # downloads the 530 MB speech model once
+./install.sh                        # downloads 530 MB for speech and 529 MB for cleanup
 omarchy default dictation morse     # or Setup > Defaults > Dictation
 ```
 
@@ -26,10 +26,18 @@ starts it at login. `omarchy default dictation superwhisper` goes back, then
 - `morse words` opens your words, `~/.config/morse/words.txt`, in the same format as on the Mac:
   `use effect -> useEffect`. Changes apply to the next dictation. They win over the starter list, which is the Mac's too.
 - Phrases like "use effect" that are also English are only spelled as code in terminals and code editors.
+- For unfinished prose, repetitions and some spoken corrections, Morse asks
+  [OpenWhispr Text Edit 0.8B](https://huggingface.co/OpenWhispr/openwhispr-text-edit-0.8b-GGUF)
+  (AGPL-3.0) for a local edit. The [worker](../Cleaner/) runs separately using llama.cpp.
+  Code windows skip it. If the worker fails, takes over four seconds or changes other words,
+  Morse keeps the rule-based result. Review corrections before sending.
+- Set `MORSE_CLEANUP=off` when running `./install.sh` to skip the cleanup download.
+  To turn off an installed cleaner, set `Environment=MORSE_CLEANUP=off` in the
+  `[Service]` section of a user service override and restart `morse-dictation`.
 
 ## Not here yet
 
-AI cleanup, project names, the Mac's other code rules, history, and transcribing while you talk: a take of
+Project names, the Mac's other code rules, history, and transcribing while you talk: a take of
 100 seconds took about 3 seconds to write down on a busy laptop. English only. After a paste you get back your clipboard's
 plain text or picture, but not its formatting or copied files.
 

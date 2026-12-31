@@ -1,0 +1,12 @@
+namespace polish
+
+@repr(transparent)
+@derive(Copy)
+pub struct Model { priv raw: u64 }
+
+pub extern service Engine {
+    fn open(path: [u8]) -> Option<Model> = "polish_open"
+    fn generate(model: Model, input: [u8], mut out: [u8]) -> i64 = "polish_generate"
+    fn close(model: Model) = "polish_close"
+}
+

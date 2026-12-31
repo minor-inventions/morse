@@ -314,21 +314,21 @@ speech model once. `--set evals/holdout.json` uses prompts no word list was writ
 and `--set evals/prose.json` checks that everyday sentences come through unchanged.
 `--no-code-words` skips the code-words stage, and `--nearby <file>` uses a file's code names
 as if they were on screen.
-`--local-cleanup apple` or `--local-cleanup gemma4-e2b` scores a local cleanup model without
-using your settings (Gemma 4 E2B downloads if missing); `qwen` (the Qwen3 1.7B Morse used
-to download), `qwen3.5-2b` or `gemma4-e4b` downloads a model the app doesn't offer
-(`docs/research/cleanup-models.md`). Morse deletes Qwen3 from the shared model folder once
-E2B loads, so with Morse running set `MORSE_TEXT_STORE` to another folder for `qwen`.
+`--local-cleanup openwhispr` or `--local-cleanup apple` scores local cleanup without
+using your settings. For OpenWhispr, download Text Edit 0.8B from **Local models** first.
+`just eval` builds the worker. Set `MORSE_TEXT_STORE` to use another model directory.
+To compare older models, `gemma4-e2b`, `qwen`, `qwen3.5-2b` and `gemma4-e4b` download
+their pinned weights if missing (see [cleanup research](research/cleanup-models.md)).
 `--set evals/corrections.json` with `--local-cleanup` scores 15 spoken self-corrections, and
 `--all` also prints a local model's reply the checks turned down. `just test-corrections`
-sends the same sentences as text, without speech, to Gemma 4 E2B and Apple Intelligence, and
-prints each reply and which check would refuse it.
+runs the sentences as text through OpenWhispr and Apple Intelligence, prints replies and
+checks, and measures Gemma's instruction caching separately.
 For the first take in an ordinary text field, add `--inline-edits` to both
 plain and cleanup evaluations. This enables the same spoken repairs as the app.
 Leave it off to reproduce historical scoreboard runs. Terminal rules still apply.
 To compare cleanups on the same words, `just eval --model cohere-nano --hear clips.ndjson` writes
 down what the speech model said in clips you list as `{"id": …, "said": "/path/to/clip.wav"}`, one
-to a line. `just eval --local-cleanup gemma4-e2b --replay heard.ndjson` runs those words
+to a line. `just eval --local-cleanup openwhispr --replay heard.ndjson` runs those words
 through the pipeline as the app would and shows any reply the checks turned down. `--check`
 runs the checks on another cleanup's `reply` to each `said`. The output holds transcripts, so keep it
 out of the repo.

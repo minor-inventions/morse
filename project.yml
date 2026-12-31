@@ -70,6 +70,10 @@ targets:
         copy:
           destination: wrapper
           subpath: Contents/Helpers
+    postBuildScripts:
+      - name: Embed local dictation cleaner
+        script: '"$SRCROOT/scripts/embed-cleaner.sh"'
+        basedOnDependencyAnalysis: false
     info:
       path: App/Info.plist
       properties:

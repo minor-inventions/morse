@@ -61,7 +61,8 @@ final class ProviderCredentials: KeyStore {
 
 /// Resolves a specific selection. No global active provider.
 public struct ModelProviders: Sendable {
-    let localText: (any LocalTextEngine)?
+    let cleaner: (any LocalTextEngine)?
+    package let localText: (any LocalTextEngine)?
     let keys: any KeyStore
     let http: any HTTP
     let router: OpenRouterCatalog
@@ -70,9 +71,11 @@ public struct ModelProviders: Sendable {
 
     public init(
         keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
+        cleaner: (any LocalTextEngine)? = nil,
         localText: (any LocalTextEngine)? = nil,
         accountChanged: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
     ) {
+        self.cleaner = cleaner
         self.localText = localText
         self.keys = keys
         self.http = http

@@ -19,6 +19,8 @@ works today moves one feature at a time, when Omarchy is ready to use it.
 - Knows which app you're in; in a code editor, spells the project's file and function names.
 - Offer to save a name the user fixes by typing.
 - Pick your own models: local by default, your own API keys for cloud.
+- Offer one downloadable dictation cleaner on Mac and Omarchy, OpenWhispr Text Edit 0.8B.
+  Keep Gemma 4 E2B separate for meeting notes and revisions on Mac.
 - Turn music down while dictating, if asked.
 - Cohere Nano is the default on Mac. Parakeet Ultra and TinyASR, a small English model, are optional.
   Parakeet Clean and Verbatim were removed on 2026-12-30: Nano gets fewer words wrong in everyday dictation.

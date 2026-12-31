@@ -139,7 +139,7 @@ final class AppModel {
 
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
-        let text = DownloadedText.app(removesReplaced: !testing && AppDefaults.launch.acceptsInput)
+        let text = DownloadedText()
         let active = !testing && AppDefaults.launch.acceptsInput
         let searchDirectory =
             active
@@ -161,7 +161,8 @@ final class AppModel {
                     audio: { try await appEmbeddings.audioVector($0) }))
         }
         library = LocalLibrary(text: text, appIndex: active ? appIndex : nil)
-        providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
+        providers = ProviderSettings(
+            defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, cleaner: OpenWhispr(), localText: text)
         dictation = DictationSession(
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         meetings = MeetingDesk(speech: speechModels, library: library, providers: providers)

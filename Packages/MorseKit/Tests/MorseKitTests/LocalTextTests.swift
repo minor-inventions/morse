@@ -127,9 +127,8 @@ import Testing
         ) async throws {
             if let answer { try receive(answer); return }
             switch prompt {
-            case "<transcript>um move it</transcript>":
-                #expect(instructions.hasPrefix(CleanupPrompt.system))
-                #expect(instructions.contains("Book for 8."))
+            case "um move it":
+                #expect(instructions.isEmpty)
                 try receive("Move ")
                 try receive("it.")
             default: Issue.record("Unexpected prompt")
@@ -167,7 +166,7 @@ import Testing
         let store = ProviderFixture()
         let calls = Mutex(0)
         let engine = Engine(isInstalled: true) { calls.withLock { $0 += 1 } }
-        let settings = ProviderSettings(defaults: store.defaults, keys: store.keys, localText: engine)
+        let settings = ProviderSettings(defaults: store.defaults, keys: store.keys, cleaner: engine)
         await settings.cleanup.prewarmLocal()
         #expect(calls.withLock { $0 } == 0)
         try #require(settings.selectLocalCleanup(.downloaded))
@@ -186,7 +185,7 @@ import Testing
     func separateChoices() async throws {
         let store = ProviderFixture()
         func open(_ installed: Bool) -> ProviderSettings {
-            ProviderSettings(defaults: store.defaults, keys: store.keys, localText: Engine(isInstalled: installed))
+            ProviderSettings(defaults: store.defaults, keys: store.keys, cleaner: Engine(isInstalled: installed))
         }
         let empty = open(false)
         #expect(!empty.selectLocalCleanup(.downloaded))

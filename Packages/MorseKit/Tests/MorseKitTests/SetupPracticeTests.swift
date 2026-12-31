@@ -58,7 +58,7 @@ import Testing
         let fixture = ProviderFixture()
         let settings = ProviderSettings(
             defaults: fixture.defaults, keys: fixture.keys,
-            localText: LocalTextTests.Engine(isInstalled: true))
+            cleaner: LocalTextTests.Engine(isInstalled: true))
         let answer = try await settings.polishPractice(
             "um move it", choice: .localCleanup(.downloaded), revision: settings.credentialRevision)
         #expect(answer == "Move it.")

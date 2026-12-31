@@ -544,7 +544,8 @@ The biggest risk is losing a word nobody notices. The checks accept any repeat b
 
 `just eval --model cohere-nano --hear clips.ndjson` writes down what the speech model said. `just
 eval --model cohere-nano --replay heard.ndjson`, with or without `--local-cleanup gemma4-e2b|apple`,
-runs those words through the app's pipeline. Hex reads the same file with `said` renamed to `text`:
+reproduces this comparison. For the current downloadable cleaner, install OpenWhispr Text Edit
+0.8B in Local models and use `--local-cleanup openwhispr`. Hex reads the same file with `said` renamed to `text`:
 `hex dev cleanup-eval --model-dir cleanup-v3 --guard-mode pure --asr qwen3` (`parakeet` for
 Parakeet, as Hex maps them). `just eval --check` runs Morse's checks on Hex's replies. For "Rules +
 Hex", copy the bundle and set `use_itn` to false and `min_nonseam_punct_edit_prob` and

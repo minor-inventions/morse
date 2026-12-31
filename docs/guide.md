@@ -242,8 +242,8 @@ still works as above. Try these English follow-ups:
   needs a pause marked by a comma, period or colon after Morse for free-form edits.
 - “Remove the last sentence” works locally without a model if another sentence remains.
 
-For a likely rewrite, Morse uses your selected local cleanup model if available,
-otherwise Apple Intelligence or an installed Gemma model. This works even with
+For a likely rewrite, Morse uses Apple Intelligence or an installed Gemma model.
+It prefers Gemma when OpenWhispr cleanup is active. This works even with
 cleanup off. The previous take stays on-device. Ordinary dictation still follows
 your cleanup settings. Rewrites are limited to the previous 2,000 UTF-16 units
 (a longer take is skipped entirely). An unavailable model or a rejected rewrite
@@ -445,7 +445,7 @@ A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
 If another model is in use, Morse saves the mode for the next time you use Ultra.
 
-If your connection drops while TinyASR, Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
+If your connection drops while TinyASR, Cohere Nano, OpenWhispr, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
 picks the file up where it stopped. If the connection stays down for about ten seconds, or
 goes silent for a minute, the download fails. **Retry**, or **Download** after you quit Morse,
 continues from what arrived. That part waits in macOS’s temporary folder. **Cancel** deletes it,
@@ -465,18 +465,16 @@ You can open apps by name while indexing runs. A search by description waits for
 indexing to finish. Morse keeps the index in memory until you quit and releases the
 model after a minute of inactivity, so a later search may need to reload the model.
 
-Apple Intelligence handles cleanup where macOS makes it available. Gemma 4 E2B (about 3.6 GB) handles cleanup.
-Neither needs Ollama or LM Studio. If cleanup
-still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
-the background when it starts, keeps using Qwen3 until E2B opens, then deletes Qwen3. A
-failed download tries again at the next two launches; cancel it in Local models and it
-won't start by itself again. Either way, Local models can still download it. If cleanup
-no longer uses Qwen3, Morse deletes it once.
-When Gemma 4 E2B is your cleanup model, Morse opens it in the background as it starts
-(about 4 s on an M1 Pro, checking every file against Morse's hashes) and lets it go after
-90 s without a dictation; open, it uses about 2.5 GB of memory. Pressing your shortcut
-opens it again while you talk, in about 1.4 s, so even a short dictation after a pause
-rarely waits for it.
+For on-device cleanup, choose **OpenWhispr Text Edit 0.8B** (529 MB) or Apple Intelligence
+where available. OpenWhispr runs locally in a separate process. Morse releases the model after
+90 seconds of inactivity. **Gemma 4 E2B** (about 3.6 GB) is a separate download for meeting
+notes and revisions. You can dictate without downloading Gemma.
+
+If you used Gemma or Qwen3 for local cleanup, Morse switches that selection to OpenWhispr
+and tries to download it at launch. A failed download retries on up to two more launches.
+**Cancel** stops automatic retries. You can download it later in **Local models**.
+The switch leaves existing model files in place.
+
 Local cleanup can leave spoken corrections in place. If an edit drops the
 replacement or rewrites the sentence, Morse keeps the original dictation. A dictation with no filler,
 repeat or correction doesn't go to local cleanup, however long it is.
@@ -1004,8 +1002,8 @@ Morse goes online for these purposes:
   or its provider logs, retains or shares. Check the [Claude Code data
   policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
 - Downloading models: the speech models (Cohere Nano by itself on first launch, or if
-  dictation used a Parakeet that Morse no longer has), Gemma 4 E2B (by itself if cleanup
-  still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
+  dictation used a Parakeet that Morse no longer has), OpenWhispr Text Edit 0.8B (on request or
+  when replacing Gemma or Qwen3 cleanup), Gemma 4 E2B and EmbeddingGemma 2 (on request), each from a fixed version on
   Hugging Face, checked against hashes built into Morse. After a dropped connection, Morse asks
   for the rest of the file by position. Choosing or downloading TinyASR requests the English
   pack and Silero voice detector from TelegramMessenger/TinyASR on Hugging Face. Audio

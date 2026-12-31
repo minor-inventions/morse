@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 home=$HOME/.local/share/morse bin=$HOME/.local/bin config=${XDG_CONFIG_HOME:-$HOME/.config}
 unit=$config/systemd/user/morse-dictation.service
 menu=$config/omarchy/extensions/omarchy-menu.jsonc
+# shellcheck disable=SC2016 # evaluated by the menu
 row='  "setup.default.dictation.morse": {"icon":"󰍬","label":"Morse","checked":"[[ \"$(omarchy-default-dictation)\" == \"morse\" ]]","action":"omarchy-default-dictation morse"},'
 # new_menu TEXT: rewrites the menu file, in place so a link stays a link, after keeping a copy.
 new_menu() {
@@ -30,7 +31,7 @@ if [[ ${1:-} == --remove ]]; then
     echo "Removed. Your words are still in $config/morse."
     exit
 fi
-[[ -x .build/out/morse && -f .build/out/lib/libtranscribe.so ]] || { echo "Run build.sh first." >&2; exit 1; }
+[[ -x .build/out/morse && -x .build/out/cleaner/morse-cleaner && -f .build/out/lib/libtranscribe.so ]] || { echo "Run build.sh first." >&2; exit 1; }
 mkdir -p "$home" "$bin" "$config/morse" "${unit%/*}"
 
 # The speech model, checked every time: a half-finished download must not look installed.
@@ -44,10 +45,25 @@ if ! echo "$sum  $model" | sha256sum --check --status 2>/dev/null; then
     mv "$model.part" "$model"
 fi
 
+# OpenWhispr Text Edit 0.8B, downloaded separately under AGPL-3.0.
+model=$home/openwhispr-small.gguf
+sum=ff8c0e370a6be9cc4e0cc7937fe2cc14a3257a657d73e72c688e6de5248733a2
+if [[ ${MORSE_CLEANUP:-} != off ]] && ! echo "$sum  $model" | sha256sum --check --status 2>/dev/null; then
+    echo "Downloading OpenWhispr Text Edit 0.8B (529 MB, AGPL-3.0)"
+    curl --proto '=https' --proto-redir '=https' -fL --retry 2 -o "$model.part" \
+        https://huggingface.co/OpenWhispr/openwhispr-text-edit-0.8b-GGUF/resolve/10d3c105d746f24f3ea7e18b151fef77ef62a39b/openwhispr-text-edit-0.8b-v1-Q4_K_M.gguf
+    echo "$sum  $model.part" | sha256sum --check --quiet
+    mv "$model.part" "$model"
+fi
+
 # Copied whole before the old ones go, so a failed copy leaves a working Morse.
+rm -rf "$home/cleaner.new"
+cp -r .build/out/cleaner "$home/cleaner.new"
+rm -rf "$home/cleaner"
+mv "$home/cleaner.new" "$home/cleaner"
 rm -rf "$home/lib.new"
 cp -r .build/out/lib "$home/lib.new"
-rm -rf "$home/lib"
+rm -rf "${home:?}/lib"
 mv "$home/lib.new" "$home/lib"
 install -m 755 .build/out/morse "$home/"
 install -m 644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{words,code-only}.txt "$home/"

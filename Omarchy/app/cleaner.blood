@@ -1,0 +1,79 @@
+namespace morse_omarchy
+
+priv fn one_line(text: str) -> bool {
+    !text.is_empty() && !text.contains("\n") && !text.contains("\r") && !text.contains("\u{0}")
+}
+
+pub fn needs_edit(text: str) -> bool {
+    if !one_line(text) || text.len() > 4096 || !text.contains(" ") { return false }
+    if !text.ends_with(".") && !text.ends_with("?") && !text.ends_with("!") { return true }
+    let words = text.split(" ")
+    for i in 0..words.len() {
+        if removable(words, i) > 0 { return true }
+    }
+    false
+}
+
+// Only ignore sentence punctuation at word boundaries. Keep internal dots,
+// signs and apostrophes, so 2.50, -3 and can't cannot silently change.
+priv fn spoken(word: str) -> str {
+    let end = word.len()
+    while end > 0 {
+        let c = word.byte(end - 1)
+        if c != 44 && c != 46 && c != 33 && c != 63 && c != 58 && c != 59 { break }
+        end = end - 1
+    }
+    std.text.lower(word[..end])
+}
+
+// Allow one narrow deletion. A replacement must immediately follow the cue.
+// Restrict calendar corrections to two days so "I mean" cannot delete a name
+// or a negation in ordinary speech.
+priv fn day(word: str) -> bool {
+    let name = spoken(word)
+    !name.is_empty() && " monday tuesday wednesday thursday friday saturday sunday ".contains(" $name ")
+}
+
+priv fn removable(words: [str], i: u64) -> u64 {
+    if i + 2 >= words.len { return 0 }
+    let a = spoken(words[i])
+    let b = spoken(words[i + 1])
+    if i > 0 && words[i - 1].ends_with(",") && words[i + 1].ends_with(",") && a == "you" && b == "know" { return 2 }
+    if day(words[i]) && words[i].ends_with(",") {
+        if b == "no" && day(words[i + 2]) { return 2 }
+        if i + 3 < words.len && b == "i" && spoken(words[i + 2]) == "mean" && day(words[i + 3]) { return 3 }
+    }
+    if i + 3 < words.len && a == spoken(words[i + 2]) && b == spoken(words[i + 3]) &&
+        (words[i + 1].ends_with(",") || a == "i" && b == "think") { return 2 }
+    0
+}
+
+pub fn safe_edit(text: str, edit: str) -> bool {
+    if !one_line(edit) { return false }
+    let before = text.split(" ")
+    let after = edit.split(" ")
+    if before.len() < after.len() { return false }
+    let dropped = before.len() - after.len()
+    let skip: u64 = 0
+    for i in 0..after.len() {
+        if dropped > 0 && skip == 0 && removable(before, i) == dropped { skip = dropped }
+        if spoken(before[i + skip]) != spoken(after[i]) { return false }
+    }
+    skip == dropped
+}
+
+pub fn cleaner_dir() -> str needs { std.sys.Env } {
+    if std.sys.Env.var("MORSE_CLEANUP") is .Some(mode) && mode == "off" { return "" }
+    let home = std.sys.Env.var("HOME") ?? ""
+    std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
+}
+
+pub fn dictate(ears: Ears, sound: [f32], words: Vec<str>, dir: str) -> Option<str> needs { Engine } {
+    let .Some(text) = hear(ears, sound, words) else { return .None }
+    if dir.is_empty() || !needs_edit(text) { return .Some(text) }
+    let out = Vec.filled<u8>(16384, 0)
+    let n = Engine.clean(std.bytes.of_str(dir), std.bytes.of_str(text), mut out)
+    if n <= 0 { return .Some(text) }
+    let edit = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()]) catch { _ => return .Some(text) }
+    .Some(if safe_edit(text, edit) { edit } else { text })
+}

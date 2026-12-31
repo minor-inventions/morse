@@ -36,21 +36,6 @@ public enum Leftovers {
         public var complete = true
     }
 
-    /// Set once Qwen3 1.7B, which Gemma 4 E2B replaced, is gone or was never here. Its own flag:
-    /// most Macs ran the first pass before E2B came.
-    public static let replacedTextKey = "replacedTextRemoved"
-
-    /// Qwen3 1.7B's folder, once cleanup doesn't use the downloaded model: Local models no
-    /// longer lists it, so nothing else would remove it. While cleanup does use it,
-    /// it stays until Gemma 4 E2B loads, and `DownloadedText` removes it then.
-    public static func removeReplacedText(
-        inUse: Bool, defaults: UserDefaults, store: URL = CohereSpeech.store, files: FileManager = .default
-    ) -> Outcome {
-        guard !inUse else { return Outcome() }
-        return removeOnce(
-            TextWeights.qwen3.pinned.folder, key: replacedTextKey, defaults: defaults, store: store, files: files)
-    }
-
     /// Set once Perplexity's Decider Flash, the decision model on this Mac cut on 2026-12-17, is
     /// gone or was never here. Nothing uses it any more.
     public static let removedDeciderKey = "deciderRemoved"

@@ -66,6 +66,7 @@ exec "$clang" $plain --ld-path=/usr/bin/ld -DUI_LINUX_HAS_WGPU=1 -I"$work/cc/inc
 CC
     chmod +x "$work/cc/bin/clang"
     export BLOOD_CC=$work/cc/bin/clang
+    "$PWD/scripts/build-cleaner.sh" "$out/cleaner"
 fi
 export BLOOD_TOOLCHAIN=local LD_LIBRARY_PATH=$vendor/lib:$work/wgpu/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 cd "$work"
@@ -73,14 +74,16 @@ cd "$work"
 env -u BLOOD_OFFLINE "$blood" pkg fetch
 case "${1:-}" in
 test)
-    # The tests run neither the C nor much of the app, so at least check that they compile.
-    cc -fsyntax-only -std=gnu11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c
+    # The Blood VM skips the C bindings. Exercise the worker separately.
+    cc -fsyntax-only -std=gnu11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c app/cleaner.c
     "$blood" check app
     "$blood" test app --engine vm
+    cc -shared -fPIC -pthread app/cleaner.c -o cleaner-test.so
+    python3 -I ../../tests/worker.py
     ;;
 "")
     "$blood" build morse_omarchy.main -o "$out/morse"
-    rm -rf "$out/lib"
+    rm -rf "${out:?}/lib"
     mkdir -p "$out/lib"
     cp -r "$vendor"/lib/* wgpu/lib/libwgpu_native.so "$out/lib/"
     ;;

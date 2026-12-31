@@ -83,3 +83,32 @@ test "code goes in terminals and editors" {
     assert place(r#"{"address":"0x1","class":"jetbrains-idea","tags":[]}"#)
     assert !place(r#"{"address":"0x1","class":"chromium","tags":[]}"#)
 }
+
+test "a cleanup may punctuate speech but cannot change the words" {
+    assert safe_edit("where is the well pump", "Where is the well pump?")
+    assert !safe_edit("where is the well pump", "Where is the pump?")
+    assert !safe_edit("do not send", "Do send.")
+    assert !safe_edit("pay 2.50", "Pay 250.")
+    assert !safe_edit("call Alex", "Call Alex. Done.")
+    assert !safe_edit("say hello", "")
+    assert !safe_edit("say hello", "Say\nhello")
+}
+
+test "only unfinished prose goes to the local cleaner" {
+    assert needs_edit("where is the station")
+    assert !needs_edit("Where is the station?")
+    assert !needs_edit("look at\nthis")
+    assert !needs_edit("")
+}
+
+test "a repair must keep the replacement and the words after it" {
+    assert needs_edit("Meet on Tuesday, I mean Wednesday at ten.")
+    assert safe_edit("Meet on Tuesday, I mean Wednesday at ten.", "Meet on Wednesday at ten.")
+    assert !safe_edit("Meet on Tuesday, I mean Wednesday at ten.", "Meet on Tuesday at ten.")
+    assert !safe_edit("Meet on Tuesday, I mean Wednesday at ten.", "Meet on Wednesday.")
+    assert !safe_edit("Do not, I mean send it.", "Do send it.")
+    assert !safe_edit("Well I mean it.", "It.")
+    assert safe_edit("I think I think we should go.", "I think we should go.")
+    assert safe_edit("The plan is, you know, fine.", "The plan is fine.")
+    assert !safe_edit("Do you know the plan?", "Do the plan?")
+}

@@ -6,17 +6,18 @@ import Observation
 /// A download and an assignment are different operations. Two tasks (or speech modes)
 /// can point to the same files, and downloading them never starts a microphone. App search indexes after download when enabled.
 public enum LocalAsset: Hashable, Sendable {
-    case speech(SpeechModel), text(LocalTextModel), appSearch
+    case speech(SpeechModel), text(LocalTextModel), gemma, appSearch
 
     public static var all: [LocalAsset] {
         SpeechModel.all.map(Self.speech)
-            + LocalTextModel.allCases.map(Self.text) + [.appSearch]
+            + LocalTextModel.allCases.map(Self.text) + [.gemma, .appSearch]
     }
 
     public var name: String {
         switch self {
         case .speech(let model): model.name
         case .text(let model): model.name
+        case .gemma: TextWeights.standard.name
         case .appSearch: "EmbeddingGemma 2"
         }
     }
@@ -25,6 +26,7 @@ public enum LocalAsset: Hashable, Sendable {
         switch self {
         case .speech: "Speech to text"
         case .text: "Cleanup"
+        case .gemma: "Meeting notes and revisions"
         case .appSearch: "Find apps, files, photos, videos and audio"
         }
     }
@@ -35,7 +37,8 @@ public enum LocalAsset: Hashable, Sendable {
             // FluidAudio keeps its models in its own folder.
             guard model.engine == .parakeet else { return [Self.own(model.pinned)] }
             return [(model.pinned, Leftovers.models.appending(path: model.pinned.folder))]
-        case .text(.downloaded): return [Self.own(TextWeights.standard.pinned)]
+        case .text(.downloaded): return [Self.own(.openWhispr)]
+        case .gemma: return [Self.own(TextWeights.standard.pinned)]
         case .text(.apple): return []
         case .appSearch: return [Self.own(.embeddingGemma)]
         }
@@ -62,7 +65,8 @@ public enum LocalAsset: Hashable, Sendable {
     func fetch(text: DownloadedText, progress: @escaping @Sendable (Double) -> Void) async throws {
         switch self {
         case .speech(let model): try await SpeechEngines.download(model) { progress($0.fraction) }
-        case .text(.downloaded): try await text.download(progress: progress)
+        case .text(.downloaded): try await OpenWhispr.download(progress: progress)
+        case .gemma: try await text.download(progress: progress)
         case .text(.apple): throw CleanupError.localUnavailable
         case .appSearch: try await AppEmbeddings.download(progress: progress)
         }
@@ -144,7 +148,14 @@ public final class LocalLibrary {
     private let replacing: @Sendable () -> Bool
 
     public convenience init(text: DownloadedText, appIndex: AppIndex? = nil) {
-        self.init(appIndex: appIndex, replacing: { text.needsReplacing }) { asset, progress in
+        self.init(
+            appIndex: appIndex,
+            replacing: {
+                text.isInstalled
+                    || TextWeights.qwen3.pinned.isPresent(
+                        in: CohereSpeech.store.appending(path: TextWeights.qwen3.pinned.folder))
+            }
+        ) { asset, progress in
             try await asset.fetch(text: text, progress: progress)
         }
     }
@@ -155,11 +166,7 @@ public final class LocalLibrary {
         self.fetch = fetch
     }
 
-    /// A Mac still cleaning with Qwen3 1.7B, the model Gemma 4 E2B replaced, downloads E2B
-    /// in the background; Qwen3 keeps working until E2B loads, then it's removed. Only while
-    /// cleanup uses it. A failed try waits for the next launch, for up to
-    /// `replaceTries` launches (a full disk or a metered connection would fail every time); a
-    /// Cancel stops it for good. Local models can still download it either way.
+    /// For existing local cleanup users only. Keep the old files and honor cancellation.
     @discardableResult
     public func replaceDownloadedText(inUse: Bool, defaults: UserDefaults) -> Task<Void, Never>? {
         let asset = LocalAsset.text(.downloaded)
@@ -174,10 +181,10 @@ public final class LocalLibrary {
         }
     }
 
-    /// Preferences keys: the user cancelled the download that replaces Qwen3, and how many
+    /// Preferences keys: the user cancelled the download that installs OpenWhispr, and how many
     /// launches have started it.
-    static let keepReplaced = "keepQwen3"
-    static let replaceAttempts = "replaceQwen3Attempts"
+    static let keepReplaced = "skipOpenWhispr"
+    static let replaceAttempts = "openWhisprAttempts"
     static let replaceTries = 3
 
     public func refresh() async {

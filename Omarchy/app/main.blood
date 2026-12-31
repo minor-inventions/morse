@@ -108,8 +108,9 @@ priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Ow
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.tasks.Tasks, Engine } {
     let code = if active() is .Some(window) { window.takes_code() } else { false }
     let listen = morse.text.listen_for(my_words(code))
+    let dir = if code { "" } else { cleaner_dir() }
     scope {
-        let heard = fork { hear(ears, sound, listen) }
+        let heard = fork { dictate(ears, sound, listen, dir) }
         let clip = before(owed)
         while !heard.is_finished() {
             if !screen.turn(5) { break }
@@ -149,6 +150,8 @@ priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>) -> 
 priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
     let home = std.sys.Env.var("HOME") ?? ""
     let model = std.sys.Env.var("MORSE_MODEL") ?? "$home/.local/share/morse/cohere-nano.gguf"
+    let cleaner = cleaner_dir()
+    if !cleaner.is_empty() { Engine.warm(std.bytes.of_str(cleaner)) }
     if std.sys.Env.arg(0) is .Some(a) && a == "--write-down" {
         let .Some(ears) = open_ears(model) else { return 5 }
         return write_down_files(ears, std.sys.Env.arg(1) ?? "")

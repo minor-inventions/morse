@@ -1,0 +1,14 @@
+Package {
+    name: "polish"
+    entry: "polish.main"
+    ffi: Ffi {
+        symbols: ["polish_*"]
+        macos: Link { ld_flags: ["-Wl,-rpath,@loader_path/lib"] }
+        common: Link {
+            c_sources: ["llama.c", "input.c"]
+            include_dirs: ["vendor/include"]
+            libs: ["llama", "ggml"]
+            ld_flags: ["-Lvendor/lib"]
+        }
+    }
+}

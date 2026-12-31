@@ -1,0 +1,19 @@
+namespace polish
+
+test "Spokenly expects a plain text completion" {
+    assert prompt("spokenly", "um hello") == "text: um hello\nout:"
+}
+
+test "OpenWhispr uses a transcript and disables thinking" {
+    let p = prompt("openwhispr", "hi")
+    assert p.contains("<transcript>\nhi\n</transcript>")
+    assert p.ends_with("<think>\n\n</think>\n\n")
+}
+
+test "Gemma requests only the cleaned dictation" {
+    assert prompt("gemma", "hi").ends_with("<turn|>\n<|turn>model\n")
+}
+
+test "both sizes of OpenWhispr use the same chat template" {
+    assert prompt("openwhispr-small", "hi") == prompt("openwhispr", "hi")
+}

@@ -1,0 +1,13 @@
+Package {
+    name: "polish"
+    entry: "polish.main"
+    ffi: Ffi {
+        symbols: ["polish_*"]
+        common: Link {
+            c_sources: ["llama.c"]
+            include_dirs: ["vendor/include"]
+            libs: ["llama", "ggml"]
+            ld_flags: ["-Lvendor/lib"]
+        }
+    }
+}

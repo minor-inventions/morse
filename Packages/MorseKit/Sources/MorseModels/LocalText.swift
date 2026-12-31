@@ -22,14 +22,13 @@ extension LocalTextEngine {
 
 public enum LocalTextModel: String, CaseIterable, Sendable {
     case apple = "apple-intelligence"
-    /// Gemma 4 E2B, which Morse downloads (`DownloadedText`).
-    case downloaded = "gemma-4-e2b-it-4bit"
+    case downloaded = "openwhispr-text-edit-0.8b-v1-q4-k-m"
 
-    /// Settings saved while Qwen3 1.7B was the downloaded model still name it.
+    /// Only local cleanup selections migrate. Meeting writer IDs stay unchanged.
     public init?(rawValue: String) {
         switch rawValue {
         case "apple-intelligence": self = .apple
-        case "gemma-4-e2b-it-4bit", "qwen3-1.7b-4bit": self = .downloaded
+        case Self.downloaded.rawValue, "gemma-4-e2b-it-4bit", "qwen3-1.7b-4bit": self = .downloaded
         default: return nil
         }
     }
@@ -37,14 +36,14 @@ public enum LocalTextModel: String, CaseIterable, Sendable {
     public var name: String {
         switch self {
         case .apple: "Apple Intelligence"
-        case .downloaded: "Gemma 4 E2B"
+        case .downloaded: "OpenWhispr Text Edit 0.8B"
         }
     }
 }
 
 extension ModelProviders {
     package var downloadedEngine: (any LocalTextEngine)? {
-        localText?.isInstalled == true ? localText : nil
+        cleaner?.isInstalled == true ? cleaner : nil
     }
 }
 
