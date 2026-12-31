@@ -234,7 +234,10 @@ that, and its steps and typed text at 7 (`OldChat.swift`). `about-you.json`, `wo
 `agent-steps.jsonl` and `agent-steps.jsonl.old` stay beside it, unread, and drawing times stay in preferences. Clearing history or turning it
 off deletes them all (`HistoryFile.clearOldAssistantFiles`). Turning it off also drops the chats from memory, so
 turning it on again can't write them back. If a file can't be deleted, Morse remembers and
-finishes at the next launch that can. Accepted: until then they stay as readable as before the update, and
+finishes at the next launch that can. The same goes for dictations and daily counts after Clear: Morse saves which
+of the files are still owed (`OwedDeletions`) before it touches one, and doesn't read a file again until it's been
+deleted or replaced. Accepted: an older version opened in between reads them, and can bring the dictations back.
+Until then they stay as readable as before the update, and
 someone who never opens History options won't know they're there. The guide says so.
 
 **Threats.**
