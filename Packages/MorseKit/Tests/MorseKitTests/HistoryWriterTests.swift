@@ -127,7 +127,7 @@ import Testing
         let asked = (0..<200).map { i in
             [
                 "id": 1000 + i, "text": words, "app": "", "date": now - Double(i) * 90, "answer": words,
-                "steps": ["Opening Notes", "Typing “\(words)”"], "fullTyping": [1, "Typing “\(words)”"],
+                "steps": ["Opening Notes", "Typing “\(words)”"], "fullTyping": ["1": "Typing “\(words)”"],
             ] as [String: Any]
         }
         let rows = try JSONSerialization.data(withJSONObject: said + asked)

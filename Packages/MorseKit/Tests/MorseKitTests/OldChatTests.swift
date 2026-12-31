@@ -22,7 +22,7 @@ struct OldChatTests {
     private func chat(_ id: Int, _ text: String, age: Double = 0) -> String {
         """
         {"id":\(id),"text":"\(text)","app":"","date":\((now - age * day).timeIntervalSinceReferenceDate),\
-        "answer":"Sent it","steps":["Typing “A draft…”"],"fullTyping":[0,"Typing “A private tail”"],\
+        "answer":"Sent it","steps":["Typing “A draft…”"],"fullTyping":{"0":"Typing “A private tail”"},\
         "interruption":"stopped","startsTask":true,"requestRoute":"newerRoute",\
         "corrections":[{"text":"Not that one","afterSteps":1}],"visual":{"flow":{"nodes":[1,2.5,null]},"on":true}}
         """
@@ -153,7 +153,7 @@ struct OldChatTests {
             """
             [{"id":1,"text":"Dictated","app":"Notes","date":\(date)},
              {"id":2,"text":"Asked","app":"","date":\(date),"answer":"Answered","steps":["Typing “A draft…”"],
-              "fullTyping":[0,"Typing “A private tail”"]}]
+              "fullTyping":{"0":"Typing “A private tail”"}}]
             """)
         let store = HistoryStore(defaults: defaults, folder: folder.url)
         store.load()
