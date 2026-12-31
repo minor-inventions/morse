@@ -45,6 +45,15 @@ struct MeetingTranscriptTests {
         #expect(lines == [said(0, 3, "So we should ship it on Friday I think."), said(6, 7, "Uh-huh.", "You")])
     }
 
+    @Test func answersStayWhole() {
+        let answers = [
+            "Uh huh.", "Uh uh", "Mm hmm.", "Um hmm.", "Hm, hmm.", "I asked them about Friday and she said uh uh.",
+        ]
+        let lines = [said(0, 3, "So um we should ship it on Friday I think.")] + answers.map { said(4, 5, $0) }
+        #expect(
+            MeetingWriter.tidied(lines).map(\.text) == ["So we should ship it on Friday I think."] + answers)
+    }
+
     @Test func onlyEnglishLosesItsUms() {
         let german = said(0, 3, "Wir treffen uns um acht Uhr, um den Plan noch einmal zu besprechen.")
         let english = said(4, 7, "So um we should meet at eight to um go over the plan again.")

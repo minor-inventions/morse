@@ -844,7 +844,7 @@ can take a few minutes longer while macOS gets it ready. If dictation uses Parak
 meetings use that too.
 
 **Ums.** In English, Morse leaves “um”s out of the transcript, and a few small words said twice (“the, the plan”).
-Other repeated words stay as they were said.
+Other repeated words stay as they were said, and so do answers like “uh huh” and “uh uh”.
 
 **Languages.** Parakeet Ultra hears 25 languages in meetings, whichever mode you picked for dictation. Cohere
 Nano hears the one you picked beside it. Without either, Morse hears only English.

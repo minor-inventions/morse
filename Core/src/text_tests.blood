@@ -78,6 +78,19 @@ test "ums and stutters go, other repeats stay" {
     }
 }
 
+test "answers stay whole" {
+    for said in [
+        "Uh huh.", "uh huh", "UH HUH", "Uh, huh.", "Uh huh, sure.", "He said uh huh.", "\"No, uh huh\"",
+        "Uh uh.", "Uh uh", "uh, uh", "Uh. Uh.", "She said uh uh.", "I asked and uh uh, not today.",
+        "Mm hmm.", "MM HMM", "Mm, hmm. Fine.", "Um hmm.", "Yes, um, hmm.", "Hm hmm", "So hm hmm, yes.",
+        "In uh uh the first one.",
+    ] {
+        assert without_hesitations(said) == said
+    }
+    assert without_hesitations("Um, uh huh, so um yes.") == "Uh huh, so yes."
+    assert without_hesitations("Uh, so uh we go. Hmm.") == "So we go."
+}
+
 priv fn words(text: str) -> str {
     let out = ""
     for e in read_words(text) { out.push("${e.said}=${e.written};") }

@@ -6,8 +6,10 @@ namespace morse.text
 pub fn without_hesitations(text: str) -> str {
     let kept: Vec<str> = []
     let starts_sentence = false
-    for word in split_words(text) {
-        if is_hesitation(word) {
+    let words = split_words(text)
+    for i in 0..words.len() {
+        let word = words[i]
+        if is_hesitation(word) && !answers(words, i) {
             if is_big(word.byte(0)) { starts_sentence = true }
             // "We should, um." still ends there. "I was, um... thinking" goes on.
             let end = word.len() - 1
@@ -27,6 +29,24 @@ pub fn without_hesitations(text: str) -> str {
         starts_sentence = false
     }
     std.text.join(kept, " ")
+}
+
+/// Whether the word at `i` is half of an answer: "uh huh" is a yes and "uh uh" a no. A stuttered
+/// "uh uh" stays too, as a lost "no" costs more.
+priv fn answers(words: [str], i: u64) -> bool {
+    let word = letters(words[i])
+    i + 1 < words.len && is_answer("$word ${letters(words[i + 1])}") || i > 0 && is_answer("${letters(words[i - 1])} $word")
+}
+
+priv fn is_answer(pair: str) -> bool {
+    pair == "uh huh" || pair == "uh uh" || pair == "mm hmm" || pair == "um hmm" || pair == "hm hmm"
+}
+
+/// The letters `word` starts with, in lowercase: "uh" for "Uh,".
+priv fn letters(word: str) -> str {
+    let end: u64 = 0
+    while end < word.len() && (is_small(word.byte(end).to_u32()) || is_big(word.byte(end))) { end = end + 1 }
+    std.text.ascii_lower_str(word[..end].clone())
 }
 
 /// Whether `word` only says the last of `kept` again: one of a few words that are hardly
