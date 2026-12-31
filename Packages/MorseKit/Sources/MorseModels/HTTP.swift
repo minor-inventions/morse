@@ -69,6 +69,7 @@ extension HTTP {
                     // `event:` names and `:` comments carry nothing the data
                     // lines don't; anything else is a reply sent all at once.
                     if !line.hasPrefix("event:"), !line.hasPrefix(":") { other.append(contentsOf: line.utf8) }
+                    if other.count > limits.bytes { throw CleanupError.unusable }
                     continue
                 }
                 streamed = true

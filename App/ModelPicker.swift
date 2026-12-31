@@ -43,7 +43,8 @@ struct ModelPicker: View {
                 groupTitle(item)
                 if case .chatGPT = item, settings.profile(item)?.status != .ready {
                     ChatGPTAccountField(
-                        model: model, item: item, show: { navigation.connected($0, reviewing: true) }, compact: true)
+                        model: model, item: item,
+                        show: { navigation.connected($0, known: $1, settings: settings) }, compact: true)
                 } else {
                     let choices = settings.options(item, for: task)
                     if settings.connection(item)?.usesPublicCatalog == true {
@@ -139,8 +140,7 @@ struct ModelPicker: View {
                     ? "Needs Gemma 4 E2B from Local models, or Apple Intelligence."
                     : settings.localWriters.map(\.name).joined(separator: ", then ") + ". Nothing is sent."
             }
-            return summary == settings.recommendedSummary(from: summary.item)
-                ? "Recommended for meeting summaries." : ""
+            return summary.purpose
         }
         if case .api(let provider) = choice.item { return provider.model(choice.id)?.purpose ?? "" }
         return ""
@@ -152,16 +152,25 @@ struct ModelPicker: View {
         } else if item == .claudeCLI {
             Button("Check Claude Code…") { navigation.push(.editor(.polish, item)) }.settingsLink()
         } else if item != .onDevice {
+            let connected = settings.configured.contains(item)
+            if connected, choices.isEmpty, let issue = settings.problem(item) ?? missing(item) {
+                Text(issue).settingsNote()
+            }
             HStack(spacing: Look.Space.x12) {
                 if case .api(let provider) = item, settings.canUse(provider), provider.api == .openAIChat {
                     Button(provider.catalog == .openRouter ? "Search models…" : "Enter model ID…") {
                         navigation.push(.editor(task, item))
                     }.settingsLink()
                 }
-                Button(choices.isEmpty ? "Connect…" : "Manage…") { navigation.push(.connection(item)) }
+                Button(connected ? "Manage…" : "Connect…") { navigation.push(.connection(item)) }
                     .settingsLink()
             }.padding(.top, Look.Space.x8)
         }
+    }
+
+    private func missing(_ item: ProviderItem) -> String? {
+        guard task == .summaries, settings.connection(item).map(settings.hasCatalog) == true else { return nil }
+        return "None of this account’s models can write meeting summaries in Morse."
     }
 
     private func choose(_ choice: ProviderChoice) {

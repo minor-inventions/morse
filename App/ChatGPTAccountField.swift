@@ -9,7 +9,7 @@ struct ChatGPTAccountField: View {
     private var settings: ProviderSettings { model.providers }
     @State private var restoring = false
     let item: ProviderItem
-    let show: (ProviderItem) -> Void
+    let show: (_ connected: ProviderItem, _ known: Bool) -> Void
     var compact = false
     @State private var login: Task<Void, Never>?
     @State private var message: String?
@@ -130,9 +130,10 @@ struct ChatGPTAccountField: View {
                 Button("Sign out", role: .destructive) { signOut(account) }
                 Button("Cancel", role: .cancel) {}
             } message: {
+                let uses = settings.usedFor(item)
                 Text(
-                    (settings.usedFor(item).isEmpty
-                        ? "" : "Used for " + settings.usedFor(item).joined(separator: " and ") + ". ")
+                    (uses.isEmpty ? "" : "Used for " + uses.joined(separator: " and ") + ". ")
+                        + (uses.contains("Meeting summaries") ? "Meeting summaries go back to this Mac. " : "")
                         + "Morse won’t switch to another account automatically.")
             }
     }
@@ -166,13 +167,14 @@ struct ChatGPTAccountField: View {
     private func signIn(_ id: UUID?) {
         guard login == nil else { return }
         message = nil
+        let known = settings.configured
         login = Task {
             defer { login = nil }
             do {
                 let account = try await accounts.signIn(
                     hostID: settings.accounts.chatGPTHostID, returning: id, open: { NSWorkspace.shared.open($0) })
                 guard !Task.isCancelled else { return }
-                show(.chatGPT(account.id))
+                show(.chatGPT(account.id), known.contains(.chatGPT(account.id)))
             } catch {
                 if !Task.isCancelled {
                     message =

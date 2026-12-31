@@ -6,5 +6,10 @@
         public func showForSnapshot(_ source: ProviderConnection, models: [(id: String, name: String)]) {
             catalogs[source] = models.map { ProviderModel(id: $0.id, name: $0.name) }
         }
+
+        /// As if its list wouldn't load.
+        public func hideForSnapshot(_ source: ProviderConnection) { catalogs[source] = nil }
+
+        public func showForSnapshot(accounts ids: [UUID]) { accounts.showForSnapshot(ids) }
     }
 #endif

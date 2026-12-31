@@ -58,6 +58,7 @@ extension Meetings {
     /// Tries a recording again, or writes the notes again.
     public func retry(_ id: Meeting.ID) {
         problem = nil
+        rewriteProblem[id] = nil
         guard writing == nil, rewriting[id] == nil, let meeting = all.first(where: { $0.id == id }) else { return }
         if meeting.stage == .recorded { return write(id) }
         writing = id
@@ -69,18 +70,17 @@ extension Meetings {
 
     func addNotes(to id: Meeting.ID) async {
         guard let meeting = all.first(where: { $0.id == id }), !meeting.transcript.isEmpty else { return }
-        let draft = UUID()
-        drafts[id] = draft
+        // Deleting a meeting stops the rest of it going out.
+        let wanted: NotesWriter.Wanted = { [weak self] in self?.all.contains { $0.id == id } == true }
         var fallback: Meeting.Fallback?
-        for writer in writers(meeting.started) {
+        for writer in writers(meeting.grant) where wanted() {
             do {
-                guard let written = try await MeetingNotes(writer: writer).write(meeting.transcript) else { continue }
-                guard drafts[id] == draft else { return }
+                guard let written = try await MeetingNotes(writer: writer, wanted: wanted).write(meeting.transcript)
+                else { continue }
                 return try keep(written, by: writer, instead: fallback, for: id)
             } catch {
                 log(error)
-                guard drafts[id] == draft else { return }
-                if let excuse = writer.excuse { fallback = .init(from: writer.name, why: excuse(error)) }
+                if writer.provider != nil { fallback = .init(from: writer, error) }
             }
         }
         guard let fallback, var meeting = all.first(where: { $0.id == id }), meeting.notes == nil else { return }

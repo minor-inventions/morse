@@ -236,6 +236,29 @@ extension ProviderSettings {
     }
 }
 
+/// Where Settings goes once an account or key is connected.
+public enum AfterConnecting: Equatable, Sendable {
+    /// Back to the task it was connected for.
+    case task(ProviderTask)
+    /// What Morse recommends using it for. Nothing changes until the user confirms.
+    case review
+    /// The account's own page.
+    case connection
+}
+
+extension ProviderSettings {
+    /// `task` is the page the user came from, nil from Accounts. `known` is whether the account was already
+    /// here before this sign-in or key.
+    public func next(after item: ProviderItem, from task: ProviderTask?, known: Bool) -> AfterConnecting {
+        if let task { return .task(task) }
+        guard !known, usedFor(item).isEmpty else { return .connection }
+        // Some recommendations wait for the account's model list, which the review loads.
+        let waiting = recommendsSummaries(item) && connection(item).map(hasCatalog) == false
+        let differs = recommended(from: item).contains { $0 != current($0.task, speech: .standard) }
+        return waiting || differs ? .review : .connection
+    }
+}
+
 extension ProviderSettings {
     /// Recheck the destination and credential before applying the first item in a batch.
     /// The UI also checks any pending downloads and changes to permissions.

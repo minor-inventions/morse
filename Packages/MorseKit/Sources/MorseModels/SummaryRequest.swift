@@ -19,32 +19,43 @@ package struct ReplyLimits: Sendable {
 }
 
 extension ProviderSettings {
-    /// The model picked for new meetings. A server moved since then isn't the one the user agreed to.
-    public var summaryModel: SummaryModel {
+    /// The model picked for new meetings.
+    public var summaryModel: SummaryModel { summary.model }
+
+    /// A server moved to another address isn't the one the user agreed to, even if it moves back.
+    func checkSummaryServer() {
         if case .api(let provider, _, let address) = summary.model, address != cleanup.address(for: provider) {
-            return .onThisMac
+            summary.use(.onThisMac)
         }
-        return summary.model
     }
 
-    public func canUseSummary(_ model: SummaryModel) -> Bool {
+    public func canUseSummary(_ model: SummaryModel) -> Bool { reaches(model) && lists(model) }
+
+    /// Its account or server is connected.
+    private func reaches(_ model: SummaryModel) -> Bool {
+        switch model {
+        case .onThisMac: true
+        case .plan: profile(model.item)?.status == .ready
+        case .api(let provider, _, let address):
+            address == cleanup.address(for: provider) && CleanupSettings.server(at: address) != nil
+                && canUse(provider)
+        }
+    }
+
+    /// Nothing says its account or server hasn't got it.
+    private func lists(_ model: SummaryModel) -> Bool {
         let id = model.id
         guard !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let saved = summary.model == model ? id : ""
         switch model {
         case .onThisMac: return true
-        case .plan(let account, _):
-            return profile(model.item)?.status == .ready
-                && eligible(.chatGPT(account), id: id, for: .cleanup, saved: summary.model == model ? id : "")
-        case .api(let provider, _, let address):
-            guard address == cleanup.address(for: provider), CleanupSettings.server(at: address) != nil,
-                canUse(provider)
-            else { return false }
+        case .plan(let account, _): return eligible(.chatGPT(account), id: id, for: .cleanup, saved: saved)
+        case .api(let provider, _, _):
             // Anthropic's settings differ by model, so only the ones Morse knows.
             if provider.api == .anthropicMessages {
-                return provider.summaryModel(id) != nil
-                    && catalogs[.api(provider)]?.contains(where: { $0.id == id }) != false
+                return model.known != nil && catalogs[.api(provider)]?.contains(where: { $0.id == id }) != false
             }
-            return eligible(.api(provider), id: id, for: .cleanup, saved: summary.model == model ? id : "")
+            return eligible(.api(provider), id: id, for: .cleanup, saved: saved)
         }
     }
 
@@ -62,29 +73,35 @@ extension ProviderSettings {
             return (ids.filter { $0 == best } + ids.filter { $0 != best }).map { .plan(id, $0) }
         case .api(let provider):
             let address = cleanup.address(for: provider)
-            var ids =
+            // Once for the provider: OpenRouter lists hundreds, and this asks the Keychain.
+            guard reaches(.api(provider, "", address: address)) else { return [] }
+            var options =
                 ProviderConnection.api(provider).requiresCatalog
-                ? models(.api(provider), for: .cleanup).map(\.id)
-                : provider.summaryModels.map(\.id).filter { id in
-                    catalogs[.api(provider)]?.contains { $0.id == id } != false
-                }
+                ? models(.api(provider), for: .cleanup).map { SummaryModel.api(provider, $0.id, address: address) }
+                : provider.summaryModels.map { .api(provider, $0.id, address: address) }.filter(lists)
             // One the user typed, here or, for their own server, for cleanup.
-            var typed = provider.editableAddress ? [cleanup.model(for: provider)] : []
-            if summaryModel.item == item { typed.append(summaryModel.id) }
-            for id in typed where !ids.contains(id) { ids.insert(id, at: 0) }
-            return ids.map { .api(provider, $0, address: address) }.filter(canUseSummary)
+            var typed: [SummaryModel] =
+                provider.editableAddress ? [.api(provider, cleanup.model(for: provider), address: address)] : []
+            if summaryModel.item == item { typed.append(summaryModel) }
+            for model in typed where lists(model) && !options.contains(model) { options.insert(model, at: 0) }
+            return options
         }
     }
 
+    private func recommendedSummaryID(_ item: ProviderItem) -> String? {
+        switch item {
+        case .chatGPT: CleanupProvider.openAI.recommendedSummary?.id
+        case .api(let provider): provider.recommendedSummary?.id
+        case .claudeCLI, .onDevice: nil
+        }
+    }
+
+    /// Morse has a model to recommend from `item`, if the account turns out to have it.
+    public func recommendsSummaries(_ item: ProviderItem) -> Bool { recommendedSummaryID(item) != nil }
+
     /// The one Morse recommends from `item`, once its own list says the account has it.
     public func recommendedSummary(from item: ProviderItem) -> SummaryModel? {
-        let provider: CleanupProvider
-        switch item {
-        case .chatGPT: provider = .openAI
-        case .api(let preset): provider = preset
-        case .claudeCLI, .onDevice: return nil
-        }
-        guard let id = provider.recommendedSummary?.id, let source = connection(item),
+        guard let id = recommendedSummaryID(item), let source = connection(item),
             catalogs[source]?.contains(where: { $0.id == id }) == true
         else { return nil }
         return summaryOptions(item).first { $0.id == id }
@@ -103,10 +120,14 @@ extension ProviderSettings {
         allowed: @escaping @MainActor @Sendable () -> Bool
     ) async throws -> String {
         guard allowed() else { throw CancellationError() }
+        let (key, send) = try request(model, instructions, prompt) { [weak self] in
+            allowed() && self?.canUseSummary(model) == true
+        }
         do {
-            return try await withDeadline(ReplyLimits.notesDeadline, request(model, instructions, prompt, allowed))
+            return try await withDeadline(ReplyLimits.notesDeadline, send)
         } catch CleanupError.badKey {
-            rejectKey(model.item)
+            // The user may have replaced it, or moved the server, while the request was out.
+            if reaches(model), account(model.item).flatMap(accounts.keys.key) == key { rejectKey(model.item) }
             throw CleanupError.badKey
         }
     }
@@ -114,42 +135,55 @@ extension ProviderSettings {
     private func request(
         _ model: SummaryModel, _ instructions: String, _ prompt: String,
         _ allowed: @escaping @MainActor @Sendable () -> Bool
-    ) throws -> @Sendable () async throws -> String {
+    ) throws -> (key: String?, send: @Sendable () async throws -> String) {
         let providers = accounts.providers
         switch model {
         case .onThisMac: throw CleanupError.localUnavailable
         case .plan(let account, let id):
-            let effort = CleanupProvider.openAI.summaryModel(id)?.reasoningEffort
-            return {
-                try await providers.planText(
-                    id: account, model: id, instructions: instructions, prompt: prompt, effort: effort,
-                    limits: .notes, allowed: allowed, firstText: {})
-            }
+            // Anything else wrong with the account, the request itself names.
+            guard lists(model) || !reaches(model) else { throw CleanupError.badModel }
+            let effort = model.known?.reasoningEffort
+            return (
+                nil,
+                {
+                    try await providers.planText(
+                        id: account, model: id, instructions: instructions, prompt: prompt, effort: effort,
+                        limits: .notes, allowed: allowed, firstText: {})
+                }
+            )
         case .api(let provider, let id, let address):
             guard address == cleanup.address(for: provider), let server = CleanupSettings.server(at: address) else {
                 throw CleanupError.badAddress
             }
+            guard canUse(provider) else { throw hasKey(model.item) ? CleanupError.badKey : .noKey }
+            guard lists(model) else { throw CleanupError.badModel }
             let key = account(model.item).flatMap(accounts.keys.key)
-            guard key != nil || !cleanup.needsKey(for: provider) else {
-                throw hasKey(model.item) ? CleanupError.badKey : .noKey
-            }
+            let write: @Sendable () async throws -> String
             if provider.api == .anthropicMessages {
-                guard let settings = provider.summaryModel(id) else { throw CleanupError.badModel }
+                guard let settings = model.known else { throw CleanupError.badModel }
                 let client = AnthropicCleanup(model: settings, key: key ?? "", http: providers.http)
-                return {
+                write = {
                     try await client.complete(
                         instructions: instructions, prompt: prompt, limits: .notes, firstText: {})
                 }
+            } else {
+                var client = OpenAICompatibleCleanup(
+                    provider: provider, baseURL: server, model: id, key: key, http: providers.http)
+                client.router = providers.router
+                client.allowed = allowed
+                let effort = model.known?.reasoningEffort
+                write = { [client] in
+                    try await client.complete(
+                        instructions: instructions, prompt: prompt, effort: effort, limits: .notes, firstText: {})
+                }
             }
-            var client = OpenAICompatibleCleanup(
-                provider: provider, baseURL: server, model: id, key: key, http: providers.http)
-            client.router = providers.router
-            client.allowed = allowed
-            return { [client] in
-                try await client.complete(
-                    instructions: instructions, prompt: prompt, effort: provider.summaryModel(id)?.reasoningEffort,
-                    limits: .notes, firstText: {})
-            }
+            return (
+                key,
+                {
+                    guard await allowed(), !Task.isCancelled else { throw CancellationError() }
+                    return try await write()
+                }
+            )
         }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// Writing a finished meeting's notes again, with a model the user names for that one meeting.
 extension Meetings {
@@ -9,9 +10,6 @@ extension Meetings {
             !meeting.transcript.isEmpty
         else { return nil }
         cancelRewrite(id)
-        let draft = UUID()
-        drafts[id] = draft
-        rewriting[id] = writer.name
         rewriteProblem[id] = nil
         let task = Task { [weak self] in
             let result: Result<MeetingNotes.Written?, any Error>
@@ -21,30 +19,19 @@ extension Meetings {
                 result = .failure(error)
             }
             // Cancelled, deleted, or asked of another model since.
-            guard let self, drafts[id] == draft else { return }
-            finishRewrite(id)
+            guard let self, !Task.isCancelled else { return }
+            rewriting[id] = nil
             do {
-                guard let written = try result.get() else { throw CocoaError(.featureUnsupported) }
+                guard let written = try result.get() else { throw CleanupError.unusable }
                 try keep(written, by: writer, for: id)
             } catch {
                 log(error)
-                let why = writer.excuse?(error) ?? "something went wrong"
-                rewriteProblem[id] = Meeting.Fallback(from: writer.name, why: why).sentence
+                rewriteProblem[id] = Meeting.Fallback(from: writer, error).sentence
             }
         }
-        rewrites[id] = task
+        rewriting[id] = Rewrite(name: writer.name, task: task)
         return task
     }
 
-    public func cancelRewrite(_ id: Meeting.ID) {
-        guard rewrites[id] != nil else { return }
-        rewrites[id]?.cancel()
-        finishRewrite(id)
-    }
-
-    private func finishRewrite(_ id: Meeting.ID) {
-        rewrites[id] = nil
-        rewriting[id] = nil
-        drafts[id] = nil
-    }
+    public func cancelRewrite(_ id: Meeting.ID) { rewriting.removeValue(forKey: id)?.task.cancel() }
 }

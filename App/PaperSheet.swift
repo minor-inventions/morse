@@ -101,7 +101,7 @@ struct PaperAnchorReader: NSViewRepresentable {
         shadow.contentView = NSHostingView(rootView: PaperShadow())
         let width =
             note == nil
-            ? min(max(rect.width, PaperSheetView.minWidth), PaperSheetView.maxWidth) : PaperSheetView.maxWidth
+            ? min(max(rect.width, PaperSheetView.minWidth), PaperSheetView.maxWidth) : PaperSheetView.noteWidth
         let view = PaperSheetView(model: model, title: title, faces: faces, search: search, note: note, width: width) {
             [weak self] in
             self?.choose($0)

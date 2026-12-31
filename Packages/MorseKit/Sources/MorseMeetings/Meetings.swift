@@ -49,24 +49,28 @@ public final class Meetings {
     /// The last thing that went wrong, for the page and the pill.
     public internal(set) var problem: String?
 
-    /// The model writing each meeting's notes again, by name.
-    public internal(set) var rewriting: [Meeting.ID: String] = [:]
+    public struct Rewrite {
+        /// The model's name.
+        public let name: String
+        let task: Task<Void, Never>
+    }
+    /// Meetings whose notes are being written again.
+    public internal(set) var rewriting: [Meeting.ID: Rewrite] = [:]
     /// Why the last try at that didn't work. The notes stay as they were.
     public internal(set) var rewriteProblem: [Meeting.ID: String] = [:]
 
-    /// Whether a new meeting has a model to write its notes.
-    public var canWriteNotes: Bool { !writers(.now).isEmpty }
+    /// Whether a model may write this meeting's notes without the user naming one.
+    public func canWriteNotes(_ meeting: Meeting) -> Bool { !writers(meeting.grant).isEmpty }
 
     public let library: MeetingLibrary
     private let defaults: UserDefaults
     /// Turns a piece of audio into text.
     public typealias Transcribe = @Sendable ([Float]) async throws -> String
     let transcriber: @MainActor () async throws -> Transcribe
-    /// What can write the notes of a meeting that started then, best first.
-    let writers: @MainActor (Date) -> [NotesWriter]
-    /// The latest try at each meeting's notes: what an older one writes is thrown away.
-    @ObservationIgnored var drafts: [Meeting.ID: UUID] = [:]
-    @ObservationIgnored var rewrites: [Meeting.ID: Task<Void, Never>] = [:]
+    /// The permission a meeting recorded now is given.
+    private let grant: @MainActor () -> UUID?
+    /// What can write the notes of a meeting with that permission, best first.
+    let writers: @MainActor (UUID?) -> [NotesWriter]
     @ObservationIgnored private var watcher: CallWatcher?
     /// The sound is opening.
     public private(set) var starting = false
@@ -89,11 +93,13 @@ public final class Meetings {
     public init(
         library: MeetingLibrary, defaults: UserDefaults,
         transcriber: @escaping @MainActor () async throws -> Transcribe,
-        writers: @escaping @MainActor (Date) -> [NotesWriter]
+        grant: @escaping @MainActor () -> UUID? = { nil },
+        writers: @escaping @MainActor (UUID?) -> [NotesWriter]
     ) {
         self.library = library
         self.defaults = defaults
         self.transcriber = transcriber
+        self.grant = grant
         self.writers = writers
         watching = defaults.bool(forKey: Self.watchingKey)
         automatic = defaults.bool(forKey: Self.automaticKey)
@@ -191,7 +197,7 @@ public final class Meetings {
         if call != nil { watcher?.start() }
         let platform = call.flatMap { MeetingPlatform.named($0.platform) }
         let library = library
-        let meeting = Meeting(platform: platform, app: found.1, started: .now)
+        let meeting = begin(platform, app: found.1)
         do {
             // Bluetooth can take seconds to open.
             let opened = try await Task.detached(priority: .userInitiated) {
@@ -228,6 +234,12 @@ public final class Meetings {
         // The call ended while the sound was opening.
         if call != nil, recordedCall == nil { return stop() }
         follow(call)
+    }
+
+    func begin(_ platform: MeetingPlatform?, app: String? = nil, at now: Date = .now) -> Meeting {
+        var meeting = Meeting(platform: platform, app: app, started: now)
+        meeting.grant = grant()
+        return meeting
     }
 
     /// Reads who is there and who is lit while the call goes on.
@@ -313,7 +325,6 @@ public final class Meetings {
         do {
             try library.delete(id)
             cancelRewrite(id)
-            drafts[id] = nil
             rewriteProblem[id] = nil
             all.removeAll { $0.id == id }
             if notice?.meeting == id { notice = nil }

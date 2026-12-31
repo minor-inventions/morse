@@ -6,6 +6,7 @@ import MorseModels
 /// condensed a section at a time and the notes are written from those.
 struct MeetingNotes: Sendable {
     let writer: NotesWriter
+    var wanted: NotesWriter.Wanted = { true }
 
     struct Written: Equatable, Sendable {
         var title: String?
@@ -37,7 +38,12 @@ struct MeetingNotes: Sendable {
         guard !parts.isEmpty else { return nil }
         while parts.count > 1 {
             var points: [String] = []
-            for part in parts { points.append(try await ask(Self.condense, part, limit: 350)) }
+            for part in parts {
+                let point = try await ask(Self.condense, part, limit: 350)
+                // Notes missing part of the call would look complete.
+                guard !point.isEmpty else { throw CleanupError.unusable }
+                points.append(point)
+            }
             let next = Self.sections(points, most: writer.section)
             // A model that won't be brief would never finish.
             guard next.count < parts.count else {
@@ -48,12 +54,13 @@ struct MeetingNotes: Sendable {
         }
         let written = Self.read(try await ask(Self.write, parts[0], limit: 1_000))
         // "I can't help with that" isn't notes. A model on this Mac keeps whatever it wrote.
-        if writer.excuse != nil, written?.notes.contains(/(?m)^#/) != true { throw CleanupError.unusable }
+        if writer.provider != nil, written?.notes.contains(/(?m)^#/) != true { throw CleanupError.unusable }
         return written
     }
 
     private func ask(_ instructions: String, _ text: String, limit: Int) async throws -> String {
-        try await writer.ask(instructions, text, limit).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !Task.isCancelled, await wanted() else { throw CancellationError() }
+        return try await writer.ask(instructions, text, limit, wanted).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Whole lines where they fit; a longer line is cut.

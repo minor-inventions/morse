@@ -43,6 +43,10 @@ public final class ProviderAccounts {
         self.onAccountChange?(account)
     }
 
+    #if DEBUG
+        func showForSnapshot(_ ids: [UUID]) { savedChatGPTIDs = ids }
+    #endif
+
     public init(
         defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,
         localText: (any LocalTextEngine)? = nil

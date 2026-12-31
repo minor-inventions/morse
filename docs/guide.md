@@ -432,8 +432,9 @@ Accessibility → Display.
 Manage connections in **Settings → Accounts & API keys**. To set several models at
 once, choose **Use defaults**, pick a provider and uncheck any changes you
 don’t want. You can review the old and new models before you apply them.
-Right after you connect ChatGPT or save a key, Morse shows the same review: dictation cleanup and, where
-Morse recommends a model for them, meeting summaries. Connecting a provider or downloading a model
+When you add an account or a key in **Accounts & API keys** that Morse has a model to recommend for, it shows
+the same review: dictation cleanup and, for ChatGPT, OpenAI and Anthropic, meeting summaries. If you add one while choosing a
+model for a task, you go back to that task instead. Connecting a provider or downloading a model
 leaves your choices alone until you confirm.
 
 **Settings → Local models** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
@@ -799,13 +800,15 @@ Morse says when they're ready: choose **Open** to read them, or find them in **M
 **Who writes the summary.** This Mac does, until you choose another model. Open **Meeting summaries** in
 **Meetings** or **Settings → Meetings** to use one from your ChatGPT plan, an API key or a server. Morse
 recommends GPT-6.1 Terra from ChatGPT or OpenAI and Claude Sonnet 5.6 from Anthropic. Models from other
-providers work too, but we haven't tested them on meetings. Claude Code isn't offered. This choice is
+providers work too, but we haven't tested them on meetings. This choice is
 separate from the one for dictation. It applies to meetings that start after you make it, and Morse sends that
 provider their text, with what everyone said and their names. If you use an online model, tell people that too.
 
 If the model you chose can't write a summary (you're offline, say, or it reached a limit), a model on this Mac
-does and the meeting says so. Morse never sends a meeting to a different provider instead. Removing the key,
-signing out or changing a server's address puts summaries back on this Mac.
+does and the meeting says so. By then the provider may already have some or all of the text. Morse never sends a
+meeting to a different provider instead. Removing the key, signing out or changing a server's address puts
+summaries back on this Mac, and they stay here until you choose again. Replacing a key keeps your choice: the
+new key is used from then on. If you turn summaries off and on again, meetings recorded before that stay on this Mac.
 
 Each meeting says which model wrote its notes. **Write again with…** beside that has another model write them
 again. Choosing a provider's model there sends that one meeting's text to it. If it fails, or you cancel, the
@@ -1001,8 +1004,9 @@ Morse goes online for these purposes:
   and vocabulary hints stay on your Mac during recognition.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - Meeting summaries send a meeting's transcript, with names, to the provider you picked for them, once the
-  call has ended. **Write again with…** sends one meeting's to the provider you name. A very long meeting goes
-  in several requests. Morse asks OpenAI not to store what goes through a ChatGPT plan. With OpenRouter,
+  call has ended. **Write again with…** sends one meeting's to the provider you name. A very long meeting, or
+  any but a short one with a server you set up yourself, goes in several requests: its parts, then the points the
+  model drew from them. If one fails, what went before it has already been sent. Deleting a meeting stops the rest. Morse asks OpenAI not to store what goes through a ChatGPT plan. With OpenRouter,
   the routing rules below apply. Until you pick a provider, summaries stay on your Mac.
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or text when you load models and when preparing to use a model. It reuses public routing

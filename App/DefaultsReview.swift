@@ -16,6 +16,7 @@ struct DefaultsReview: View {
     @State private var proposals: [SelectionReview]?
     @State private var excluded: Set<ProviderTask> = []
     @State private var issue: String?
+    @State private var unlisted = false
     @State private var reload = 0
 
     private var plan: ModelPlan {
@@ -27,8 +28,10 @@ struct DefaultsReview: View {
     var body: some View {
         if item.isChatGPT && settings.profile(item)?.status != .ready {
             ScrollView {
-                ChatGPTAccountField(model: model, item: item) { navigation.connected($0, reviewing: true) }
-                    .modifier(PageColumn(inset: inset))
+                ChatGPTAccountField(model: model, item: item) {
+                    navigation.connected($0, known: $1, settings: settings)
+                }
+                .modifier(PageColumn(inset: inset))
             }
         } else {
             VStack(spacing: 0) {
@@ -80,7 +83,7 @@ struct DefaultsReview: View {
             }.morseButton()
         } else if let proposals {
             if proposals.isEmpty {
-                Text("All supported tasks already use these defaults.").settingsNote()
+                Text("Morse’s recommended models are already in use.").settingsNote()
                 Button("Back to " + navigation.previous) { navigation.back() }.morseButton()
             } else {
                 changes(proposals)
@@ -128,10 +131,18 @@ struct DefaultsReview: View {
 
     private func before(_ row: SelectionReview) -> String {
         let old = row.previous
-        return old.item == item || old.task == .summaries ? settings.label(old) : settings.title(old.item)
+        // The same model from another account would read as no change.
+        return old.item == item || old == .summary(.onThisMac) ? settings.label(old) : settings.title(old.item)
     }
 
     @ViewBuilder private var notes: some View {
+        if unlisted, settings.recommendsSummaries(item) {
+            HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
+                Text("Morse couldn’t load this account’s models, so it can’t offer one for meeting summaries yet.")
+                    .settingsNote()
+                Button("Try again") { reload += 1 }.settingsLink().fixedSize()
+            }
+        }
         if single == nil && item.isChatGPT {
             Text("Speech to text stays as it is.").settingsNote()
         }
@@ -151,15 +162,22 @@ struct DefaultsReview: View {
     private func load() async {
         proposals = nil
         excluded = []
+        unlisted = false
         if single == nil, let source = settings.connection(item),
             settings.catalogs[source] == nil || reload > 0
         {
-            guard !AppDefaults.snapshotting else { return }
-            do { try await settings.load(source) } catch {
-                if !Task.isCancelled {
+            do {
+                // A snapshot asks for nothing, so it shows what a failure does.
+                if AppDefaults.snapshotting { throw URLError(.notConnectedToInternet) }
+                try await settings.load(source)
+            } catch {
+                guard !Task.isCancelled else { return }
+                // A key still sets up cleanup without its list. A rejected one recommends nothing.
+                guard !settings.recommended(from: item).isEmpty else {
                     issue = settings.problem(item) ?? "Couldn’t load models. Check your connection."
+                    return
                 }
-                return
+                unlisted = true
             }
         }
         guard !Task.isCancelled else { return }

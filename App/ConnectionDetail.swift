@@ -5,7 +5,7 @@ import SwiftUI
 struct ConnectionDetail: View {
     let model: AppModel
     let item: ProviderItem
-    let show: (ProviderItem?) -> Void
+    let show: (_ connected: ProviderItem, _ known: Bool) -> Void
     @State private var key = ""
     @State private var address = ""
     @State private var message: String?
@@ -91,7 +91,9 @@ struct ConnectionDetail: View {
             let meetings = affected.contains("Meeting summaries") ? "Meeting summaries go back to this Mac." : ""
             return scope + cleanup + meetings
         case .replace: return scope + "Future requests will use the new key. This can change which account is billed."
-        case .remove: return scope + "Morse won’t switch to another account automatically."
+        case .remove:
+            return scope + (settings.summariesNeedKey(of: item) ? "Meeting summaries go back to this Mac. " : "")
+                + "Morse won’t switch to another account automatically."
         }
     }
 
@@ -164,14 +166,10 @@ struct ConnectionDetail: View {
                     address = model.cleanup.address(for: provider)
                 }
             case .replace, .remove:
-                let first = !saved
+                let known = settings.configured.contains(item)
                 try settings.saveKey(change == .remove ? nil : key, for: item)
                 key = ""
-                if change == .replace, first, !settings.recommended(from: item).isEmpty {
-                    MainWindow.settings.connected(item, reviewing: true)
-                } else if change == .replace && MainWindow.settings.startedFromTask {
-                    show(item)
-                }
+                if change == .replace { show(item, known) }
             }
             message = nil
         } catch {

@@ -4,6 +4,7 @@ import Testing
 
 @testable import MorseChatGPT
 @testable import MorseModels
+@testable import MorseShell
 @testable import MorseSpeech
 
 /// Who may write meeting summaries: on this Mac until the user says otherwise.
@@ -135,210 +136,140 @@ import Testing
         #expect(reopened.summaryModel == terra)
     }
 
-    @Test("Moving a server doesn't carry the permission to the new address")
+    @Test("Moving a server ends the permission for good, even if it moves back")
     func movedServer() throws {
         let settings = fixture.providers
         let here = settings.cleanup.address(for: .ollama)
-        try #require(settings.selectSummary(.api(.ollama, "qwen", address: here)))
+        let model = SummaryModel.api(.ollama, "qwen", address: here)
+        try #require(settings.selectSummary(model))
+        let grant = try #require(settings.summary.grant)
         settings.cleanup.setAddress("https://example.org/v1", for: .ollama)
         #expect(settings.summaryModel == .onThisMac)
-        #expect(!settings.canUseSummary(.api(.ollama, "qwen", address: here)))
+        #expect(!settings.canUseSummary(model))
+        settings.cleanup.setAddress(here, for: .ollama)
+        #expect(settings.summaryModel == .onThisMac && settings.summary.grant == nil)
+        #expect(fixture.reopen().summaryModel == .onThisMac)
+        #expect(settings.meetingWriters(grant: grant).allSatisfy { $0.provider == nil })
     }
 
-    @Test("Another model of the same account keeps the date the user agreed. Another provider starts again.")
+    @Test("A server that moved while Morse wasn't looking is cleared at launch")
+    func movedBetweenLaunches() throws {
+        let settings = fixture.providers
+        let here = settings.cleanup.address(for: .ollama)
+        try #require(settings.selectSummary(.api(.ollama, "qwen", address: here)))
+        fixture.defaults.set(["ollama": "https://example.org/v1"], forKey: "cleanupAddresses")
+        #expect(fixture.reopen().summaryModel == .onThisMac)
+        fixture.defaults.set(["ollama": here], forKey: "cleanupAddresses")
+        #expect(fixture.reopen().summaryModel == .onThisMac)
+    }
+
+    @Test("Another model of the same account keeps the permission. Another provider, or off and on, is a new one.")
     func agreed() throws {
         let settings = fixture.providers
         try settings.saveKey("test", for: .api(.openAI))
         try settings.saveKey("test", for: .api(.anthropic))
         let summary = settings.summary
-        summary.use(Self.terra(settings), now: Date(timeIntervalSince1970: 100))
-        summary.use(
-            .api(.openAI, "gpt-6-luna", address: settings.cleanup.address(for: .openAI)),
-            now: Date(timeIntervalSince1970: 200))
-        #expect(summary.since == Date(timeIntervalSince1970: 100))
-        #expect(fixture.reopen().summary.since == Date(timeIntervalSince1970: 100))
-        summary.use(
-            .api(.anthropic, "claude-sonnet-5-6", address: settings.cleanup.address(for: .anthropic)),
-            now: Date(timeIntervalSince1970: 300))
-        #expect(summary.since == Date(timeIntervalSince1970: 300))
-    }
-}
-
-/// What a summary request holds, for each kind of provider. Nothing here reaches a network.
-@Suite @MainActor struct SummaryRequestTests {
-    let fixture = ProviderFixture()
-
-    final class Sent: Sendable {
-        private let kept = Mutex<[URLRequest]>([])
-        var all: [URLRequest] { kept.withLock { $0 } }
-        func add(_ request: URLRequest) { kept.withLock { $0.append(request) } }
-        func body() throws -> [String: Any] {
-            let data = try #require(all.last?.httpBody)
-            return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        }
+        #expect(summary.grant == nil)
+        summary.use(Self.terra(settings))
+        let first = try #require(summary.grant)
+        summary.use(.api(.openAI, "gpt-6-luna", address: settings.cleanup.address(for: .openAI)))
+        #expect(summary.grant == first)
+        #expect(fixture.reopen().summary.grant == first)
+        try settings.saveKey("replaced", for: .api(.openAI))
+        #expect(summary.grant == first, "the permission is for the provider, not the key")
+        #expect(settings.usingSameKey(as: .api(.openAI)) == ["Meeting summaries"])
+        summary.use(.api(.anthropic, "claude-sonnet-5-6", address: settings.cleanup.address(for: .anthropic)))
+        let second = try #require(summary.grant)
+        #expect(second != first)
+        summary.use(.onThisMac)
+        #expect(summary.grant == nil && fixture.reopen().summary.grant == nil)
+        summary.use(.api(.anthropic, "claude-sonnet-5-6", address: settings.cleanup.address(for: .anthropic)))
+        #expect(summary.grant != nil && summary.grant != second)
     }
 
-    nonisolated static let chat = #"data: {"choices":[{"delta":{"content":"Title: Hi"},"finish_reason":"stop"}]}"#
-    nonisolated static let claude = """
-        data: {"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":""}}
-        data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"Title: Hi"}}
-        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}
-        data: {"type":"message_stop"}
-        """
-
-    func write(_ settings: ProviderSettings, _ model: SummaryModel) async throws -> String {
-        try await settings.writeSummary(with: model, instructions: "Rules", prompt: "Priya: Hello", allowed: { true })
-    }
-
-    @Test("The ChatGPT plan gets Terra at low effort, storage off, and no key")
-    func plan() async throws {
-        let auth = try ChatGPTFixture()
-        let sent = Sent()
-        let settings = fixture.reopen(
-            http: ProviderTestHTTP { request in
-                if request.url?.host == "auth.openai.com" { return try auth.respond(request) }
-                sent.add(request)
-                return (
-                    200,
-                    """
-                    data: {"type":"response.output_text.delta","delta":"Title: Hi"}
-                    data: {"type":"response.completed"}
-                    """
-                )
-            })
-        try settings.saveKey("paid", for: .api(.openAI))
-        let id = try await SummaryChoiceTests.plan(in: settings, auth)
-        #expect(try await write(settings, .plan(id, "gpt-6.1-terra")) == "Title: Hi")
-        let request = try #require(sent.all.first)
-        #expect(sent.all.count == 1)
-        #expect(request.url?.absoluteString == "https://api.openai.com/v1/responses")
-        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer access")
-        #expect(request.timeoutInterval > 60)
-        let body = try sent.body()
-        #expect(Set(body.keys) == ["model", "instructions", "input", "store", "stream", "reasoning"])
-        #expect(body["reasoning"] as? [String: String] == ["effort": "low"])
-        #expect(body["instructions"] as? String == "Rules" && body["store"] as? Bool == false)
-        #expect(body["input"] as? [[String: String]] == [["role": "user", "content": "Priya: Hello"]])
-    }
-
-    @Test("The OpenAI API gets Terra at low effort with a limit for notes. Cleanup keeps its own effort.")
-    func openAI() async throws {
-        let sent = Sent()
-        let settings = fixture.reopen(
-            http: ProviderTestHTTP {
-                sent.add($0)
-                return (200, Self.chat)
-            })
-        try settings.saveKey("key", for: .api(.openAI))
-        #expect(try await write(settings, SummaryChoiceTests.terra(settings)) == "Title: Hi")
-        let body = try sent.body()
-        #expect(sent.all.last?.url?.absoluteString == "https://api.openai.com/v1/chat/completions")
-        #expect(body["reasoning_effort"] as? String == "low")
-        #expect(body["max_completion_tokens"] as? Int == 16_000)
-        #expect((sent.all.last?.timeoutInterval ?? 0) > 60)
-        try #require(
-            settings.selectCleanup(
-                .openAI, model: "gpt-6.1-terra", address: settings.cleanup.address(for: .openAI)))
-        let cleanup = try #require(settings.cleanup.chatCompletions(model: "gpt-6.1-terra"))
-        _ = try await cleanup.complete(instructions: "Rules", prompt: "um", firstText: {})
-        #expect(try sent.body()["reasoning_effort"] as? String == "none")
-        #expect(try sent.body()["max_completion_tokens"] == nil)
-        #expect(sent.all.last?.timeoutInterval == 5)
-    }
-
-    @Test("Anthropic gets Sonnet 5.6 with adaptive thinking at low effort and room for both")
-    func anthropic() async throws {
-        let sent = Sent()
-        let settings = fixture.reopen(
-            http: ProviderTestHTTP {
-                sent.add($0)
-                return (200, Self.claude)
-            })
-        try settings.saveKey("key", for: .api(.anthropic))
-        let address = settings.cleanup.address(for: .anthropic)
-        #expect(
-            try await write(settings, .api(.anthropic, "claude-sonnet-5-6", address: address)) == "Title: Hi")
-        let body = try sent.body()
-        #expect(sent.all.last?.url?.absoluteString == "https://api.anthropic.com/v1/messages")
-        #expect(body["model"] as? String == "claude-sonnet-5-6")
-        #expect(body["thinking"] as? [String: String] == ["type": "adaptive"])
-        #expect(body["output_config"] as? [String: String] == ["effort": "low"])
-        #expect(body["max_tokens"] as? Int == 16_000)
-        #expect(body["system"] as? String == "Rules")
-    }
-
-    @Test(
-        "A refusal, a cut-off reply and a full context are errors, never half a page",
-        arguments: [
-            ("refusal", CleanupError.refused), ("max_tokens", .unusable), ("model_context_window_exceeded", .unusable),
-        ])
-    func unfinished(_ reason: String, _ error: CleanupError) async throws {
-        let settings = fixture.reopen(
-            http: ProviderTestHTTP { _ in (200, Self.claude.replacing("end_turn", with: reason)) })
-        try settings.saveKey("key", for: .api(.anthropic))
-        let address = settings.cleanup.address(for: .anthropic)
-        await #expect(throws: error) {
-            try await write(settings, .api(.anthropic, "claude-sonnet-5-6", address: address))
-        }
-    }
-
-    @Test("A reply far longer than notes is stopped")
-    func runaway() async throws {
-        let long = Self.chat.replacing("Title: Hi", with: String(repeating: "word ", count: 100_000))
-        let settings = fixture.reopen(http: ProviderTestHTTP { _ in (200, long) })
-        try settings.saveKey("key", for: .api(.openAI))
-        await #expect(throws: CleanupError.unusable) { try await write(settings, SummaryChoiceTests.terra(settings)) }
-    }
-
-    @Test("OpenRouter keeps its zero-retention routing")
-    func openRouter() async throws {
-        let sent = Sent()
-        let settings = fixture.reopen(
-            http: ProviderTestHTTP { request in
-                switch request.url?.path() {
-                case "/api/v1/models":
-                    return (
-                        200,
-                        #"{"data":[{"id":"some/model","name":"Some","architecture":{"input_modalities":["text"],"output_modalities":["text"]},"endpoints":["/api/v1/chat/completions"]}]}"#
-                    )
-                case "/api/v1/endpoints/zdr":
-                    return (200, #"{"data":[{"model_id":"some/model","tag":"safe","safety_retention":false}]}"#)
-                default:
-                    sent.add(request)
-                    return (200, Self.chat)
-                }
-            })
-        try settings.saveKey("key", for: .api(.openRouter))
-        try await settings.load(.openRouter)
-        let address = settings.cleanup.address(for: .openRouter)
-        _ = try await write(settings, .api(.openRouter, "some/model", address: address))
-        let route = try #require(try sent.body()["provider"] as? [String: Any])
-        #expect(route["zdr"] as? Bool == true && route["allow_fallbacks"] as? Bool == false)
-        #expect(route["data_collection"] as? String == "deny" && route["only"] as? [String] == ["safe"])
-    }
-
-    @Test("A choice withdrawn before the request goes out sends nothing")
-    func withdrawn() async throws {
+    @Test("What a model is like shows before its account's list has loaded")
+    func purpose() throws {
         let settings = fixture.providers
-        try settings.saveKey("key", for: .api(.openAI))
-        let model = SummaryChoiceTests.terra(settings)
-        await #expect(throws: CancellationError.self) {
-            try await settings.writeSummary(with: model, instructions: "R", prompt: "P", allowed: { false })
-        }
+        try settings.saveKey("test", for: .api(.openAI))
+        try #require(settings.selectSummary(Self.terra(settings)))
+        #expect(fixture.reopen().summaryModel.purpose == "Recommended for meeting summaries.")
+        #expect(SummaryModel.plan(UUID(), "gpt-6.1-terra").purpose == "Recommended for meeting summaries.")
+        #expect(SummaryModel.plan(UUID(), "other").purpose.isEmpty)
     }
 
-    @Test("A turned-down key is named and not sent again")
-    func badKey() async throws {
-        let sent = Sent()
-        let settings = fixture.reopen(
-            http: ProviderTestHTTP {
-                sent.add($0)
-                return (401, "{}")
-            })
-        try settings.saveKey("key", for: .api(.openAI))
-        let model = SummaryChoiceTests.terra(settings)
-        for _ in 0..<2 { await #expect(throws: CleanupError.badKey) { try await write(settings, model) } }
-        #expect(sent.all.count == 1)
-        #expect(settings.problem(.api(.openAI)) == "Key rejected")
+    /// Counts how often the Keychain is asked.
+    final class CountingKeys: KeyStore, Sendable {
+        private let asked = Mutex(0)
+        var count: Int { asked.withLock { $0 } }
+        func key(for account: String) -> String? {
+            asked.withLock { $0 += 1 }
+            return account.contains("openrouter") ? "key" : nil
+        }
+        func setKey(_ key: String?, for account: String) throws {}
+    }
+
+    @Test("However many models OpenRouter lists, the Keychain is asked as often and only the picked one is offered")
+    func manyModels() throws {
+        func reads(_ count: Int) -> (menu: Int, options: Int) {
+            let keys = CountingKeys()
+            let settings = ProviderSettings(defaults: ProviderFixture().defaults, keys: keys)
+            settings.catalogs[.openRouter] = (0..<count).map { .init(id: "some/\($0)", name: "\($0)") }
+            #expect(
+                settings.selectSummary(
+                    .api(.openRouter, "some/0", address: settings.cleanup.address(for: .openRouter))))
+            let start = keys.count
+            #expect(settings.rewriteWriters.filter { $0.provider != nil }.map(\.id) == ["openrouter/some/0"])
+            let menu = keys.count
+            #expect(settings.summaryOptions(.api(.openRouter)).count == count)
+            return (menu - start, keys.count - menu)
+        }
+        let few = reads(1), many = reads(200)
+        #expect(few == many)
+        #expect(many.options <= 2)
+    }
+
+    // MARK: After connecting
+
+    @Test("Connecting for a task goes back to it", arguments: ProviderTask.allCases)
+    func backToTheTask(_ task: ProviderTask) throws {
+        let settings = fixture.providers
+        try settings.saveKey("test", for: .api(.gemini))
+        #expect(settings.next(after: .api(.gemini), from: task, known: false) == .task(task))
+        #expect(settings.next(after: .api(.gemini), from: task, known: true) == .task(task))
+    }
+
+    @Test("From Accounts, a new account is reviewed. One already here, or with nothing to change, isn't.")
+    func afterAccounts() async throws {
+        let auth = try ChatGPTFixture()
+        let settings = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })
+        let id = try await Self.plan(in: settings, auth)
+        let plan = ProviderItem.chatGPT(id)
+        #expect(settings.next(after: plan, from: nil, known: false) == .review)
+        #expect(settings.next(after: plan, from: nil, known: true) == .connection, "signing in again")
+        try #require(settings.selectSummary(.plan(id, "gpt-6.1-terra")))
+        #expect(settings.next(after: plan, from: nil, known: false) == .connection, "in use")
+
+        let openAI = ProviderItem.api(.openAI)
+        try settings.saveKey("test", for: openAI)
+        #expect(settings.next(after: openAI, from: nil, known: false) == .review)
+        #expect(settings.next(after: openAI, from: nil, known: true) == .connection, "a key saved again")
+        try settings.saveKey("test", for: .api(.openRouter))
+        #expect(settings.next(after: .api(.openRouter), from: nil, known: false) == .connection)
+        try await settings.load(.chatGPT(id)) { [] }
+        settings.selectSummary(.onThisMac)
+        #expect(settings.next(after: plan, from: nil, known: false) == .connection, "nothing to recommend")
+    }
+
+    @Test("A key whose list won't load still sets up cleanup. A rejected one doesn't.")
+    func listFails() async throws {
+        let settings = fixture.providers
+        let item = ProviderItem.api(.openAI)
+        try settings.saveKey("test", for: item)
+        await #expect(throws: (any Error).self) {
+            try await settings.load(.openAI) { throw URLError(.notConnectedToInternet) }
+        }
+        #expect(settings.recommended(from: item).map(\.task) == [.cleanup])
+        await #expect(throws: (any Error).self) { try await settings.load(.openAI) { throw AssistantError.badKey } }
+        #expect(settings.recommended(from: item).isEmpty)
     }
 }

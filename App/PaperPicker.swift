@@ -139,6 +139,8 @@ struct PaperSurface: ViewModifier {
 struct PaperSheetView: View {
     static let minWidth: CGFloat = 200
     static let maxWidth: CGFloat = 280
+    /// Room to read a note, and a whole account beside its model.
+    static let noteWidth: CGFloat = 360
     #if DEBUG
         static let snapshotOpen = Notification.Name("MorsePaperSheetSnapshotOpen")
     #endif

@@ -44,8 +44,12 @@ public final class CleanupSettings {
     }
     /// The address typed for each provider whose address can change.
     private var addresses: [String: String] {
-        didSet { defaults?.set(addresses, forKey: Keys.addresses) }
+        didSet {
+            defaults?.set(addresses, forKey: Keys.addresses)
+            onAddressChange()
+        }
     }
+    @ObservationIgnored var onAddressChange: @MainActor () -> Void = {}
     /// Track replacements by account, even while another server is selected.
     private var revisions: [String: Int] = [:]
 

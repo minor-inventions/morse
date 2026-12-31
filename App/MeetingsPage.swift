@@ -207,12 +207,16 @@ private struct MeetingDetail: View {
                 Text(
                     meeting.stage == .recorded
                         ? "The recording is saved but not transcribed yet."
-                        : notes.canWriteNotes
+                        : notes.canWriteNotes(meeting)
                             ? "Morse couldn’t write a summary."
-                            : "No summary. It needs Apple Intelligence, Gemma from Settings → Local models, or a provider you choose."
+                            : model.providers.rewriteWriters.isEmpty
+                                ? "No summary. It needs Apple Intelligence, Gemma from Settings → Local models, or a provider you choose."
+                                : "No summary. Choose a model for it in “Write with…”."
                 )
                 .foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
-                Button("Try again") { notes.retry(meeting.id) }.morseButton()
+                if meeting.stage == .recorded || notes.canWriteNotes(meeting) {
+                    Button("Try again") { notes.retry(meeting.id) }.morseButton()
+                }
             }
         }
         if let text = meeting.notes { NotesText(text: text) }

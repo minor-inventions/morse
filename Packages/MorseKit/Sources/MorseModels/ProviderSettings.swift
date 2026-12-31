@@ -76,6 +76,8 @@ public final class ProviderSettings {
         cleanup = CleanupSettings(defaults: defaults, keys: credentials, providers: accounts.providers)
         summary = SummaryChoice(defaults: defaults)
         accounts.onAccountChange = { [weak self] in self?.accountChanged($0) }
+        cleanup.onAddressChange = { [weak self] in self?.checkSummaryServer() }
+        checkSummaryServer()
     }
 
     public var all: [ProviderItem] {
@@ -174,12 +176,14 @@ public final class ProviderSettings {
         }
         if case .api = item { cleanup.credentialChanged(key) }
         // A key saved later is a new decision, so meetings don't start going out again by themselves.
-        if trimmed == nil, case .api(let provider) = summary.model.item, account(summary.model.item) == key,
-            cleanup.needsKey(for: provider)
-        {
-            summary.use(.onThisMac)
-        }
+        if trimmed == nil, summariesNeedKey(of: item) { summary.use(.onThisMac) }
         accounts.keysChanged += 1
+    }
+
+    /// Removing `item`'s key puts meeting summaries back on this Mac.
+    public func summariesNeedKey(of item: ProviderItem) -> Bool {
+        guard case .api(let provider) = summary.model.item, let key = account(item) else { return false }
+        return account(summary.model.item) == key && cleanup.needsKey(for: provider)
     }
 
     public func rejectKey(_ item: ProviderItem) {

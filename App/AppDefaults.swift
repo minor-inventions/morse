@@ -86,24 +86,30 @@ extension AppDefaults {
     static let snapshotsSummaries =
         snapshotting && ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SUMMARIES"] == "1"
     static let snapshotAccount = UUID(uuidString: "5A3C1F0E-0000-4000-8000-000000000001")!
+    static let snapshotSecondAccount = UUID(uuidString: "B71D20AC-0000-4000-8000-000000000002")!
 
     static let providerKeys: any KeyStore =
         snapshotting
-        ? SnapshotKeys(signedIn: snapshotsSummaries ? "chatgpt." + snapshotAccount.uuidString : nil) : Keychain()
+        ? SnapshotKeys(
+            signedIn: snapshotsSummaries
+                ? [
+                    "chatgpt." + snapshotAccount.uuidString: "alex@example.com",
+                    "chatgpt." + snapshotSecondAccount.uuidString: "alex@work.example",
+                ] : [:]) : Keychain()
 
     /// Synthetic presence only. Even if a preview asks for a credential it gets nothing.
     private struct SnapshotKeys: KeyStore {
-        /// The made-up ChatGPT account's item, for pictures that need one.
-        let signedIn: String?
+        /// Made-up ChatGPT accounts' items and emails, for pictures that need them.
+        let signedIn: [String: String]
 
         func contains(_ account: String) -> Bool {
-            if let signedIn { return ["anthropic", signedIn].contains(account) }
+            if !signedIn.isEmpty { return account == "anthropic" || signedIn[account] != nil }
             return ["openai-compatible:api.openai.com"].contains(account)
         }
         func key(for account: String) -> String? {
-            guard account == signedIn else { return nil }
+            guard let email = signedIn[account] else { return nil }
             return
-                #"{"clientID":"-","subject":"-","email":"alex@example.com","tokens":{"access":"-","refresh":"-","identity":"-","scopes":["chatgpt.tokens.use.direct"],"expires":4000000000}}"#
+                #"{"clientID":"-","subject":"-","email":"\#(email)","tokens":{"access":"-","refresh":"-","identity":"-","scopes":["chatgpt.tokens.use.direct"],"expires":4000000000}}"#
         }
         func setKey(_ key: String?, for account: String) throws { throw CleanupError.noKey }
     }

@@ -92,12 +92,8 @@ struct SettingsView: View {
         case .task(let task): ModelPicker(model: model, task: task)
         case .add(let task): AddProvider(model: model, task: task)
         case .connection(let item):
-            ConnectionDetail(model: model, item: item) { connected in
-                if let connected {
-                    navigation.connected(connected, reviewing: connected.isChatGPT)
-                } else {
-                    navigation.back()
-                }
+            ConnectionDetail(model: model, item: item) {
+                navigation.connected($0, known: $1, settings: model.providers)
             }
         case .editor(let task, let item, let draft):
             ModelField(settings: model.providers, task: task, item: item, previous: draft) { choice in

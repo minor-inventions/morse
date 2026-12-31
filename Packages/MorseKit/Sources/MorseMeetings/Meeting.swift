@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// A meeting Morse took notes on, kept on this Mac until the user deletes it.
 public struct Meeting: Codable, Equatable, Identifiable, Sendable {
@@ -26,6 +27,9 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     public var writtenBy: String?
     /// The model the user picked couldn't write them, so this Mac did.
     public var fallback: Fallback?
+    /// The user's permission, as this was recorded, to send meetings to the provider they'd picked. Nil when
+    /// they hadn't, so it's never sent by itself.
+    var grant: UUID?
     /// The Mac's own sound never came through: System Audio Recording is probably off.
     public var missedCall = false
     /// The recording failed before the call ended, so the end is missing.
@@ -39,7 +43,31 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
 
         public init(from: String, why: String) { (self.from, self.why) = (from, why) }
 
+        init(from writer: NotesWriter, _ error: any Error) { self.init(from: writer.name, why: Self.why(error)) }
+
         public var sentence: String { "\(from) couldn’t write these notes: \(why)." }
+
+        /// Our own words for each kind of error, since a server's message could quote the call.
+        private static func why(_ error: any Error) -> String {
+            if error is CancellationError { return "it was turned off" }
+            guard let error = error as? CleanupError else { return "something went wrong" }
+            return switch error {
+            case .offline: "you were offline"
+            case .busy: "it was busy, or your account is out of credit"
+            case .planLimit: "you reached your ChatGPT usage limit"
+            case .planAccess: "ChatGPT needs you to sign in again"
+            case .noKey: "it has no key"
+            case .badKey: "its key wasn’t accepted"
+            case .noModel, .badModel: "that model isn’t available"
+            case .noZeroRetention: "nobody offers it with zero data retention"
+            case .refused: "it declined"
+            case .timeout: "it took too long"
+            case .badAddress, .unreachable: "Morse couldn’t reach it"
+            case .unusable, .changedMeaning: "its reply couldn’t be used"
+            case .localUnavailable: "it isn’t available on this Mac"
+            case .server(let status): "it had a problem (error \(status))"
+            }
+        }
     }
 
     init(id: UUID = UUID(), platform: MeetingPlatform?, app: String? = nil, started: Date) {
@@ -83,8 +111,9 @@ struct MeetingFolder: Sendable {
     }
 
     func save(_ meeting: Meeting) throws {
-        try write(JSONEncoder().encode(meeting), to: record)
+        // The record last: it's what loads, so if either fails the meeting is still what it was.
         if meeting.stage == .done { try write(Data(meeting.markdown.utf8), to: notes) }
+        try write(JSONEncoder().encode(meeting), to: record)
     }
 
     private func write(_ data: Data, to file: URL) throws {

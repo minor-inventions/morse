@@ -12,6 +12,11 @@ final class SettingsNavigation {
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
 
+        var isDefaults: Bool {
+            if case .defaults = self { return true }
+            return false
+        }
+
         var title: String {
             switch self {
             case .dictation: "Dictation"
@@ -55,8 +60,6 @@ final class SettingsNavigation {
             return false
         }
     }
-
-    var startedFromTask: Bool { taskIndex != nil }
 
     func show(_ section: SettingsView.Section? = nil, returningTo page: MainView.Page? = nil) {
         presentingSetup = false
@@ -107,16 +110,20 @@ final class SettingsNavigation {
 
     /// Return to the originating job after setup. Browsing Providers stays on
     /// that connection, including when a new account acquires its permanent ID.
-    /// `reviewing` first shows what the new account could do. Nothing changes until it's confirmed.
-    func connected(_ item: ProviderItem, reviewing: Bool) {
-        if let index = taskIndex {
-            stack = Array(stack.prefix(through: index))
-        } else if case .defaults = screen {
-            stack = []
-        } else {
-            stack = (stack.first == .accounts ? [.accounts] : []) + [.connection(item)]
+    /// `known` is whether the account was already here before.
+    func connected(_ item: ProviderItem, known: Bool, settings: ProviderSettings) {
+        var task: ProviderTask?
+        if let taskIndex, case .task(let found) = stack[taskIndex] { task = found }
+        let page = (stack.first == .accounts ? [Screen.accounts] : []) + [.connection(item)]
+        switch settings.next(after: item, from: task, known: known) {
+        case .task: stack = Array(stack.prefix(through: taskIndex ?? 0))
+        // They asked for the review, then had to sign in.
+        case _ where screen?.isDefaults == true: stack = [.defaults(item)]
+        case .review: stack = page + [.defaults(item)]
+        case .connection:
+            guard screen != .connection(item) else { return }
+            stack = page
         }
-        if reviewing || stack.isEmpty { stack.append(.defaults(item)) }
         visit += 1
     }
 }

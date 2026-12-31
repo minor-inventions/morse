@@ -42,6 +42,7 @@ struct SettingsOverview: View {
     }
 
     private var meetingsDetail: String {
+        if let issue = settings.problem(for: .summaries) { return "Summaries: " + issue }
         let choice = model.current(.summaries)
         return choice == .summary(.onThisMac)
             ? "Summaries on this Mac" : "Summaries with " + settings.label(choice)

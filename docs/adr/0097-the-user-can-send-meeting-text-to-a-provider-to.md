@@ -11,14 +11,18 @@ user may choose a provider's model, and the other people's words and names then 
 What it can do is make that the user's own deliberate act, and say plainly what is sent before they confirm.
 
 So summaries have a choice of their own. Picking a provider for cleanup, connecting an account or updating
-Morse never sets it, and it covers only meetings that start after it's made. Only the instructions and the transcript
+Morse never sets it, and it covers only meetings recorded while it stands. Each choice of a provider makes a new
+permission with a random ID, kept with every meeting recorded under it, and a meeting is sent by itself only while the two match. Another
+model or a new key at the same provider keeps the ID. Only the instructions and the transcript
 go: no audio, pictures, notes said while muted or other meetings. When the provider fails, this Mac writes the
 summary and the meeting says so. It never goes the other way or on to a second provider, since each would send
 the call to someone the user didn't name. Disconnecting ends the permission, and connecting again doesn't
-bring it back. Naming a model on one meeting is permission for that meeting.
+bring it back. Neither does moving a server away and back. Naming a model on one meeting is permission for that meeting.
 
 Turned down:
 
+- Comparing when a meeting started with when the user chose. The clock can be wrong, and off and on again would
+  bring back requests the user had stopped.
 - Following the cleanup choice. Someone who sends their own dictation hasn't agreed to send other people's words.
 - Claude Code or a Claude.ai login for summaries, until it's clear Anthropic's terms allow it.
 - Retrying with another provider to avoid a weaker local summary.

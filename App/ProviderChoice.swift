@@ -43,7 +43,7 @@ struct SelectionReview: Equatable {
             }
         case .planCleanup:
             lines.append(
-                "Only text that needs cleanup goes to OpenAI. Audio stays on this Mac. Cleanup uses this ChatGPT plan or credits and stays out of your conversations."
+                "From dictation, only text that needs cleanup goes to OpenAI. The audio stays on this Mac. Cleanup uses this ChatGPT plan or credits and stays out of your conversations."
             )
         case .summary(let summary):
             let sent =
@@ -60,7 +60,7 @@ struct SelectionReview: Equatable {
                     lines.append("Morse will send \(who) \(sent) If \(who) can’t write a summary, this Mac does.")
                     lines.append("Meeting summaries use your saved key.")
                 } else {
-                    lines.append("\(provider.name) on this Mac will get \(sent)")
+                    lines.append("\(name) on this Mac will get \(sent)")
                 }
                 if let note = provider.note { lines.append(note) }
             }

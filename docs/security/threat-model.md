@@ -694,11 +694,19 @@ can read them, as it can history. The files are deleted, not overwritten. A back
 With a provider's model chosen for summaries (ADR 0097; off until the user picks one, apart from cleanup, and confirms a
 page that says so), the transcript of each later meeting goes to that provider, with everyone's names. The other
 people didn't choose it, and Morse can't tell whether they agreed: it says plainly what is sent, and the guide
-says to tell them. The request goes out once, over the connection in section 3, with the instructions and the
-transcript only. Audio, pictures, notes said while muted, other meetings and paths are never in it
-(`MeetingWriterChoiceTests`). Morse checks the choice again right before sending. A meeting that started before the
-choice stays here, and so does one whose provider fails: this Mac writes it, never another provider. Removing the
-key, signing out or moving a server ends the permission. Rewriting one meeting's notes sends that one only.
+says to tell them. Over the connection in section 3 go the instructions and the transcript only. A call that fits
+goes in one request. A longer one (over 240,000 characters, or 8,000 for a server the user set up) goes in several:
+each part, then the points the model condensed from them. A failure can come after some or all of the text has
+been sent, and nothing takes that back. Audio, pictures, notes said while muted, other meetings and paths are never
+in a request (`MeetingWriterChoiceTests`).
+
+Permission is a random ID, made when the user picks a provider and saved with each meeting as it's recorded. It
+stays on the Mac. Morse sends a meeting by itself only while its ID is the current one, and checks that, and that
+the meeting hasn't been deleted, before each request. So a wrong clock can't include an earlier meeting, and turning
+summaries off and on doesn't revive an old permission. One without an ID stays here. When the provider fails, this
+Mac writes the notes, never another provider. Removing the key, signing out or moving a server ends the permission
+for good, even if the server moves back. Replacing a key doesn't: the permission is for the provider, and the page
+says what will use the new key. Rewriting one meeting's notes sends that one only.
 What the provider keeps is up to its own terms.
 
 What someone says in a call reaches the model that writes the notes. It has no tools and its
