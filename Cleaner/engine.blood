@@ -9,4 +9,3 @@ pub extern service Engine {
     fn generate(model: Model, input: [u8], mut out: [u8]) -> i64 = "polish_generate"
     fn close(model: Model) = "polish_close"
 }
-
