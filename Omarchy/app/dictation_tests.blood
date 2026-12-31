@@ -122,6 +122,10 @@ test "a weekday refusal cannot disappear" {
 test "a completed edit belongs only to the original prose window" {
     let t = Transcript { raw: "list files", edit: "List files." }
     let page = Front { address: "page", class: "chromium" }
+    assert same_destination("page", .Some(page.clone()))
+    assert !same_destination("other", .Some(page.clone()))
+    assert !same_destination("", .Some(page.clone()))
+    assert !same_destination("page", .None)
     assert t.for_window("page", .Some(page.clone())) == t.edit
     assert t.for_window("other", .Some(page)) == t.raw
     assert t.for_window("page", .Some(Front { address: "term", class: "foot" })) == t.raw

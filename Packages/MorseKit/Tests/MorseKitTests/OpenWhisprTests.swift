@@ -125,12 +125,17 @@ import Testing
         let asset = LocalAsset.text(.downloaded)
         let account = ProviderFixture()
         let settings = ProviderSettings(defaults: account.defaults, keys: account.keys, cleaner: engine)
+        let written = AsyncStream<Void>.makeStream()
+        let verifying = AsyncStream<Void>.makeStream()
         let library = LocalLibrary(cleaner: engine) { requested, _ in
+            defer { written.continuation.finish() }
             #expect(requested == asset)
             try await engine.prepare { download in
                 #expect(download.files.map(\.path) == [PinnedModel.editFile])
                 #expect(checks.withLock { $0 } == 1)
                 try Data("weights".utf8).write(to: model, options: .atomic)
+                written.continuation.yield()
+                for await _ in verifying.stream {}
             }
         }
         try #require(settings.selectLocalCleanup(.downloaded))
@@ -153,6 +158,9 @@ import Testing
         #expect(settings.usesDownloadedText)
         #expect(settings.problem(for: .cleanup) != nil)
         let repair = try #require(library.download(asset))
+        for await _ in written.stream { break }
+        #expect(!library.ready.contains(asset))
+        verifying.continuation.finish()
         await repair.value
         #expect(checks.withLock { $0 } == 2)
         #expect(library.ready.contains(asset))

@@ -55,6 +55,8 @@ priv struct Panel {
     spelling: str = ""
     words: Vec<morse.text.Entry> = []
     takes: Vec<str> = []
+    history_error: bool = false
+    preferences_error: bool = false
     confirm: bool = false
 }
 
@@ -181,10 +183,17 @@ priv fn vocabulary(mut v: ui.View<Action>, p: Panel) {
 }
 
 priv fn history(mut v: ui.View<Action>, p: Panel) {
-    row(mut v, p, "keep", "Save recent dictations", "Last 20 texts on this device. No audio.", state(p.prefs.history), p.prefs.history, .Remember)
+    if p.preferences_error {
+        label(mut v, "prefs", "Could not read settings. Saving is paused.", p.theme.urgent, 14.0)
+    } else {
+        row(mut v, p, "keep", "Save recent dictations", "Last 20 texts on this device. No audio.", state(p.prefs.history), p.prefs.history, .Remember)
+    }
     rule(mut v, p, "line")
-    if p.takes.is_empty() {
-        label(mut v, "empty", if p.prefs.history { "Your next dictation will appear here." } else { "History is off. Nothing has been saved." }, p.theme.ink, 14.0)
+    if p.history_error {
+        label(mut v, "error", "Could not read saved history.", p.theme.urgent, 14.0)
+    }
+    if p.takes.is_empty() && !p.history_error {
+        label(mut v, "empty", if p.prefs.history { "Your next dictation will appear here." } else { "No saved dictations." }, p.theme.ink, 14.0)
     } else {
         button(mut v, p, "clear", if p.confirm { "Confirm deletion" } else { "Clear history" }, false, .Clear)
         for i in 0..p.takes.len() {
@@ -271,16 +280,24 @@ priv fn microphones() -> Vec<InputDevice> needs { std.sys.Process } {
 
 priv fn load_history(mut p: Panel) needs { std.sys.Fs, std.sys.Env } {
     p.takes = []
-    for line in read_local("history").lines() {
+    let settings = local_file("settings")
+    p.preferences_error = settings is .None
+    p.prefs = preferences(settings ?? "paste=off\ncleanup=off")
+    let saved = local_file("history")
+    p.history_error = saved is .None
+    for line in (saved ?? "").lines() {
         if !line.is_empty() && p.takes.len() < 20 { p.takes.push(line.clone()) }
     }
 }
 
-priv fn edit_word(mut p: Panel, said: str, written: str) needs { std.sys.Fs, std.sys.Env, Engine } {
-    let path = "${config_dir()}/words.txt"
-    let raw = if std.sys.Fs.exists(path) ?? true {
-        std.sys.Fs.read_text(path) catch { _ => { p.notice = "Could not read words.txt"; return } }
-    } else { "" }
+priv fn edit_word(mut p: Panel, said: str, written: str, expected: str = "") needs { std.sys.Fs, std.sys.Env } {
+    let .Some(raw) = local_file("words.txt") else { p.notice = "Could not read words.txt"; return }
+    if written.is_empty() {
+        p.words = morse.text.read_words(raw)
+        let same = false
+        for item in p.words { if item.said == said && item.written == expected { same = true; break } }
+        if !same { p.notice = "Dictionary changed. Check the spelling and try again."; return }
+    }
     let result = morse.text.word_edit(if written.is_empty() { 2u64 } else { 0u64 }, raw, said, written, "")
     if result.status == 2 { p.notice = caption("duplicate").replace("{phrase}", brief(result.text, 31)); return }
     if result.status != 0 { p.notice = caption("invalid"); return }
@@ -293,7 +310,7 @@ priv fn edit_word(mut p: Panel, said: str, written: str) needs { std.sys.Fs, std
     p.notice = if written.is_empty() { "Removed" } else { "Saved for the next dictation" }
 }
 
-priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env, Engine } {
+priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
     let action = std.mem.replace(mut p.action, Action.None)
     if action is .None { return }
     p.notice = ""
@@ -308,7 +325,7 @@ priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.s
     perform(mut p, dir, move action)
 }
 
-priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Process, std.sys.Fs, std.sys.Env, Engine } {
+priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
     if action is .Remember || action is .Paste || action is .Clean || action is .Pick { .. } {
         let .Some(raw) = local_file("settings") else { p.notice = "Could not read settings"; return }
         let latest = preferences(raw)
@@ -347,7 +364,7 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
             if !p.confirm { p.confirm = true; p.notice = "Delete all saved dictations? Click again to confirm." }
             else {
                 p.confirm = false
-                if save_local("history", "") { p.takes = []; p.notice = "History cleared" }
+                if save_local("history", "") { load_history(mut p); p.notice = "History cleared" }
                 else { p.notice = "Could not clear history" }
             }
         }
@@ -364,7 +381,8 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
         .Remove { index } => {
             if index < p.words.len() {
                 let said = p.words[index].said.clone()
-                edit_word(mut p, said, "")
+                let expected = p.words[index].written.clone()
+                edit_word(mut p, said, "", expected)
             }
         }
         .Fetch { model } => {
@@ -376,12 +394,15 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
         _ => {}
     }
     if previous != p.prefs.encode() {
-        if save_local("settings", p.prefs.encode()) { p.notice = "Saved for the next dictation" }
+        if save_local("settings", p.prefs.encode()) {
+            if p.page == 4 { load_history(mut p) }
+            p.notice = "Saved for the next dictation"
+        }
         else { p.prefs = preferences(previous); p.notice = "Could not save settings" }
     }
 }
 
-pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, Engine } {
+pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let .Some(theme) = read_look(home, .None) else { return 2 }
     let panel = color(theme.raw, "dark_background", theme.bg)
     let highlight = color(theme.raw, "lighter_background", theme.accent.with_alpha(0.2))
@@ -443,7 +464,7 @@ pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.s
                 p.downloading = ""
                 scene.invalidate()
             }
-            if p.page == 4 && p.prefs.history {
+            if p.page == 4 {
                 load_history(mut p)
                 scene.invalidate()
             }
@@ -486,7 +507,7 @@ test "settings navigation, dictation switch and vocabulary field receive input" 
 
 @tag("native")
 test "settings survive reopening, vocabulary edits keep comments and history needs confirmation" {
-    provide { std.sys.Host, Engine } {
+    provide { std.sys.Host } {
         let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
         assert !root.is_empty() && config_dir() == "$root/morse"
         let c = ui.Color.srgb(10, 20, 30, 1.0)
@@ -512,10 +533,23 @@ test "settings survive reopening, vocabulary edits keep comments and history nee
         apply(mut p, root)
         assert read_local("words.txt") == "# mine\nmy app -> MyApp\n"
         assert p.notice.contains("already")
+        assert save_local("words.txt", "# mine\nmy app -> NewApp\n")
+        p.action = .Remove { index: 0 }
+        apply(mut p, root)
+        assert p.notice.contains("changed") && p.words[0].written == "NewApp"
+        assert read_local("words.txt").contains("NewApp")
         p.action = .Remove { index: 0 }
         apply(mut p, root)
         assert read_local("words.txt") == "# mine\n"
+        p.action = .Page { index: 4 }
+        apply(mut p, root)
         remember("test take")
+        p.action = .Remember
+        apply(mut p, root)
+        assert !p.prefs.history && p.takes.len() == 1
+        assert save_local("settings", reopened.encode())
+        load_history(mut p)
+        assert p.prefs.history
         p.action = .Clear
         apply(mut p, root)
         assert read_local("history") == "test take"
@@ -530,6 +564,8 @@ test "settings survive reopening, vocabulary edits keep comments and history nee
         std.sys.Fs.write("${config_dir()}/history", [255u8]) catch { _ => { assert false; return } }
         remember("do not replace an unreadable file")
         assert local_file("history") is .None
+        load_history(mut p)
+        assert p.history_error
         std.sys.Fs.write("${config_dir()}/settings", [255u8]) catch { _ => { assert false; return } }
         assert !current_preferences().paste && !current_preferences().history
         p.action = .Clean

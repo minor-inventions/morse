@@ -123,7 +123,7 @@ priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Ow
 
 /// Pastes the text, or leaves it on the clipboard when no window is in front. And when that was.
 priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>, prefs: Preferences) -> (Mode, u64)
-    needs { Engine, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     owed = .None
     let front = active()
     let code = if front is .Some(window) { window.takes_code() } else { false }
@@ -131,8 +131,9 @@ priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>, pre
     let said = take.for_window(origin, front)
     let text = morse.text.spell(said, my_words(code)).text
     if prefs.history { remember(text) }
-    if !prefs.paste || front is .None {
-        let copied = copy(text_clip(text, false))
+    let same = same_destination(origin, front)
+    if !prefs.paste || !same {
+        let copied = copy(text_clip(text, !same))
         return (if copied { .Copied } else { .Stuck }, std.sys.Clock.now())
     }
     let .Some(window) = front else { return (.Stuck, std.sys.Clock.now()) }

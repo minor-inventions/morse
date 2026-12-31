@@ -63,8 +63,12 @@ pub fn cleaner_dir() -> str needs { std.sys.Env } {
 
 pub struct Transcript { raw: str = "", edit: str = "" }
 
+pub fn same_destination(origin: str, front: Option<Front>) -> bool {
+    !origin.is_empty() && front is .Some(f) && f.address == origin
+}
+
 pub fn Transcript.for_window(t: Transcript, origin: str, front: Option<Front>) -> str {
-    if !t.edit.is_empty() && !origin.is_empty() && front is .Some(f) && f.address == origin && !f.takes_code() {
+    if !t.edit.is_empty() && same_destination(origin, front) && front is .Some(f) && !f.takes_code() {
         return t.edit.clone()
     }
     t.raw.clone()

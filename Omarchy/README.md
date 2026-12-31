@@ -66,7 +66,8 @@ the meeting library and summaries are still Mac-only.
   [OpenWhispr Text Edit 0.8B](https://huggingface.co/OpenWhispr/openwhispr-text-edit-0.8b-GGUF)
   (AGPL-3.0) for a local edit. The [worker](../Cleaner/) runs separately using llama.cpp.
   Code windows skip it. If the worker fails, takes over four seconds or changes other words,
-  Morse keeps the rule-based result. Review corrections before sending.
+  Morse keeps the rule-based result. If the active window changes during recognition,
+  Morse copies the result without sending a paste shortcut. Review corrections before sending.
 - Set `MORSE_CLEANUP=off` when running `./install.sh` to skip the cleanup download.
   A service override of `MORSE_CLEANUP=off` takes precedence over the switch in Settings.
 
