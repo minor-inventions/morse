@@ -1,8 +1,8 @@
 """Prepare a balanced public test batch and score raw run.sh output.
 
 python3 duel.py prepare > inputs.txt
-./run.sh gemma inputs.txt > gemma.tsv  # repeat for openwhispr
-python3 duel.py score gemma.tsv openwhispr.tsv
+./run.sh gemma inputs.txt > gemma.tsv  # repeat for openwhispr-small
+python3 duel.py score gemma.tsv openwhispr-small.tsv
 python3 duel.py check-input gemma.tsv > replies.jsonl
 # Feed replies.jsonl to morse-eval --check and save stdout as checks.jsonl
 python3 duel.py guarded gemma.tsv checks.jsonl

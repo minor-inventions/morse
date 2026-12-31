@@ -112,3 +112,19 @@ test "a repair must keep the replacement and the words after it" {
     assert safe_edit("The plan is, you know, fine.", "The plan is fine.")
     assert !safe_edit("Do you know the plan?", "Do the plan?")
 }
+
+test "a weekday refusal cannot disappear" {
+    assert !safe_edit("I can do Tuesday, no Wednesday calls.", "I can do Wednesday calls.")
+    assert !safe_edit("I said yes to Monday, no Tuesday calls.", "I said yes to Tuesday calls.")
+    assert safe_edit("Meet on Monday, I mean Tuesday at ten.", "Meet on Tuesday at ten.")
+}
+
+test "a completed edit belongs only to the original prose window" {
+    let t = Transcript { raw: "list files", edit: "List files." }
+    let page = Front { address: "page", class: "chromium" }
+    assert t.for_window("page", .Some(page.clone())) == t.edit
+    assert t.for_window("other", .Some(page)) == t.raw
+    assert t.for_window("page", .Some(Front { address: "term", class: "foot" })) == t.raw
+    assert t.for_window("page", .Some(Front { address: "page", class: "Code" })) == t.raw
+    assert t.for_window("page", .None) == t.raw
+}

@@ -254,10 +254,15 @@ priv fn success(program: str, args: [str]) -> bool needs { std.sys.Process } {
     false
 }
 
-priv fn installed(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Env } {
+priv fn present(path: str, executable: bool = false) -> bool needs { std.sys.Fs } {
+    let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { _ => return false }
+    info.len > 0 && (!executable || (info.mode & 73u16) != 0)
+}
+
+priv fn installed(mut p: Panel, dir: str) needs { std.sys.Fs, std.sys.Env } {
     let path = std.sys.Env.var("MORSE_MODEL") ?? "$dir/cohere-nano.gguf"
-    p.speech = success("test", ["-s", path])
-    p.cleaner = success("test", ["-s", "$dir/openwhispr-small.gguf"]) && success("test", ["-x", "$dir/cleaner/morse-cleaner"])
+    p.speech = present(path)
+    p.cleaner = present("$dir/openwhispr-small.gguf") && present("$dir/cleaner/morse-cleaner", true)
 }
 
 priv fn microphones() -> Vec<InputDevice> needs { std.sys.Process } {
@@ -293,8 +298,20 @@ priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.s
     if action is .None { return }
     p.notice = ""
     if !(action is .Clear) { p.confirm = false }
+    if action is .Add || action is .Remove { .. } || action is .Clear || action is .Pick { .. } ||
+        action is .Remember || action is .Paste || action is .Clean {
+        let .Some(lock) = local_lock() else { p.notice = "Could not lock settings"; return }
+        defer std.sys.Fs.Lock.release(move lock)
+        perform(mut p, dir, move action)
+        return
+    }
+    perform(mut p, dir, move action)
+}
+
+priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Process, std.sys.Fs, std.sys.Env, Engine } {
     if action is .Remember || action is .Paste || action is .Clean || action is .Pick { .. } {
-        let latest = preferences(read_local("settings"))
+        let .Some(raw) = local_file("settings") else { p.notice = "Could not read settings"; return }
+        let latest = preferences(raw)
         if latest.encode() != p.prefs.encode() {
             p.prefs = latest
             p.notice = "Settings changed elsewhere. Check them and try again."
@@ -368,7 +385,7 @@ pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.s
     let .Some(theme) = read_look(home, .None) else { return 2 }
     let panel = color(theme.raw, "dark_background", theme.bg)
     let highlight = color(theme.raw, "lighter_background", theme.accent.with_alpha(0.2))
-    let p = Panel { theme, panel, highlight, prefs: preferences(read_local("settings")) }
+    let p = Panel { theme, panel, highlight, prefs: current_preferences() }
     let snapshot = std.sys.Env.var("MORSE_SETTINGS_PREVIEW") ?? ""
     let dir = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
     if snapshot.is_empty() { p.devices = microphones() }
@@ -481,7 +498,7 @@ test "settings survive reopening, vocabulary edits keep comments and history nee
         apply(mut p, root)
         p.action = .Remember
         apply(mut p, root)
-        let reopened = preferences(read_local("settings"))
+        let reopened = current_preferences()
         assert !reopened.paste && !reopened.cleanup && reopened.history
         assert save_local("words.txt", "# mine\n")
         p.spoken = "My app"
@@ -498,12 +515,25 @@ test "settings survive reopening, vocabulary edits keep comments and history nee
         p.action = .Remove { index: 0 }
         apply(mut p, root)
         assert read_local("words.txt") == "# mine\n"
-        assert save_local("history", "test take")
+        remember("test take")
         p.action = .Clear
         apply(mut p, root)
         assert read_local("history") == "test take"
         p.action = .Clear
         apply(mut p, root)
         assert read_local("history").is_empty()
+        p.action = .Remember
+        apply(mut p, root)
+        remember("private")
+        assert read_local("history").is_empty()
+        assert save_local("settings", "history=on")
+        std.sys.Fs.write("${config_dir()}/history", [255u8]) catch { _ => { assert false; return } }
+        remember("do not replace an unreadable file")
+        assert local_file("history") is .None
+        std.sys.Fs.write("${config_dir()}/settings", [255u8]) catch { _ => { assert false; return } }
+        assert !current_preferences().paste && !current_preferences().history
+        p.action = .Clean
+        apply(mut p, root)
+        assert local_file("settings") is .None
     }
 }

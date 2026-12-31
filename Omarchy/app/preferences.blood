@@ -32,12 +32,40 @@ pub fn config_dir() -> str needs { std.sys.Env } {
     "$config/morse"
 }
 
-pub fn read_local(name: str) -> str needs { std.sys.Fs, std.sys.Env } {
-    std.sys.Fs.read_text("${config_dir()}/$name") catch { _ => "" }
+pub fn local_file(name: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    let path = "${config_dir()}/$name"
+    let bytes = std.sys.Fs.read(path) catch { err => {
+        if err.kind is .NotFound { return .Some("") }
+        return .None
+    } }
+    .Some(std.text.from_utf8_slice(bytes) catch { _ => return .None })
 }
 
-pub fn with_take(previous: str, text: str, enabled: bool) -> str {
-    if !enabled || text.trim().is_empty() { return previous.clone() }
+pub fn read_local(name: str) -> str needs { std.sys.Fs, std.sys.Env } {
+    local_file(name) ?? ""
+}
+
+pub fn current_preferences() -> Preferences needs { std.sys.Fs, std.sys.Env } {
+    let .Some(raw) = local_file("settings") else { return Preferences { paste: false, cleanup: false } }
+    preferences(raw)
+}
+
+pub fn local_lock() -> Option<std.sys.Fs.Lock> needs { std.sys.Fs, std.sys.Env } {
+    let dir = config_dir()
+    std.sys.Fs.create_dir_mode(dir, 448) catch { e => if !(e.kind is .Exists) { return .None } }
+    try std.sys.Fs.lock_path("$dir/settings")
+}
+
+pub fn remember(text: str) needs { std.sys.Fs, std.sys.Env } {
+    let .Some(lock) = local_lock() else { return }
+    defer std.sys.Fs.Lock.release(move lock)
+    if !current_preferences().history { return }
+    let .Some(previous) = local_file("history") else { return }
+    let _ = save_local("history", with_take(previous, text))
+}
+
+pub fn with_take(previous: str, text: str) -> str {
+    if text.trim().is_empty() { return previous.clone() }
     let lines: Vec<str> = [text.replace("\n", " ").replace("\r", " ")]
     for line in previous.lines() {
         if lines.len() == 20 { break }
@@ -46,9 +74,11 @@ pub fn with_take(previous: str, text: str, enabled: bool) -> str {
     std.text.join(lines, "\n")
 }
 
-pub fn save_local(name: str, text: str) -> bool needs { Engine, std.sys.Env } {
-    let dir = config_dir()
-    Engine.save(std.bytes.of_str(dir), std.bytes.of_str(name), std.bytes.of_str(text)) == 0
+pub fn save_local(name: str, text: str) -> bool needs { std.sys.Fs, std.sys.Env } {
+    let file = std.sys.AtomicFile.create("${config_dir()}/$name", 384) catch { _ => return false }
+    file.write_all(std.bytes.of_str(text)) catch { _ => { file.abort(); return false } }
+    file.commit() catch { _ => return false }
+    true
 }
 
 @derive(std.Json)

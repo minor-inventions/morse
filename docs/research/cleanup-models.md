@@ -1,7 +1,14 @@
 # Local cleanup models
 
-Was Qwen3 1.7B, the model Morse downloaded for local cleanup, still the right one? It wasn't:
-Morse now downloads Gemma 4 E2B (see [What Morse downloads now](#what-morse-downloads-now)).
+Morse now offers OpenWhispr Text Edit 0.8B for downloadable dictation cleanup.
+Gemma 4 E2B remains available for meeting notes and revisions on Mac. Changing
+the cleaner leaves older downloads on disk. To compare raw worker responses
+on either desktop, use `research/blood-cleanup/run.sh openwhispr-small inputs.txt`.
+The research runner's `openwhispr` option selects the older 2B candidate.
+The app also checks edits for changes in meaning before using them.
+
+## Earlier comparisons
+
 Read 2026-12-15. Outside numbers come from other projects' own tests; none of them used
 Morse's prompts, gate or meaning checks, so they only pick what to measure here.
 
@@ -173,13 +180,11 @@ text or what was said with only capitals and punctuation changed. An untimed pas
 temporary print (not committed) showed the same rejected replies. What the tightening rejects
 that the old check let through is not on this set; it is in `LocalTextTests`.
 
-## What Morse downloads now
+## The December 16 Gemma selection
 
-Gemma 4 E2B, chosen on these numbers: E4B's accuracy and self-corrections at about half its
-time, download and memory. It cleans with the same instructions and worked examples (three
-more since "Spoken corrections" below), and answers spoken questions too. A Mac whose cleanup still uses Qwen3 downloads E2B
-in the background (up to three launches if it fails) and deletes Qwen3 when E2B loads
-(`DownloadedText`, `LocalLibrary.replaceDownloadedText`).
+We chose Gemma 4 E2B at the time for E4B's accuracy and self-corrections at about half its
+time, download and memory. It cleaned with the same instructions and worked examples (three
+more since "Spoken corrections" below), and answered spoken questions too. The earlier migration downloaded E2B in the background and removed Qwen3 after a successful load.
 
 The cost is the first cleanup after 90 s idle, when the weights load again and every file's
 hash is checked. Measured 2026-12-16 on the same M1 Pro (load average 6.6–8.9), the eval's

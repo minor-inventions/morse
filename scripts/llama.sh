@@ -16,7 +16,7 @@ work="$tmpdir/src"
 scratch+=("$tmpdir")
 mkdir -p "$work/vendor/lib" "$work/vendor/include"
 cp "$here"/*.blood "$root/Cleaner/llama.c" "$work/"
-if [[ $here != "$root/Cleaner" ]]; then cp "$root/Cleaner/engine.blood" "$work/"; else cp "$here/input.c" "$work/"; fi
+if [[ $here != "$root/Cleaner" ]]; then cp "$root/Cleaner/engine.blood" "$root/Cleaner/prompt.blood" "$work/"; else cp "$here/input.c" "$work/"; fi
 cd "$work" || exit 1
 "$blood" test --engine vm >&2
 [[ $1 != test ]] || exit 0

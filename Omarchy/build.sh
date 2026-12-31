@@ -76,7 +76,7 @@ env -u BLOOD_OFFLINE "$blood" pkg fetch
 case "${1:-}" in
 test)
     # The Blood VM skips the C bindings. Exercise the worker separately.
-    cc -fsyntax-only -std=gnu11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c app/cleaner.c app/preferences.c
+    cc -fsyntax-only -std=gnu11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c app/cleaner.c
     "$blood" check app
     "$blood" test app --engine vm --skip-tag native
     cc -shared -fPIC -pthread app/cleaner.c -o cleaner-test.so
