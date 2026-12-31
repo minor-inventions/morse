@@ -1,6 +1,26 @@
 import Foundation
 import MorseCore
 import Observation
+import Synchronization
+
+/// Which files may still hold what the user asked to delete. Saved, so no later launch reads one before it's gone.
+private final class OwedDeletions: Sendable {
+    /// The Assistant's files, and its chats in history.json. What `true` from earlier versions reads as.
+    static let assistant = 1
+    static let history = 2, totals = 4
+    // UserDefaults is thread-safe. The lock keeps one change from undoing another.
+    private nonisolated(unsafe) let defaults: UserDefaults
+    private let lock = Mutex(())
+
+    init(_ defaults: UserDefaults) { self.defaults = defaults }
+
+    var files: Int { defaults.integer(forKey: "owesHistoryDeletion") }
+    func has(_ file: Int) -> Bool { files & file != 0 }
+    func add(_ more: Int) { lock.withLock { _ in defaults.set(files | more, forKey: "owesHistoryDeletion") } }
+    func settle(_ file: Int) {
+        lock.withLock { _ in if has(file) { defaults.set(files & ~file, forKey: "owesHistoryDeletion") } }
+    }
+}
 
 /// A single history switch covers dictations and daily counts.
 @MainActor @Observable
@@ -11,20 +31,7 @@ public final class HistoryStore {
     private let automaticallyPrunes: Bool
     private let log = Log.make("app")
     @ObservationIgnored private var totalsFile: TotalsFile.Session
-    /// Something the user asked to delete may still be on disk. Saved, so the next launch finishes what this
-    /// one couldn't. 0 when nothing is. 1 (`true` from earlier versions) for the Assistant's chats and files
-    /// alone. More after Clear: one past the last dictation cleared. One value, so it's never half saved.
-    private var owed: Int {
-        get { defaults.integer(forKey: "owesHistoryDeletion") }
-        set {
-            if newValue > 0 {
-                defaults.set(newValue, forKey: "owesHistoryDeletion")
-            } else {
-                defaults.removeObject(forKey: "owesHistoryDeletion")
-            }
-        }
-    }
-    private var clearedThrough: Int? { owed > 1 ? owed - 1 : nil }
+    private let owed: OwedDeletions
     @ObservationIgnored private(set) var expiry: Task<Void, Never>?
     public private(set) var updateFailures = 0
     public var recent = RecentDictations() {
@@ -61,6 +68,7 @@ public final class HistoryStore {
     public init(defaults: UserDefaults, folder: URL, automaticallyPrunes: Bool = true) {
         self.automaticallyPrunes = automaticallyPrunes
         self.defaults = defaults
+        owed = OwedDeletions(defaults)
         keepHistory = defaults.object(forKey: "keepHistory") as? Bool ?? true
         file = HistoryFile(url: folder.appendingPathComponent("history.json"))
         totalsFile = TotalsFile.Session(TotalsFile(url: folder.appendingPathComponent("totals.json")))
@@ -69,21 +77,16 @@ public final class HistoryStore {
     public func load() {
         guard keepHistory else {
             // Retry failed deletion on launch without reading history.
-            if let clearedThrough { recent.forget(through: clearedThrough) }
             sync()
             return
         }
-        recent = file.load(chatAge: savedChatAge) { updateFailures += 1 }
-        if let clearedThrough {
-            recent.dropOldChats()
-            recent.forget(through: clearedThrough)
-            // The counts on disk may be the cleared ones.
-            totals = DailyTotals(backfilling: recent.entries)
-            sync()
-            return
+        if !owed.has(OwedDeletions.history) {
+            recent = file.load(chatAge: savedChatAge) { updateFailures += 1 }
         }
         do {
-            if let saved = try totalsFile.load() {
+            if owed.has(OwedDeletions.totals) {
+                totals = DailyTotals(backfilling: recent.entries)
+            } else if let saved = try totalsFile.load() {
                 totals = saved
             } else {
                 totals = DailyTotals(backfilling: recent.entries)
@@ -93,7 +96,7 @@ public final class HistoryStore {
             totals = DailyTotals(backfilling: recent.entries)
             log.error("couldn't read daily counts, keeping counts in memory")
         }
-        if owed > 0 {
+        if owed.files != 0 {
             recent.dropOldChats()
             sync()
         }
@@ -121,12 +124,10 @@ public final class HistoryStore {
     }
 
     public func clear() {
-        // A file that couldn't be read can hold higher IDs than this session's. The time in milliseconds is past
-        // any of those, and what's said from here on is numbered after it.
-        let last = max(recent.lastID, Int(Date.now.timeIntervalSince1970 * 1000))
-        owed = last + 1
+        // First let a save already going finish: it holds what's being cleared, and mustn't settle this.
+        writer.invalidate()
+        owed.add(OwedDeletions.assistant | OwedDeletions.history | OwedDeletions.totals)
         recent.removeAll()
-        recent.forget(through: last)
         totals = DailyTotals()
         sync(clearTotals: true)
     }
@@ -134,8 +135,10 @@ public final class HistoryStore {
     /// Capture the current value after paste. Pruning, encoding and I/O run off the UI thread.
     public func save() {
         guard keepHistory, recent.recovery != .unreadable else { return }
-        writer.schedule { [file, recent] in
+        writer.schedule { [file, recent, owed] in
             try file.save(recent)
+            // Here, not back on the main actor: Morse may quit as soon as this is written.
+            owed.settle(OwedDeletions.history)
         } onFailure: { [weak self] in
             self?.updateFailures += 1
             self?.log.error("couldn't save history")
@@ -148,8 +151,6 @@ public final class HistoryStore {
 
     public func saveDictation() {
         guard keepHistory else { return }
-        // Replacing the files is what finishes a Clear.
-        if clearedThrough != nil { return sync() }
         save()
         saveTotals()
     }
@@ -157,6 +158,7 @@ public final class HistoryStore {
     private func saveTotals() {
         do {
             try totalsFile.save(totals)
+            owed.settle(OwedDeletions.totals)
         } catch {
             log.error("couldn't save daily counts")
         }
@@ -175,8 +177,8 @@ public final class HistoryStore {
 
     private func sync(clearTotals: Bool = false) {
         writer.invalidate()
-        if !keepHistory { owed = max(owed, 1) }
-        var historyDone = false, totalsDone = false
+        if !keepHistory { owed.add(OwedDeletions.assistant) }
+        var historyDone = false
         // A failure deleting one file mustn't leave all the others on disk.
         var failed = false
         func update(_ action: () throws -> Void) {
@@ -198,18 +200,18 @@ public final class HistoryStore {
             } else {
                 try totalsFile.clear()
             }
-            totalsDone = true
+            owed.settle(OwedDeletions.totals)
         }
-        // Both now hold only what came after the Clear.
-        if historyDone, totalsDone { owed = min(owed, 1) }
-        if owed > 0 {
+        if owed.has(OwedDeletions.assistant) {
             // How long the Assistant's drawings took.
             defaults.removeObject(forKey: "visualPacing.v1")
             update {
                 try file.clearOldAssistantFiles()
-                if historyDone, totalsDone { owed = 0 }
+                // Chats in a history.json that's owed too are never read again.
+                if historyDone || owed.has(OwedDeletions.history) { owed.settle(OwedDeletions.assistant) }
             }
         }
+        if historyDone { owed.settle(OwedDeletions.history) }
         if failed {
             updateFailures += 1
             log.error("couldn't update history")
