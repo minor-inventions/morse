@@ -170,7 +170,6 @@ private struct MeetingDetail: View {
     }
 
     var body: some View {
-        let writing = notes.writing == meeting.id
         HStack(spacing: Look.Space.x8) {
             Button("All meetings", action: back).morseButton()
             Spacer(minLength: 0)
@@ -204,7 +203,9 @@ private struct MeetingDetail: View {
             Text("The recording was cut short, so the end of the call is missing.")
                 .foregroundStyle(Look.warning).fixedSize(horizontal: false, vertical: true)
         }
-        if !writing, notes.rewriting[meeting.id] == nil, meeting.stage == .recorded || meeting.notes == nil {
+        if !notes.isPending(meeting.id), notes.rewriting[meeting.id] == nil,
+            meeting.stage == .recorded || meeting.notes == nil
+        {
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
                 Text(
                     meeting.stage == .recorded
@@ -218,8 +219,8 @@ private struct MeetingDetail: View {
                                     : "No summary. Choose a model for it in “Write with…”."
                 )
                 .foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
-                if meeting.stage == .recorded || !meeting.transcript.isEmpty && notes.canWriteNotes(meeting) {
-                    Button("Try again") { notes.retry(meeting.id) }.morseButton().disabled(!notes.canRetry(meeting))
+                if notes.canRetry(meeting) {
+                    Button("Try again") { notes.retry(meeting.id) }.morseButton()
                 }
             }
         }

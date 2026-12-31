@@ -809,7 +809,7 @@ If the model you chose can't write a summary (you're offline, say, or it reached
 does and the meeting says so. By then the provider may already have some or all of the text. Morse never sends a
 meeting to a different provider instead. Removing the key, signing out or changing a server's address puts
 summaries back on this Mac, and they stay here until you choose again. If the key or sign-in went away while Morse
-was closed, the same happens at the next launch. Replacing a key keeps your choice: the
+was closed, the same happens at the next launch, or before you connect again. Replacing a key keeps your choice: the
 new key is used from then on. If you turn summaries off and on again, meetings recorded before that stay on this Mac.
 
 Each meeting says which model wrote its notes. **Write again with…** beside that has another model write them

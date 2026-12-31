@@ -164,6 +164,8 @@ public final class ProviderSettings {
     public func saveKey(_ value: String?, for item: ProviderItem) throws {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let key = account(item), trimmed != "" else { throw CleanupError.badAddress }
+        // The launch check may have found the Keychain locked. Once a key is saved, nothing shows there was none.
+        checkSummaryAccount()
         // Before the key goes, so quitting in between can't leave a permission for the next key to revive.
         if trimmed == nil, summariesNeedKey(of: item) { summary.use(.onThisMac) }
         try accounts.keys.setKey(trimmed, for: key)
@@ -179,6 +181,16 @@ public final class ProviderSettings {
         }
         if case .api = item { cleanup.credentialChanged(key) }
         accounts.keysChanged += 1
+    }
+
+    /// Adds an account, or signs `id` in again. `open` shows the sign-in page.
+    public func signIn(
+        returning id: UUID?, open: @escaping @MainActor @Sendable (URL) -> Bool
+    ) async throws -> ChatGPTAccount {
+        // As when a key is saved: after this, nothing shows it was signed out.
+        checkSummaryAccount()
+        return try await accounts.providers.chatGPT.signIn(
+            hostID: accounts.chatGPTHostID, returning: id, open: open)
     }
 
     /// Returns false if the user also needs to disconnect Morse in ChatGPT settings.

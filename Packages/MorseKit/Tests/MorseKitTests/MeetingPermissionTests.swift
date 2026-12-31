@@ -336,5 +336,9 @@ extension MeetingWriterChoiceTests {
                 from: cloud { _, _, _, _ in "" },
                 CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: "Priya said"])
             ).why == "something went wrong")
+        // OpenRouter's public lists can refuse too, so it isn't always the account.
+        #expect(
+            Meeting.Fallback(from: cloud { _, _, _, _ in "" }, CleanupError.server(403)).why
+                == "it refused the request")
     }
 }

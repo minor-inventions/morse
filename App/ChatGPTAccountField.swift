@@ -171,8 +171,7 @@ struct ChatGPTAccountField: View {
         login = Task {
             defer { login = nil }
             do {
-                let account = try await accounts.signIn(
-                    hostID: settings.accounts.chatGPTHostID, returning: id, open: { NSWorkspace.shared.open($0) })
+                let account = try await settings.signIn(returning: id, open: { NSWorkspace.shared.open($0) })
                 guard !Task.isCancelled else { return }
                 show(.chatGPT(account.id), known.contains(.chatGPT(account.id)))
             } catch {

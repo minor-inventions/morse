@@ -705,7 +705,7 @@ stays on the Mac. Morse sends a meeting by itself only while its ID is the curre
 the meeting hasn't been deleted, before each request. So a wrong clock can't include an earlier meeting, and turning
 summaries off and on doesn't revive an old permission. One without an ID stays here. When the provider fails, this
 Mac writes the notes, never another provider. Removing the key, signing out or moving a server ends the permission
-for good, even if the server moves back. It ends before the Keychain changes, and Morse checks again at launch: an
+for good, even if the server moves back. It ends before the Keychain changes, and Morse checks again at launch and before each sign-in or saved key: an
 account signed out, or a needed key gone, while it wasn't running ends it too. A Keychain that can't be read doesn't,
 but then nothing is sent, since a request that needs a key never goes without one. The provider, model, address and
 ID are saved as one value, so an interrupted change can't join one account to another's permission. Replacing a key doesn't: the permission is for the provider, and the page

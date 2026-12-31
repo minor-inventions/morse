@@ -65,7 +65,7 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
             case .badAddress, .unreachable: "Morse couldn’t reach it"
             case .unusable, .changedMeaning: "its reply couldn’t be used"
             case .localUnavailable: "it isn’t available on this Mac"
-            case .server(403): "your account doesn’t allow it"
+            case .server(403): "it refused the request"
             case .server(let status): "it had a problem (error \(status))"
             }
         }
