@@ -230,8 +230,8 @@ cleared with it (`TotalsFile.swift`, ADR 0090).
 
 **Left by the Assistant.** Someone who used it has chats in `history.json` too, which can hold what it read on
 their screen. Morse never shows or sends them, and drops each at 30 days, or 7 if the user had chosen
-that, and its steps and typed text at 7 (`OldChat.swift`). `about-you.json`, `workflows.json`, `turns.jsonl` and
-`agent-steps.jsonl` stay beside it, unread, and drawing times stay in preferences. Clearing history or turning it
+that, and its steps and typed text at 7 (`OldChat.swift`). `about-you.json`, `workflows.json`, `turns.jsonl`,
+`agent-steps.jsonl` and `agent-steps.jsonl.old` stay beside it, unread, and drawing times stay in preferences. Clearing history or turning it
 off deletes them all (`HistoryFile.clearOldAssistantFiles`). Turning it off also drops the chats from memory, so
 turning it on again can't write them back. If a file can't be deleted, Morse remembers and
 finishes at the next launch that can. Accepted: until then they stay as readable as before the update, and

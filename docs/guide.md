@@ -861,7 +861,8 @@ entries hidden by an app filter. These controls only affect Morse’s own histor
 If you used the Assistant in an earlier version, its chats stay in the same file, unseen, until they
 expire: 30 days after each chat, or 7 if you had chosen that, and 7 for the steps it took and the
 text it typed. What it remembered about you, its saved workflows and its step timings stay beside it
-(`about-you.json`, `workflows.json`, `turns.jsonl` and `agent-steps.jsonl`), and how long its drawings took
+(`about-you.json`, `workflows.json`, `turns.jsonl`, `agent-steps.jsonl` and
+`agent-steps.jsonl.old`), and how long its drawings took
 stays in Morse's preferences. Morse never reads those or sends any of this anywhere. Clearing history or turning off saving deletes all of it.
 
 **Export Diagnostics…** in the menu bar saves a ZIP with up to 100 recent traces.

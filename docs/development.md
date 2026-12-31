@@ -264,15 +264,15 @@ temporary folder, passes the polishing instructions as an argument and the dicta
 the reply. Completion, failure or cancellation closes the pipes and removes the folder. There is no
 standby process, and automatic cleanup never uses it.
 
-The installed app follows the configured Beta update channel, including on restart.
-A build number cannot distinguish Beta from Stable. Leaving Beta cancels discovery
+The installed app offers this while the Beta or Development update channel is selected, including on restart.
+A build number cannot distinguish Beta from Stable. Switching to Stable cancels discovery
 and requests, clears the active account, the catalog, the chosen model and its saved record, so
-rejoining starts with choosing again (`ProviderSettings.setClaudeCodeAvailable`). The CLI’s sign-in is unchanged. A standalone Debug
+coming back starts with choosing again (`ProviderSettings.setClaudeCodeAvailable`). Moving between Beta and Development keeps them. The CLI’s sign-in is unchanged. A standalone Debug
 build of Morse Dev also offers this connection. Release builds with the Dev bundle ID,
 snapshots and live-test runs skip it. Morse looks for an executable at
 `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, then
 `~/.local/share/mise/installs/claude/latest/claude`. It never searches the shell path.
-The first match stays pinned until restart or leaving Beta. Rejoining discovers the
+The first match stays pinned until restart or a switch to Stable. Coming back discovers the
 executable again. Loading models is explicit.
 The provider and model choice are stored separately from the Anthropic API connection.
 After a restart, a saved choice counts only once the installation, account and model match

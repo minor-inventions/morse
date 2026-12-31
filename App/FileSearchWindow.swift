@@ -41,10 +41,12 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
             rootView: SearchResults(
                 files: files, library: library, embeddings: embeddings, text: query, installed: installed ?? [],
                 looksForApps: installed == nil
-            ) { [weak self] opened in
+            ) { [weak self, weak panel] opened in
+                // A slow launch can outlive its window. Leave one opened since alone.
+                guard let self, let panel, panel === window else { return }
                 // The app they opened stays in front.
-                if opened { self?.previous = nil }
-                self?.close()
+                if opened { previous = nil }
+                close()
             })
         panel.center()
         window = panel

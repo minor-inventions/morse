@@ -5,6 +5,10 @@ import SwiftUI
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
+    private var searchKeyWorks: Bool {
+        model.searchKey.map { model.refusedForSearch($0) == nil } ?? false
+    }
+
     var body: some View {
         Form {
             Section {
@@ -55,6 +59,10 @@ struct ShortcutsSettings: View {
             }
         }
         .formStyle(.hairline)
+        // A key that was taken at launch wasn't registered. Once it's free, make the note true.
+        .onChange(of: searchKeyWorks, initial: true) {
+            if searchKeyWorks, !model.keyMonitor.paused { model.useSearchKey() }
+        }
     }
 }
 
