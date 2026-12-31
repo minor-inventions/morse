@@ -26,32 +26,15 @@ import MorseSpeech
             stale, repair, switchedFormat
         case invalid, incomplete, limit, amounts, unavailable, unknown, cancelled, alternate, primary, replaced
         case notSetUp, badKey, badModel, busy, offline, unreachable, timeout, refused, cutOff, server
-        public static func failure(_ error: Error) -> Self {
-            if let issue = error as? AssistantError {
-                switch issue {
-                case .notSetUp: return .notSetUp
-                case .badKey: return .badKey
-                case .badModel: return .badModel
-                case .busy: return .busy
-                case .offline: return .offline
-                case .unreachable: return .unreachable
-                case .timeout: return .timeout
-                case .refused: return .refused
-                case .cutOff: return .cutOff
-                case .server: return .server
-                }
-            }
-            if error is CancellationError { return .cancelled }
-            return .unknown
-        }
     }
     public struct Event: Codable, Sendable {
         public let ms: Int
         public var spanMS: Int?
         public let stage: Stage
         public let code: Code
-        public let attempt: Int?
-        public let bytes: Int?
+        /// Only in records from versions with the Assistant, kept so an export still has them.
+        public private(set) var attempt: Int?
+        public private(set) var bytes: Int?
     }
     public struct Record: Codable, Sendable {
         public let id: UUID
@@ -75,15 +58,13 @@ import MorseSpeech
         }
         private var ms: Int { Int((start.duration(to: .now) / .milliseconds(1)).rounded()) }
         public func event(
-            _ stage: Stage, _ code: Code, attempt: Int? = nil, bytes: Int? = nil,
-            elapsed: Int? = nil, spanMS: Int? = nil
+            _ stage: Stage, _ code: Code, elapsed: Int? = nil, spanMS: Int? = nil
         ) {
             guard let owner, let i = owner.records.firstIndex(where: { $0.id == id }),
                 owner.records[i].events.count < 80
             else { return }
             owner.records[i].events.append(
-                Event(
-                    ms: elapsed ?? ms, spanMS: spanMS, stage: stage, code: code, attempt: attempt, bytes: bytes))
+                Event(ms: elapsed ?? ms, spanMS: spanMS, stage: stage, code: code))
             if owner.records[i].outcome != .running { owner.save() }
         }
         public func finish(_ outcome: Outcome, durationMS: Int? = nil) {

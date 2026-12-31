@@ -509,8 +509,9 @@ the connection. This applies even while you’re still on the same build. Other 
 Open **Settings → Dictation → Polish with Claude**, then **Use Claude…**. If Claude Code is missing, choose
 **Install Claude Code** to install Anthropic’s command-line app for your Mac account.
 Morse checks for a saved sign-in and available models. If needed, choose **Sign in
-with Claude** and finish in your browser. **Use Anthropic Console** signs in for API
-billing, which Polish with Claude doesn’t accept. Check the sign-in method shown before continuing.
+with Claude** and finish in your browser. Polish with Claude only works with a Claude.ai sign-in.
+If Claude Code uses an API key, Anthropic Console or another provider, Morse says so and offers no
+models, because the request would be billed or sent somewhere else.
 
 Review the model and what Claude Code receives, then confirm.
 On restart, Morse can resume a verified Claude.ai choice after checking the same
@@ -860,11 +861,13 @@ entries hidden by an app filter. These controls only affect Morse’s own histor
 If you used the Assistant in an earlier version, its chats stay in the same file, unseen, until they
 expire: 30 days after each chat, or 7 if you had chosen that, and 7 for the steps it took and the
 text it typed. What it remembered about you, its saved workflows and its step timings stay beside it
-(`about-you.json`, `workflows.json`, `turns.jsonl` and `agent-steps.jsonl`). Morse never reads
-those files or sends any of this anywhere. Clearing history or turning off saving deletes all of it.
+(`about-you.json`, `workflows.json`, `turns.jsonl` and `agent-steps.jsonl`), and how long its drawings took
+stays in Morse's preferences. Morse never reads those or sends any of this anywhere. Clearing history or turning off saving deletes all of it.
 
 **Export Diagnostics…** in the menu bar saves a ZIP with up to 100 recent traces.
-It covers dictation and paste, setup and permissions, model loads and downloads.
+It covers dictation and paste, setup and permissions, model loads and downloads. If you used
+the Assistant in an earlier version, its older traces can be in there too: which step of a request or
+drawing ran, when, how long it took and how it ended, never what you asked or what it drew.
 It includes timestamps,
 known provider and model names, timings, diagnostic codes, app build and Mac
 configuration. Codes can indicate silence, possible clipping, a clipboard fallback,
@@ -896,8 +899,13 @@ and hands it only to T3 Code, or brings forward an app from a fixed list. To pic
 window, and to notice you've gone to it yourself, it reads the titles and folders of that
 app's windows through Accessibility at that moment, and keeps none of them.
 
-**Opening apps.** When you open search, Morse reads the names of the apps on this Mac, and with the search
-model, what each one says it does. It keeps no history of what you searched for or opened.
+**Opening apps.** Each time you open search, Morse reads from the apps on this Mac their names, what each one
+says it does (its description, category and the kinds of file it opens), when you last used it and whether
+it's running. It does this with or without the search model. With search on, it reads them again when it
+gets the model ready: after the download, when you turn search on and when Morse starts. The model compares
+your words with the names and descriptions, on this Mac. The last-used date and whether an app is running only
+decide which of several matches comes first. All of it stays in memory, and Morse keeps no history of
+what you searched for or opened.
 
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside
@@ -918,7 +926,8 @@ data in **Settings → Search this Mac → Clear index…**.
 Nothing you search for and nothing Morse finds leaves this Mac. No provider can query the index.
 
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
-(`totals.json`): dates and numbers only, never what you said. It follows the same switch:
+(`totals.json`): for each day, how many words, dictations and corrected code names, how long you spoke, and how many
+dictations went to each app, by the app's bundle ID (such as `com.apple.mail`). It never holds what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
 The share cards are drawn on your Mac from those numbers alone: never what you said, app
 names or file names. A card goes nowhere until you paste it or save it, or pick a target in

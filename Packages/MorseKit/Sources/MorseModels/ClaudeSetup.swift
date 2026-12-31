@@ -22,6 +22,13 @@ extension ProviderSettings {
         accounts.claudeCodePath != nil && models(.claudeCLI, for: .polish).contains { $0.id == model }
     }
 
+    /// Why the sign-in Claude Code reported can't polish. Nil when it can, or before it's checked.
+    public var claudeSignInProblem: String? {
+        guard let method = claudeSignInMethod, method != "Claude.ai" else { return nil }
+        return "Claude Code is using: \(method). Polish with Claude only works with a Claude.ai sign-in. "
+            + "Any other sign-in would bill, or send your words, somewhere else."
+    }
+
     private func rememberClaudeChoice() {
         forgetClaudeChoice()
         guard !accounts.claudeModel.isEmpty, let client = accounts.providers.claudeCLI,
@@ -63,11 +70,15 @@ extension ProviderSettings {
         error as? AssistantError == CLIError.signIn
     }
 
-    public func loginToClaude(console: Bool) async throws {
+    public func loginToClaude() async throws {
         guard offersClaudeSetup, let client = accounts.providers.claudeCLI else { throw CancellationError() }
-        try await client.login(console: console)
+        try await client.login()
         try Task.checkCancellation()
         guard accounts.providers.claudeCLI === client else { throw CancellationError() }
+        // They chose to sign in again. With no model picked, nothing depends on the old account.
+        guard accounts.claudeModel.isEmpty else { return }
+        client.forgetAccount()
+        catalogs[.claudeCLI] = nil
     }
 
     public func installClaude() async throws {

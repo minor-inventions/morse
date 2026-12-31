@@ -231,8 +231,9 @@ cleared with it (`TotalsFile.swift`, ADR 0090).
 **Left by the Assistant.** Someone who used it has chats in `history.json` too, which can hold what it read on
 their screen. Morse never shows or sends them, and drops each at 30 days, or 7 if the user had chosen
 that, and its steps and typed text at 7 (`OldChat.swift`). `about-you.json`, `workflows.json`, `turns.jsonl` and
-`agent-steps.jsonl` stay beside it, unread. Clearing history or turning it off deletes them all
-(`HistoryFile.clearOldAssistantFiles`). Accepted: until then they stay as readable as before the update, and
+`agent-steps.jsonl` stay beside it, unread, and drawing times stay in preferences. Clearing history or turning it
+off deletes them all (`HistoryFile.clearOldAssistantFiles`). Turning it off also drops the chats from memory, so
+turning it on again can't write them back. Accepted: until then they stay as readable as before the update, and
 someone who never opens History options won't know they're there. The guide says so.
 
 **Threats.**
@@ -612,9 +613,6 @@ owns them. All start off.
   A copy that finds a newer saved token uses it instead of
   renewing again or signing out. One that waits more than 20 s reports ChatGPT unreachable
   and tries again next time, rather than renewing beside the other copy.
-  The developer command `just do` (`morse-do`) reads the same item only once macOS asks
-  you to allow it. It never renews the token or marks the account blocked: a token near
-  expiry sends you back to the app, so it can't rotate a token the app then can't read.
   Preferences hold opaque IDs and choices. Browser URLs, tokens and account labels
   stay out of logs. The authentication service receives a stable random host ID.
 - *Cleanup on a plan.* The selected ChatGPT account receives only the current
@@ -633,7 +631,9 @@ owns them. All start off.
   relies on OpenRouter's published classification and routing, which can change
   between lookup and use. It does not control the account's logging settings.
 - *Claude Code.* Morse runs the user's own installation from a fixed list of paths, checks Anthropic's code
-  signature before running its installer, and passes one dictation on stdin from a private temporary folder. It refuses
+  signature before running its installer, starts Claude Code's own browser sign-in only when the user chooses
+  **Sign in with Claude**, and never reads the login it saves. Only a Claude.ai sign-in can be picked, so an API
+  key or another provider can't be billed or sent text by surprise. Morse passes one dictation on stdin from a private temporary folder. It refuses
   a reply that used a tool, and rechecks numbers, negations and code names. It can't see what the program or
   its provider logs.
 - *Logs.* Production logs keep timings and counts, never the text or the reply.

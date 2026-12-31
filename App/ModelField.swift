@@ -81,7 +81,9 @@ struct CatalogPicker: View {
     @State private var message: String?
 
     @State private var needsLogin = false
-    @State private var loginConsole: Bool?
+    @State private var signingIn = false
+
+    private var signInProblem: String? { source == .claudeCLI ? settings.claudeSignInProblem : nil }
 
     private var rows: [ProviderModel] {
         settings.models(source, for: operation)
@@ -111,24 +113,21 @@ struct CatalogPicker: View {
                     .accessibilityLabel("Choose a model")
                 }
             }
-            if source == .claudeCLI, needsLogin {
-                if loading {
+            if source == .claudeCLI, needsLogin || signInProblem != nil {
+                if loading, signingIn {
                     Text("Finish signing in through Claude Code in your browser.").settingsNote()
-                } else {
+                } else if !loading {
                     Button("Sign in with Claude") {
-                        loginConsole = false; loading = true
+                        signingIn = true; loading = true
                     }.morseButton(primary: true)
-                    Button("Use Anthropic Console (API billing)") {
-                        loginConsole = true; loading = true
-                    }.settingsLink()
                 }
             }
-            if source == .claudeCLI, let method = settings.claudeSignInMethod {
+            if source == .claudeCLI, signInProblem == nil, let method = settings.claudeSignInMethod {
                 Text("Claude Code sign-in · \(method)").settingsNote()
             }
             if source.usesPublicCatalog, !model.isEmpty { Text(model).settingsNote() }
-            if let message {
-                Text(message).settingsNote()
+            if let problem = message ?? signInProblem {
+                Text(problem).settingsNote()
             } else if settings.hasCatalog(source) && rows.isEmpty {
                 Text("No compatible models available.").settingsNote()
             } else if !model.isEmpty, source.usesPublicCatalog || source == .claudeCLI,
@@ -145,13 +144,11 @@ struct CatalogPicker: View {
             defer {
                 checkingClaude.wrappedValue = false
                 loading = false
-                loginConsole = nil
+                signingIn = false
             }
             message = nil
             do {
-                if source == .claudeCLI, let loginConsole {
-                    try await settings.loginToClaude(console: loginConsole)
-                }
+                if signingIn { try await settings.loginToClaude() }
                 try await settings.load(source)
                 needsLogin = false
                 if source == .claudeCLI, model.isEmpty {
@@ -161,11 +158,11 @@ struct CatalogPicker: View {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                needsLogin = source == .claudeCLI && (settings.needsClaudeLogin(error) || loginConsole != nil)
-                message = loginConsole == nil ? modelLoadFailure(error) : "Sign-in didn’t finish. Try again."
+                needsLogin = source == .claudeCLI && (settings.needsClaudeLogin(error) || signingIn)
+                message = signingIn ? "Sign-in didn’t finish. Try again." : modelLoadFailure(error)
             }
         }
-        .onChange(of: message) { _, value in
+        .onChange(of: message ?? signInProblem) { _, value in
             if let value { AccessibilityNotification.Announcement(value).post() }
         }
     }

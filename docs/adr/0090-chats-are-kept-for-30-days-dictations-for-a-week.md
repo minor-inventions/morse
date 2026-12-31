@@ -5,8 +5,8 @@ code: [Packages/MorseKit/Sources/MorseShell/History/HistoryStore.swift, Packages
 # 90. Dictations are kept for a week, daily counts outlive them, and old Assistant chats run out on schedule
 
 A dictation is text on its way to another app, so Morse drops it after 7 days. Insights needs
-longer than that, so `totals.json` keeps one line per day beside `history.json`: dates and
-counts, never text, window titles or file names.
+longer than that, so `totals.json` keeps one line per day beside `history.json`: dates,
+counts and app bundle IDs, never text, window titles or file names.
 
 Earlier versions had an Assistant, which kept chats in the same `history.json` for 30 days, or 7 if
 the user chose. Morse no longer shows them, but an update isn't a request to delete something. So

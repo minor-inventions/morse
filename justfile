@@ -78,7 +78,7 @@ run *args:
 _run-here *args: build
     scripts/app-lock.sh scripts/relaunch.sh "{{app}}" "$@"
 
-# Check desktop interactions on a free local Mac. Use windows, or --inspect with a suite.
+# Check desktop interactions on a free local Mac. Use windows or dictation, or --inspect with one of them.
 [positional-arguments]
 hunt *args:
     @python3 scripts/hunt.py "$@"

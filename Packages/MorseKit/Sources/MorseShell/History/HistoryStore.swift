@@ -14,7 +14,6 @@ public final class HistoryStore {
     /// Set until the Assistant's old files are gone, so a retry deletes them too.
     @ObservationIgnored private var clearsOldFiles = false
     @ObservationIgnored private(set) var expiry: Task<Void, Never>?
-    @ObservationIgnored public var onExpiry: (() -> Void)?
     public private(set) var updateFailures = 0
     public var recent = RecentDictations() {
         didSet { scheduleExpiry() }
@@ -81,7 +80,6 @@ public final class HistoryStore {
         expiry = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow))) } catch { return }
             self?.prune()
-            self?.onExpiry?()
         }
     }
 

@@ -86,7 +86,7 @@ import Testing
         #expect(settings.all.contains(item) && !settings.configured.contains(item))
         #expect(settings.accounts.claudeCodePath == scratch.url.appending(path: ".local/bin/claude").path)
         #expect(!settings.selectClaude("claude-test"))
-        #expect(settings.keyAccount(for: item) == nil)
+        #expect(settings.account(item) == nil)
         #expect(item.supportsModel(.polish) && !item.supportsModel(.cleanup))
         try await settings.load(.claudeCLI)
         #expect(settings.claudeSignInMethod == "Claude.ai")

@@ -1,8 +1,8 @@
 import Foundation
 import MorseText
 
-/// How much was dictated each day, kept past history's 7 days for Home's numbers: dates and
-/// counts only, never what was said (ADR 0090). Lives in `TotalsFile`, kept and cleared with
+/// How much was dictated each day, kept past history's 7 days for Home's numbers: dates,
+/// counts and app bundle IDs, never what was said (ADR 0090). Lives in `TotalsFile`, kept and cleared with
 /// history.
 public struct DailyTotals: Codable, Equatable, Sendable {
     /// One day where the user is.

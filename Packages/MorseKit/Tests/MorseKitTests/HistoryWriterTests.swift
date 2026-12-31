@@ -117,14 +117,59 @@ import Testing
         #expect(await writer.flush())
     }
 
+    /// History as a version with the Assistant left it: 500 dictations and 200 chats, all from this week.
+    private func mixedArchive() throws -> RecentDictations {
+        let now = Date.now.timeIntervalSinceReferenceDate
+        let words = String(repeating: "x", count: 200)
+        let said = (0..<RecentDictations.limit).map { i in
+            ["id": i, "text": words, "app": "Notes", "date": now - Double(i) * 60] as [String: Any]
+        }
+        let asked = (0..<200).map { i in
+            [
+                "id": 1000 + i, "text": words, "app": "", "date": now - Double(i) * 90, "answer": words,
+                "steps": ["Opening Notes", "Typing “\(words)”"], "fullTyping": [1, "Typing “\(words)”"],
+            ] as [String: Any]
+        }
+        let rows = try JSONSerialization.data(withJSONObject: said + asked)
+        try folder.write("history.json", String(decoding: rows, as: UTF8.self))
+        return file.load()
+    }
+
+    private func rowsOnDisk() throws -> (dictations: Int, chats: Int) {
+        let rows = try #require(
+            JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [[String: Any]])
+        let chats = rows.count { $0["answer"] is String }
+        return (rows.count - chats, chats)
+    }
+
+    @Test("Saving a full history from before the Assistant was removed keeps every dictation and chat")
+    func mixedHistory() async throws {
+        let writer = HistoryWriter()
+        let recent = try mixedArchive()
+        try FileManager.default.removeItem(at: file.url)
+        writer.schedule { [file] in
+            try file.save(recent)
+        } onFailure: {
+            Issue.record("Unexpected failure")
+        }
+        #expect(await writer.flush())
+        #expect(try rowsOnDisk() == (RecentDictations.limit, 200))
+    }
+
     /// Run with MORSE_HISTORY_TIMING=1 just test -c release --filter HistoryWriterTests.
     /// Time only the main actor's work, using the same snapshot for both paths.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["MORSE_HISTORY_TIMING"] == "1"))
-    func historyTiming() async throws {
+    @Test(
+        .enabled(if: ProcessInfo.processInfo.environment["MORSE_HISTORY_TIMING"] == "1"),
+        arguments: [false, true])
+    func historyTiming(mixed: Bool) async throws {
         let writer = HistoryWriter()
         var recent = RecentDictations()
-        for _ in 0..<RecentDictations.limit {
-            recent.add(String(repeating: "x", count: 200), app: "Notes")
+        if mixed {
+            recent = try mixedArchive()
+        } else {
+            for _ in 0..<RecentDictations.limit {
+                recent.add(String(repeating: "x", count: 200), app: "Notes")
+            }
         }
         var direct = [Duration]()
         var queued = [Duration]()
@@ -140,7 +185,9 @@ import Testing
             queued.append(elapsed)
             #expect(await writer.flush())
         }
-        #expect(file.load().entries.count == RecentDictations.limit)
-        print("History main actor medians, direct \(direct.sorted()[10]), queued \(queued.sorted()[10])")
+        #expect(try rowsOnDisk() == (RecentDictations.limit, mixed ? 200 : 0))
+        print(
+            "History main actor medians, \(mixed ? "mixed" : "dictations"), direct \(direct.sorted()[10]), queued \(queued.sorted()[10])"
+        )
     }
 }

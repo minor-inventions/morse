@@ -54,11 +54,13 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 await model.snapshotWaiting { save($0, to: folder.appendingPathComponent("\($1).png")) }
                 return log.notice("snapshots done")
             }
+            // `MORSE_SNAPSHOT_DICTATION=1`: just the dictation pill, clicked and hovered.
+            let dictationOnly = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_DICTATION"] == "1"
             let notchOnly =
                 ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_NOTCH"] == "1"
                 || ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LATE"] == "1"
-            if notchOnly {
-                await model.snapshotPlaces(notchOnly: true) {
+            if notchOnly || dictationOnly {
+                await model.snapshotPlaces(notch: !dictationOnly, dictation: dictationOnly) {
                     save($0, to: folder.appendingPathComponent("\($1).png"))
                 }
                 return log.notice("snapshots done")

@@ -28,7 +28,7 @@
         }
 
         /// The notch, then dictation in the bottom pill, light and dark, each handed to `save` with its name.
-        func snapshotPlaces(notchOnly: Bool = false, _ save: (NSWindow, String) -> Void) async {
+        func snapshotPlaces(notch: Bool = true, dictation: Bool = true, _ save: (NSWindow, String) -> Void) async {
             defer {
                 pill.reduceOverride = nil
                 NSApp.appearance = nil
@@ -36,8 +36,8 @@
             }
             for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
-                await snapshotNotch(look, save: save)
-                if !notchOnly { await snapshotDictation(look, save: save) }
+                if notch { await snapshotNotch(look, save: save) }
+                if dictation { await snapshotDictation(look, save: save) }
             }
         }
 
