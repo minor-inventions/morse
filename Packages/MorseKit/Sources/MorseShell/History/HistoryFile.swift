@@ -97,7 +97,7 @@ public struct HistoryFile: Sendable {
     public func clearOldAssistantFiles() throws {
         let folder = url.deletingLastPathComponent()
         var failure: (any Error)?
-        for name in ["turns.jsonl", "about-you.json", "workflows.json"] {
+        for name in ["turns.jsonl", "agent-steps.jsonl", "agent-steps.jsonl.old", "about-you.json", "workflows.json"] {
             do { try PrivateFile.remove(folder.appendingPathComponent(name)) } catch { failure = error }
         }
         if let failure { throw failure }

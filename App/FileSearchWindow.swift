@@ -110,68 +110,70 @@ private struct SearchResults: View {
                 }
             }
             Hairline()
-            if !files.enabled && files.configured {
-                ContentUnavailableView {
-                    Label("Search this Mac is off", systemImage: "magnifyingglass")
-                } actions: {
-                    Button("Turn on search") { files.setEnabled(true) }.morseButton()
-                }
-            } else if !files.configured {
-                ContentUnavailableView {
-                    Label("Set up file search", systemImage: "folder")
-                } description: {
-                    Text("Choose folders or Apple Photos to search on this Mac.")
-                } actions: {
-                    Button("Set up search…") { setup = true }.morseButton()
-                }
-            } else if looking {
-                ProgressView("Searching…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if failed {
-                ContentUnavailableView("Search unavailable", systemImage: "exclamationmark.triangle")
-            } else if matches.isEmpty {
-                ContentUnavailableView("No matches", systemImage: "magnifyingglass")
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(matches) { item in
-                            HStack(spacing: Look.Space.x12) {
-                                if item.isImage {
-                                    FileThumbnail(files: files, item: item)
-                                } else if item.isMedia {
-                                    Image(systemName: item.kind == "video" ? "film" : "waveform")
-                                        .frame(width: Look.Row.regular).accessibilityHidden(true)
-                                }
-                                ModelLine(
-                                    title: item.url.lastPathComponent,
-                                    detail: item.isPhoto
-                                        ? "Apple Photos"
-                                        : (item.url.deletingLastPathComponent().path as NSString)
-                                            .abbreviatingWithTildeInPath
-                                ) {
-                                    if item.isMedia {
-                                        Button {
-                                            playback = item
-                                        } label: {
-                                            Label(
-                                                item.moment.map { "Play at " + $0.time } ?? "Play",
-                                                systemImage: "play.fill")
-                                        }.settingsLink().help(
-                                            item.moment?.track == .sound ? "Matches the audio" : "Play recording")
+            Group {
+                if !files.enabled && files.configured {
+                    ContentUnavailableView {
+                        Label("Search this Mac is off", systemImage: "magnifyingglass")
+                    } actions: {
+                        Button("Turn on search") { files.setEnabled(true) }.morseButton()
+                    }
+                } else if !files.configured {
+                    ContentUnavailableView {
+                        Label("Set up file search", systemImage: "folder")
+                    } description: {
+                        Text("Choose folders or Apple Photos to search on this Mac.")
+                    } actions: {
+                        Button("Set up search…") { setup = true }.morseButton()
+                    }
+                } else if looking {
+                    ProgressView("Searching…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if failed {
+                    ContentUnavailableView("Search unavailable", systemImage: "exclamationmark.triangle")
+                } else if matches.isEmpty {
+                    ContentUnavailableView("No matches", systemImage: "magnifyingglass")
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(matches) { item in
+                                HStack(spacing: Look.Space.x12) {
+                                    if item.isImage {
+                                        FileThumbnail(files: files, item: item)
+                                    } else if item.isMedia {
+                                        Image(systemName: item.kind == "video" ? "film" : "waveform")
+                                            .frame(width: Look.Row.regular).accessibilityHidden(true)
                                     }
-                                    if item.isPhoto {
-                                        Button("Open in Photos") {
-                                            Task { await openPhoto(item) }
-                                        }.settingsLink().accessibilityLabel(
-                                            "Open " + item.url.lastPathComponent + " in Photos")
-                                    } else {
-                                        Button("Show in Finder") {
-                                            guard files.canReveal(item) else {
-                                                matches.removeAll { $0.id == item.id }
-                                                return
-                                            }
-                                            NSWorkspace.shared.activateFileViewerSelecting([item.url])
-                                        }.settingsLink().accessibilityLabel(
-                                            "Show " + item.url.lastPathComponent + " in Finder")
+                                    ModelLine(
+                                        title: item.url.lastPathComponent,
+                                        detail: item.isPhoto
+                                            ? "Apple Photos"
+                                            : (item.url.deletingLastPathComponent().path as NSString)
+                                                .abbreviatingWithTildeInPath
+                                    ) {
+                                        if item.isMedia {
+                                            Button {
+                                                playback = item
+                                            } label: {
+                                                Label(
+                                                    item.moment.map { "Play at " + $0.time } ?? "Play",
+                                                    systemImage: "play.fill")
+                                            }.settingsLink().help(
+                                                item.moment?.track == .sound ? "Matches the audio" : "Play recording")
+                                        }
+                                        if item.isPhoto {
+                                            Button("Open in Photos") {
+                                                Task { await openPhoto(item) }
+                                            }.settingsLink().accessibilityLabel(
+                                                "Open " + item.url.lastPathComponent + " in Photos")
+                                        } else {
+                                            Button("Show in Finder") {
+                                                guard files.canReveal(item) else {
+                                                    matches.removeAll { $0.id == item.id }
+                                                    return
+                                                }
+                                                NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                                            }.settingsLink().accessibilityLabel(
+                                                "Show " + item.url.lastPathComponent + " in Finder")
+                                        }
                                     }
                                 }
                             }
@@ -179,6 +181,7 @@ private struct SearchResults: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(Look.Space.x20)
         .frame(minWidth: Look.formWidth * 0.7, minHeight: Look.settingsHeight / 2)

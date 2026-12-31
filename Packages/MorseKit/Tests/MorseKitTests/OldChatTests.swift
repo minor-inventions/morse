@@ -124,7 +124,9 @@ struct OldChatTests {
 @MainActor @Suite("The Assistant's old files") struct OldAssistantFilesTests {
     private let folder = TestFolder()
     private let suite = "MorseOldFiles-\(UUID().uuidString)"
-    private let old = ["about-you.json", "turns.jsonl", "workflows.json"]
+    private let old = [
+        "about-you.json", "agent-steps.jsonl", "agent-steps.jsonl.old", "turns.jsonl", "workflows.json",
+    ]
 
     private func store(_ defaults: UserDefaults) throws -> HistoryStore {
         let date = Date.now.timeIntervalSinceReferenceDate - 8 * 86_400
