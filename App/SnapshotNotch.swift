@@ -56,7 +56,9 @@
             func capture(_ name: String, on housing: PillHousing) async {
                 panel.place(housing)
                 try? await Task.sleep(for: .milliseconds(600))
-                if !panel.window.isVisible || (panel.face == .resting && panel.clickArea != housing.restingArea) {
+                if !panel.window.isVisible || !panel.holdsForm
+                    || (panel.face == .resting && panel.clickArea != housing.restingArea)
+                {
                     Log.make("snapshots").error("snapshot failed for notch \(name, privacy: .public)")
                 }
                 if panel.showsIdle != (panel.face == .resting && housing.out) {

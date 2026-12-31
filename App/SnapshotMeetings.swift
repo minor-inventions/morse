@@ -1,5 +1,6 @@
 #if DEBUG
     import AppKit
+    import MorseCore
     import MorseMeetings
     import MorseShell
     import SwiftUI
@@ -96,15 +97,16 @@
                     let pill = Pill.meeting(Pill.Meet(state, opened: opened)), name = label + (opened ? "" : "-small")
                     await shot(model.snapshotPill(pill, level: 0), "meetings-pill-\(name)\(look)", folder)
                     _ = top.stage.show(pill, landed: false)
-                    notch.place(housing)
-                    await shot(notch.window, "meetings-notch-\(name)\(look)", folder)
+                    await shot(notch, on: housing, "meetings-notch-\(name)\(look)", folder)
                 }
             }
-            await shootBehind(top, notch, look, folder)
+            await shootBehind(top, notch, housing, look, folder)
         }
 
         /// The red dot that stays when Morse does something else during a meeting.
-        private func shootBehind(_ top: PillPanel.Model, _ notch: NotchPanel, _ look: String, _ folder: URL) async {
+        private func shootBehind(
+            _ top: PillPanel.Model, _ notch: NotchPanel, _ housing: PillHousing, _ look: String, _ folder: URL
+        ) async {
             top.recordsMeeting = true
             model.pill.model.recordsMeeting = true
             defer {
@@ -116,12 +118,21 @@
             for (label, pill) in faces {
                 await shot(model.snapshotPill(pill, level: 0.6), "meetings-pill-behind-\(label)\(look)", folder)
                 _ = top.stage.show(pill, landed: false)
-                await shot(notch.window, "meetings-notch-behind-\(label)\(look)", folder)
+                await shot(notch, on: housing, "meetings-notch-behind-\(label)\(look)", folder)
                 if label == "handsfree" {
                     _ = top.stage.hover(true)
-                    await shot(notch.window, "meetings-notch-behind-finish\(look)", folder)
+                    await shot(notch, on: housing, "meetings-notch-behind-finish\(look)", folder)
                 }
             }
+        }
+
+        private func shot(_ notch: NotchPanel, on housing: PillHousing, _ name: String, _ folder: URL) async {
+            notch.place(housing)
+            try? await Task.sleep(for: .milliseconds(600))
+            if !notch.holdsForm {
+                Log.make("snapshots").error("snapshot failed for \(name, privacy: .public): cropped")
+            }
+            save(notch.window, to: folder.appendingPathComponent(name + ".png"))
         }
 
         func shot(_ window: NSWindow, _ name: String, _ folder: URL) async {

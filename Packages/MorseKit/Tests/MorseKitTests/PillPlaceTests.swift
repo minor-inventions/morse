@@ -32,10 +32,60 @@ struct PillPlaceTests {
         let small = out.window(spread: false, room: room), large = out.window(spread: true, room: room)
         #expect(small.minX <= out.restingArea.minX - out.shoulder && small.maxX >= out.restingArea.maxX + out.shoulder)
         #expect(small.minY <= out.rect.minY && small.minY >= out.rect.minY - 4)
+        #expect(small.width == 346)
         #expect(large == CGRect(x: 396, y: 309, width: 720, height: 673))
         // The same top and middle, so what's drawn stays put as it changes size.
         #expect(small.maxY == large.maxY && small.midX == large.midX)
         #expect((small.minX - large.minX).truncatingRemainder(dividingBy: 1) == 0)
+    }
+
+    @Test("Sliding to a screen with a smaller notch, the window holds the old form too until it has settled")
+    func room() {
+        let wide = PillHousing(Self.laptop).presented(fullScreen: false)
+        let narrow = PillHousing(Self.monitor).presented(fullScreen: false), size = CGSize(width: 720, height: 640)
+        var room = NotchRoom()
+        room.fit(wide, glass: false, visible: false, showing: true, at: 0, settle: 1)
+        #expect(!room.spread && room.gathersAt == nil)
+        room.fit(narrow, glass: false, visible: true, showing: true, at: 5, settle: 1)
+        #expect(narrow.window(spread: room.spread, room: size).width >= wide.window(spread: false, room: size).width)
+        #expect(room.gathersAt == 6)
+        // Placed again meanwhile: it still gathers on time. Coming out or going in isn't a slide.
+        room.fit(narrow, glass: false, visible: true, showing: true, at: 5.5, settle: 1)
+        #expect(room.gathersAt == 6)
+        room.gather()
+        room.fit(
+            narrow.presented(fullScreen: false, out: false), glass: false, visible: true, showing: true, at: 7,
+            settle: 1)
+        #expect(!room.spread && room.gathersAt == nil)
+    }
+
+    @Test("Tucked away it waits spread, so the key opens it at once; his face alone brings it out small")
+    func tucked() {
+        let camera = PillHousing(Self.laptop)
+        var room = NotchRoom()
+        room.fit(camera, glass: false, visible: false, showing: false, at: 0, settle: 1)
+        #expect(room.spread)
+        room.fit(camera, glass: true, visible: false, showing: true, at: 1, settle: 1)
+        #expect(room.spread)
+        room.fit(camera, glass: false, visible: false, showing: true, at: 2, settle: 1)
+        #expect(!room.spread && room.gathersAt == nil)
+        // On his way back in it stays small, and spreads once it's off the screen.
+        room.fit(camera, glass: false, visible: true, showing: false, at: 3, settle: 1)
+        #expect(!room.spread)
+        room.fit(camera, glass: false, visible: false, showing: false, at: 4, settle: 1)
+        #expect(room.spread && room.gathersAt == nil)
+    }
+
+    @Test("The window spreads with the glass, and gathers only once the glass has been gone a while")
+    func glass() {
+        let camera = PillHousing(Self.laptop).presented(fullScreen: false)
+        var room = NotchRoom()
+        room.fit(camera, glass: true, visible: true, showing: true, at: 0, settle: 1)
+        #expect(room.spread && room.gathersAt == nil)
+        room.fit(camera, glass: false, visible: true, showing: true, at: 2, settle: 1)
+        #expect(room.spread && room.gathersAt == 3)
+        room.fit(camera, glass: true, visible: true, showing: true, at: 2.5, settle: 1)
+        #expect(room.spread && room.gathersAt == nil)
     }
 
     @Test("Its corners are the notch's own, at any display scaling", arguments: [(32.0, 10.6, 5.2), (28.1, 9.3, 4.6)])

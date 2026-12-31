@@ -232,10 +232,11 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   - Nothing else moves it. Farther than 320 pt the eyes ease back to the middle and then nothing animates:
     no timers, no frames. The eyes are Core Animation layers over the face, so the pointer redraws no
     SwiftUI view. macOS charges about 2% of a core to tell an app about each move, and again for each
-    move over its window, even one that ignores the mouse. So the first move only starts a look 60 times
-    a second that ends half a second after the pointer stops (`PointerWatch`), and at rest the notch's
-    window is only as big as his strip (`PillHousing.window`). It spreads before the glass opens and
-    gathers a second after it's gone. Morse reads only where the pointer is, how long since any input and whether the
+    move over its window, even one that ignores the mouse. So Morse hears every move only within 200 pt of
+    the notch or the pill, where a click must reach the right app. Farther away it looks 60 times a second
+    while the pointer moves (`PointerWatch`). While his face is out the notch's window is only as big as his strip
+    (`PillHousing.window`, `NotchRoom`). It spreads for the glass and for a slide to another screen, gathers a second
+    after either is done, and waits spread off screen while he's tucked away, so the key opens it without a wait. Morse reads only where the pointer is, how long since any input and whether the
     screen is locked, never what's on screen, what you type, the clipboard or sound.
   - Any other face (the key pressed, hover, a take) drops all of this on its first frame, and the move to
     that face is the same as ever. Reduce Motion keeps the eyes in the middle with no blink or widening,

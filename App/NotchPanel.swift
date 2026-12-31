@@ -14,8 +14,7 @@ final class NotchPanel {
     private var closing: Task<Void, Never>?
     private var isShown = false
     private var near = false
-    /// The window has room for the glass and its light.
-    private var spread = false
+    private var room = NotchRoom()
     private var gathering: Task<Void, Never>?
 
     init(model: PillPanel.Model, onPointer: @escaping () -> Void) {
@@ -49,10 +48,10 @@ final class NotchPanel {
         if !rests, !window.isVisible {
             // Tucked away on the right screen, then shown, before he comes out: what changes in a hidden
             // window is just there, not sliding.
-            prepare(idle ? housing.presented(fullScreen: false, out: false) : housing)
+            prepare(idle ? housing.presented(fullScreen: false, out: false) : housing, showing: true)
             window.orderFrontRegardless()
         }
-        prepare(housing)
+        prepare(housing, showing: !rests)
         if !rests { isShown = true }
     }
 
@@ -63,18 +62,23 @@ final class NotchPanel {
         near = false
         window.ignoresMouseEvents = true
         closing?.cancel()
-        if now { return window.orderOut(nil) }
-        closing = Task { [window] in
+        if now { return away() }
+        closing = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(420))
             // It may have opened again just as the wait ended.
-            if !Task.isCancelled { window.orderOut(nil) }
+            if !Task.isCancelled { self?.away() }
         }
     }
 
-    private func prepare(_ housing: PillHousing) {
+    private func away() {
+        window.orderOut(nil)
+        if let housing { fit(housing, showing: false) }
+    }
+
+    private func prepare(_ housing: PillHousing, showing: Bool) {
         let moved = self.housing != housing
         self.housing = housing
-        fit(housing)
+        fit(housing, showing: showing)
         guard moved else { return }
         hang(housing)
         let view = NotchView(model: model, housing: housing)
@@ -95,23 +99,26 @@ final class NotchPanel {
         hang(housing)
     }
 
-    /// Spreads the window before the glass opens in it, and gathers it once the glass is gone.
-    private func fit(_ housing: PillHousing) {
-        if NotchForm(face(on: housing), housing).floor < 1 {
+    /// Spreads the window before the glass opens in it, and gathers it once what's shrinking is done.
+    private func fit(_ housing: PillHousing, showing: Bool) {
+        let due = room.gathersAt
+        room.fit(
+            housing, glass: form(on: housing).floor < 1, visible: window.isVisible, showing: showing,
+            at: CACurrentMediaTime(),
+            // Past the closing spring and the light's fade.
+            settle: PillPanel.slowdown)
+        if room.gathersAt != due {
             gathering?.cancel()
-            gathering = nil
-            spread = true
-        } else if spread, gathering == nil {
-            gathering = Task { [weak self] in
-                // Past the closing spring and the light's fade.
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                guard let self, let housing = self.housing else { return }
-                gathering = nil
-                spread = false
-                fit(housing)
+            gathering = room.gathersAt.map { _ in
+                Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(PillPanel.slowdown)) } catch { return }
+                    guard let self, let housing = self.housing else { return }
+                    room.gather()
+                    fit(housing, showing: isShown)
+                }
             }
         }
-        let frame = housing.window(spread: spread, room: NotchForm.room)
+        let frame = housing.window(spread: room.spread, room: NotchForm.room)
         guard window.frame != frame else { return }
         window.setFrame(frame, display: false)
         hang(housing)
@@ -153,12 +160,32 @@ final class NotchPanel {
             return housing.restingArea
         }
         guard face != .pasted, model.stage.pill.takesClicks else { return nil }
-        let agents = model.agents.count + (model.moreAgents > 0 ? 1 : 0)
-        let form = NotchForm(face, housing, agents: agents)
-        let bottom = housing.rect.maxY - form.height
-        return CGRect(
-            x: housing.rect.midX - form.width / 2, y: bottom, width: form.width, height: form.height + 1)
+        return area(of: form(on: housing), on: housing)
     }
+
+    private func form(on housing: PillHousing) -> NotchForm {
+        NotchForm(face(on: housing), housing, agents: model.agents.count + (model.moreAgents > 0 ? 1 : 0))
+    }
+
+    private func area(of form: NotchForm, on housing: PillHousing) -> CGRect {
+        CGRect(
+            x: housing.rect.midX - form.width / 2, y: housing.rect.maxY - form.height, width: form.width,
+            height: form.height + 1)
+    }
+
+    /// Where the pointer matters: what brings him out, and whatever he shows.
+    var reach: CGRect? {
+        housing.map { $0.reach.union(area(of: form(on: $0), on: $0)) }
+    }
+
+    #if DEBUG
+        /// The window holds all of what's shown, so a picture of it isn't cropped.
+        var holdsForm: Bool {
+            guard let housing else { return false }
+            let form = area(of: form(on: housing), on: housing)
+            return window.frame.insetBy(dx: 0, dy: -1).contains(form)
+        }
+    #endif
 }
 
 extension PillScreen {

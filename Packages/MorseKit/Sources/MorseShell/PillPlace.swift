@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import MorseDictation
 
 /// Where Morse shows, as picked in Settings.
@@ -97,6 +98,13 @@ public struct PillHousing: Equatable, Sendable {
             && pointer.y <= rect.maxY + 1
     }
 
+    /// Everywhere the pointer brings him out, keeps him out or reaches him at rest.
+    public var reach: CGRect {
+        CGRect(
+            x: rect.minX - Self.side, y: rect.minY - Self.leave, width: rect.width + 2 * Self.side,
+            height: rect.height + Self.leave + 1)
+    }
+
     public var restingArea: CGRect {
         // Nothing is drawn there yet, so the menu bar keeps its clicks up to the very edge.
         if !camera && !out {
@@ -144,6 +152,39 @@ public struct PillHousing: Equatable, Sendable {
                 height: height),
             cutout: screen.notch?.height, camera: screen.notch != nil)
     }
+}
+
+/// When the notch's window has room for the glass (`PillHousing.window`), and when it can do without.
+public struct NotchRoom: Sendable {
+    public private(set) var spread = true
+    /// When to gather, once what's shrinking has finished.
+    public private(set) var gathersAt: TimeInterval?
+    private var housing: PillHousing?
+
+    public init() {}
+
+    /// `glass`: the form shown needs the room. `visible`: the window is on screen, so a change of housing
+    /// slides him from the old one's form to the new one's, and it holds both until `settle` later.
+    /// `showing`: he's there, or about to be. Tucked away with the window off screen it costs nothing, so
+    /// it stays spread, and the key opens it without waiting for it to grow.
+    public mutating func fit(
+        _ housing: PillHousing, glass: Bool, visible: Bool, showing: Bool, at time: TimeInterval, settle: TimeInterval
+    ) {
+        let moved = visible && self.housing.map { $0.rect != housing.rect } ?? false
+        self.housing = housing
+        guard visible else {
+            (spread, gathersAt) = (glass || !showing, nil)
+            return
+        }
+        if glass || moved { spread = true }
+        if glass || !spread {
+            gathersAt = nil
+        } else if moved || gathersAt == nil {
+            gathersAt = time + settle
+        }
+    }
+
+    public mutating func gather() { (spread, gathersAt) = (false, nil) }
 }
 
 /// Follows the screen you're working on, but a take that began in the notch stays there:

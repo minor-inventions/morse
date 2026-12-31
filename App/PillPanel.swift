@@ -52,7 +52,7 @@ final class PillPanel {
     private var observers: [NSObjectProtocol] = []
     /// Looks how long since any input, to put the idle Morse to sleep and wake it.
     var idleCheck: Task<Void, Never>?
-    /// Listening for the pointer's first move, or looking where it is while it moves.
+    /// Hearing each move near the pill, or looking where the pointer is while it moves farther away.
     private var mouse: [Any] = []
     private var watch = PointerWatch()
     private var looks: Timer?
@@ -131,31 +131,35 @@ final class PillPanel {
         listen()
     }
 
-    /// Hover: where the pointer is, from the first mouse move over any app. Watching the
+    /// Hover: where the pointer is, from mouse moves over any app. Watching the
     /// pointer's position needs no permission; nothing about it is kept.
     private func listen() {
+        guard mouse.isEmpty else { return }
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         let global = NSEvent.addGlobalMonitorForEvents(
             matching: moves,
             handler: { [weak self] _ in
-                MainActor.assumeIsolated { self?.watchPointer() }
+                MainActor.assumeIsolated { self?.heardMove() }
             })
         let local = NSEvent.addLocalMonitorForEvents(
             matching: moves,
             handler: { [weak self] event in
-                MainActor.assumeIsolated { self?.watchPointer() }
+                MainActor.assumeIsolated { self?.heardMove() }
                 return event
             })
         mouse = [global, local].compactMap { $0 }
     }
 
-    /// The pointer moves: look where it is until it stops (`PointerWatch`), with no
-    /// event for each move.
-    private func watchPointer() {
-        guard !watch.looking else { return }
+    private var reach: [CGRect] {
+        [model.atTop ? notch?.reach : bottom.reach].compactMap { $0 }
+    }
+
+    private func heardMove() {
+        defer { pointerMoved(arriving: true) }
+        guard watch.heard(NSEvent.mouseLocation, near: reach, at: CACurrentMediaTime()) else { return }
         for monitor in mouse { NSEvent.removeMonitor(monitor) }
         mouse = []
-        watch.start(NSEvent.mouseLocation, at: CACurrentMediaTime())
+        guard looks == nil else { return }
         let looks = Timer(timeInterval: 1 / PointerWatch.rate, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
             MainActor.assumeIsolated { self.look() }
@@ -163,21 +167,18 @@ final class PillPanel {
         // Common modes: also while a menu is open or something is dragged.
         RunLoop.main.add(looks, forMode: .common)
         self.looks = looks
-        pointerMoved(arriving: true)
     }
 
     private func look() {
-        let pointer = NSEvent.mouseLocation
-        switch watch.look(pointer, at: CACurrentMediaTime()) {
-        case .moved: pointerMoved(arriving: true)
-        case .still: break
-        case .done:
+        let look = watch.look(NSEvent.mouseLocation, near: reach, at: CACurrentMediaTime())
+        switch look.next {
+        case .look: break
+        case .listen: listen()
+        case .stop:
             looks?.invalidate()
             looks = nil
-            listen()
-            // A move may have come between the look and listening again.
-            if NSEvent.mouseLocation != pointer { watchPointer() }
         }
+        if look.moved { pointerMoved(arriving: true) }
     }
 
     func show(_ pill: Pill) {

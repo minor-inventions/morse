@@ -84,6 +84,13 @@ final class BottomPill {
         }
     }
 
+    /// All the pill can cover, whatever it says.
+    var reach: CGRect {
+        CGRect(
+            x: contentFrame.midX - PillPanel.faceWidth / 2, y: contentFrame.minY, width: PillPanel.faceWidth,
+            height: PillPanel.room)
+    }
+
     func contains(_ mouse: CGPoint) -> Bool {
         if model.stage.pill == .idle {
             let size = model.stage.capsuleSize(measured: model.faceSizes, last: model.drawn)

@@ -92,6 +92,9 @@
             func capture(_ name: String, wait: Double = 0.8) async {
                 panel.place(tab)
                 try? await Task.sleep(for: .seconds(wait))
+                if !panel.holdsForm {
+                    Log.make("snapshots").error("snapshot failed for waiting \(name, privacy: .public): cropped")
+                }
                 save(panel.window, "waiting-" + name)
             }
             await capture("none")
