@@ -19,8 +19,8 @@ test "opening, annotating and deleting a meeting leaves dictation and unrelated 
         let name = "2026-01-10 09.20.30-abcdefgh.json"
         let raw = "{\"call\":\"[0:01.0] Hello\"}"
         std.sys.Fs.create_dir_mode(folder, 448) catch { _ => { assert false; return } }
-        assert write_meeting_file(folder, name, raw)
-        assert write_meeting_file(folder, "other.json", raw)
+        assert save_file("$folder/$name", raw)
+        assert save_file("$folder/other.json", raw)
         assert saved_meetings(folder).len() == 1
         let .Some(doc) = open_meeting(folder, name) else { assert false; return }
         assert doc.call == "[0:01.0] Hello"
@@ -32,7 +32,9 @@ test "opening, annotating and deleting a meeting leaves dictation and unrelated 
         assert doc.annotate(folder, name, "New note")
         let .Some(updated) = open_meeting(folder, name) else { assert false; return }
         assert updated.note == "New note" && updated.summary == "Sam will send the agenda."
-        assert delete_meeting(folder, name)
+        assert !reopened.delete(folder, name)
+        assert open_meeting(folder, name) is .Some(_)
+        assert updated.delete(folder, name)
         assert !doc.annotate(folder, name, "stale")
         assert saved_meetings(folder).is_empty()
         assert std.sys.Fs.exists("$folder/other.json") ?? false

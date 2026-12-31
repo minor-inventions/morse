@@ -42,7 +42,9 @@ or Alt-click for a Morse code greeting. Disabling Hyprland animations or opening
 `MORSE_REDUCE_MOTION=1` keeps him still.
 
 To test the UI after building, run `./build.sh test-settings`. To open the build without installing,
-run `LD_LIBRARY_PATH="$PWD/.build/out/lib" .build/out/morse --settings` from this directory.
+run `MORSE_HOME="$PWD/.build/out" desktop/morse settings` from this directory.
+For screenshots, set `MORSE_MEETINGS_PREVIEW` to an existing output directory and run
+`MORSE_HOME="$PWD/.build/out" desktop/morse meetings`. This renders sample data only.
 It shares your settings with the installed app. An older service needs updating to read them.
 
 ## Meetings
@@ -60,8 +62,11 @@ page directly. It needs Python 3, PipeWire’s `pw-dump` and
    microphone’s PipeWire mute state and silences the mic if that stream disappears. Other sources
    record independently. **Use Mute in Morse for private conversations.** Some apps keep mute
    internal. Closing the window during recording discards the take.
-3. Choose **Stop and transcribe**. If a selected stream ends, Morse stops both tracks.
+3. Choose **Stop and transcribe**. If a selected stream ends, Morse stops both tracks and waits
+   for you to choose whether to transcribe or discard the recording.
    Transcription runs locally. **You** means microphone, **Them** means app audio.
+   Track times are approximate. Morse estimates the start of each track from its first audio buffer.
+   Unlike the Mac, Omarchy cannot identify speakers from call windows or filter out echoes.
 4. Open a saved meeting by date. Add a note and choose **Save**. **Copy transcript** leaves
    notes and summaries out. **Delete** asks for confirmation.
 5. For offline summaries, download Gemma 4 E2B (2.84 GB) in **Morse Settings → Models** or run

@@ -1,11 +1,14 @@
 """PipeWire and local file adapter for the Blood meetings window."""
+import array
 import codecs
+import fcntl
 import json
 import os
 import selectors
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 from contextlib import ExitStack
 from datetime import datetime
@@ -58,16 +61,25 @@ def snapshot():
     return json.loads(data)
 
 
-def devices():
-    return sources(snapshot())
-
-
-def select(call, mic):
-    offered = {(s["id"], s["mic"]) for s in devices()}
+def select(call, mic, follow=""):
+    nodes = snapshot()
+    offered = {(s["id"], s["mic"]): s for s in sources(nodes)}
     chosen = {k: v for k, v in (("call", call), ("mic", mic)) if v}
     if not chosen or any((v, k == "mic") not in offered for k, v in chosen.items()):
         raise ValueError("Source unavailable")
-    return chosen
+    if call and mic and offered[call, False].get("follow", "") != follow:
+        raise ValueError("Call input changed")
+    monitor = None
+    if call and mic and follow:
+        monitor = next(n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
+                       and str((n.get("info") or {}).get("props", {}).get("object.serial")) == follow)
+    return chosen, monitor
+
+
+def leading_silence(elapsed, received):
+    # Mono 16 kHz s16. Estimate the first sample from the first buffer's arrival.
+    samples = int(elapsed * 16000) - received // 2
+    return samples * 2 if samples >= 1600 else 0
 
 
 def publish(root, tracks, began):
@@ -99,7 +111,7 @@ class MuteGate:
         self.serial = serial
         self.muted = True
         self.manual = False
-        self.hold = 0
+        self.hold = 9600 if serial else 0
 
     def update(self, nodes):
         for node in nodes:
@@ -113,15 +125,19 @@ class MuteGate:
                 and levels[0].get("mute") is False and not levels[0].get("softMute")
             )
 
-    def apply(self, f):
+    def apply(self, f, mic_fd=None):
         # Remove the tail already in flight when the mute notification arrived.
         if self.muted or self.manual:
             tail = min(f.tell(), 9600)
             f.seek(-tail, 1)
             f.write(bytes(tail))
             self.hold = 9600
-            print("muted", flush=True)
+            print("manual" if self.manual else "muted", flush=True)
         else:
+            if mic_fd is not None:
+                queued = array.array("i", [0])
+                fcntl.ioctl(mic_fd, termios.FIONREAD, queued)
+                self.hold = queued[0] + 9600
             print("live", flush=True)
 
     def filter(self, chunk):
@@ -132,8 +148,8 @@ class MuteGate:
         return bytes(skip) + chunk[skip:]
 
 
-def capture(chosen, audio, follow=""):
-    gate = MuteGate(None, follow)
+def capture(chosen, audio, follow, monitor):
+    gate = MuteGate(monitor, follow)
     gate.muted = bool(follow)
     decoder = codecs.getincrementaldecoder("utf8")()
     pending = ""
@@ -141,15 +157,12 @@ def capture(chosen, audio, follow=""):
         events = stack.enter_context(selectors.DefaultSelector())
         events.register(sys.stdin, selectors.EVENT_READ, None)
         if follow:
-            nodes = snapshot()
-            if not any(c["id"] == chosen.get("call") and c.get("follow") == follow for c in sources(nodes)):
-                raise ValueError("Call input changed")
-            gate.node_id = next(n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
-                                and str((n.get("info") or {}).get("props", {}).get("object.serial")) == follow)
             watch = subprocess.Popen(["pw-dump", "-m", "-N", str(gate.node_id)], stdin=subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             stack.callback(stop, watch)
             events.register(watch.stdout, selectors.EVENT_READ, "watch")
+        start = time.monotonic()
+        mic_fd = None
         for side, serial in chosen.items():
             child = subprocess.Popen([
                 "pw-record", "--target", serial, "-P",
@@ -158,6 +171,8 @@ def capture(chosen, audio, follow=""):
             ], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             stack.callback(stop, child)
             events.register(child.stdout, selectors.EVENT_READ, side)
+            if side == "mic":
+                mic_fd = child.stdout.fileno()
         ready = False
         deadline = time.monotonic() + 6
         while True:
@@ -168,7 +183,7 @@ def capture(chosen, audio, follow=""):
                     command = sys.stdin.buffer.raw.readline()
                     if command in (b"mute\n", b"unmute\n") and "mic" in audio:
                         gate.manual = command == b"mute\n"
-                        gate.apply(audio["mic"])
+                        gate.apply(audio["mic"], mic_fd)
                         continue
                     return ready and command == b"save\n"
                 chunk = os.read(key.fd, 65536)
@@ -176,7 +191,7 @@ def capture(chosen, audio, follow=""):
                     if not chunk:
                         events.unregister(key.fd)
                         gate.muted = True
-                        gate.apply(audio["mic"])
+                        gate.apply(audio["mic"], mic_fd)
                         continue
                     pending += decoder.decode(chunk)
                     while pending.strip():
@@ -191,29 +206,41 @@ def capture(chosen, audio, follow=""):
                         was = gate.muted
                         gate.update(update)
                         if gate.muted != was:
-                            gate.apply(audio["mic"])
+                            gate.apply(audio["mic"], mic_fd)
                     continue
                 if not chunk:
                     if not ready:
                         raise OSError("Audio unavailable")
-                    return True
+                    # Stop every source before waiting for the window's decision.
+                    stack.close()
+                    print("ended", flush=True)
+                    while True:
+                        command = sys.stdin.buffer.raw.readline()
+                        if command not in (b"mute\n", b"unmute\n"):
+                            return command == b"save\n"
+                if len(audio) > 1 and not audio[key.data].tell():
+                    audio[key.data].write(bytes(leading_silence(time.monotonic() - start, len(chunk))))
                 audio[key.data].write(gate.filter(chunk) if key.data == "mic" else chunk)
                 if not ready and all(f.tell() for f in audio.values()):
                     ready = True
                     print("ready", flush=True)
 
 
+def app_home():
+    return Path(os.environ.get("MORSE_HOME") or Path(__file__).resolve().parent)
+
+
 def record(root, call, mic, follow=""):
-    home = Path(os.environ["MORSE_HOME"])
+    home = app_home()
     env = dict(os.environ, LD_LIBRARY_PATH=str(home / "lib"))
     env.setdefault("MORSE_MODEL", str(home / "cohere-nano.gguf"))
     if not Path(env["MORSE_MODEL"]).is_file():
         raise FileNotFoundError
-    chosen = select(call, mic)
+    chosen, monitor = select(call, mic, follow)
     began = datetime.now()
     with ExitStack() as stack:
         audio = {side: stack.enter_context(tempfile.TemporaryFile()) for side in chosen}
-        if not capture(chosen, audio, follow if mic else ""):
+        if not capture(chosen, audio, follow if monitor is not None else "", monitor):
             return
         print("writing", flush=True)
         tracks = {}
@@ -241,7 +268,7 @@ def chunks(text, limit):
 
 
 def summarize(home, text):
-    model = os.environ.get("MORSE_GEMMA", home / "gemma.gguf")
+    model = home / "gemma.gguf"
     lib = str(home / "cleaner/lib")
     env = dict(os.environ, LD_LIBRARY_PATH=lib, MORSE_LLAMA_LIB=lib)
     parts = chunks(text, 1900)
@@ -265,9 +292,9 @@ if __name__ == "__main__":
     os.umask(0o077)
     try:
         if sys.argv[1] == "sources":
-            print(json.dumps(devices()))
+            print(json.dumps(sources(snapshot())))
         elif sys.argv[1] == "summary":
-            print(summarize(Path(os.environ["MORSE_HOME"]), sys.stdin.read()))
+            print(summarize(app_home(), sys.stdin.read()))
         elif sys.argv[1] == "record":
             record(Path(sys.argv[2]), *sys.argv[3:])
     except (OSError, ValueError, subprocess.SubprocessError):

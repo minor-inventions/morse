@@ -75,7 +75,11 @@ pub fn with_take(previous: str, text: str) -> str {
 }
 
 pub fn save_local(name: str, text: str) -> bool needs { std.sys.Fs, std.sys.Env } {
-    let file = std.sys.AtomicFile.create("${config_dir()}/$name", 384) catch { _ => return false }
+    save_file("${config_dir()}/$name", text)
+}
+
+pub fn save_file(path: str, text: str) -> bool needs { std.sys.Fs } {
+    let file = std.sys.AtomicFile.create(path, 384) catch { _ => return false }
     file.write_all(std.bytes.of_str(text)) catch { _ => { file.abort(); return false } }
     file.commit() catch { _ => return false }
     true

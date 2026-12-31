@@ -291,7 +291,7 @@ priv fn success(program: str, args: [str]) -> bool needs { std.sys.Process } {
     false
 }
 
-priv fn present(path: str, executable: bool = false) -> bool needs { std.sys.Fs } {
+pub fn present(path: str, executable: bool = false) -> bool needs { std.sys.Fs } {
     let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { _ => return false }
     info.len > 0 && (!executable || (info.mode & 73u16) != 0)
 }
@@ -299,7 +299,7 @@ priv fn present(path: str, executable: bool = false) -> bool needs { std.sys.Fs 
 priv fn installed(mut p: Panel, dir: str) needs { std.sys.Fs, std.sys.Env } {
     let path = std.sys.Env.var("MORSE_MODEL") ?? "$dir/cohere-nano.gguf"
     p.speech = present(path)
-    p.gemma = present(std.sys.Env.var("MORSE_GEMMA") ?? "$dir/gemma.gguf")
+    p.gemma = present("$dir/gemma.gguf")
     p.cleaner = present("$dir/openwhispr-small.gguf") && present("$dir/cleaner/morse-cleaner", true)
 }
 
@@ -435,7 +435,7 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
     }
 }
 
-pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let .Some(theme) = read_look(home, .None) else { return 2 }
     let highlight = color(theme.raw, "lighter_background", theme.accent.with_alpha(0.2))
     let p = Panel { theme, highlight, prefs: current_preferences() }
@@ -535,6 +535,10 @@ test "settings navigation, dictation switch and vocabulary field receive input" 
     scene.input_with(mut p, .Focus { id: ui.key("settings").child("nav").child("sidebar").child("pagehome") }, draw_settings, receive)
     scene.input_with(mut p, .Key { key: .Enter }, draw_settings, receive)
     assert p.action is .Page { index: 4 }
+    let tab = ui.key("settings").child("content").child("tabs").child("dictation")
+    scene.input_with(mut p, .Focus { id: tab }, draw_settings, receive)
+    scene.input_with(mut p, .Key { key: .Enter }, draw_settings, receive)
+    assert p.action is .Page { index: 1 }
     p.page = 1
     scene.invalidate()
     let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)

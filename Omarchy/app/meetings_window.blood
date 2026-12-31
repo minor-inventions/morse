@@ -22,7 +22,7 @@ priv enum BookAction {
 }
 
 @derive(Copy, Eq)
-priv enum Stage { Idle, Connecting, Recording, Writing, Closing, Summarizing }
+priv enum Stage { Idle, Connecting, Recording, Ended, Writing, Closing, Summarizing }
 
 priv struct Book {
     buddy: Buddy = Buddy {}
@@ -150,6 +150,11 @@ priv fn progress(mut v: ui.View<BookAction>, b: Book) {
             } else { control(mut v, "discard", "Discard", t, false, .Delete) }
         }
         book_text(mut v, "exit", "Closing this window discards the recording.", t.ink.with_alpha(0.8), 13.0)
+    } else if b.stage == .Ended {
+        book_text(mut v, "ended", "Audio disconnected. Recording stopped.", t.ink, 18.0)
+        control(mut v, "save", "Transcribe recording", t, true, .Stop)
+        control(mut v, "discard", "Discard recording", t, false, .Cancel)
+        book_text(mut v, "exit", "Closing this window discards the recording.", t.ink, 13.0)
     } else if b.stage == .Connecting {
         book_text(mut v, "connecting", "Opening selected audio…", t.ink, 21.0)
         control(mut v, "cancel", "Cancel", t, false, .Cancel)
@@ -227,9 +232,13 @@ priv fn act(mut b: Book, move msg: BookAction, move cmds: ui.Cmds<BookAction>) -
     move cmds
 }
 
-priv fn refresh(mut b: Book, automatic: bool = false) needs { std.sys.Process } {
-    if !automatic { b.chosen = Sources {} }
+priv fn refresh(mut b: Book) needs { std.sys.Process } {
+    b.chosen = Sources {}
     let raw = out_text("python3", ["-I", b.adapter.clone(), "sources"])
+    apply_sources(mut b, raw)
+}
+
+priv fn apply_sources(mut b: Book, raw: str) {
     let choices = std.json.decode<Vec<AudioSource>>(raw) catch { _ => {
         b.sources = []
         b.chosen = Sources {}
@@ -303,10 +312,10 @@ priv fn change(mut b: Book) needs { std.sys.Process, std.sys.Fs } {
         }
         .Delete => {
             if !confirm { b.confirm = true; b.notice = "Delete this meeting, notes and summary?" }
-            else if delete_meeting(b.dir, b.selected) {
+            else if b.doc.delete(b.dir, b.selected) {
                 new_page(mut b)
                 b.notice = "Meeting deleted"
-            } else { b.notice = "Could not delete this meeting." }
+            } else { b.notice = "Could not delete. Reopen the meeting to check for changes." }
         }
         _ => {}
     }
@@ -369,8 +378,16 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
             return true
         }
         if b.action is .Mute {
-            b.manual = !b.manual
-            let _ = try child.write_all(std.bytes.of_str(if b.manual { "mute\n" } else { "unmute\n" }))
+            let sent: Option<()> = try {
+                let _ = child.write_all(std.bytes.of_str(if b.manual { "unmute\n" } else { "mute\n" }))?
+            }
+            if sent is .None {
+                child.abort()
+                b.stage = .Idle
+                b.notice = "Could not change mute. Recording stopped."
+                b.action = .None
+                return true
+            }
             b.action = .None
             scene.invalidate()
         }
@@ -397,11 +414,18 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         let messages = bytes.to_str() catch { _ => "" }
         let next = (std.sys.Clock.now() - began) / 1_000_000_000
         let previously_muted = b.muted
+        let manual = b.manual
         for status in messages.lines() {
-            if status == "muted" { b.muted = true }
-            if status == "live" { b.muted = false }
+            if status == "manual" || status == "muted" || status == "live" {
+                b.manual = status == "manual"
+                b.muted = status != "live"
+            }
         }
-        if previously_muted != b.muted { scene.invalidate() }
+        if previously_muted != b.muted || manual != b.manual { scene.invalidate() }
+        if messages.contains("ended\n") && (b.stage == .Recording || b.stage == .Connecting) {
+            b.stage = .Ended
+            scene.invalidate()
+        }
         if messages.contains("writing\n") && b.stage != .Writing {
             b.stage = .Writing
             scene.invalidate()
@@ -436,19 +460,31 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
 }
 
 pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, snapshot: str) -> Option<u64>
-    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+    needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let state = std.sys.Env.var("XDG_STATE_HOME") ?? "$home/.local/state"
     let dir = "$state/morse/meetings"
     let app = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
-    let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py", names: saved_meetings(dir) }
+    let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
-    refresh(mut b)
     if !snapshot.is_empty() {
+        b.sources = [AudioSource { label: "Zoom", id: "53", mic: false, call: true, follow: "55" },
+                     AudioSource { label: "Studio microphone", id: "89", mic: true }]
+        b.names = ["2026-12-31 10.15.29-abcdefgh.json"]
         for i in 0..3 {
             if i == 1 {
                 for source in b.sources { b.chosen.choose(source) }
             }
-            if i == 2 && !b.names.is_empty() { show_meeting(mut b, b.names[0].clone()) }
+            if i == 2 {
+                b.selected = b.names[0].clone()
+                b.doc = MeetingFile {
+                    call: "[0:01.0] Let's test the new meeting window with two audio sources today. Can we have the recording ready by Friday?\n[0:12.4] Perfect. I'll try it on the Mac.",
+                    mic: "[0:08.5] Yes. I'll send you the build tomorrow afternoon.",
+                    summary: "The group agreed to test the meeting window on the Mac. You will send the build tomorrow afternoon.",
+                    note: "Send the build tomorrow afternoon.",
+                }
+                b.draft = b.doc.note.clone()
+                b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic)
+            }
             scene.invalidate()
             let frame = scene.step_host_with(b, mut win, draw_book)
             let _ = win.present_offscreen(mut scene, frame, false)
@@ -456,7 +492,8 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
         }
         return .None
     }
-    let gemma = std.sys.Env.var("MORSE_GEMMA") ?? "$app/gemma.gguf"
+    new_page(mut b)
+    let gemma = "$app/gemma.gguf"
     let checked: u64 = 0
     let scanned: u64 = std.sys.Clock.now()
     loop {
@@ -468,7 +505,17 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
         }
         if now - scanned >= 4_000_000_000 && b.selected.is_empty() && b.action is .None {
             scanned = now
-            refresh(mut b, true)
+            let adapter = b.adapter.clone()
+            let open = true
+            scope {
+                let pending = fork { out_text("python3", ["-I", adapter.clone(), "sources"]) }
+                while !pending.is_finished() {
+                    if !step(mut win, mut scene, mut b) { open = false; break }
+                }
+                let raw = pending.join_ok() ?? ""
+                if b.action is .None { apply_sources(mut b, raw) }
+            }
+            if !open { break }
             scene.invalidate()
         }
         if b.action is .Navigate { index } {
@@ -479,7 +526,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
             else { new_page(mut b) }
             scene.invalidate()
         }
-        if b.action is .Summary && !(std.sys.Fs.exists(gemma) ?? false) {
+        if b.action is .Summary && !present(gemma) {
             b.action = .None
             b.notice = "Download Gemma (2.84 GB) in Morse Settings → Models."
             scene.invalidate()
@@ -498,7 +545,7 @@ test "meeting window selects a source, waits for the recorder and opens its save
         let script = "$root/recorder.py"
         let name = "2026-12-31 10.20.45-abcdefgh.json"
         let body = "import sys, time\nfrom pathlib import Path\nassert sys.argv[3:] == ['53', '']\nprint('ready', flush=True)\ntime.sleep(0.2)\nprint('writing', flush=True)\n(Path(sys.argv[2])/'$name').write_text('{\\\"call\\\":\\\"[0:00.0] Hello\\\"}')\nprint('$name')\n"
-        assert write_meeting_file(root, "recorder.py", body)
+        assert save_file("$root/recorder.py", body)
         let c = ui.Color.srgb(10, 20, 30, 1.0)
         let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
         let b = Book { theme, dir: root.clone(), adapter: script, sources: [AudioSource { label: "Call", id: "53", mic: false }] }
@@ -517,7 +564,7 @@ test "meeting window selects a source, waits for the recorder and opens its save
         assert b.chosen.call == "53" && b.chosen.mic.is_empty()
         assert run_capture(mut win, mut scene, mut b)
         assert b.selected == name && b.turns.len() == 1 && b.stage == .Idle
-        assert write_meeting_file(root, "recorder.py", "import sys\nassert sys.argv[1:] == ['summary']\nassert 'Hello' in sys.stdin.read()\nprint('Meeting greeting.')\n")
+        assert save_file("$root/recorder.py", "import sys\nassert sys.argv[1:] == ['summary']\nassert 'Hello' in sys.stdin.read()\nprint('Meeting greeting.')\n")
         b.action = .Summary
         assert run_capture(mut win, mut scene, mut b)
         assert b.doc.summary == "Meeting greeting." && b.turns.len() == 1

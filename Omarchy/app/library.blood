@@ -55,11 +55,9 @@ pub fn open_meeting(dir: str, name: str) -> Option<MeetingFile> needs { std.sys.
     try std.json.decode<MeetingFile>(raw)
 }
 
-pub fn write_meeting_file(dir: str, name: str, data: str) -> bool needs { std.sys.Fs } {
-    let file = std.sys.AtomicFile.create("$dir/$name", 384) catch { _ => return false }
-    file.write_all(std.bytes.of_str(data)) catch { _ => { file.abort(); return false } }
-    file.commit() catch { _ => return false }
-    true
+priv fn current(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.Fs } {
+    let .Some(latest) = open_meeting(dir, name) else { return false }
+    latest.summary == doc.summary && latest.note == doc.note && latest.mic == doc.mic && latest.call == doc.call
 }
 
 pub fn MeetingFile.annotate(mut doc: MeetingFile, dir: str, name: str, note: str) -> bool needs { std.sys.Fs } {
@@ -69,20 +67,21 @@ pub fn MeetingFile.annotate(mut doc: MeetingFile, dir: str, name: str, note: str
 pub fn MeetingFile.store(mut doc: MeetingFile, dir: str, name: str, note: str, summary: str) -> bool needs { std.sys.Fs } {
     let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
     defer std.sys.Fs.Lock.release(move lock)
-    let .Some(latest) = open_meeting(dir, name) else { return false }
-    if latest.summary != doc.summary || latest.note != doc.note || latest.mic != doc.mic || latest.call != doc.call { return false }
-    let updated = MeetingFile { note: note.trim(), summary: summary.clone(), call: doc.call.clone(), mic: doc.mic.clone() }
+    if !current(doc, dir, name) { return false }
+    let updated = doc.clone()
+    updated.note = note.trim()
+    updated.summary = summary.clone()
     let raw = std.json.encode(updated)
-    if !write_meeting_file(dir, name, raw) { return false }
-    doc.note = updated.note.clone()
-    doc.summary = updated.summary.clone()
+    if !save_file("$dir/$name", raw) { return false }
+    doc = move updated
     true
 }
 
-pub fn delete_meeting(dir: str, name: str) -> bool needs { std.sys.Fs } {
+pub fn MeetingFile.delete(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.Fs } {
     if !recording(name) { return false }
     let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
     defer std.sys.Fs.Lock.release(move lock)
+    if !current(doc, dir, name) { return false }
     std.sys.Fs.remove("$dir/$name") catch { _ => return false }
     true
 }
