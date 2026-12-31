@@ -54,6 +54,8 @@ public final class SummaryChoice {
     /// The user's permission to send meetings to that account or server. A meeting keeps the one in force as
     /// it's recorded, and goes there only while this is still the same. Nil on this Mac.
     public private(set) var grant: UUID?
+    /// The user has picked a provider's model at some time, or said they'd rather not be offered one.
+    public internal(set) var settled: Bool
 
     /// One value, so quitting part-way through a change can't give one account another's permission.
     private struct Saved: Codable {
@@ -63,11 +65,13 @@ public final class SummaryChoice {
         let grant: UUID
     }
     private static let key = "meetingSummary"
+    private static let settledKey = "meetingSummarySettled"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
         model = .onThisMac
+        settled = defaults.bool(forKey: Self.settledKey)
         guard let saved = defaults.data(forKey: Self.key).flatMap({ try? JSONDecoder().decode(Saved.self, from: $0) }),
             !saved.model.isEmpty
         else { return }
@@ -79,11 +83,19 @@ public final class SummaryChoice {
             model = .plan(account, saved.model)
         }
         grant = model == .onThisMac ? nil : saved.grant
+        if grant != nil { settle() }
+    }
+
+    /// Never offer a provider for summaries again.
+    public func settle() {
+        settled = true
+        defaults.set(true, forKey: Self.settledKey)
     }
 
     func use(_ new: SummaryModel) {
         if new == .onThisMac { grant = nil } else if !new.sameDestination(as: model) { grant = UUID() }
         model = new
+        if new != .onThisMac { settle() }
         let saved: Saved? = grant.flatMap { grant in
             switch new {
             case .onThisMac: nil

@@ -19,6 +19,8 @@ public struct NotesWriter: Identifiable, Sendable {
     public let provider: String?
     /// Characters of transcript one request carries.
     let section: Int
+    /// What Settings would call it, to have it write every meeting. Nil for a model on this Mac.
+    public let model: SummaryModel?
     let ask: Ask
 
     /// Tells apart two accounts with the same model.
@@ -40,8 +42,11 @@ public struct NotesWriter: Identifiable, Sendable {
     }
 
     /// With a `provider`, a reply it didn't finish must be an error, never half a page of notes.
-    public init(id: String, name: String, provider: String?, section: Int, ask: @escaping Ask) {
+    public init(
+        id: String, name: String, provider: String?, section: Int, model: SummaryModel? = nil, ask: @escaping Ask
+    ) {
         (self.id, self.name, self.provider, self.section, self.ask) = (id, name, provider, section, ask)
+        self.model = model
     }
 }
 

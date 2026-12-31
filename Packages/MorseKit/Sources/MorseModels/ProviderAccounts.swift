@@ -44,7 +44,10 @@ public final class ProviderAccounts {
     }
 
     #if DEBUG
-        func showForSnapshot(_ ids: [UUID]) { savedChatGPTIDs = ids }
+        func showForSnapshot(_ ids: [UUID]) {
+            savedChatGPTIDs = ids
+            profileRevision += 1
+        }
     #endif
 
     public init(

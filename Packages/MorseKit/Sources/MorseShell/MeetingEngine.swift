@@ -23,6 +23,9 @@ extension ProviderSettings {
         return account?.label ?? item.name
     }
 
+    /// `model`, to write one meeting's notes again.
+    public func rewriteWriter(_ model: SummaryModel) -> NotesWriter { writer(model, for: recipient(model.item)) }
+
     private func writer(
         _ model: SummaryModel, for recipient: String, allowed: @escaping @MainActor @Sendable () -> Bool = { true }
     ) -> NotesWriter {
@@ -36,7 +39,7 @@ extension ProviderSettings {
             // it drops the start of a longer text.
             if preset.editableAddress { room = 8_000 }
         }
-        return NotesWriter(id: id, name: label(.summary(model)), provider: recipient, section: room) {
+        return NotesWriter(id: id, name: label(.summary(model)), provider: recipient, section: room, model: model) {
             [weak self] instructions, text, _, wanted in
             guard let self else { throw CancellationError() }
             return try await writeSummary(with: model, instructions: instructions, prompt: text) {

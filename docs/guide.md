@@ -814,7 +814,10 @@ new key is used from then on. If you turn summaries off and on again, meetings r
 
 Each meeting says which model wrote its notes. **Write again with…** beside that has another model write them
 again. Choosing a provider's model there sends that one meeting's text to it. If it fails, or you cancel, the
-notes and title stay as they were. **Try again**, on a meeting without a summary, waits for any call still being written up. Meetings from before Morse kept the model's name don't show one.
+notes and title stay as they were. If you've connected ChatGPT, OpenAI or Anthropic and this Mac writes your
+summaries, a meeting's page offers to show you how the provider's model writes that one. After a provider's model
+has written one again, the page asks whether to use it for future meetings. Say no to either, or choose a model for
+summaries, and Morse doesn't ask again. **Try again**, on a meeting without a summary, waits for any call still being written up. Meetings from before Morse kept the model's name don't show one.
 
 **While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
 for yourself, choose **Add a note** on the notch or the pill, speak, then choose **Done** or unmute.
@@ -1028,7 +1031,8 @@ Morse goes online for these purposes:
   and set both groups to **ZDR only** for account-level enforcement.
 - Loading other cloud models sends your credential to the chosen provider, with nothing you said.
   Opening Automatic polishing or Meeting summaries in Settings, or a meeting's notes, can load the
-  signed-in ChatGPT account’s model list. Reviewing what to use a provider for loads that provider's list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
+  signed-in ChatGPT account’s model list. While a meeting's page could offer a provider for summaries, it also loads
+  the list of an Anthropic or OpenAI key you've saved. Reviewing what to use a provider for loads that provider's list. Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain. The local iPhone version signs in separately and never receives the Mac’s credentials. What it sends is in `iPhone/README.md`.
 - When you set up iPhone control in the local iPhone version, it downloads Apple’s developer image from GitHub (or jsDelivr) and

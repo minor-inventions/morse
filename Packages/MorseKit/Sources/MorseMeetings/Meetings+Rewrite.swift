@@ -24,6 +24,7 @@ extension Meetings {
             do {
                 guard let written = try result.get() else { throw CleanupError.unusable }
                 try keep(written, by: writer, for: id)
+                rewroteWith[id] = writer
             } catch {
                 log(error)
                 rewriteProblem[id] = Meeting.Fallback(from: writer, error).sentence

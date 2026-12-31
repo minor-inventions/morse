@@ -10,8 +10,12 @@ struct MeetingWriterRow: View {
     let meeting: Meeting
     let notes: Meetings
     private var settings: ProviderSettings { model.providers }
+    /// The offer, and the question it answers. A new question hides it until it's been looked into, so what a
+    /// button sends can't change under the pointer.
+    @State private var answer: (question: SummaryOffer.Question, offer: SummaryOffer?)?
 
     var body: some View {
+        let question = settings.summaryQuestion(for: meeting, in: notes)
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             HStack(spacing: Look.Space.x12) {
                 if let name = notes.rewriting[meeting.id]?.name {
@@ -29,10 +33,24 @@ struct MeetingWriterRow: View {
             } else if let fallback = meeting.fallback {
                 Text(fallback.sentence)
             }
+            if let answer, answer.question == question, let offer = answer.offer {
+                SummaryOfferCard(offer: offer) {
+                    accept(offer)
+                } decline: {
+                    settings.summary.settle()
+                }
+                .padding(.top, Look.Space.x12)
+            }
         }
         .font(Look.callout).foregroundStyle(Look.quiet)
         .fixedSize(horizontal: false, vertical: true)
-        .task { await loadPlans() }
+        .task(id: question) {
+            await loadPlans()
+            guard let question else { return }
+            if !AppDefaults.snapshotting { await settings.loadLists(for: question) }
+            guard !Task.isCancelled else { return }
+            answer = (question, settings.summaryOffer(question))
+        }
         .onChange(of: notes.rewriteProblem[meeting.id]) { _, problem in
             if let problem { AccessibilityNotification.Announcement(problem).post() }
         }
@@ -63,6 +81,15 @@ struct MeetingWriterRow: View {
         }
     }
 
+    private func accept(_ offer: SummaryOffer) {
+        switch offer.kind {
+        case .tryOne: rewrite(with: settings.rewriteWriter(offer.model))
+        case .keep:
+            guard model.apply(.summary(offer.model)) else { return }
+            AccessibilityNotification.Announcement("Updated Meeting summaries").post()
+        }
+    }
+
     private func rewrite(with writer: NotesWriter) {
         guard let task = notes.rewrite(meeting.id, with: writer) else { return }
         Task {
@@ -79,5 +106,31 @@ struct MeetingWriterRow: View {
         where settings.profile(.chatGPT(id))?.status == .ready && settings.catalogs[.chatGPT(id)] == nil {
             try? await settings.load(.chatGPT(id))
         }
+    }
+}
+
+/// One quiet question about who writes summaries, with what saying yes sends.
+private struct SummaryOfferCard: View {
+    let offer: SummaryOffer
+    let accept: () -> Void
+    let decline: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Look.Space.x8) {
+            Text(offer.title).font(Look.rowTitle).accessibilityAddTraits(.isHeader)
+            // Other people's words: never small print.
+            Text(offer.text).font(Look.body)
+            HStack(spacing: Look.Space.x8) {
+                Button(offer.accept, action: accept).morseButton()
+                Button(offer.decline, action: decline).morseButton()
+            }
+            .padding(.top, Look.Space.x4)
+        }
+        .foregroundStyle(Look.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Look.Space.x16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Look.hover, in: .rect(cornerRadius: Look.Radius.md))
+        .accessibilityElement(children: .contain)
     }
 }
