@@ -14,7 +14,8 @@ public final class AppIndex {
 
     public typealias Progress = @MainActor @Sendable (Double) -> Void
     public private(set) var state: State = .idle
-    /// Nil while there's no model to search with, or search is off. A new number each time it's back.
+    /// Nil while there's no model to search with, or search is off. A new number each time it's
+    /// back, or retried by hand.
     public var run: Int? { state == .idle ? nil : revision }
     private let prepare: @Sendable (@escaping Progress) async throws -> Void
     private var revision = 0
@@ -42,8 +43,11 @@ public final class AppIndex {
         }
     }
 
+    /// Asked for in Settings. A new run, so a search already on screen asks again.
     public func retry() {
-        if state == .failed { start() }
+        guard state == .failed else { return }
+        revision += 1
+        start()
     }
 
     private func start() {
@@ -77,7 +81,8 @@ public final class AppIndex {
 
     /// A cancelled command stops waiting without cancelling other searches' preparation.
     public func waitUntilReady() async throws {
-        retry()
+        // Not a new run: this search is waiting for it.
+        if state == .failed { start() }
         if let job { try await waitForSharedModelWork(job) }
         guard state == .ready else { throw CleanupError.localUnavailable }
     }

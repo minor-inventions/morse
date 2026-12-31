@@ -11,8 +11,18 @@ public final class HistoryStore {
     private let automaticallyPrunes: Bool
     private let log = Log.make("app")
     @ObservationIgnored private var totalsFile: TotalsFile.Session
-    /// Set until the Assistant's old files are gone, so a retry deletes them too.
-    @ObservationIgnored private var clearsOldFiles = false
+    /// The user asked to delete the Assistant's chats and files, and some may still be on disk.
+    /// Saved, so the next launch finishes what this one couldn't.
+    private var owesDeletion: Bool {
+        get { defaults.bool(forKey: "owesHistoryDeletion") }
+        set {
+            if newValue {
+                defaults.set(true, forKey: "owesHistoryDeletion")
+            } else {
+                defaults.removeObject(forKey: "owesHistoryDeletion")
+            }
+        }
+    }
     @ObservationIgnored private(set) var expiry: Task<Void, Never>?
     public private(set) var updateFailures = 0
     public var recent = RecentDictations() {
@@ -32,8 +42,10 @@ public final class HistoryStore {
             if keepHistory {
                 saveDictation()
             } else {
-                // Even if deleting fails: turning saving on again must not write them back.
+                // Even if deleting fails: turning saving on again must not write the chats back,
+                // or keep a file that can't be read.
                 recent.dropOldChats()
+                recent.didDeleteFile()
                 sync()
             }
         }
@@ -69,6 +81,10 @@ public final class HistoryStore {
         } catch {
             totals = DailyTotals(backfilling: recent.entries)
             log.error("couldn't read daily counts, keeping counts in memory")
+        }
+        if owesDeletion {
+            recent.dropOldChats()
+            sync()
         }
     }
 
@@ -141,6 +157,8 @@ public final class HistoryStore {
 
     private func sync(clearTotals: Bool = false) {
         writer.invalidate()
+        if !keepHistory || clearTotals { owesDeletion = true }
+        var historyDone = false
         // A failure deleting one file mustn't leave all the others on disk.
         var failed = false
         func update(_ action: () throws -> Void) {
@@ -149,10 +167,11 @@ public final class HistoryStore {
         update {
             if !keepHistory {
                 try file.clear()
-                recent.didDeleteFile()
+                historyDone = true
             } else if recent.recovery != .unreadable {
                 // A retry may come after another dictation. Keep new entries on disk.
                 try file.save(recent)
+                historyDone = true
             }
         }
         update {
@@ -162,13 +181,12 @@ public final class HistoryStore {
                 try totalsFile.clear()
             }
         }
-        if !keepHistory || clearTotals { clearsOldFiles = true }
-        if clearsOldFiles {
+        if owesDeletion {
             // How long the Assistant's drawings took.
             defaults.removeObject(forKey: "visualPacing.v1")
             update {
                 try file.clearOldAssistantFiles()
-                clearsOldFiles = false
+                if historyDone { owesDeletion = false }
             }
         }
         if failed {

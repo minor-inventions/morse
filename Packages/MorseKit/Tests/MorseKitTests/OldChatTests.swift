@@ -208,6 +208,94 @@ struct OldChatTests {
         }
     }
 
+    private func setWritable(_ writable: Bool) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: writable ? 0o700 : 0o500], ofItemAtPath: folder.url.path)
+    }
+
+    /// Morse opened again, one more dictation, and nothing left of the chat or the other old files.
+    private func expectGoneAfterRelaunch(_ defaults: UserDefaults, keeping said: [String]) async throws {
+        let next = HistoryStore(defaults: defaults, folder: folder.url)
+        next.load()
+        #expect(next.recent.entries.map(\.text) == said && next.recent.oldChats.isEmpty)
+        #expect(next.updateFailures == 0)
+        next.recent.add("Next", app: "Notes")
+        next.saveDictation()
+        #expect(await next.flush())
+        for text in ["Asked", "Answered", "draft", "private tail"] { #expect(try !onDisk().contains(text), "\(text)") }
+        #expect(
+            HistoryFile(url: folder.url.appendingPathComponent("history.json")).load().entries.count == said.count + 1)
+        #expect(try Set(files()).isDisjoint(with: old))
+    }
+
+    @Test("Off, on and a retry that all fail: the next launch still finishes deleting the chats")
+    func failedThenRelaunched() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try recent(defaults)
+        for name in old { try folder.write(name, "kept") }
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        store.keepHistory = false
+        store.keepHistory = true
+        store.retry()
+        #expect(store.updateFailures > 0)
+        _ = await store.flush()
+        #expect(try onDisk().contains("Asked"))
+        #expect(store.recent.entries.map(\.text) == ["Dictated"] && store.totals.days.map(\.dictations) == [1])
+        try setWritable(true)
+        try await expectGoneAfterRelaunch(defaults, keeping: ["Dictated"])
+        // Only the once: a launch after that has nothing left to delete.
+        try folder.write("turns.jsonl", "newer")
+        HistoryStore(defaults: defaults, folder: folder.url).load()
+        #expect(try files().contains("turns.jsonl"))
+    }
+
+    @Test("A history file that can't be read at that launch is left alone, and its chats go once it can")
+    func unreadableAtRelaunch() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try recent(defaults)
+        let saved = try onDisk()
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        store.keepHistory = false
+        store.keepHistory = true
+        _ = await store.flush()
+        try setWritable(true)
+        try folder.write("history.json", "damaged")
+        let next = HistoryStore(defaults: defaults, folder: folder.url)
+        next.load()
+        #expect(next.recent.recovery == .unreadable)
+        #expect(try onDisk() == "damaged")
+        try folder.write("history.json", saved)
+        try await expectGoneAfterRelaunch(defaults, keeping: ["Dictated"])
+    }
+
+    @Test("Turning history off gives up an unreadable file, so a later retry really replaces it")
+    func unreadableThenOff() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        _ = try recent(defaults)
+        let saved = try onDisk()
+        try folder.write("history.json", String(saved.dropLast()))
+        let store = HistoryStore(defaults: defaults, folder: folder.url)
+        store.load()
+        #expect(store.recent.recovery == .unreadable)
+        store.recent.add("Said since", app: "Notes")
+        try setWritable(false)
+        defer { try? setWritable(true) }
+        store.keepHistory = false
+        #expect(store.updateFailures > 0)
+        try setWritable(true)
+        store.keepHistory = true
+        store.retry()
+        #expect(store.updateFailures == 0)
+        #expect(await store.flush())
+        #expect(try !onDisk().contains("Asked"))
+        try await expectGoneAfterRelaunch(defaults, keeping: ["Said since"])
+    }
+
     private func files() throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: folder.url.path).sorted()
     }
