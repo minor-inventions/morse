@@ -110,6 +110,11 @@ before using Morse with sensitive information.
 
 ## Build from source
 
+For Omarchy, see the [source build and setup guide](Omarchy/README.md) for local dictation and
+meeting notes. The Omarchy app is unreleased.
+
+### Mac
+
 Install Xcode 27.1 or later. From the root of your clone, install the build tools and run the tests.
 
 ```sh

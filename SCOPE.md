@@ -7,7 +7,7 @@ against live in `.out-of-scope/`, one file each, with the reason.
 comes next. **Dictation remains the priority until ten testers use it daily.**
 
 **Every feature is meant for both the Mac and Omarchy.** What Morse decides and does is shared, and
-new shared logic is written in Blood (ADR 0096). Each platform has its own interface and its own way
+new shared logic is written in Blood (ADR 0098). Each platform has its own interface and its own way
 to reach the system: microphone, call audio, pasting, files, shortcuts, running models. Swift that
 works today moves one feature at a time, when Omarchy is ready to use it.
 

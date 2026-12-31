@@ -501,7 +501,7 @@ come from its binary artifact, which SwiftPM checks against the checksum in Spar
 manifest.
 
 The core in `Core/` is compiled on each build machine by **Blood**, which `scripts/core.sh` pins to a
-version and SHA-256 and downloads from its GitHub releases (ADR 0096). Its compiler and runtime are
+version and SHA-256 and downloads from its GitHub releases (ADR 0098). Its compiler and runtime are
 pre-alpha, and the library runs in Morse's process. It declares no access to files, the network
 or the system.
 
