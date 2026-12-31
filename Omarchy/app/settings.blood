@@ -1,0 +1,466 @@
+namespace morse_omarchy
+
+priv const WIDTH: f32 = 800.0
+priv const HEIGHT: f32 = 526.0
+priv const PAGES: [str; 5] = ["General", "Dictation", "Models", "Vocabulary", "History"]
+
+priv enum Action {
+    Page { index: u64 }
+    Paste
+    Clean
+    Mic
+    Pick { index: u64 }
+    Login
+    Remember
+    Clear
+    Add
+    Remove { index: u64 }
+    Copy { index: u64 }
+    Spoken { value: str }
+    Spelling { value: str }
+    Fetch { model: str }
+    None
+}
+
+priv struct Panel {
+    theme: Look
+    panel: ui.Color
+    highlight: ui.Color
+    prefs: Preferences
+    page: u64 = 0
+    notice: str = ""
+    action: Action = .None
+    picking: bool = false
+    devices: Vec<InputDevice> = []
+    login: bool = false
+    speech: bool = false
+    cleaner: bool = false
+    disabled: bool = false
+    downloading: str = ""
+    spoken: str = ""
+    spelling: str = ""
+    words: Vec<morse.text.Entry> = []
+    takes: Vec<str> = []
+    confirm: bool = false
+}
+
+priv fn font(size: f32) -> ui.Font { ui.Font { size_pt: size, face: ui.FACE_MONO } }
+
+priv fn label(mut v: ui.View<Action>, key: str, text: str, ink: ui.Color, size: f32) {
+    let style = v.style(ui.Style { color: .Some(ink), font: font(size) })
+    v.text(key, text, style)
+}
+
+priv fn button(mut v: ui.View<Action>, p: Panel, key: str, caption: str, selected: bool, move action: Action) {
+    let t = p.theme
+    let style = v.style(ui.Style {
+        color: .Some(if selected { t.bg } else { t.ink }),
+        bg: .Some(if selected { t.accent } else { p.highlight }),
+        hover_bg: .Some(if selected { t.ink } else { t.accent.with_alpha(0.3) }),
+        pad: ui.Insets.xy(13.0, 8.0), radius: t.radius, font: font(14.0),
+    })
+    v.button_styled(key, caption, style, move action)
+}
+
+priv fn rule(mut v: ui.View<Action>, p: Panel, key: str) {
+    let style = v.style(ui.Style { bg: .Some(p.theme.ink.with_alpha(0.16)) })
+    v.rect(key, ui.Box { h: .Fixed { pt: 1.0 }, style })
+}
+
+priv fn row(mut v: ui.View<Action>, p: Panel, key: str, title: str, note: str, value: str, enabled: bool, action: Action) {
+    v.row(key, ui.Box { align: .Center, gap: 12.0, h: .Fixed { pt: 56.0 } }) { mut v =>
+        v.col("text", ui.Box { gap: 6.0 }) { mut v =>
+            label(mut v, "title", title, p.theme.ink, 16.0)
+            if !note.is_empty() { label(mut v, "detail", note, p.theme.ink.with_alpha(0.82), 13.0) }
+        }
+        if action is .None { label(mut v, "value", value, p.theme.accent, 14.0) }
+        else { button(mut v, p, "change", value, enabled, action.clone()) }
+    }
+}
+
+priv fn state(value: bool) -> str { if value { "On " } else { "Off" } }
+
+priv fn brief(raw: str, n: u64) -> str {
+    let text = ""
+    let count: u64 = 0
+    for c in raw.chars() {
+        if count == n { return "$text…" }
+        std.text.push_char(mut text, c)
+        count = count + 1
+    }
+    text
+}
+
+priv fn general(mut v: ui.View<Action>, p: Panel) {
+    let mic = if p.prefs.mic.is_empty() { "System default" } else { "Unavailable" }
+    for device in p.devices {
+        if device.name == p.prefs.mic { mic = brief(device.description, 26) }
+    }
+    row(mut v, p, "mic", "Microphone", "Choose an audio input", if p.picking { "Close" } else { mic }, false, .Mic)
+    if p.picking {
+        for i in 0..p.devices.len() {
+            let input = p.devices[i]
+            button(mut v, p, "input$i", brief(input.description, 43), p.prefs.mic == input.name, .Pick { index: i })
+        }
+    }
+    row(mut v, p, "login", "Launch at login", "Keep dictation ready in the background", state(p.login), p.login, .Login)
+    rule(mut v, p, "divider")
+    label(mut v, "keys", "OMARCHY SHORTCUTS", p.theme.accent, 12.0)
+    row(mut v, p, "toggle", "Start or stop", "", "Alt + Space", false, .None)
+    row(mut v, p, "hold", "Hold to talk", "", "Right Alt", false, .None)
+    row(mut v, p, "cancel", "Cancel recording", "", "Alt + Shift + Esc", false, .None)
+}
+
+priv fn dictation(mut v: ui.View<Action>, p: Panel) {
+    row(mut v, p, "language", "Language", "Recognition on this device", "English", false, .None)
+    rule(mut v, p, "one")
+    row(mut v, p, "paste", "Paste automatically", "When off, copy to the clipboard instead.", state(p.prefs.paste), p.prefs.paste, .Paste)
+    rule(mut v, p, "two")
+    if p.disabled {
+        row(mut v, p, "off", "Local cleanup", "Disabled by MORSE_CLEANUP", "Off", false, .None)
+    } else {
+        row(mut v, p, "clean", "Local cleanup", "Tidy prose with OpenWhispr 0.8B.", state(p.prefs.cleanup), p.prefs.cleanup, .Clean)
+        if p.prefs.cleanup && !p.cleaner { button(mut v, p, "get", "Get the cleanup model", false, .Page { index: 2 }) }
+    }
+    label(mut v, "info", "Terminals and code editors skip model cleanup.", p.theme.ink, 13.0)
+}
+
+priv fn model_row(mut v: ui.View<Action>, p: Panel, key: str, name: str, detail: str, ready: bool) {
+    if ready { row(mut v, p, key, name, detail, "Installed", false, .None) }
+    else if !p.downloading.is_empty() {
+        row(mut v, p, key, name, detail, if p.downloading == key { "Downloading…" } else { "Not installed" }, false, .None)
+    } else { row(mut v, p, key, name, detail, "Download", false, .Fetch { model: key.clone() }) }
+}
+
+priv fn models(mut v: ui.View<Action>, p: Panel) {
+    label(mut v, "speech", "SPEECH TO TEXT", p.theme.accent, 12.0)
+    model_row(mut v, p, "nano", "Cohere Transcribe 2 Nano", "530 MB   /   Required for dictation", p.speech)
+    rule(mut v, p, "line")
+    label(mut v, "cleanup", "TEXT CLEANUP", p.theme.accent, 12.0)
+    model_row(mut v, p, "edit", "OpenWhispr Text Edit 0.8B", "529 MB   /   Optional   /   AGPL-3.0", p.cleaner)
+    rule(mut v, p, "end")
+    label(mut v, "info", "Downloads come from Hugging Face. Audio stays local.", p.theme.ink, 13.0)
+}
+
+priv fn vocabulary(mut v: ui.View<Action>, p: Panel) {
+    label(mut v, "hint", "Say a phrase and Morse will type your preferred spelling.", p.theme.ink, 13.0)
+    let style = v.style(ui.Style { bg: .Some(p.highlight), color: .Some(p.theme.ink), font: font(14.0), pad: ui.Insets.xy(9.0, 6.0) })
+    v.row("new", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+        v.field("say", "You say", p.spoken, ui.FieldSpec { style }, |move value| .Spoken { value: move value })
+        label(mut v, "to", "→", p.theme.accent, 16.0)
+        v.field("write", "Morse types", p.spelling, ui.FieldSpec { style }, |move value| .Spelling { value: move value })
+        button(mut v, p, "add", "Save", true, .Add)
+    }
+    rule(mut v, p, "line")
+    if p.words.is_empty() { label(mut v, "example", "Example     use effect  →  useEffect", p.theme.accent, 14.0) }
+    for i in 0..p.words.len() {
+        let word = p.words[i]
+        row(mut v, p, "entry$i", brief(word.written, 36), brief(word.said, 44), "Remove", false, .Remove { index: i })
+    }
+}
+
+priv fn history(mut v: ui.View<Action>, p: Panel) {
+    row(mut v, p, "keep", "Save recent dictations", "Last 20 texts on this device. No audio.", state(p.prefs.history), p.prefs.history, .Remember)
+    rule(mut v, p, "line")
+    if p.takes.is_empty() {
+        label(mut v, "empty", if p.prefs.history { "Your next dictation will appear here." } else { "History is off. Nothing has been saved." }, p.theme.ink, 14.0)
+    } else {
+        button(mut v, p, "clear", if p.confirm { "Confirm deletion" } else { "Clear history" }, false, .Clear)
+        for i in 0..p.takes.len() {
+            row(mut v, p, "take$i", brief(p.takes[i], 40), "", "Copy", false, .Copy { index: i })
+        }
+    }
+}
+
+priv fn draw_settings(p: Panel, mut v: ui.View<Action>) {
+    let t = p.theme
+    let base = v.style(ui.Style { bg: .Some(t.bg) })
+    let side = v.style(ui.Style { bg: .Some(p.panel), pad: ui.Insets.xy(16.0, 30.0) })
+    v.row("settings", ui.Box { h: .Fill, style: base }) { mut v =>
+        v.col("sidebar", ui.Box { style: side, w: .Fixed { pt: 198.0 }, h: .Fill, gap: 8.0 }) { mut v =>
+            v.row("brand", ui.Box { align: .Center, gap: 10.0, h: .Fixed { pt: 38.0 } }) { mut v =>
+                v.canvas("morse", ui.Size { w: 48.0, h: 30.0 }) { mut c, _ =>
+                    morse(mut c, .Rest, 1.0, 3.0, 3.0, 0.0, [0.0; 3], t.accent, p.panel)
+                }
+                label(mut v, "name", "Morse", t.ink, 22.0)
+            }
+            v.spacer("gap", .Fill, .Fixed { pt: 20.0 })
+            for i in 0..5 {
+                let active = p.page == i
+                let style = v.style(ui.Style {
+                    color: .Some(if active { t.bg } else { t.ink }),
+                    bg: .Some(if active { t.accent } else { p.panel }),
+                    hover_bg: .Some(if active { t.accent } else { p.highlight }),
+                    font: font(15.0), pad: ui.Insets.xy(12.0, 10.0), radius: t.radius,
+                })
+                v.button_box("page$i", PAGES[i], .Fill, .Fixed { pt: 42.0 }, style, .Page { index: i })
+            }
+            v.space()
+            label(mut v, "device", "ON DEVICE", t.accent, 12.0)
+            label(mut v, "platform", "Omarchy", t.ink, 14.0)
+        }
+        v.col("content", ui.Box { h: .Fill, gap: 18.0, pad: ui.Insets.all(30.0) }) { mut v =>
+            label(mut v, "heading", PAGES[p.page], t.ink, 25.0)
+            rule(mut v, p, "head")
+            v.scroll("body${p.page}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
+                if p.page == 0 { general(mut v, p) }
+                if p.page == 1 { dictation(mut v, p) }
+                if p.page == 2 { models(mut v, p) }
+                if p.page == 3 { vocabulary(mut v, p) }
+                if p.page == 4 { history(mut v, p) }
+            }
+            label(mut v, "status", p.notice, t.accent, 13.0)
+        }
+    }
+}
+
+priv fn receive(mut p: Panel, move msg: Action, move cmds: ui.Cmds<Action>) -> ui.Cmds<Action> {
+    match move msg {
+        .Spoken { value } => p.spoken = move value
+        .Spelling { value } => p.spelling = move value
+        other => p.action = move other
+    }
+    move cmds
+}
+
+priv fn success(program: str, args: [str]) -> bool needs { std.sys.Process } {
+    let cmd = std.sys.command(program)
+    for arg in args { std.sys.arg(mut cmd, arg) }
+    cmd.stderr = .Null
+    cmd.timeout_ns = 3_000_000_000
+    let result: Option<std.sys.BytesOutput> = try std.sys.run_bytes(cmd, 4096)
+    if result is .Some(r) { return r.status is .Code { code: 0 } }
+    false
+}
+
+priv fn installed(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Env } {
+    let path = std.sys.Env.var("MORSE_MODEL") ?? "$dir/cohere-nano.gguf"
+    p.speech = success("test", ["-s", path])
+    p.cleaner = success("test", ["-s", "$dir/openwhispr-small.gguf"]) && success("test", ["-x", "$dir/cleaner/morse-cleaner"])
+}
+
+priv fn microphones() -> Vec<InputDevice> needs { std.sys.Process } {
+    input_devices(out_text("pactl", ["--format=json", "list", "sources"]))
+}
+
+priv fn load_history(mut p: Panel) needs { std.sys.Fs, std.sys.Env } {
+    p.takes = []
+    for line in read_local("history").lines() {
+        if !line.is_empty() && p.takes.len() < 20 { p.takes.push(line.clone()) }
+    }
+}
+
+priv fn edit_word(mut p: Panel, said: str, written: str) needs { std.sys.Fs, std.sys.Env, Engine } {
+    let path = "${config_dir()}/words.txt"
+    let raw = if std.sys.Fs.exists(path) ?? true {
+        std.sys.Fs.read_text(path) catch { _ => { p.notice = "Could not read words.txt"; return } }
+    } else { "" }
+    let updated = change_word(raw, said, written)
+    if !save_local("words.txt", updated) { p.notice = "Could not save words.txt"; return }
+    p.words = morse.text.read_words(updated)
+    p.spoken = ""
+    p.spelling = ""
+    p.notice = if written.is_empty() { "Removed" } else { "Saved for the next dictation" }
+}
+
+priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env, Engine } {
+    let action = std.mem.replace(mut p.action, Action.None)
+    if action is .None { return }
+    p.notice = ""
+    if !(action is .Clear) { p.confirm = false }
+    if action is .Remember || action is .Paste || action is .Clean || action is .Pick { .. } {
+        let latest = preferences(read_local("settings"))
+        if latest.encode() != p.prefs.encode() {
+            p.prefs = latest
+            p.notice = "Settings changed elsewhere. Check them and try again."
+            return
+        }
+    }
+    let previous = p.prefs.encode()
+    match move action {
+        .Page { index } => {
+            p.picking = false
+            p.page = index
+            if index == 2 { installed(mut p, dir) }
+            if index == 3 { p.words = morse.text.read_words(read_local("words.txt")) }
+            if index == 4 { load_history(mut p) }
+        }
+        .Login => {
+            let verb = if p.login { "disable" } else { "enable" }
+            if success("systemctl", ["--user", verb, "morse-dictation.service"]) { p.login = !p.login }
+            else { p.notice = "Could not change the Morse login service" }
+        }
+        .Mic => {
+            p.picking = !p.picking
+            if p.picking { p.devices = microphones() }
+        }
+        .Pick { index } => {
+            if index < p.devices.len() { p.prefs.mic = p.devices[index].name.clone() }
+            p.picking = false
+        }
+        .Paste => p.prefs.paste = !p.prefs.paste
+        .Clean => p.prefs.cleanup = !p.prefs.cleanup
+        .Remember => p.prefs.history = !p.prefs.history
+        .Clear => {
+            if !p.confirm { p.confirm = true; p.notice = "Delete all saved dictations? Click again to confirm." }
+            else {
+                p.confirm = false
+                if save_local("history", "") { p.takes = []; p.notice = "History cleared" }
+                else { p.notice = "Could not clear history" }
+            }
+        }
+        .Copy { index } => {
+            if index < p.takes.len() {
+                p.notice = if copy(text_clip(p.takes[index], true)) { "Copied" } else { "Could not copy" }
+            }
+        }
+        .Add => {
+            let said = p.spoken.trim()
+            let written = p.spelling.trim()
+            let entries = morse.text.read_words("$said -> $written")
+            if entries.len() != 1 || said.contains("->") || said.contains("→") || said.contains("\n") || written.contains("\n") {
+                p.notice = "Enter a spoken phrase and its spelling."
+            } else { edit_word(mut p, entries[0].said, entries[0].written) }
+        }
+        .Remove { index } => {
+            if index < p.words.len() {
+                let said = p.words[index].said.clone()
+                edit_word(mut p, said, "")
+            }
+        }
+        .Fetch { model } => {
+            if success("systemd-run", ["--user", "--collect", "--unit=morse-download-$model", "--setenv=MORSE_HOME=$dir", "$dir/morse-model", model.clone()]) {
+                p.downloading = model.clone()
+                p.notice = "Downloading and verifying the model…"
+            } else { p.notice = "Could not start download. Check your installation." }
+        }
+        _ => {}
+    }
+    if previous != p.prefs.encode() {
+        if save_local("settings", p.prefs.encode()) { p.notice = "Saved for the next dictation" }
+        else { p.prefs = preferences(previous); p.notice = "Could not save settings" }
+    }
+}
+
+pub fn settings_window(home: str) -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, Engine } {
+    let .Some(theme) = read_look(home, .None) else { return 2 }
+    let panel = color(theme.raw, "dark_background", theme.bg)
+    let highlight = color(theme.raw, "lighter_background", theme.accent.with_alpha(0.2))
+    let p = Panel { theme, panel, highlight, prefs: preferences(read_local("settings")) }
+    let snapshot = std.sys.Env.var("MORSE_SETTINGS_PREVIEW") ?? ""
+    let dir = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
+    if snapshot.is_empty() { p.devices = microphones() }
+    p.disabled = cleaner_dir().is_empty()
+    installed(mut p, dir)
+    p.login = out_text("systemctl", ["--user", "is-enabled", "morse-dictation.service"]).trim() == "enabled"
+    let mode: ui.SurfaceMode = if snapshot.is_empty() { .Standard { min_w_pt: 780.0, min_h_pt: 450.0 } } else { .Headless { scale: .Scale1x } }
+    let win = ui.Window.open(WIDTH, HEIGHT, "Morse Settings", .Dark, mode)
+    if !win.is_open() { return 2 }
+    defer win.close()
+    let scene = ui.Scene.open<Action>(256, WIDTH, HEIGHT)
+    if !snapshot.is_empty() {
+        for i in 0..5 {
+            p.page = i
+            scene.invalidate()
+            let frame = scene.step_host_with(p, mut win, draw_settings)
+            let _ = win.present_offscreen(mut scene, frame, false)
+            if !win.screenshot("$snapshot/$i.png") { return 3 }
+        }
+        return 0
+    }
+    let checked: u64 = 0
+    let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    loop {
+        let frame = scene.step_host_with(p, mut win, draw_settings)
+        let _ = win.present(mut scene, frame, scene.wants_frame())
+        let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
+        if !win.poll_inputs_with(100, mut into, mut scene, mut p, ui.OutlineText { advance: 8.4 }, draw_settings, receive) { break }
+        if !(p.action is .None) {
+            apply(mut p, dir)
+            scene.invalidate()
+        }
+        let now = std.sys.Clock.now()
+        if now - checked > 1_000_000_000 {
+            checked = now
+            if !p.downloading.is_empty() && !success("systemctl", ["--user", "is-active", "--quiet", "morse-download-${p.downloading}.service"]) {
+                installed(mut p, dir)
+                let ok = if p.downloading == "nano" { p.speech } else { p.cleaner }
+                p.notice = if ok { "Download verified" } else { "Download failed. Try again." }
+                p.downloading = ""
+                scene.invalidate()
+            }
+            if p.page == 4 && p.prefs.history {
+                load_history(mut p)
+                scene.invalidate()
+            }
+            if read_look(home, .Some(p.theme.clone())) is .Some(next) {
+                p.panel = color(next.raw, "dark_background", next.bg)
+                p.highlight = color(next.raw, "lighter_background", next.accent.with_alpha(0.2))
+                p.theme = next
+                scene.invalidate()
+            }
+        }
+    }
+    0
+}
+
+@tag("native")
+test "settings navigation, dictation switch and vocabulary field receive input" {
+    let c = ui.Color.srgb(10, 20, 30, 1.0)
+    let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+    let p = Panel { theme, panel: c, highlight: c, prefs: Preferences {} }
+    let scene = ui.Scene.open<Action>(256, WIDTH, HEIGHT)
+    let window = ui.Window.headless(.Dark)
+    let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)
+    scene.input_with(mut p, .Down { x: 75.0, y: 173.0 }, draw_settings, receive)
+    scene.input_with(mut p, .Up { x: 75.0, y: 173.0 }, draw_settings, receive)
+    assert p.action is .Page { index: 1 }
+    p.page = 1
+    scene.invalidate()
+    let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)
+    let root = ui.key("settings").child("content")
+    scene.input_with(mut p, .Focus { id: root.child("body1").child("paste").child("change") }, draw_settings, receive)
+    scene.input_with(mut p, .Key { key: .Enter }, draw_settings, receive)
+    assert p.action is .Paste
+    p.page = 3
+    scene.invalidate()
+    let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)
+    scene.input_with(mut p, .Focus { id: root.child("body3").child("new").child("say") }, draw_settings, receive)
+    scene.input_with(mut p, .Commit { text: "my app" }, draw_settings, receive)
+    assert p.spoken == "my app"
+}
+
+@tag("native")
+test "settings survive reopening, vocabulary edits keep comments and history needs confirmation" {
+    provide { std.sys.Host, Engine } {
+        let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
+        assert !root.is_empty() && config_dir() == "$root/morse"
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let p = Panel { theme, panel: c, highlight: c, prefs: Preferences {} }
+        p.action = .Paste
+        apply(mut p, root)
+        p.action = .Clean
+        apply(mut p, root)
+        p.action = .Remember
+        apply(mut p, root)
+        let reopened = preferences(read_local("settings"))
+        assert !reopened.paste && !reopened.cleanup && reopened.history
+        assert save_local("words.txt", "# mine\n")
+        p.spoken = "My app"
+        p.spelling = "MyApp"
+        p.action = .Add
+        apply(mut p, root)
+        assert read_local("words.txt") == "# mine\nmy app -> MyApp\n"
+        p.action = .Remove { index: 0 }
+        apply(mut p, root)
+        assert read_local("words.txt") == "# mine\n"
+        assert save_local("history", "test take")
+        p.action = .Clear
+        apply(mut p, root)
+        assert read_local("history") == "test take"
+        p.action = .Clear
+        apply(mut p, root)
+        assert read_local("history").is_empty()
+    }
+}

@@ -2,6 +2,11 @@
 # morse down|up|cancel   the shortcut going down, coming up, or cancel. The first press starts Morse.
 # morse words            opens your words
 case "$1" in
+settings)
+    home=${MORSE_HOME:-$HOME/.local/share/morse}
+    export LD_LIBRARY_PATH="$home/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    exec "$home/morse" --settings
+    ;;
 down) s=USR1 ;; up) s=USR2 ;; cancel) s=HUP ;;
 words)
     file="${XDG_CONFIG_HOME:-$HOME/.config}/morse/words.txt"
@@ -18,7 +23,7 @@ WORDS
     fi
     exec omarchy-launch-editor "$file"
     ;;
-*) echo "usage: morse down|up|cancel|words" >&2; exit 2 ;;
+*) echo "usage: morse down|up|cancel|words|settings" >&2; exit 2 ;;
 esac
 if systemctl --user is-active --quiet morse-dictation; then
     exec systemctl --user kill --kill-whom=main --signal="$s" morse-dictation

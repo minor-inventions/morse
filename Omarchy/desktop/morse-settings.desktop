@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Morse Settings
+Comment=Configure offline dictation
+Exec=morse settings
+Icon=audio-input-microphone
+Terminal=false
+Categories=Settings;
+Keywords=Voice;Transcription;Microphone;

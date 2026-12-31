@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Used by both the installer and the settings window.
+set -euo pipefail
+home=${MORSE_HOME:-$HOME/.local/share/morse}
+mkdir -p "$home"
+case ${1:-} in
+nano)
+    model=$home/cohere-nano.gguf
+    sum=2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89
+    url=https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf
+    label='Cohere Transcribe 2 Nano (530 MB)'
+    ;;
+edit)
+    model=$home/openwhispr-small.gguf
+    sum=ff8c0e370a6be9cc4e0cc7937fe2cc14a3257a657d73e72c688e6de5248733a2
+    url=https://huggingface.co/OpenWhispr/openwhispr-text-edit-0.8b-GGUF/resolve/10d3c105d746f24f3ea7e18b151fef77ef62a39b/openwhispr-text-edit-0.8b-v1-Q4_K_M.gguf
+    label='OpenWhispr Text Edit 0.8B (529 MB, AGPL-3.0)'
+    ;;
+*) exit 2 ;;
+esac
+if echo "$sum  $model" | sha256sum --check --status 2>/dev/null; then exit 0; fi
+echo "Downloading $label"
+part=$(mktemp "$model.XXXXXXXX")
+trap 'rm -f "$part"' EXIT
+curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o "$part" "$url"
+echo "$sum  $part" | sha256sum --check --quiet
+mv "$part" "$model"

@@ -1,0 +1,76 @@
+namespace morse_omarchy
+
+pub struct Preferences {
+    paste: bool = true
+    cleanup: bool = true
+    history: bool = false
+    mic: str = ""
+}
+
+pub fn preferences(raw: str) -> Preferences {
+    let p = Preferences {}
+    for line in raw.lines() {
+        let pair = line.split("=")
+        if pair.len() != 2 { continue }
+        if pair[0] == "paste" { p.paste = pair[1] != "off" }
+        if pair[0] == "cleanup" { p.cleanup = pair[1] != "off" }
+        if pair[0] == "history" { p.history = pair[1] == "on" }
+        if pair[0] == "mic" { p.mic = pair[1].clone() }
+    }
+    p
+}
+
+priv fn flag(value: bool) -> str { if value { "on" } else { "off" } }
+
+pub fn Preferences.encode(p: Preferences) -> str {
+    "paste=${flag(p.paste)}\ncleanup=${flag(p.cleanup)}\nhistory=${flag(p.history)}\nmic=${p.mic}\n"
+}
+
+pub fn config_dir() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
+    "$config/morse"
+}
+
+pub fn read_local(name: str) -> str needs { std.sys.Fs, std.sys.Env } {
+    std.sys.Fs.read_text("${config_dir()}/$name") catch { _ => "" }
+}
+
+pub fn with_take(previous: str, text: str, enabled: bool) -> str {
+    if !enabled || text.trim().is_empty() { return previous.clone() }
+    let lines: Vec<str> = [text.replace("\n", " ").replace("\r", " ")]
+    for line in previous.lines() {
+        if lines.len() == 20 { break }
+        if !line.is_empty() { lines.push(line.clone()) }
+    }
+    std.text.join(lines, "\n")
+}
+
+pub fn change_word(raw: str, said: str, written: str) -> str {
+    let result = ""
+    for line in raw.lines() {
+        let entries = morse.text.read_words(line)
+        if entries.len() == 0 || entries[0].said != said { result = "$result$line\n" }
+    }
+    if !written.is_empty() { result = "$result$said -> $written\n" }
+    result
+}
+
+pub fn save_local(name: str, text: str) -> bool needs { Engine, std.sys.Env } {
+    let dir = config_dir()
+    Engine.save(std.bytes.of_str(dir), std.bytes.of_str(name), std.bytes.of_str(text)) == 0
+}
+
+@derive(std.Json)
+pub struct InputDevice { name: str = "", description: str = "" }
+
+pub fn input_devices(json: str) -> Vec<InputDevice> {
+    let devices: Vec<InputDevice> = [InputDevice { description: "System default" }]
+    let all = std.json.decode<Vec<InputDevice>>(json) catch { _ => return devices }
+    for device in all {
+        if !device.name.is_empty() && !device.name.ends_with(".monitor") && !device.name.contains("=") && !device.name.contains("\n") {
+            devices.push(device.clone())
+        }
+    }
+    devices
+}

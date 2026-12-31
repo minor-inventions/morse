@@ -10,6 +10,7 @@ priv const THREADS: i32 = 6
 pub struct Ears { priv raw: u64 }
 
 pub shareable extern service Engine {
+    fn save(dir: [u8], name: [u8], text: [u8]) -> i64 = "morse_ears_save"
     fn warm(home: [u8]) = "morse_ears_warm"
     fn clean(home: [u8], text: [u8], mut out: [u8]) -> i64 = "morse_ears_clean"
     fn open(model: [u8], threads: i32) -> Option<Ears> = "morse_ears_open"

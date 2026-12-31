@@ -3,6 +3,7 @@
 # compiler, the speech engine and the drawing library once, each checked against its checksum.
 #   build.sh          the app
 #   build.sh test     its tests
+#   build.sh test-settings    native Blood UI input tests, with clang
 # The app needs clang (`mise use -g conda:clang` if you have none). BLOOD_CC names another one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -66,7 +67,7 @@ exec "$clang" $plain --ld-path=/usr/bin/ld -DUI_LINUX_HAS_WGPU=1 -I"$work/cc/inc
 CC
     chmod +x "$work/cc/bin/clang"
     export BLOOD_CC=$work/cc/bin/clang
-    "$PWD/scripts/build-cleaner.sh" "$out/cleaner"
+    if [[ -z ${1:-} ]]; then "$PWD/scripts/build-cleaner.sh" "$out/cleaner"; fi
 fi
 export BLOOD_TOOLCHAIN=local LD_LIBRARY_PATH=$vendor/lib:$work/wgpu/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 cd "$work"
@@ -75,11 +76,17 @@ env -u BLOOD_OFFLINE "$blood" pkg fetch
 case "${1:-}" in
 test)
     # The Blood VM skips the C bindings. Exercise the worker separately.
-    cc -fsyntax-only -std=gnu11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c app/cleaner.c
+    cc -fsyntax-only -std=gnu11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c app/cleaner.c app/preferences.c
     "$blood" check app
-    "$blood" test app --engine vm
+    "$blood" test app --engine vm --skip-tag native
     cc -shared -fPIC -pthread app/cleaner.c -o cleaner-test.so
     python3 -I ../../tests/worker.py
+    ;;
+test-settings)
+    config=$(mktemp -d)
+    scratch+=("$config")
+    export MORSE_TEST_CONFIG=$config XDG_CONFIG_HOME=$config
+    "$blood" test app --tag native --engine native
     ;;
 "")
     "$blood" build morse_omarchy.main -o "$out/morse"
@@ -87,5 +94,5 @@ test)
     mkdir -p "$out/lib"
     cp -r "$vendor"/lib/* wgpu/lib/libwgpu_native.so "$out/lib/"
     ;;
-*) echo "usage: build.sh [test]" >&2; exit 2 ;;
+*) echo "usage: build.sh [test|test-settings]" >&2; exit 2 ;;
 esac

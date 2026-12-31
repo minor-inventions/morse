@@ -43,8 +43,9 @@ Clipboard history, a calculator, window snapping and plugins are not part of it.
 
 ## Omarchy
 
-Dictation is built, in Blood, and not released. Next: the search panel, starting with names and exact words,
-then meeting notes, then history and Insights. Apple Photos and Apple Intelligence stay Mac-only.
+Dictation and its settings window are built in Blood and unreleased. Settings cover the microphone,
+launch at login, dictation, downloads, vocabulary and opt-in history for the last 20 texts.
+Next comes search, starting with names and exact words, then meeting notes and Insights. Apple Photos and Apple Intelligence stay Mac-only.
 
 ## Not now
 

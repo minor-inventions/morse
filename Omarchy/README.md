@@ -3,7 +3,7 @@
 Dictation on Omarchy, on this machine only: hold the key, talk, and the words land in the window in front.
 Not released, and there's no package yet.
 
-`app/` contains the Blood app, including the pill, the microphone, pasting, and Morse's shared text rules from
+`app/` contains the Blood app, including settings, the pill, the microphone, pasting, and Morse's shared text rules from
 `Core/`. `ears.c` passes sound to the speech engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp),
 which runs Cohere Transcribe 2 Nano on the graphics chip, or on the processor without one.
 `desktop/` is how it joins Omarchy.
@@ -20,6 +20,26 @@ The last line gives Morse Omarchy's dictation keys (Alt+Space to start and stop,
 starts it at login. `omarchy default dictation superwhisper` goes back, then
 `systemctl --user disable --now morse-dictation` stops it starting. `./install.sh --remove` takes it out.
 
+## Settings
+
+Open **Morse Settings** from the launcher or run `morse settings`. The window follows the Omarchy theme.
+Opening it leaves the microphone closed. Changes apply on the next dictation.
+
+- **General** selects the microphone and controls whether the service starts at login.
+  Omarchy owns the recording shortcuts, which are shown for reference.
+- **Dictation** switches between pasting and copying, and turns local cleanup on or off.
+  Recognition currently uses English.
+- **Models** lists the installed models and downloads missing ones with checksum verification.
+- **Vocabulary** adds, replaces and removes rules in the same file as `morse words`.
+- **History** starts off. Enabling it saves the last 20 dictations as plain text in
+  `~/.config/morse/history` with owner-only file permissions. No audio is saved.
+  Turning it off stops new entries. Use **Clear history** to delete existing entries.
+  Uninstalling preserves settings, vocabulary and any saved history.
+
+To test the UI after building, run `./build.sh test-settings`. To open the build without installing,
+run `LD_LIBRARY_PATH="$PWD/.build/out/lib" .build/out/morse --settings` from this directory.
+It shares your settings with the installed app. An older service needs updating to read them.
+
 ## Use
 
 - Alt+Shift+Escape cancels.
@@ -32,12 +52,11 @@ starts it at login. `omarchy default dictation superwhisper` goes back, then
   Code windows skip it. If the worker fails, takes over four seconds or changes other words,
   Morse keeps the rule-based result. Review corrections before sending.
 - Set `MORSE_CLEANUP=off` when running `./install.sh` to skip the cleanup download.
-  To turn off an installed cleaner, set `Environment=MORSE_CLEANUP=off` in the
-  `[Service]` section of a user service override and restart `morse-dictation`.
+  A service override of `MORSE_CLEANUP=off` takes precedence over the switch in Settings.
 
 ## Not here yet
 
-Project names, the Mac's other code rules, history, and transcribing while you talk: a take of
+Project names, the Mac's other code rules and transcribing while you talk: a take of
 100 seconds took about 3 seconds to write down on a busy laptop. English only. After a paste you get back your clipboard's
 plain text or picture, but not its formatting or copied files.
 
