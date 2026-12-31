@@ -55,10 +55,8 @@ resolve: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -quiet
 
 # Command-line builds use private DerivedData folders. Only IDE builds need a source index.
-# Build the app (Debug, signed with the Apple Development identity). A prepared Cua Driver
-# that isn't the pinned one is prepared again first.
+# Build the app (Debug, signed with the Apple Development identity).
 build: gen
-    scripts/cua.sh refresh
     {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO
 
 # The unsigned check has its own build products and reuses the seeded package cache. Nothing
@@ -80,7 +78,7 @@ run *args:
 _run-here *args: build
     scripts/app-lock.sh scripts/relaunch.sh "{{app}}" "$@"
 
-# Check desktop interactions on a free local Mac. Use windows or composer, or --inspect with a suite.
+# Check desktop interactions on a free local Mac. Use windows, or --inspect with a suite.
 [positional-arguments]
 hunt *args:
     @python3 scripts/hunt.py "$@"
@@ -109,52 +107,6 @@ _live-test-here *args: build
     swiftc -o .build/live-test scripts/live-test/*.swift
     scripts/app-lock.sh scripts/live-test-run.sh "{{app}}" "$@"
 
-_prepare-live-do:
-    scripts/cua.sh ensure
-
-# Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
-# mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
-# it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc, and
-# `--drive` runs it in Drive mode, for this launch only. Needs installed Morse closed. Runs here, on what's on screen. Header
-# of scripts/live-do/main.swift.
-live-do request *flags: _prepare-live-do build _live-do
-    scripts/cua.sh check "{{app}}"
-    scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
-
-# Do it's task suite (evals/do/suite.json), live like live-do: each task `--runs N` times (3),
-# then a table of passes and each phase from key release (transcript, observe, first planner
-# byte, first line, gate, the step) as medians. `--only gmail,reply`, `--decider off|openAI`,
-# `--json <file>`. `--held-out` runs the tasks nobody tunes on, totals only. Works in Chrome windows of
-# its own; uses the planner picked in Settings. `--typed --only tab-next,read-down` sends fixed chat requests.
-do-suite *flags: _prepare-live-do build _live-do
-    scripts/cua.sh check "{{app}}"
-    scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
-
-# The suite's page tasks by Morse's own agent on hidden pages, six at once: nothing on screen, nobody
-# speaking, on a Mac in use. Skips speech, Accessibility and Cua Driver, which `do-suite` covers. Takes
-# `--runs N`, `--only`, `--held-out` and `--json` too.
-do-suite-pages *flags: build _live-do
-    scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json --pages 6 {{flags}}
-
-# Run the named Do it regressions without a model, desktop or microphone.
-do-coverage:
-    python3 scripts/do_coverage.py
-
-# Is the suite itself right? Plays each page task's own solution in a headless Chrome and grades it:
-# solved passes, untouched fails, a stray change fails. No Morse, no model, nothing on screen.
-do-suite-check: _live-do
-    .build/live-do --suite evals/do/suite.json --check
-
-# Check typed fixtures and reports without launching Morse or touching the desktop.
-do-suite-input-test:
-    mkdir -p .build
-    GLOBIGNORE=scripts/live-do/main.swift; swiftc -D DEBUG -o .build/live-do-input-test App/AppModel/LiveDoFixture.swift scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift scripts/live-do/tests/main.swift
-    .build/live-do-input-test
-
-_live-do:
-    mkdir -p .build
-    swiftc -D DEBUG -o .build/live-do App/AppModel/LiveDoFixture.swift scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
-
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
 [positional-arguments]
@@ -173,7 +125,6 @@ install *args:
     scripts/on-host.sh install {{args}}
 
 _install-build: (_gen "release")
-    scripts/cua.sh ensure
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath .build/xcode-release {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO
 
@@ -207,106 +158,6 @@ core-test:
 test *args: _core
     @if [[ ! -d Packages/MorseKit/.build/checkouts ]]; then scripts/seed-packages.sh tests; fi
     cd Packages/MorseKit && swift test {{spm}} "$@"
-
-# Prepare Cua Driver for this worktree. Install and archive do this automatically.
-prepare-cua:
-    scripts/cua.sh prepare
-
-# Background clicks in a disposable window, including the next picture. Needs Screen Recording and Accessibility.
-cua-bench runs="10":
-    scripts/cua.sh ensure
-    swiftc -swift-version 6 scripts/cua-bench/main.swift -o .build/CuaCounter
-    MORSE_CUA_BENCH="$PWD/.build" MORSE_CUA_RUNS={{quote(runs)}} scripts/app-lock.sh just test --filter LiveCuaTests
-
-# Replay local tasks in new TextEdit and Chrome instances, alternating display and window settling.
-window-tasks runs="5":
-    scripts/cua.sh ensure
-    MORSE_WINDOW_TASKS="$PWD" MORSE_WINDOW_RUNS={{quote(runs)}} scripts/app-lock.sh just test --filter LiveWindowTasks
-
-# Local signing overrides apply to the Dev benchmark build only.
-_planner mode runs:
-    if [[ -f .build/benchmark-local.xcconfig && -z "${XCODE_XCCONFIG_FILE:-}" ]]; then export XCODE_XCCONFIG_FILE="$PWD/.build/benchmark-local.xcconfig"; fi; just live-test --here --planner-benchmark {{quote(mode)}} {{quote(runs)}}
-
-# The calendar questions through `calendar find` and through the screen loop on a test page,
-# with Morse Dev's ChatGPT plan: time, model calls and right answers per task (CalendarBenchmark).
-planner-calendar runs="3":
-    just _planner calendar {{quote(runs)}}
-
-# The same tasks on this Mac's real calendars and in the Calendar app: timings, model calls and
-# pass or fail only, no event text. Its own "Morse test" events are undone (CalendarLiveBenchmark).
-# Opened through Launch Services, so macOS asks Morse Dev, not the terminal, for Calendar access.
-planner-calendar-live runs="5": build
-    #!/usr/bin/env bash
-    set -uo pipefail
-    out=$(mktemp -t calendar-live)
-    scripts/app-lock.sh open -W -n --env MORSE_LIVE_TEST=1 --env NSUnbufferedIO=YES --stdout "$out" --stderr "$out" \
-        "$PWD/{{app}}" --args --planner-benchmark calendarLive {{quote(runs)}}
-    cat "$out"
-    grep -q "^Failed trials 0" "$out"
-
-# Compare Background paths with real local transcription and Morse Dev's ChatGPT plan.
-planner-tasks runs="6":
-    just _planner tasks {{quote(runs)}}
-
-# Verify the signed Dev app, privacy grants and account selection without a planner request.
-planner-preflight:
-    just _planner preflight 1
-
-# Same live task and native watcher across Terra with effort omitted, Terra none and Luna none.
-planner-models runs="6":
-    just _planner models {{quote(runs)}}
-
-# Replay split and batched field edits through Cua in disposable Chrome, without a cloud planner.
-field-replay runs="3":
-    just _planner fieldReplay {{quote(runs)}}
-
-# Compare Terra with reasoning off, low and medium on a form with two visible fields (uses plan quota).
-planner-fields runs="6":
-    just _planner fields {{quote(runs)}}
-
-# Nine realistic workflow cases with scripted replies, no cloud planner.
-workflow-replay:
-    just _planner workflowReplay 3
-
-# Matched workflow cases on live Terra with reasoning off, low and medium (uses plan quota).
-planner-workflows:
-    just _planner workflows 3
-
-# Acknowledge the first room click but leave the draft unchanged. Nine live Terra trials.
-planner-dropped-selection:
-    just _planner droppedSelection 3
-
-# Script six approval and reimbursement cases across fresh TextEdit and Chrome instances.
-ledger-replay:
-    just _planner ledgerReplay 3
-
-# Live Terra comparison on six multi-app cases. Pass none for just the six baseline trials.
-planner-ledger effort="all":
-    just _planner {{ if effort == "all" { "ledger" } else if effort == "none" { "ledgerNone" } else { error("Use all or none") } }} 3
-
-# Diagnose the three expense reports with live Terra and reasoning off (uses plan quota).
-planner-expenses:
-    just _planner expensesNone 3
-
-# Three scripted ask-and-resume cases, no cloud planner.
-clarification-replay:
-    just _planner clarificationReplay 3
-
-# Nine ambiguous expense trials across Terra none, low and medium (uses plan quota).
-planner-clarification:
-    just _planner clarification 3
-
-# Six matched requests per effort. Use none, reasoning (Low and Medium) or all. Uses plan quota.
-planner-clarification-pairs effort="none":
-    just _planner {{ if effort == "none" { "clarificationPairs" } else if effort == "reasoning" { "clarificationReasoning" } else if effort == "all" { "clarificationAll" } else { error("Use none, reasoning or all") } }} 3
-
-# Eight synthetic forms across three live planner efforts. No UI or input. Uses plan quota.
-planner-decisions:
-    just _planner fieldDecisions 1
-
-# Verify the helper and bundled notices offline. Needs just prepare-cua.
-test-cua-package:
-    scripts/test-cua.sh
 
 # End-to-end speech test: `say` speaks a prompt, the default model transcribes it
 test-e2e: _core
@@ -367,20 +218,6 @@ meeting-eval: _core
 dictation-eval *models:
     scripts/dictation-eval.sh "$@"
 
-# Score how well the assistant hears app names and your own words: how many it gets right plainly and
-# then listening for them, and whether everyday sentences stay as they were. `--all` prints each change,
-# `--assistant mac` uses the apps on this Mac, `--mine apps` your own recordings.
-eval-assistant *args: _core
-    cd Packages/MorseKit && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/assistant-names.json" --words evals/assistant-words.txt --assistant evals/assistant-apps.txt {{args}}
-
-# The decision model's judgment set (evals/decisions/set.json): right answers per question and
-# time per call (p50, p95) for the rules alone, and with OPENAI_API_KEY in the environment also
-# OpenAI Decisions and rules+OpenAI, billed per input token. `--backend rules|openai|combined`,
-# `--backend openrouter --model ID` uses OPENROUTER_API_KEY and may incur charges.
-# `--repeat N`, `--all` prints every answer, `--json <file>`.
-decide-eval *args: _core
-    cd Packages/MorseKit && swift run {{spm}} --quiet morse-decide --set "{{justfile_directory()}}/evals/decisions/set.json" {{args}}
-
 # Research tool: the eval clips through Parakeet, other local models and Deepgram's
 # streaming API: end of audio → final text (p50/p90), accuracy, peak memory. Deepgram needs
 # a key in the Keychain; `py:` models need the venv in Tools/speech-bench/python
@@ -399,26 +236,12 @@ speech-bench *args: _core
 scoreboard *args:
     scripts/scoreboard.sh {{args}}
 
-# Record your own voice in one sitting of under 20 minutes: the 30 dictation prompts (for
-# `just eval --mine`), 40 questions for the assistant, 10 messy dictations (`just eval --mine messy`)
-# and 23 requests, most naming an app (`just eval-assistant --mine apps`, `--part apps` records them alone). Clips stay in
+# Record your own voice in one sitting: the 30 dictation prompts (for `just eval --mine`) and
+# 10 messy dictations (`just eval --mine messy`). Clips stay in
 # ~/Library/Application Support/Morse/Recordings, never the repo. Resume any time;
-# `--redo <id>` records one again, `--part questions` does one part.
+# `--redo <id>` records one again, `--part messy` does one part.
 record-evals *args: _core
     cd Packages/MorseKit && swift run {{spm}} --quiet -c release morse-record --evals "{{justfile_directory()}}/evals" {{args}}
-
-# `just do --dry-run --text "open gmail"`: looks at the screen, asks the planner and prints
-# each command as it streams in, with the input it would cause. `--live --cua
-# "$PWD/.build/cua/cua-driver"` carries the commands out in Background mode (after `just
-# prepare-cua`), `--drive` with the real pointer and keyboard; a step that could send, delete
-# or pay waits on a 3 s countdown (Ctrl-C stops it), and with OPENAI_API_KEY set the gate also
-# asks OpenAI Decisions. `--provider openai|anthropic[:model]` (OPENAI_API_KEY,
-# ANTHROPIC_API_KEY) or `chatgpt:<model>` (Morse's ChatGPT sign-in), `--app <name>`, `--turns
-# N`. Needs Screen Recording and Accessibility for the terminal. Step timings, never words:
-# agent-steps.jsonl in ~/Library/Application Support/Morse Dev (Morse until Morse Dev has run here).
-[positional-arguments]
-do *args: _core
-    cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"
 
 # Fix formatting
 format:
@@ -462,16 +285,6 @@ failures *args:
 trace *args:
     @python3 scripts/diagnostics.py trace "$@"
 
-# Replay a saved visual in the offline Debug renderer.
-[positional-arguments]
-replay *args:
-    @python3 scripts/diagnostics.py replay "$@"
-
-# Save one opt-in artifact as a local regression fixture with an expected outcome.
-[positional-arguments]
-eval-add *args:
-    @python3 scripts/diagnostics.py eval-add "$@"
-
 # Summarize outcomes and latency by feature, route and model.
 [positional-arguments]
 health *args:
@@ -492,12 +305,7 @@ investigate *args:
 eval-cases *args:
     @python3 scripts/diagnostics.py eval-cases "$@"
 
-# Run deterministic quality checks. Optionally add accuracy, visual results and diagnostic exports.
+# Run deterministic quality checks. Optionally add accuracy and diagnostic exports.
 [positional-arguments]
 quality *args:
     @python3 scripts/quality.py "$@"
-
-# Compare live drawing conversations from one or more Debug evaluation folders.
-[positional-arguments]
-conversation-report +folders:
-    swift scripts/conversation-report.swift "$@"

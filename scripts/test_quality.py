@@ -7,7 +7,6 @@ import unittest
 from unittest.mock import patch
 
 import quality
-import do_coverage
 
 
 class QualityTests(unittest.TestCase):
@@ -18,37 +17,13 @@ class QualityTests(unittest.TestCase):
 
     def test_missing_skipped_and_failed_coverage(self):
         self.assertEqual(quality.coverage(self.file)["status"], "failed")
-        with patch.object(quality, "SUITES", {"dictation": ["Take"], "assistant": ["Run"]}):
+        with patch.object(quality, "SUITES", {"dictation": ["Take"], "setup": ["Run"]}):
             for outcome in ("<skipped/>", "<failure/>", "<error/>", ""):
                 self.file.write_text('<testsuite><testcase classname="Kit.Take"/>'
                                      f'<testcase classname="Kit.Run">{outcome}</testcase></testsuite>')
                 result = quality.coverage(self.file)
                 self.assertEqual(result["status"], "failed" if outcome else "passed")
                 self.assertEqual(result["areas"]["dictation"], 1)
-
-    def test_do_coverage_requires_each_named_check(self):
-        groups = {area: [f"{area}Tests.case{i}" for i in range(4)] for area in do_coverage.AREAS}
-        self.assertEqual(len(do_coverage.cases(groups)), 24)
-        groups["routing"][1] = groups["direct"][0]
-        with self.assertRaises(ValueError):
-            do_coverage.cases(groups)
-        for outcome in ("<skipped/>", "<failure/>", "<error/>"):
-            self.file.write_text('<testsuite><testcase classname="Kit.TakeTests" name="ok()"/>'
-                                 '<testcase classname="Kit.TakeTests" name="mixed(a:)"/>'
-                                 f'<testcase classname="Kit.TakeTests" name="mixed(b:)">{outcome}</testcase>'
-                                 '</testsuite>')
-            self.assertEqual(do_coverage.passed(self.file), {"TakeTests.ok"})
-
-    def test_visual_content_and_completion(self):
-        lines = ["provider"] + [f"{name} expects flow\n{name} rendered 1 seconds" for name in quality.VISUALS]
-        self.file.write_text("\n".join(lines))
-        with self.assertRaises(ValueError):
-            quality.visual_results(self.file)
-        lines.append("done")
-        self.file.write_text("\n".join(lines))
-        self.assertEqual(quality.visual_results(self.file)["passed"], 19)
-        self.file.write_text("\n".join(lines).replace("edit rendered 1 seconds", "edit wrong flow or content"))
-        self.assertEqual(quality.visual_results(self.file)["failed"], ["edit"])
 
     def test_inconclusive_and_failure_precedence(self):
         checks = {"swift": {"status": "passed"}, "field": {"status": "insufficient"}}
@@ -61,7 +36,7 @@ class QualityTests(unittest.TestCase):
 
     def test_combined_report_detects_model_regression(self):
         def sample(start, model, duration):
-            return [dict(id=str(uuid.UUID(int=start+i)), route="draw", chat=True, feature="visual",
+            return [dict(id=str(uuid.UUID(int=start+i)), feature="dictation",
                          model=model, provider="other", started=i, events=[], durationMS=duration,
                          outcome="committed") for i in range(10)]
 

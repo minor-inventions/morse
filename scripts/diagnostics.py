@@ -1,4 +1,4 @@
-"""Inspect metadata without loading chat history. Only explicit replay launches Morse Dev."""
+"""Inspect metadata without loading history or launching Morse."""
 
 import argparse
 import collections
@@ -7,9 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
-import tempfile
 import uuid
 import zipfile
 
@@ -19,16 +17,10 @@ import diagnostic_investigation as investigation
 UTC = dt.timezone.utc
 BAD = {"failed", "degraded", "interrupted"}
 OUTCOMES = BAD | set("running playback passedThrough clarification committed recovered stopped".split())
-EXPECT = "rendered invalid incomplete limit control stages visibility motion slider assembly joint rewind".split()
 HINTS = {
     "audio": "DictationSession.swift", "transcribe": "Pipeline.swift", "cleanup": "Pipeline.swift",
     "paste": "DictationSession+Paste.swift", "modelLoad": "SpeechModels.swift", "download": "LocalLibrary.swift",
-    "microphone": "AppModel+Setup.swift", "accessibility": "AppModel+Setup.swift", "screen": "AppModel+Setup.swift",
-    "control": "DoCoordinator+Ready.swift", "planner": "AgentSession.swift",
-    "privacy": "VisualSession.swift", "routing": "VisualRoute.swift",
-    "generation": "VisualSession.swift", "validation": "Flow.swift",
-    "renderer": "GeneratedRenderer.swift", "selection": "GeneratedScene.swift",
-    "delivery": "DoCoordinator+Visual.swift", "spatial": "GeneratedScene.swift",
+    "microphone": "AppModel+Setup.swift", "accessibility": "AppModel+Setup.swift",
 }
 ERRORS = set("permissionMissing appChanged appUnknown copyForLater failed denied mismatch interrupted noWords digitalSilence copyFailed copied discarded inputUnconfirmed noProgress unavailable blocked stale invalid incomplete limit amounts rejected displayFailed notSetUp badKey badModel busy offline unreachable timeout refused cutOff server unknown".split())
 
@@ -71,6 +63,9 @@ def records(data):
         seen.add(key)
         row["id"] = key
         row["started"] = stamp(row["started"]).isoformat()
+        # Exports from before the Assistant was removed also name a route and whether it was a chat.
+        row.setdefault("route", "local")
+        row.setdefault("chat", False)
         require(row["route"] in ("draw", "edit", "explain", "guide", "act", "local", "clarify"))
         require(type(row["chat"]) is bool and isinstance(row["events"], list) and len(row["events"]) <= 80)
         require(set(row) <= set("id chat durationMS events model outcome provider route started kind feature build".split()))
@@ -99,24 +94,16 @@ def select(rows, prefix):
 
 def finding(row):
     if row["outcome"] == "interrupted" and not any(e["code"] == "interrupted" for e in row["events"]):
-        return "interrupted", "VisualDiagnostics.swift"
+        return "interrupted", "Diagnostics.swift"
     events = row["events"]
     issues = [e for e in events if e["code"] in ERRORS and e["stage"] not in ("delivery", "selection")]
     if not issues:
         issues = [e for e in events if e["code"] in ERRORS or e["code"] == "switchedFormat"]
     if not issues:
-        return row["outcome"], "DoCoordinator+Visual.swift"
+        return row["outcome"], "Diagnostics.swift"
     e = issues[-1]
     code = e.get("quality", e["code"])
-    if row.get("feature") == "assistant":
-        if e["stage"] == "privacy":
-            return "privacy." + code, "AgentRun.swift"
-        if e["stage"] in ("audio", "transcribe", "microphone"):
-            return e["stage"] + "." + code, "DoCoordinator+Take.swift"
-        if e["stage"] in ("screen", "accessibility"):
-            return e["stage"] + "." + code, "DoCoordinator+Ready.swift"
-    source = "SpatialQuality.swift" if "quality" in e else HINTS.get(e["stage"], "DoCoordinator+Visual.swift")
-    return e["stage"] + "." + code, source
+    return e["stage"] + "." + code, HINTS.get(e["stage"], "Diagnostics.swift")
 
 
 def inspect(args):
@@ -186,64 +173,10 @@ def inspect(args):
         print(item["started"], item["id"][:8], item["outcome"], item["signal"], item["inspect"])
 
 
-def replay(args):
-    data = read(Path(args.source))
-    require(data.get("replaySchema") == 1, "Metadata has no scenes. Use a separately saved Morse Replay JSON.")
-    items = data["items"]
-    require(1 <= len(items) <= 20)
-    for item in items:
-        require(str(uuid.UUID(item["id"])) == item["id"].lower())
-        require(set(item) <= {"id", "attempt", "flow", "program"})
-        require(("flow" in item) != ("program" in item))
-    if not args.id:
-        print(json.dumps([{"id":i["id"], "attempt":i.get("attempt","final")} for i in items]))
-        return
-    matches = select(items, args.id)
-    if args.attempt is not None:
-        matches = [i for i in matches if i.get("attempt") == args.attempt]
-    elif len(matches) > 1:
-        matches = [i for i in matches if "attempt" not in i]
-    require(len(matches) == 1, "Choose a captured --attempt or a trace with a final scene")
-    item = matches[0]
-    payload = json.dumps(item, ensure_ascii=False).encode()
-    require(len(payload) <= 524288, "Scene exceeds replay limit")
-    expected = args.expect or data.get("expected", "rendered")
-    require(expected in EXPECT)
-    if args.command == "eval-add":
-        root = Path(".context/visual-regressions")
-        root.mkdir(mode=0o700, parents=True, exist_ok=True)
-        path = root / (str(uuid.UUID(item["id"])) + "-" + str(item.get("attempt", "final")) + ".json")
-        with path.open("x") as output:
-            json.dump(dict(replaySchema=1, items=[item], expected=expected), output)
-        print(json.dumps({"fixture":str(path),"expected":expected}))
-        return
-    folder = Path(tempfile.mkdtemp(prefix="morse-replay-", dir="/tmp"))
-    input_file = folder / "input.json"
-    try:
-        input_file.write_bytes(payload)
-        subprocess.run(["just","snapshots","--here",str(folder),"MORSE_SNAPSHOT_CASE=1"], check=True, stdout=sys.stderr)
-        actual = (folder / "outcome.txt").read_text().strip()
-    finally:
-        input_file.unlink(missing_ok=True)
-    result = dict(actual=actual, expected=expected, passed=actual == expected, folder=str(folder))
-    if args.baseline:
-        before = Path(args.baseline)
-        require((before / "outcome.txt").is_file(), "Expected a previous replay directory")
-        changed = []
-        for name in ["outcome.txt", "render.png", "control.png"] + [f"frame-{i}.jpg" for i in range(4)]:
-            a, b = before / name, folder / name
-            if a.is_file() != b.is_file() or (a.is_file() and (a.stat().st_size != b.stat().st_size or a.read_bytes() != b.read_bytes())):
-                changed.append(name)
-        result["changedFiles"] = changed
-    print(json.dumps(result))
-    if actual != expected:
-        raise SystemExit(1)
-
-
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["diagnose","failures","trace","replay","eval-add","health","regressions","investigate","eval-cases"])
+    parser.add_argument("command", choices=["diagnose","failures","trace","health","regressions","investigate","eval-cases"])
     parser.add_argument("--save-cases", action="store_true")
     parser.add_argument("id", nargs="?")
     parser.add_argument("source", nargs="?")
@@ -252,15 +185,7 @@ def main():
     parser.add_argument("--last")
     parser.add_argument("--dev", action="store_true")
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--attempt", type=int, choices=range(4))
-    parser.add_argument("--expect", choices=EXPECT)
-    parser.add_argument("--baseline")
     args = parser.parse_intermixed_args()
-    if args.command not in ("replay", "eval-add"):
-        require(args.attempt is None and not args.expect and not args.baseline, "Replay options need replay")
-    else:
-        require(not args.dev and not args.last, "Use a saved capture for replay")
-        require(not args.baseline or args.command == "replay", "Only replay accepts a baseline")
     require(not args.save_cases or args.command == "investigate", "Use --save-cases with investigate")
     require(not args.build or args.command in ("health", "regressions", "investigate"), "Unsupported build filter")
     require(not args.base_build or args.command == "regressions", "Use --base-build with regressions")
@@ -272,20 +197,14 @@ def main():
     if args.command in ("diagnose", "failures", "health", "investigate"):
         require(not args.source, "Use one source")
         args.source = args.id
-    if args.command in ("replay", "eval-add"):
-        if not args.source:
-            args.source, args.id = args.id, None
-        require(args.source and (args.id or args.command == "replay"), "Use ID and replay file")
-        replay(args)
-    else:
-        require(args.command != "trace" or args.id, "Pass a trace ID")
-        inspect(args)
+    require(args.command != "trace" or args.id, "Pass a trace ID")
+    inspect(args)
 
 
 if __name__ == "__main__":
     try:
         main()
     except (ValueError, OSError, TypeError, KeyError, AttributeError, OverflowError, RecursionError,
-            zipfile.BadZipFile, RuntimeError, subprocess.CalledProcessError) as error:
-        print(str(error) if type(error) is ValueError else "Unable to read or replay this input", file=sys.stderr)
+            zipfile.BadZipFile, RuntimeError) as error:
+        print(str(error) if type(error) is ValueError else "Unable to read this input", file=sys.stderr)
         sys.exit(2)

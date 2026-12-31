@@ -25,7 +25,7 @@ app=(. ':(exclude)docs' ':(exclude)research' ':(exclude).agents' ':(exclude).cla
      ':(exclude)scripts/ci-mtimes.py' ':(exclude)scripts/ci-rebuild.sh' ':(exclude)scripts/ci-trim-packages.sh'
      ':(exclude)scripts/test-ci-trim-packages.sh' ':(exclude)scripts/test-guardrails.sh'
      ':(exclude)scripts/check_readme.py' ':(exclude)scripts/test_check_readme.py'
-     ':(exclude)scripts/live-do' ':(exclude)scripts/live-test' ':(exclude)scripts/relaunch.sh'
+     ':(exclude)scripts/live-test' ':(exclude)scripts/relaunch.sh'
      ':(exclude)scripts/app-lock.sh')
 
 ship() { echo "ship=$1"; echo "beta: $2" >&2; exit 0; }

@@ -100,7 +100,8 @@ import Testing
     /// Each step's line, or what it threw. Reading blocks, so it gets a thread of its own, as in
     /// the app: blocking a test's thread can starve every other test on a small Mac.
     private static func read(
-        _ script: String, _ steps: @escaping @Sendable (AgentProcess, (() throws -> Data) -> Void) throws -> Void
+        _ script: String,
+        _ steps: @escaping @Sendable (AgentProcess, AgentJob, (() throws -> Data) -> Void) throws -> Void
     ) async throws -> [String] {
         try await withCheckedThrowingContinuation { done in
             DispatchQueue(label: "AgentProcessLineTests").async {
@@ -109,10 +110,11 @@ import Testing
                         let child = Process()
                         child.executableURL = URL(filePath: "/bin/sh")
                         child.arguments = ["-c", script]
-                        let pipe = try AgentProcess(helper: child, timeout: 30)
+                        let job = AgentJob()
+                        let pipe = try AgentProcess(child, job: job, timeout: 30)
                         defer { pipe.close() }
                         var seen: [String] = []
-                        try steps(pipe) { line in
+                        try steps(pipe, job) { line in
                             do { seen.append(String(decoding: try line(), as: UTF8.self)) } catch {
                                 seen.append("\(error)")
                             }
@@ -123,26 +125,23 @@ import Testing
         }
     }
 
-    @Test("A timeout mid-line loses nothing, and a child dying mid-line ends the reading")
-    func timeoutThenDeath() async throws {
+    @Test("A line arriving in pieces is whole, and a child dying mid-line ends the reading")
+    func piecesThenDeath() async throws {
         let seen = try await Self.read(
             "printf 'ready\\nfirst '; read -r go; printf 'half\\n\\nunfinished'; kill -9 $$"
-        ) { pipe, note in
+        ) { pipe, _, note in
             note { try pipe.line() }
-            try pipe.beginRequest(timeout: 0.05)
-            note { try pipe.line() }
-            try pipe.beginRequest(timeout: 30)
             try pipe.send([:])
             for _ in 0..<3 { note { try pipe.line() } }
         }
-        #expect(seen == ["ready", "timeout", "first half", "", "cutOff"])
+        #expect(seen == ["ready", "first half", "", "cutOff"])
     }
 
     @Test("Cancelling mid-line stops the reading")
     func cancellation() async throws {
-        let seen = try await Self.read("printf 'ready\\nhalf'; read -r go") { pipe, note in
+        let seen = try await Self.read("printf 'ready\\nhalf'; read -r go") { pipe, job, note in
             note { try pipe.line() }
-            pipe.interrupt()
+            job.cancel()
             note { try pipe.line() }
         }
         #expect(seen == ["ready", "CancellationError()"])

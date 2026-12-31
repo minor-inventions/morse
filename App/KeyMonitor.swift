@@ -7,7 +7,8 @@ extension KeyboardShortcuts.Name {
     /// Each action's one key, or its hold key when there are two.
     static let dictate = Self("dictate")
     static let dictateTap = Self("dictateTap")
-    static let controlMac = Self("controlMac")
+    /// Named for the Assistant that used it before.
+    static let search = Self("controlMac")
     /// Esc, registered only while Morse is listening, so it doesn't also
     /// reach the app in front.
     static let cancelListening = Self("cancelListening")
@@ -35,9 +36,7 @@ final class KeyMonitor {
     /// A key event, and the action whose key it was. Esc has no action: it goes to
     /// whichever is listening.
     var onEvent: (Trigger.Event, Action?) -> Void = { _, _ in }
-    var onControl: (Bool) -> Void = { _ in }
-    /// Esc stays caught while this says so, whatever else lets go of it: Do it on screen.
-    var keepsEscape: () -> Bool = { false }
+    var onSearch: () -> Void = {}
 
     private let enabled = AppDefaults.launch.acceptsInput
 
@@ -45,7 +44,7 @@ final class KeyMonitor {
     var paused = false {
         didSet {
             guard enabled else { return }
-            let names = KeyboardShortcuts.Name.actionKeys + [.cancelListening, .controlMac]
+            let names = KeyboardShortcuts.Name.actionKeys + [.cancelListening, .search]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
         }
     }
@@ -69,11 +68,10 @@ final class KeyMonitor {
 
     init() {
         guard enabled else { return }
-        KeyboardShortcuts.onKeyDown(for: .controlMac) { [weak self] in
+        KeyboardShortcuts.onKeyDown(for: .search) { [weak self] in
             self?.otherInput()
-            self?.onControl(true)
+            self?.onSearch()
         }
-        KeyboardShortcuts.onKeyUp(for: .controlMac) { [weak self] in self?.onControl(false) }
         for name in KeyboardShortcuts.Name.actionKeys {
             KeyboardShortcuts.onKeyDown(for: name) { [weak self] in self?.combo(name, down: true) }
             KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.combo(name, down: false) }
@@ -83,9 +81,9 @@ final class KeyMonitor {
         KeyboardShortcuts.onKeyDown(for: .cancelListening) { [weak self] in self?.onEvent(.escape, nil) }
     }
 
-    func useControl(_ shortcut: Shortcut?) {
+    func useSearch(_ shortcut: Shortcut?) {
         guard enabled else { return }
-        KeyboardShortcuts.setShortcut(shortcut?.hotkey, for: .controlMac)
+        KeyboardShortcuts.setShortcut(shortcut?.hotkey, for: .search)
     }
 
     /// Watching every key and click is only needed for a lone modifier, to
@@ -152,7 +150,6 @@ final class KeyMonitor {
     /// While listening, Esc belongs to Morse.
     func catchEscape(_ on: Bool) {
         guard enabled else { return }
-        let on = on || keepsEscape()
         let escape = KeyboardShortcuts.Shortcut(.escape)
         guard (KeyboardShortcuts.getShortcut(for: .cancelListening) != nil) != on else { return }
         KeyboardShortcuts.setShortcut(on ? escape : nil, for: .cancelListening)

@@ -3,6 +3,7 @@ import Synchronization
 import Testing
 
 @testable import MorseChatGPT
+@testable import MorseDictation
 @testable import MorseModels
 
 @Suite struct ChatGPTAccessTests {
@@ -56,26 +57,6 @@ import Testing
         #expect(ChatGPTAccounts.savedProfile(profile.id, keys: test.keys)?.status == (reauthorize ? .ready : .limited))
     }
 
-    @MainActor
-    @Test("Switching to a ChatGPT plan never activates API billing in an older installed build")
-    func downgrade() throws {
-        let settings = test.providers.assistant
-        settings.brain = .cloud
-        try test.providers.saveKey("paid", for: .api(.openAI))
-        settings.cloud = .chatGPT
-        // Previous builds treat an unknown cloud provider as OpenAI but an unknown brain as off.
-        func legacyBrain() -> AssistantSettings.Brain {
-            test.defaults.string(forKey: "assistantBrain").flatMap(AssistantSettings.Brain.init(rawValue:))
-                ?? .off
-        }
-        #expect(legacyBrain() == .off)
-        let restored = test.reopen().assistant
-        #expect(!restored.isOn && restored.selection == nil)
-        settings.cloud = .openAI
-        #expect(legacyBrain() == .cloud)
-        #expect(try test.reopen().assistant.makePlanner() is ResponsesPlanner)
-    }
-
     @Test("A confirmed denial stops plan requests even after restart", arguments: [true, false])
     @MainActor func denied(catalog: Bool) async throws {
         let fixture = try ChatGPTFixture()
@@ -90,26 +71,24 @@ import Testing
             )
         }
         let providers = test.reopen(http: http)
-        let settings = providers.assistant
+        let accounts = providers.accounts
         let account = try await fixture.select(in: providers)
-        let connection = try #require(settings.connection)
-        #expect(settings.isOn)
+        let item = ProviderItem.chatGPT(account.id)
+        #expect(providers.problem(item) == nil)
         if catalog {
             await #expect(throws: ChatGPTError.permission) {
-                try await settings.providers.models(for: connection)
+                try await accounts.providers.models(for: .chatGPT(account.id))
             }
         } else {
-            let planner = try settings.makePlanner()
-            await #expect(throws: AssistantError.notSetUp(ChatGPTError.permission.localizedDescription)) {
-                for try await _ in planner.plan(PlannerTurn(instructions: "Plan.", text: "Open Mail", frame: nil)) {}
-            }
+            let cleanup = try #require(providers.cleanup.forDictation)
+            await #expect(throws: CleanupError.planAccess) { try await cleanup.clean("um move it") }
         }
-        #expect(!settings.isOn && settings.selection == nil)
-        #expect(settings.chatGPTAccount.map { [.needsPermission, .denied].contains($0.status) } == true)
-        let restored = test.reopen(http: http).assistant
-        #expect(!restored.isOn && restored.chatGPTID == account.id)
+        #expect(providers.profile(item).map { [.needsPermission, .denied].contains($0.status) } == true)
+        #expect(providers.problem(item) != nil)
+        let restored = test.reopen(http: http)
+        #expect(restored.problem(item) != nil && restored.accounts.chatGPTIDs == [account.id])
         await #expect(throws: ChatGPTError.permission) {
-            try await restored.providers.models(for: connection)
+            try await restored.accounts.providers.models(for: .chatGPT(account.id))
         }
         #expect(requests.withLock { $0 } == 1)
     }

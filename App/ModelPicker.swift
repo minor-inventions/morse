@@ -7,7 +7,6 @@ struct ModelPicker: View {
     let task: ProviderTask
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
-    var changingAssistant = false
     @State private var failure: String?
 
     private var localReady: Bool {
@@ -21,37 +20,12 @@ struct ModelPicker: View {
             Text("Morse skips simple dictations and private fields. Audio stays on this Mac.")
                 .font(Look.body).foregroundStyle(Look.windowHint).fixedSize(horizontal: false, vertical: true)
         }
-        if task == .assistant {
-            if let selection = model.assistant.selection, !changingAssistant, settings.problem(for: .assistant) == nil {
-                groupTitle(selection.connection.item)
-                row(.assistant(selection))
-                HStack(spacing: Look.Space.x16) {
-                    Button("Change model or account…") { navigation.push(.assistantModels) }.settingsLink()
-                    Button("Turn off Assistant") { choose(.off(.assistant)) }.settingsLink()
-                }
-            } else {
-                if model.assistant.brain == .macCommands {
-                    Text("Mac commands").font(Look.rowTitle)
-                    Button("Turn off Assistant") { choose(.off(.assistant)) }.settingsLink()
-                } else {
-                    Button("Use Mac commands") {
-                        model.assistant.brain = .macCommands
-                        navigation.finish()
-                    }.morseButton()
-                    if model.assistant.isOn { row(.off(.assistant)) }
-                }
-                Text("Open apps, search chosen folders and press named controls without an assistant model.")
-                    .settingsNote()
-                Hairline()
-                Text("For other tasks, choose an account. Requests and available screen context go to that service.")
-                    .settingsNote()
-                choices
-            }
-            if !changingAssistant { AssistantSettingsView(model: model, settings: model.assistant) }
-        } else {
-            if task == .cleanup { row(.off(.cleanup)) }
-            choices
+        if task == .polish {
+            Text("Polish one past dictation from its menu in Dictation. Only that dictation is sent, when you ask.")
+                .settingsNote()
         }
+        if task != .speech { row(.off(task)) }
+        choices
     }
 
     @ViewBuilder private var choices: some View {
@@ -73,20 +47,19 @@ struct ModelPicker: View {
                 }
             }
         }
-        if task == .assistant, settings.offersClaudeSetup, !settings.visibleProviders.contains(.claudeCLI) {
+        if task == .polish, settings.offersClaudeSetup, !settings.visibleProviders.contains(.claudeCLI) {
             VStack(alignment: .leading, spacing: Look.Space.x6) {
                 groupTitle(.claudeCLI)
-                Button("Use Claude…") { navigation.push(.editor(.assistant, .claudeCLI)) }.morseButton()
+                Button("Use Claude…") { navigation.push(.editor(.polish, .claudeCLI)) }.morseButton()
                 Text(
-                    "Use Claude Code for Assistant. With a Claude.ai sign-in you can also polish individual dictations in history."
+                    "Uses Claude Code with your Claude.ai sign-in."
                 ).settingsNote()
             }
         }
-        // Only where something can be added: today, cleanup and the assistant.
-        if !settings.addable(for: task).isEmpty {
+        // Only where something can be added: today, cleanup.
+        if task != .polish, !settings.addable(for: task).isEmpty {
             Button("Other providers…") { navigation.push(.add(task)) }.settingsLink()
         }
-
     }
 
     private func groupTitle(_ item: ProviderItem) -> some View {
@@ -134,15 +107,6 @@ struct ModelPicker: View {
                     }
                 }
             }
-            if selected, case .assistant(let selection) = choice {
-                EffortPicker(
-                    choice: selection,
-                    effort: Binding(
-                        get: { model.assistant.effort(for: selection) },
-                        set: { model.assistant.setEffort($0, for: selection) })
-                )
-                .padding(.bottom, Look.Space.x8)
-            }
             Hairline()
         }
     }
@@ -167,12 +131,10 @@ struct ModelPicker: View {
         if case .chatGPT(let id?) = item {
             PlanCatalogControls(settings: settings, id: id, empty: choices.isEmpty)
         } else if item == .claudeCLI {
-            Button("Check Claude Code…") { navigation.push(.editor(.assistant, item)) }.settingsLink()
+            Button("Check Claude Code…") { navigation.push(.editor(.polish, item)) }.settingsLink()
         } else if item != .onDevice {
             HStack(spacing: Look.Space.x12) {
-                if case .api(let provider) = item, settings.canUse(provider),
-                    task == .assistant || provider.api == .openAIChat
-                {
+                if case .api(let provider) = item, settings.canUse(provider), provider.api == .openAIChat {
                     Button(provider.catalog == .openRouter ? "Search models…" : "Enter model ID…") {
                         navigation.push(.editor(task, item))
                     }.settingsLink()

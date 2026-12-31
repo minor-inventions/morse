@@ -1,6 +1,5 @@
 import Foundation
 import MorseShell
-import MorseVisuals
 import Testing
 
 @Suite @MainActor struct HistoryWriterTests {
@@ -121,15 +120,11 @@ import Testing
     /// Run with MORSE_HISTORY_TIMING=1 just test -c release --filter HistoryWriterTests.
     /// Time only the main actor's work, using the same snapshot for both paths.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["MORSE_HISTORY_TIMING"] == "1"))
-    func visualHistoryTiming() async throws {
-        let visual = VisualAttachment(
-            flow: try VisualFixture.decode(VisualFixture.drawing), provider: "Fixture", model: "Fixture")
+    func historyTiming() async throws {
         let writer = HistoryWriter()
         var recent = RecentDictations()
         for _ in 0..<RecentDictations.limit {
             recent.add(String(repeating: "x", count: 200), app: "Notes")
-            recent.add(
-                "Draw", app: "Morse", answer: String(repeating: "x", count: 2048), steps: ["Draw"], visual: visual)
         }
         var direct = [Duration]()
         var queued = [Duration]()
@@ -145,7 +140,7 @@ import Testing
             queued.append(elapsed)
             #expect(await writer.flush())
         }
-        #expect(file.load().entries.count == 1000)
-        print("Visual history main actor medians, direct \(direct.sorted()[10]), queued \(queued.sorted()[10])")
+        #expect(file.load().entries.count == RecentDictations.limit)
+        print("History main actor medians, direct \(direct.sorted()[10]), queued \(queued.sorted()[10])")
     }
 }

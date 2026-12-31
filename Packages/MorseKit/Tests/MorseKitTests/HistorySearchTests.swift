@@ -5,14 +5,6 @@ import Testing
 
 @Suite("Find a prompt in History")
 struct HistorySearchTests {
-    @Test func copyChoice() {
-        var recent = RecentDictations()
-        recent.add("Dictation", app: "Notes", at: now - 2)
-        recent.add("Question", app: "Notes", at: now - 1, answer: "Answer")
-        recent.add("Interrupted", app: "Notes", at: now, answer: "  ")
-        #expect(recent.entries.map(\.historyCopyText) == ["Interrupted", "Answer", "Dictation"])
-    }
-
     // 08:07 UTC: seven minutes past a quarter hour, so no time zone has midnight between
     // `now` and the minute or two before it. At 08:00 UTC it is midnight in Pacific time.
     let now = Date(timeIntervalSince1970: 1_800_000_420)
@@ -21,15 +13,15 @@ struct HistorySearchTests {
     func apps() {
         var recent = RecentDictations()
         recent.add("First", app: "Old name", bundleID: "notes", at: now - 80)
-        recent.add("Where?", app: "Mail", bundleID: "mail", at: now - 70, answer: "Here")
+        recent.add("Where?", app: "Mail", bundleID: "mail", at: now - 70)
         recent.add("Last", app: "Notes", bundleID: "notes", at: now - 60)
         recent.add("Missing identifier", app: "Browser", at: now)
         recent.add("Empty identifier", app: "Chat", bundleID: "", at: now)
         recent.add("No name", app: "", bundleID: "editor", at: now)
 
         let apps = HistorySearch.apps(in: recent)
-        #expect(apps.map(\.id) == ["notes"])
-        #expect(apps.map(\.name) == ["Notes"])
+        #expect(apps.map(\.id) == ["notes", "mail"])
+        #expect(apps.map(\.name) == ["Notes", "Mail"])
         #expect(HistorySearch(recent, query: "").days.flatMap(\.entries).count == 6)
     }
 
@@ -43,41 +35,8 @@ struct HistorySearchTests {
         let apps = HistorySearch.apps(in: recent)
         #expect(apps.map(\.id) == ["notes"])
         #expect(apps.map(\.name) == ["Notes"])
-        let matches = HistorySearch(recent, query: "draft", scope: .dictations)
+        let matches = HistorySearch(recent, query: "draft")
         #expect(matches.days.flatMap(\.entries).map(\.text) == ["Draft two", "Draft one"])
-    }
-
-    @Test("Assistant and History separate one local list before grouping, filtering and keyboard selection")
-    func destinations() {
-        var recent = RecentDictations()
-        recent.add("Keep the route", app: "Notes", bundleID: "notes", at: now - 86400)
-        recent.add("Which route?", app: "Maps", bundleID: "maps", at: now - 60, answer: "The coast")
-        recent.add("A second route", app: "Notes", bundleID: "notes", at: now)
-        recent.add("What next?", app: "Notes", bundleID: "notes", at: now, answer: "")
-        let history = HistorySearch(recent, query: "route", scope: .dictations, bundleID: "notes")
-        let questions = HistorySearch(recent, query: "", scope: .questions)
-        #expect(history.days.count == 2)
-        #expect(questions.days.count == 1)
-        #expect(history.days.flatMap(\.entries).map(\.text) == ["A second route", "Keep the route"])
-        #expect(questions.days.flatMap(\.entries).map(\.answer) == ["", "The coast"])
-        let question = questions.move(.down, from: nil)
-        #expect(question?.text == "What next?")
-        #expect(history.entry(for: question?.id) == nil)
-        #expect(questions.entry(for: history.move(.down, from: nil)?.id) == nil)
-        #expect(HistorySearch(recent, query: "maps route", scope: .questions).days.first?.entries.count == 1)
-        #expect(HistorySearch(recent, query: "coast", scope: .questions).days.isEmpty)
-        #expect(HistorySearch(recent, query: "", scope: .dictations, bundleID: "maps").days.isEmpty)
-        #expect(recent.entries.count == 4)
-    }
-
-    @Test("Question-only history has no app filter or selectable dictation")
-    func noDictations() {
-        var recent = RecentDictations()
-        recent.add("Where?", app: "Notes", bundleID: "notes", at: now, answer: "Here")
-        #expect(HistorySearch.apps(in: recent).isEmpty)
-        #expect(HistorySearch(recent, query: "", scope: .dictations).move(.down, from: nil) == nil)
-        #expect(HistorySearch(recent, query: "", scope: .questions).move(.down, from: nil)?.text == "Where?")
-        #expect(HistorySearch(RecentDictations(), query: "", scope: .questions).days.isEmpty)
     }
 
     @Test("An app selection narrows results by identity before searching and moving between days")
@@ -87,7 +46,6 @@ struct HistorySearchTests {
         recent.add("Mail the trail map", app: "Notes", bundleID: "notes", at: now)
         recent.add("Same name, different app", app: "Mail", bundleID: "other", at: now)
         recent.add("Another trail", app: "Mail", at: now)
-        recent.add("Where?", app: "Mail", bundleID: "mail", at: now, answer: "On the trail")
         recent.add("New trail", app: "Mail", bundleID: "mail", at: now)
 
         let matches = HistorySearch(recent, query: "TRAIL", bundleID: "mail")
@@ -95,21 +53,20 @@ struct HistorySearchTests {
         #expect(matches.move(.down, from: recent.entries.first?.id)?.text == "Old trail")
         #expect(matches.entry(for: recent.entries[2].id) == nil)
         let all = HistorySearch(recent, query: "", bundleID: "mail")
-        #expect(all.days.flatMap(\.entries).map(\.text) == ["New trail", "Where?", "Old trail"])
+        #expect(all.days.flatMap(\.entries).map(\.text) == ["New trail", "Old trail"])
         #expect(HistorySearch(recent, query: "", bundleID: "removed").days.isEmpty)
     }
 
-    @Test("Every fragment matches the app or what I said, never the answer or bundle ID")
+    @Test("Every fragment matches the app or what I said, never the bundle ID")
     func fragments() {
         var recent = RecentDictations()
         recent.add("Test AppModel.swift\nwith --dry-run", app: "Ghostty", at: now)
         recent.add("Test AppModels.swift", app: "Ghostty", at: now)
         recent.add("Test AppModel.swift", app: "Mail", bundleID: "ghost", at: now)
-        recent.add("Where?", app: "Ghostty", at: now, answer: "In AppModel.swift")
 
         let matches = HistorySearch(recent, query: "  GHost  model.sw\t")
         #expect(matches.days.flatMap(\.entries).map(\.text) == ["Test AppModel.swift\nwith --dry-run"])
-        #expect(HistorySearch(recent, query: "ghostty").days.first?.entries.count == 3)
+        #expect(HistorySearch(recent, query: "ghostty").days.first?.entries.count == 2)
         #expect(HistorySearch(recent, query: "--dry").days.first?.entries.count == 1)
         #expect(HistorySearch(recent, query: " \n").days.first?.entries == recent.entries)
     }

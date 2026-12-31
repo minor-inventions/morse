@@ -24,7 +24,7 @@ RELEASES_REPO="minor-inventions/morse-releases"
 FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
 BETA_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/beta/appcast.xml"
 DEVELOPMENT_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/development/appcast.xml"
-ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input com.apple.security.personal-information.calendars com.apple.security.personal-information.photos-library"
+ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input com.apple.security.personal-information.photos-library"
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
@@ -140,7 +140,6 @@ fi
 # ── Build ────────────────────────────────────────────────────────────────────────────
 if [[ "$phase" != sign ]]; then
     step "Building Release"
-    scripts/cua.sh ensure
     scripts/core.sh build
     xcodegen generate --quiet
     # Hosted Macs have no Apple Development identity, so Xcode signs nothing; every piece
@@ -168,7 +167,6 @@ if [[ "$phase" != sign ]]; then
     why=$(release_identity "$archive/Products/Applications/Morse.app") || fail "$why"
     scripts/beta-symbols.sh "$archive/Products/Applications/Morse.app/Contents/MacOS/Morse" \
         "$archive/dSYMs/Morse.app.dSYM/Contents/Resources/DWARF/Morse"
-    scripts/cua.sh check "$archive/Products/Applications/Morse.app"
     if [[ "$phase" == archive ]]; then exit 0; fi
 fi
 
@@ -178,7 +176,6 @@ step "Signing"
 app="$work/Morse.app"
 ditto "$archive/Products/Applications/Morse.app" "$app"
 why=$(release_identity "$app") || fail "$why"
-scripts/cua.sh check "$app"
 # Sign every piece inside-out with our identity and the hardened runtime, as Sparkle's docs
 # say for a non-sandboxed app, then Morse itself last with its entitlements.
 keychain_flags=()
@@ -194,13 +191,7 @@ codesign "${sign_flags[@]}" --preserve-metadata=entitlements "$sparkle/XPCServic
 codesign "${sign_flags[@]}" "$sparkle/Autoupdate"
 codesign "${sign_flags[@]}" "$sparkle/Updater.app"
 codesign "${sign_flags[@]}" "$app/Contents/Frameworks/Sparkle.framework"
-# The vendor hash was checked again on the copied app before signing.
-# Seal the re-signed helper's digest in the outer signature.
-driver="$app/Contents/Helpers/cua-driver"
-codesign "${sign_flags[@]}" --identifier "$BUNDLE_ID.cua-driver" "$driver"
-driver_hash=$(shasum -a 256 "$driver" | awk '{print $1}')
-plutil -insert MorseCuaDriverSHA256 -string "$driver_hash" "$app/Contents/Info.plist"
-# The helper coding agents' hooks call (ADR 0093). Built here, so no vendor hash to check.
+# The helper coding agents' hooks call (ADR 0093).
 notify="$app/Contents/Helpers/morse-notify"
 [ -x "$notify" ] || fail "Contents/Helpers/morse-notify is missing"
 codesign "${sign_flags[@]}" --identifier "$BUNDLE_ID.morse-notify" "$notify"
@@ -235,7 +226,7 @@ while IFS= read -r -d '' code; do
         grep -q "^Timestamp=" <<<"$details" || fail "$name has no secure timestamp"
     fi
 done < <(find "$app" \( -name "*.app" -o -name "*.xpc" -o -name "*.framework" -o -perm -u+x -type f -path "*/MacOS/*" \
-    -o -name Autoupdate -type f -o -name cua-driver -type f -o -name morse-notify -type f \) -print0)
+    -o -name Autoupdate -type f -o -name morse-notify -type f \) -print0)
 
 # Allow only the microphone and Photos library. Accessibility needs none: it's a grant in Privacy &
 # Security, tied to this signature. get-task-allow (debugging) would fail notarization.

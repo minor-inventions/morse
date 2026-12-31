@@ -11,7 +11,7 @@
                 model.snapshotSetup = nil
                 model.snapshotStart = ""
                 model.setupStart = nil
-                model.setupAccess = Setup(mode: .computer)
+                model.setupAccess = Setup()
                 model.snapshotTried = nil
                 model.snapshotDownload = nil
                 NSApp.appearance = nil
@@ -21,12 +21,9 @@
                 ("new", .welcome, nil, nil), ("meetings", .welcome, nil, nil), ("offer", .welcome, nil, nil),
                 ("consent", .welcome, nil, nil), ("practiceCall", .welcome, nil, nil),
                 ("recording", .welcome, nil, nil), ("notes", .welcome, nil, nil),
-                ("ask", .welcome, nil, nil), ("answer", .welcome, nil, nil),
-                ("control", .welcome, nil, nil), ("dictation", .welcome, nil, nil),
+                ("dictation", .welcome, nil, nil),
                 ("mic-denied", .welcome, nil, nil), ("access-waiting", .welcome, nil, nil),
-                ("access", .welcome, nil, nil), ("restart", .welcome, nil, nil),
-                ("screen-retry", .welcome, nil, nil),
-                ("allowed", .welcome, nil, nil), ("computer", .macPractice, nil, nil),
+                ("access", .welcome, nil, nil),
                 ("preparing", .practice, nil, .preparing),
                 ("choices", .providers, nil, nil), ("practice", .practice, nil, nil),
                 ("draft", .draft, draft, nil), ("result", .result, draft, nil),
@@ -48,7 +45,6 @@
                 ]
                 for (stage, step) in stages {
                     helper.recovery = stage == "repair"
-                    helper.page = helper.recovery ? .screenRecording : .accessibility
                     helper.step = step
                     panel.setContentSize(host.fittingSize)
                     panel.orderFront(nil)
@@ -57,22 +53,11 @@
                 }
                 panel.orderOut(nil)
                 for (state, setup, tried, download) in states {
-                    var access = Setup(mode: .computer)
+                    var access = Setup()
                     switch state {
-                    case "dictation", "mic-denied":
-                        access.select(.dictation)
-                        if state == "mic-denied" { access.refresh(mic: .denied, accessibility: true, screen: false) }
+                    case "mic-denied": access.refresh(mic: .denied, accessibility: true)
                     case "access-waiting": access.request(.accessibility)
-                    case "screen-retry":
-                        // Snapshot preferences are isolated from installed Morse and Morse Dev.
-                        access.request(.screenRecording)
-                        access.saveOnQuit(in: AppDefaults.shared)
-                        access = Setup.resume(in: AppDefaults.shared) ?? access
-                        access.refresh(mic: .notAsked, accessibility: true, screen: false)
-                        access.request(.screenRecording)
-                    case "restart", "access", "allowed", "computer":
-                        if state == "restart" { access.request(.screenRecording) }
-                        access.refresh(mic: .notAsked, accessibility: true, screen: state != "access")
+                    case "access": access.refresh(mic: .notAsked, accessibility: true)
                     default: break
                     }
                     model.setupAccess = access
@@ -80,7 +65,7 @@
                         [
                             "new": SetupStart.Path.welcome, "meetings": .meetings, "offer": .meetings,
                             "consent": .meetings, "practiceCall": .meetings, "recording": .meetings,
-                            "notes": .meetings, "ask": .assistant, "answer": .assistant,
+                            "notes": .meetings,
                         ][state]
                     model.snapshotStart = state
                     model.snapshotSetup = setup

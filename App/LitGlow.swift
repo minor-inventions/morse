@@ -39,11 +39,6 @@ struct LitGlow: View {
 struct LitLens: View {
     /// How much black is left at the bottom of the glass: enough to see where it is.
     nonisolated static let floor: CGFloat = 0.5
-    /// How much darker the bottom of a chat stays in Light Mode, where a bright window behind would wash out the
-    /// composer.
-    nonisolated static let lightChat: CGFloat = 0.3
-    /// How much lower the clear glass, and the light resting in it, starts in a Light Mode chat.
-    nonisolated static let lightDrop: CGFloat = 24
     /// How far in the glass bends what's behind it.
     nonisolated static let bend: CGFloat = 12
 
@@ -55,7 +50,7 @@ struct LitLens: View {
 
     var body: some View {
         if #available(macOS 26, *) {
-            ChatLens(radius: corner, profile: LensProfile.melting(melt, bend: bend, reach: reach))
+            ClearLens(radius: corner, profile: LensProfile.melting(melt, bend: bend, reach: reach))
                 .environment(\.appearsActive, true)
         } else {
             RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.thinMaterial)
@@ -77,7 +72,7 @@ struct LitLens: View {
 }
 
 /// Hands the light what Morse is doing and how loud you are, crossing over when either changes. It holds no clock:
-/// nothing redraws it while neither changes, so a chat left open, or a pause in a task, costs nothing.
+/// nothing redraws it while neither changes, so a pill left open, or a pause in a task, costs nothing.
 struct LitClock<Content: View>: View {
     let scene: Lit.Scene
     /// The newest sound, 0...1.

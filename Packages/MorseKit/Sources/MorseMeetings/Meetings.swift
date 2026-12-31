@@ -193,7 +193,7 @@ public final class Meetings {
                     throw error
                 }
             }.value
-            // Asked for by voice or chat, then stopped before it began.
+            // Stopped before it began.
             if Task.isCancelled {
                 Task.detached {
                     opened.stop()

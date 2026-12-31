@@ -161,7 +161,7 @@ private final class Wire: HTTP {
         #expect(wire.sent.isEmpty)
     }
 
-    @Test("Never for a private take, even one that turned private while talking, nor practice or a chat reply")
+    @Test("Never for a private take, even one that turned private while talking, nor practice")
     func skipped() async throws {
         let wire = Wire()
         for (field, input) in [(true, false), (false, true)] {
@@ -177,10 +177,6 @@ private final class Wire: HTTP {
         practice.practiceTake = SetupDraft()
         _ = try press(practice)
         #expect(practice.listsAhead == nil)
-        let reply = try session(wire)
-        reply.chatTake = Chat.Draft().recording(during: UUID())
-        _ = try press(reply)
-        #expect(reply.listsAhead == nil)
         #expect(wire.sent.isEmpty)
     }
 
@@ -242,6 +238,6 @@ private final class Wire: HTTP {
         wire.fails.withLock { $0 = false }
         wire.resume()
         await finish(ahead)
-        await #expect(throws: CleanupError.timeout) { try await router.currentRoute("text", for: .cleanup) }
+        await #expect(throws: CleanupError.timeout) { try await router.currentRoute("text") }
     }
 }

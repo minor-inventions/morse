@@ -32,13 +32,20 @@ extension AppModel {
     }
 
     /// Takes the user back to a waiting session and takes it off the list: a click on Morse at
-    /// rest (`openTopWaitingAgent`) and the Debug menu's rows. Opens the T3 Code thread, or brings
+    /// rest (`pillClicked`) and the Debug menu's rows. Opens the T3 Code thread, or brings
     /// its app forward with the window showing its folder on top. It doesn't start the mic: the
     /// user presses ⌥Space to answer.
     func openWaitingAgent(_ key: Waiting.Key) {
         guard let item = agentsWaiting.items.first(where: { $0.key == key }) else { return }
         clearAgent(key)
         goBack(to: item.destination)
+    }
+
+    /// A click on the pill or the notch: to the waiting coding agent when Morse is at rest, else
+    /// hands-free dictation.
+    func pillClicked() {
+        if pill.model.stage.pill == .idle, !agentsWaiting.isEmpty { return openTopWaitingAgent() }
+        handle(.click)
     }
 
     /// `openWaitingAgent` for the session a click goes to: the newest that needs you, else the

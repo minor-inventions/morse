@@ -18,8 +18,6 @@
 
         enum Step {
             case show(Pill)
-            case openChat
-            case closeChat(Pill)
             /// Hold identical levels for a pixel comparison across input routes.
             case sample(Pill)
             /// The paste landed: the next idle keeps the bright mark a moment.
@@ -38,22 +36,6 @@
 
         static let scenes: [Scene] = [
             Scene(
-                name: "chat",
-                steps: [
-                    .wait(0.2), .openChat, .wait(0.95), .closeChat(.idle), .wait(0.7),
-                    .hover(true), .wait(0.3), .openChat, .hover(false), .wait(0.7), .closeChat(.idle), .wait(0.65),
-                    .hover(true), .wait(0.07), .openChat, .hover(false), .wait(0.12),
-                    .closeChat(.idle), .wait(0.1), .openChat, .wait(0.6),
-                    .closeChat(.assistant(.working("Finding notes"))), .wait(0.7),
-                    .openChat, .wait(0.7), .closeChat(.idle), .wait(0.7),
-                ]),
-            Scene(
-                name: "chat-reduced",
-                steps: [
-                    .wait(0.2), .hover(true), .wait(0.3), .openChat, .hover(false),
-                    .wait(0.6), .closeChat(.idle), .wait(0.35),
-                ], reduceMotion: true),
-            Scene(
                 name: "copied",
                 steps: [
                     .show(.working), .wait(0.45), .show(.copied("Let’s meet at ten tomorrow.")), .wait(1.5),
@@ -70,10 +52,6 @@
                 steps: [
                     .wait(0.4), .show(.listening), .wait(1), .show(.working), .wait(1.2),
                     .land, .show(.idle), .wait(1),
-                    .show(.assistant(.listening("Find my notes"))), .wait(1),
-                    .show(.assistant(.working("Looking for notes"))), .wait(1.2),
-                    .show(.assistant(.saying(step: "Opening Notes", words: "I found your notes."))),
-                    .wait(1.2), .show(.idle), .wait(0.5),
                 ]),
             Scene(
                 name: "voice-cues",
@@ -176,13 +154,6 @@
             for step in steps {
                 switch step {
                 case .show(let shown): pill.show(shown)
-                case .openChat:
-                    pill.showsChat = true
-                    pill.chat = Chat.turns(history: AppModel.stageChat.entries, live: nil)
-                    pill.show(.chat(.ready))
-                case .closeChat(let destination):
-                    pill.showsChat = false
-                    pill.show(destination)
                 case .sample(let shown):
                     _ = model.snapshotPill(shown, level: 0.9)
                     try? await Task.sleep(for: .milliseconds(800))

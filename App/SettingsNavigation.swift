@@ -7,8 +7,7 @@ import SwiftUI
 @MainActor @Observable
 final class SettingsNavigation {
     enum Screen: Equatable {
-        case dictation, accounts, macAccess, memory, assistantModels, task(ProviderTask), shortcuts, updates, local,
-            search, agents, position, meetings
+        case dictation, accounts, task(ProviderTask), shortcuts, updates, local, search, agents, position, meetings
         case add(ProviderTask?), connection(ProviderItem)
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
@@ -17,12 +16,9 @@ final class SettingsNavigation {
             switch self {
             case .dictation: "Dictation"
             case .accounts: "Accounts & API keys"
-            case .macAccess: "Mac access"
-            case .memory: "Memory"
-            case .assistantModels: "Change model or account"
             case .task(.speech): "Speech recognition"
             case .task(.cleanup): "Automatic polishing"
-            case .task(.assistant): "Assistant"
+            case .task(.polish): "Polish with Claude"
             case .shortcuts: "Shortcuts"
             case .updates: "Updates"
             case .local: "Local models"
@@ -54,7 +50,7 @@ final class SettingsNavigation {
     private var taskIndex: Int? {
         stack.lastIndex {
             if case .task = $0 { return true }
-            return $0 == .assistantModels
+            return false
         }
     }
 
@@ -91,7 +87,7 @@ final class SettingsNavigation {
     func finish() {
         if let index = stack.lastIndex(where: { screen in
             switch screen {
-            case .dictation, .task(.assistant), .accounts, .local, .connection: true
+            case .dictation, .accounts, .local, .connection: true
             default: false
             }
         }) {
@@ -124,20 +120,18 @@ final class SettingsNavigation {
 extension SettingsView {
     /// Stable names for pill recovery actions and the synthetic snapshot driver.
     enum Section: String, CaseIterable {
-        case providers, dictation, accounts, macAccess, memory, speech, cleanup, assistant, local, shortcuts, updates,
-            agents, meetings, position
+        case providers, dictation, accounts, speech, cleanup, local, search, shortcuts, updates, agents, meetings,
+            position
 
         var screen: SettingsNavigation.Screen? {
             switch self {
             case .providers: nil
             case .dictation: .dictation
             case .accounts: .accounts
-            case .macAccess: .macAccess
-            case .memory: .memory
             case .speech: .task(.speech)
             case .cleanup: .task(.cleanup)
-            case .assistant: .task(.assistant)
             case .local: .local
+            case .search: .search
             case .shortcuts: .shortcuts
             case .updates: .updates
             case .agents: .agents

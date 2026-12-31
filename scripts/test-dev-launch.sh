@@ -84,7 +84,7 @@ enum NSRunningApplication {
 }
 SWIFT
 sed 's/^import AppKit$/import Foundation/' scripts/live-test/AppUnderTest.swift >"$temp/AppUnderTest.swift"
-for runner in live-test live-do; do
+for runner in live-test; do
     first=$(grep -Ev '^(//|import |[[:space:]]*$)' "scripts/$runner/main.swift" | sed -n '1p')
     [[ $first == 'AppUnderTest.requireExclusive()' ]] || { echo "$runner must check first"; exit 1; }
 done

@@ -15,7 +15,7 @@ struct ChatGPTAccountField: View {
     @State private var message: String?
     @State private var confirm = false
     @State private var loading = false
-    private var accounts: ChatGPTAccounts { settings.assistant.providers.chatGPT }
+    private var accounts: ChatGPTAccounts { settings.accounts.providers.chatGPT }
 
     var body: some View {
         let account = settings.profile(item)
@@ -29,7 +29,7 @@ struct ChatGPTAccountField: View {
                     }
                 }
                 Text(
-                    "Cleanup and Assistant can use your ChatGPT plan or credits. No API key needed. Morse saves its own sign-in in Keychain. Signing out here leaves ChatGPT and Codex signed in."
+                    "Cleanup can use your ChatGPT plan or credits. No API key needed. Morse saves its own sign-in in Keychain. Signing out here leaves ChatGPT and Codex signed in."
                 ).settingsNote()
             }
             if let login {
@@ -99,7 +99,7 @@ struct ChatGPTAccountField: View {
                     Text("Review your plan or this app’s limit in ChatGPT settings.").settingsNote()
                 }
                 Button("Resume") {
-                    if reactivates { restoring = true } else { resume(account.id) }
+                    if resumesCleanup { restoring = true } else { resume(account.id) }
                 }
                 .morseButton()
                 .accessibilityLabel("Resume ChatGPT")
@@ -109,7 +109,7 @@ struct ChatGPTAccountField: View {
                         .settingsNote()
                 }
                 Button(account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in again") {
-                    if reactivates { restoring = true } else { signIn(account.id) }
+                    if resumesCleanup { restoring = true } else { signIn(account.id) }
                 }.morseButton().accessibilityLabel(
                     account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in to ChatGPT again")
             }
@@ -141,25 +141,13 @@ struct ChatGPTAccountField: View {
         Button("Continue with ChatGPT") { signIn(nil) }.morseButton(primary: true).fixedSize()
     }
 
-    private var reactivates: Bool {
-        resumesAssistant || resumesCleanup
-    }
-
     private var resumesCleanup: Bool {
         settings.cleanup.enabled && settings.cleanup.source == item && settings.profile(item)?.status != .ready
     }
 
-    private var resumesAssistant: Bool {
-        settings.assistant.selectedItem == item && !settings.assistant.isOn && !settings.assistant.cloudModel.isEmpty
-    }
-
     private var restoration: String {
-        guard settings.connection(item) != nil else { return "" }
-        var notes = resumesAssistant ? [AppModel.doItAccess] : []
-        if resumesCleanup {
-            notes.append("Dictations that need cleanup will go to OpenAI using this ChatGPT plan or credits.")
-        }
-        return notes.joined(separator: "\n\n")
+        guard settings.connection(item) != nil, resumesCleanup else { return "" }
+        return "Dictations that need cleanup will go to OpenAI using this ChatGPT plan or credits."
     }
 
     private func resume(_ id: UUID) {
@@ -177,7 +165,7 @@ struct ChatGPTAccountField: View {
             defer { login = nil }
             do {
                 let account = try await accounts.signIn(
-                    hostID: settings.assistant.chatGPTHostID, returning: id, open: { NSWorkspace.shared.open($0) })
+                    hostID: settings.accounts.chatGPTHostID, returning: id, open: { NSWorkspace.shared.open($0) })
                 guard !Task.isCancelled else { return }
                 show(.chatGPT(account.id))
             } catch {

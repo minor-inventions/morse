@@ -1,0 +1,183 @@
+import Foundation
+import Testing
+
+@testable import MorseShell
+
+/// Earlier versions kept chats with the Assistant beside dictations in history.json.
+@Suite("Old chats in history")
+struct OldChatTests {
+    private let folder = TestFolder()
+    private let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
+    private let day: TimeInterval = 86_400
+    private var url: URL { folder.url.appendingPathComponent("history.json") }
+    private var file: HistoryFile { HistoryFile(url: url) }
+
+    /// Rows as an earlier version wrote them, `age` days old.
+    private func dictation(_ id: Int, _ text: String, age: Double = 0) -> String {
+        """
+        {"id":\(id),"text":"\(text)","app":"Notes","bundleID":"com.apple.Notes",\
+        "date":\((now - age * day).timeIntervalSinceReferenceDate)}
+        """
+    }
+    private func chat(_ id: Int, _ text: String, age: Double = 0) -> String {
+        """
+        {"id":\(id),"text":"\(text)","app":"","date":\((now - age * day).timeIntervalSinceReferenceDate),\
+        "answer":"Sent it","steps":["Typing “A draft…”"],"fullTyping":[0,"Typing “A private tail”"],\
+        "interruption":"stopped","startsTask":true,"requestRoute":"newerRoute",\
+        "corrections":[{"text":"Not that one","afterSteps":1}],"visual":{"flow":{"nodes":[1,2.5,null]},"on":true}}
+        """
+    }
+    private func write(_ rows: String...) throws {
+        try folder.write("history.json", "[" + rows.joined(separator: ",") + "]")
+    }
+    private func onDisk() throws -> String { try String(contentsOf: url, encoding: .utf8) }
+    private func rows() throws -> [NSDictionary] {
+        try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [NSDictionary])
+    }
+
+    @Test("Dictations beside chats, drawings and damaged rows are all read, and no chat is shown")
+    func mixed() throws {
+        try write(
+            dictation(1, "First"), chat(2, "Reply to Ana"), "null", #"{"id":"broken","answer":"x"}"#,
+            dictation(3, "Second", age: 1))
+        let recent = file.load(now: now)
+        #expect(recent.entries.map(\.text) == ["First", "Second"])
+        #expect(recent.recovery == .partial)
+        #expect(HistorySearch(recent, query: "Ana").days.isEmpty)
+        #expect(HistorySearch.apps(in: recent).map(\.id) == ["com.apple.Notes"])
+    }
+
+    @Test("A file of only chats is readable, not damaged")
+    func onlyChats() throws {
+        try write(chat(1, "Reply to Ana"))
+        let recent = file.load(now: now)
+        #expect(recent.entries.isEmpty && recent.recovery == nil)
+    }
+
+    @Test("Opening Morse changes nothing on disk, and the next dictation keeps each chat exactly as written")
+    func untouched() throws {
+        try write(dictation(1, "First"), chat(2, "Reply to Ana", age: 1))
+        let before = try onDisk(), chatBefore = try #require(try rows().last)
+        var recent = file.load(now: now)
+        #expect(try onDisk() == before)
+        recent.add("New", app: "Notes", at: now + 1)
+        #expect(recent.entries.first?.id == 3)
+        try file.save(recent, now: now + 1)
+        let after = try rows()
+        #expect(after.count == 3 && after.last == chatBefore)
+        #expect(file.load(now: now + 2) == recent)
+    }
+
+    @Test("Chats leave after 30 days, or 7 when that was chosen, and what they typed after 7")
+    func ages() throws {
+        try write(dictation(1, "Old", age: 8), dictation(2, "New"), chat(3, "Reply to Ana", age: 8))
+        #expect(file.load(now: now).entries.map(\.text) == ["New"])
+        #expect(try onDisk().contains("Reply to Ana") && onDisk().contains("Sent it"))
+        #expect(try !onDisk().contains("private tail") && !onDisk().contains("A draft"))
+        #expect(try !onDisk().contains("Old"))
+
+        #expect(file.load(now: now + 6 * day, chatAge: RecentDictations.chatAgeDefault).entries.count == 1)
+        #expect(try onDisk().contains("Reply to Ana"))
+        _ = file.load(now: now, chatAge: RecentDictations.maxAge)
+        #expect(try !onDisk().contains("Reply to Ana") && onDisk().contains("New"))
+
+        try write(chat(3, "Reply to Ana", age: 31))
+        #expect(file.load(now: now).entries.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test("Morse wakes to remove a chat even when there is never another dictation")
+    func wakes() throws {
+        try write(chat(1, "Reply to Ana"))
+        var recent = file.load(now: now)
+        #expect(recent.nextExpiry == now + RecentDictations.maxAge + 1)
+        recent.prune(now: now + RecentDictations.maxAge + 1)
+        #expect(recent.nextExpiry == now + RecentDictations.chatAgeDefault + 1)
+        recent.prune(now: now + RecentDictations.chatAgeDefault + 1)
+        #expect(recent.nextExpiry == nil)
+    }
+
+    @Test("Many dictations don't push chats out, or the other way round")
+    func separateLimits() throws {
+        try write(chat(1, "Reply to Ana"))
+        var recent = file.load(now: now)
+        for _ in 0...RecentDictations.limit { recent.add("Hi", app: "", at: now + 1) }
+        #expect(recent.entries.count == RecentDictations.limit && recent.oldChats.count == 1)
+    }
+
+    @Test("A failed expiry is reported, and a retry removes the typed text")
+    func retryExpiry() throws {
+        try write(dictation(1, "New"), chat(2, "Reply to Ana", age: 8))
+        let manager = FileManager.default
+        try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.url.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.url.path) }
+        var failed = false
+        let recent = file.load(now: now) { failed = true }
+        #expect(failed && recent.entries.map(\.text) == ["New"])
+        #expect(try onDisk().contains("private tail"))
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.url.path)
+        try file.save(recent, now: now)
+        #expect(try !onDisk().contains("private tail") && onDisk().contains("Reply to Ana"))
+    }
+}
+
+@MainActor @Suite("The Assistant's old files") struct OldAssistantFilesTests {
+    private let folder = TestFolder()
+    private let suite = "MorseOldFiles-\(UUID().uuidString)"
+    private let old = ["about-you.json", "turns.jsonl", "workflows.json"]
+
+    private func store(_ defaults: UserDefaults) throws -> HistoryStore {
+        let date = Date.now.timeIntervalSinceReferenceDate - 8 * 86_400
+        try folder.write(
+            "history.json",
+            """
+            [{"id":1,"text":"Dictated","app":"Notes","date":\(Date.now.timeIntervalSinceReferenceDate)},
+             {"id":2,"text":"Asked","app":"","date":\(date),"answer":"Answered"}]
+            """)
+        for name in old { try folder.write(name, "kept") }
+        let store = HistoryStore(defaults: defaults, folder: folder.url)
+        store.load()
+        return store
+    }
+    private func files() throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.url.path).sorted()
+    }
+
+    @Test("Upgrading keeps them. Clearing all history deletes them")
+    func clear() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try store(defaults)
+        #expect(store.recent.entries.map(\.text) == ["Dictated"])
+        store.recent.add("Next", app: "Notes")
+        store.saveDictation()
+        #expect(await store.flush())
+        #expect(Set(try files()).isSuperset(of: old))
+        #expect(
+            try String(contentsOf: folder.url.appendingPathComponent("history.json"), encoding: .utf8).contains("Asked")
+        )
+        store.clear()
+        #expect(await store.flush())
+        #expect(try files().isEmpty)
+    }
+
+    @Test("Turning history off deletes them")
+    func off() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = try store(defaults)
+        store.keepHistory = false
+        #expect(await store.flush())
+        #expect(try files().isEmpty)
+    }
+
+    @Test("Chats kept for a week by choice still are")
+    func week() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(7, forKey: "chatHistoryDays")
+        let store = try store(defaults)
+        #expect(store.recent.oldChats.isEmpty && store.recent.entries.count == 1)
+        #expect(await store.flush())
+    }
+}

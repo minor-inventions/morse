@@ -2,10 +2,8 @@ import Foundation
 import MorseContext
 import MorseCore
 import MorseDictation
-import MorseDo
 import MorseEval
 import MorseModels
-import MorseShell
 import MorseSpeech
 import MorseText
 import Synchronization
@@ -68,7 +66,6 @@ func main() async throws {
     var cleaning = false
     var localCleanup: LocalTextModel?
     var candidate: TextWeights?
-    var apps: [String]?
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst().map { evaluationURL($0).path }
@@ -114,19 +111,6 @@ func main() async throws {
             let list = NearbyNames.words(in: text)
             print("Nearby text: \(NearbyNames.names(in: text).count) code names → \(list.entries.count) words")
             nearby = list
-        case "--assistant":
-            guard let path = arguments.popFirst() else {
-                throw Failure(description: "--assistant needs a list of apps")
-            }
-            if path == "mac" {
-                let started = ContinuousClock.now
-                let names = await MacWorkspace().spokenAppNames()
-                print("\(names.count) app names on this Mac in \(started.duration(to: .now).milliseconds) ms")
-                apps = names
-                continue
-            }
-            apps = try String(contentsOf: evaluationURL(path), encoding: .utf8)
-                .split(whereSeparator: \.isNewline).map(String.init).filter { !$0.hasPrefix("#") }
         case "--no-code-words": codeWords = false
         case "--no-near-misses": nearMisses = false
         case "--no-words": (starter, words) = (.empty, .empty)
@@ -155,15 +139,11 @@ func main() async throws {
             modelID = id
         case "--write-down": return try await writeDown(arguments.popFirst(), model: modelID)
         case "--mine":
-            // `--mine messy` or `--mine apps`: those lines from the same sitting. (The questions aren't
-            // scored here.)
+            // `--mine messy`: those lines from the same sitting.
             var mine = Recordings.standard
             if arguments.first == "messy" {
                 arguments.removeFirst()
                 mine = .messy
-            } else if arguments.first == "apps" {
-                arguments.removeFirst()
-                mine = .apps
             }
             guard mine.exists else {
                 throw Failure(description: "No recordings yet. Run `just record-evals` first.")
@@ -179,15 +159,6 @@ func main() async throws {
     guard let setPath else { throw Failure(description: "Pass a test set: --set evals/synthetic.json") }
     let setURL = URL(fileURLWithPath: setPath)
     let set = try TestSet.load(setURL)
-
-    if apps != nil && (inlineEdits || printTrials) {
-        throw Failure(description: "--inline-edits and --print-trials are for dictation only.")
-    }
-    if let apps {
-        let speech = try await SpeechEngines.load(id: modelID, boosting: boosting)
-        return try await assistantNames(
-            set, at: setURL, speech: speech, words: AssistantWords(apps: apps, user: words), showAll: showAll)
-    }
 
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("morse-eval/\(set.name)")
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)

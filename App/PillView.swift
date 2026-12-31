@@ -7,78 +7,38 @@ import SwiftUI
 /// Its edge clips both faces as they cross-fade (docs/design/pill-motion.md).
 struct PillView: View {
     let model: PillPanel.Model
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
     @State private var light = PillLight()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Keep the previous dimensions until the incoming face has been measured.
     @State private var lastSize = CGSize.zero
     private var size: CGSize { model.stage.capsuleSize(measured: model.faceSizes, last: lastSize) }
-    @State private var chat = ChatLayout(
-        size: CGSize(width: ChatCardGlass.width, height: CardInset.chatHeight), hasComposer: false)
+
     var body: some View {
-        let card = model.composing
-        let runInChat: Bool = if case .assistant = model.stage.pill { model.showsChat } else { false }
-        let reveal = ChatMotion(motion: model.motion)
-        let scene = Lit.Scene(mood: PillMood(NotchFace(model.stage, chat: model.showsChat)), light: light)
+        let scene = Lit.Scene(mood: PillMood(NotchFace(model.stage)), light: light)
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            ZStack(alignment: .bottom) {
-                if model.showsChat {
-                    VStack(spacing: 0) {
-                        ChatBubbles(model: model, turns: model.chat, composing: card, answering: model.answering)
-                            .padding(.bottom, runInChat ? 0 : Look.Space.x4)
-                        if !runInChat {
-                            capsule(inset: !card).padding(.bottom, card ? 0 : Look.Space.x12)
+            capsule
+                .background(alignment: .bottom) {
+                    let base = size == .zero ? Look.Voice.resting : size
+                    Heard(model: model) { sound in  // only the glass hears each new level, not the whole pill
+                        PillSizing(size: base) {
+                            PillBackdrop(
+                                stage: model.stage, quiet: !model.waiting, pill: $0, scene: scene, sound: sound)
                         }
                     }
-                    .background {
-                        // The panel closes on an outside click. Keep the gaps around
-                        // the field and microphone inside the card's hit area.
-                        Color.clear
-                            .contentShape(RoundedRectangle(cornerRadius: PillShape.cardRadius, style: .continuous))
-                            .onTapGesture {}
-                            .padding(.bottom, solid ? 0 : -PillBackdrop.apron)
-                            .accessibilityHidden(true)
-                    }
-                    .onGeometryChange(for: ChatLayout.self) { proxy in
-                        ChatLayout(size: proxy.size, hasComposer: card)
-                    } action: { layout in
-                        if model.showsChat { chat = layout }
-                    }
-                    .zIndex(1)
-                    .transition(reveal.contents(pill: false))
-                } else {
-                    capsule(inset: false)
-                        .transition(reveal.contents(pill: true))
+                    .animation(model.motion.shape?.animation, value: model.stage)
+                    .frame(width: base.width, height: base.height, alignment: .bottom)
                 }
-            }
-            .background(alignment: .bottom) {
-                let base = size == .zero ? Look.Voice.resting : size, stage = model.chatOrigin ?? model.stage
-                Heard(model: model) { sound in  // only the glass hears each new level, not the whole pill
-                    PillSizing(size: base) {
-                        PillBackdrop(
-                            stage: stage, quiet: !model.waiting, pill: $0, chat: chat, reduced: reveal.reduced,
-                            scene: scene, sound: sound, progress: model.showsChat ? 1 : 0)
-                    }
-                }
-                .animation(model.showsChat ? reveal.open : reveal.close, value: model.showsChat)
-                .animation(model.motion.shape?.animation, value: stage)
-                .frame(width: base.width, height: base.height, alignment: .bottom)
-            }
-            .modifier(RecordingBehind(model: model))
-            .padding(.bottom, Pill.shadowRoom)
+                .modifier(RecordingBehind(model: model))
+                .padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)
         .environment(\.lit, solid ? nil : scene)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            // With the card open the whole panel takes clicks: one outside the card and the
-            // conversation closes it, as a click in another app does.
-            if card { Color.clear.contentShape(Rectangle()).onTapGesture(perform: model.close) }
-        }
     }
 
-    @ViewBuilder private func capsule(inset: Bool) -> some View {
+    private var capsule: some View {
         let stage = model.stage
         let face = PillFace(face: stage.face, pill: stage.pill, bright: stage.landed, model: model)
             .onGeometryChange(for: CGSize.self, of: \.size) { [face = stage.face] new in
@@ -86,30 +46,19 @@ struct PillView: View {
             }
             .id(stage.face.transitionID)
             .transition(.pillFace(model.motion))
-        if stage.face == .compose {
-            // Reserve the field's own height immediately, even when the previous capsule was tiny.
-            face
-        } else {
-            let room = inset ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.faceWidth
-            Color.clear
-                .frame(width: size.width, height: size.height)
-                .overlay(alignment: .bottom) {
-                    // Measure the incoming face in the available width. Its bottom edge stays fixed.
-                    ZStack(alignment: .bottom) { face }
-                        .frame(width: room, height: PillPanel.room, alignment: .bottom)
-                }
-                .clipShape(PillShape())
-                .background {
-                    if inset { if solid { PillSurface(stage: stage) } else { PillShape().fill(Lit.field) } }
-                }
-                // Only the capsule changes shape. Animating the card here too would
-                // cross-fade two transcripts when a Drive question unlocks scrolling.
-                .animation(model.motion.shape?.animation, value: stage)
-                // A face that comes back before it has faded reports no size: it's the same view.
-                .onChange(of: stage.face) {
-                    if let known = model.faceSizes[stage.face] { fit(known, face: stage.face) }
-                }
-        }
+        return Color.clear
+            .frame(width: size.width, height: size.height)
+            .overlay(alignment: .bottom) {
+                // Measure the incoming face in the available width. Its bottom edge stays fixed.
+                ZStack(alignment: .bottom) { face }
+                    .frame(width: PillPanel.faceWidth, height: PillPanel.room, alignment: .bottom)
+            }
+            .clipShape(PillShape())
+            .animation(model.motion.shape?.animation, value: stage)
+            // A face that comes back before it has faded reports no size: it's the same view.
+            .onChange(of: stage.face) {
+                if let known = model.faceSizes[stage.face] { fit(known, face: stage.face) }
+            }
     }
 
     /// Cache even outgoing faces for quick reversals. Only the current face updates the panel.
@@ -118,7 +67,7 @@ struct PillView: View {
         let still = lastSize == .zero || (model.reduceOverride ?? reduceMotion)
         withAnimation(still ? nil : model.motion.shape?.animation) {
             if model.faceSizes[face] != new { model.faceSizes[face] = new }
-            if current, face != .compose { lastSize = new }
+            if current { lastSize = new }
         }
         // This synchronously rechecks the pointer and can change the face again.
         if current { model.drawn = new }
@@ -147,7 +96,7 @@ private struct PillFace: View {
         case .key:
             Button(action: model.click) {
                 MorseRow(opens: true, model: model) {
-                    Text(model.opensChat ? "Message Morse" : model.key)
+                    Text(model.key)
                         .font(Look.bodyMedium).fixedSize().frame(minWidth: 72)
                 }
                 .foregroundStyle(Look.capsuleInk)
@@ -156,7 +105,7 @@ private struct PillFace: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(model.opensChat ? "Message Morse" : "Talk to Morse")
+            .accessibilityLabel("Talk to Morse")
         case .lock:
             Image(systemName: "lock.fill")
                 .font(Look.caption)
@@ -255,17 +204,6 @@ private struct PillFace: View {
             .accessibilityHint("Click to talk to Morse")
         case .download:
             if case .download(let download) = pill { DownloadFace(download: download) }
-        case .strip, .caption, .countdown:
-            if case .assistant(let assist) = pill {
-                if model.replyTo != nil && face != .countdown {
-                    Button(action: model.click) { AssistFace(assist: assist, model: model) }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens the chat to reply")
-                } else {
-                    AssistFace(assist: assist, model: model)
-                }
-            }
-        case .compose: if case .chat(let compose) = pill { ComposeFace(compose: compose, model: model) }
         case .meeting: if case .meeting(let shown) = pill { MeetFace(meet: model.stage.meet ?? shown, model: model) }
         }
     }

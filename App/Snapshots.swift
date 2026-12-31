@@ -16,8 +16,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     /// are put back after. It all happens in a copy of the preferences (`AppDefaults`),
     /// so a run stopped halfway leaves the user's own untouched. `MORSE_SNAPSHOT_WINDOWS=1`
     /// instead writes `window-trace.txt` (`WindowTrace`): every Settings route, and the
-    /// popover's frame as its content grows and shrinks. Every run starts with Do mode's
-    /// lit window and companion cursor (`do-*.png`); `MORSE_SNAPSHOT_DO_CURSOR=1` stops there.
+    /// popover's frame as its content grows and shrinks.
     /// `MORSE_SNAPSHOT_AGENTS=1` draws only Settings → Coding agents in each state.
     struct SnapshotDriver: ViewModifier {
         let model: AppModel
@@ -32,29 +31,6 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         private func run(into folder: URL) async {
-            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CASE"] == "1" {
-                await replayCase(folder)
-                return log.notice("snapshots done")
-            }
-            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_MECHANISMS"] == "1" {
-                do { try await mechanisms(folder) } catch {
-                    try? Data(String(describing: error).utf8).write(to: folder.appendingPathComponent("error.txt"))
-                    log.error("snapshot failed for mechanisms")
-                }
-                return log.notice("snapshots done")
-            }
-            if let source = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_REPLAY"] {
-                await replay(folder, source: URL(fileURLWithPath: source))
-                return log.notice("snapshots done")
-            }
-            shootDoCursor(into: folder)
-            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_DO_CURSOR"] == "1" {
-                return log.notice("snapshots done")
-            }
-            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_VISUALS"] == "1" {
-                await shootVisuals(folder)
-                return log.notice("snapshots done")
-            }
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_PARTS"] == "1" {
                 if !LitSheet.save(into: folder) { log.error("snapshot failed for parts") }
                 return log.notice("snapshots done")
@@ -81,10 +57,14 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             let notchOnly =
                 ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_NOTCH"] == "1"
                 || ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LATE"] == "1"
-            if notchOnly || ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_COMPOSER"] == "1" {
-                await model.snapshotAssistant(composerOnly: !notchOnly, notchOnly: notchOnly) {
+            if notchOnly {
+                await model.snapshotPlaces(notchOnly: true) {
                     save($0, to: folder.appendingPathComponent("\($1).png"))
                 }
+                return log.notice("snapshots done")
+            }
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SEARCH"] == "1" {
+                await shootSearch(folder)
                 return log.notice("snapshots done")
             }
             // `MORSE_SNAPSHOT_FILM=1`: the pill's transitions as frames too; `=only`: just those.
@@ -139,28 +119,13 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             save(window, to: folder.appendingPathComponent("settings-shortcuts-two-keys.png"))
             model.keys = keys
 
-            // The assistant on, through a ChatGPT plan.
-            MainWindow.settings.show(.assistant)
-            let (brain, cloud) = (model.assistant.brain, model.assistant.cloud)
-            model.assistant.brain = .cloud
-            model.assistant.cloud = .chatGPT
-            try? await Task.sleep(for: .milliseconds(600))
-            save(window, to: folder.appendingPathComponent("settings-assistant-chatgpt.png"))
-            model.assistant.cloud = cloud
-            model.assistant.brain = .macCommands
-            try? await Task.sleep(for: .milliseconds(600))
-            save(window, to: folder.appendingPathComponent("settings-assistant-mac.png"))
-            model.assistant.brain = brain
-
             let main = window
             for (name, contrast, dark) in Look.snapshotLooks {
                 Look.snapshotLook(contrast: contrast, dark: dark)
                 for page in MainView.Page.allCases where page != .settings {
                     AppDefaults.shared.set(page.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
-                    let file = page == .assistant ? "assistant-on" : "settings-\(page.rawValue)"
-                    save(main, to: folder.appendingPathComponent("\(file)\(name).png"))
-                    if page == .assistant { await shootAssistantOff(main, into: folder, look: name) }
+                    save(main, to: folder.appendingPathComponent("settings-\(page.rawValue)\(name).png"))
                 }
             }
             Look.snapshotLook(contrast: false, dark: nil)
@@ -169,10 +134,10 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             await shootShare(main, into: folder)
             await shootSetup(main, into: folder)
             await shootPopovers(into: folder)
+            await shootSearch(folder)
 
             await shootPill(into: folder)
-            // The assistant's states in the same pill, and the chat, light and dark.
-            await model.snapshotAssistant { save($0, to: folder.appendingPathComponent("\($1).png")) }
+            await model.snapshotPlaces { save($0, to: folder.appendingPathComponent("\($1).png")) }
 
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {
                 main.close()
@@ -382,9 +347,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         func save(_ window: NSWindow, to url: URL) {
-            let captured = Screen.capture(window, to: url)
-            if !captured { log.error("window capture failed") }
-            SnapshotAnswers.check(url, captured: captured, window: window)
+            if !Screen.capture(window, to: url) { log.error("window capture failed") }
         }
     }
 

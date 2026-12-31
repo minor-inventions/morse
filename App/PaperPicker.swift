@@ -81,7 +81,7 @@ struct PaperTrigger<Content: View>: View {
 /// only the shadow is drawn: the sheet's middle is cut out so the glass shows what's behind.
 struct PaperShadow: View {
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Look.Radius.md)
@@ -106,7 +106,7 @@ struct PaperShadow: View {
 /// A picker sheet's surface: Liquid Glass with a paper tint, so it matches the system's menus
 /// and still reads over any page. Solid paper with Reduce Transparency or Increase Contrast.
 struct PaperSurface: ViewModifier {
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
     @Environment(\.colorScheme) private var scheme
     @Environment(\.pixelLength) private var pixel
 
@@ -150,7 +150,7 @@ struct PaperSheetView: View {
     let resized: (CGSize) -> Void
     @AccessibilityFocusState private var spoken: String?
     @Environment(\.pixelLength) private var pixel
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
 
     var body: some View {
         VStack(spacing: 0) {

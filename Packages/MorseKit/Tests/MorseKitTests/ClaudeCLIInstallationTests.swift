@@ -61,7 +61,7 @@ extension ClaudeFixture {
         try FileManager.default.removeItem(at: link)
         try other.install(in: scratch)
         await #expect(throws: CLIError.installationChanged) {
-            try await cli.plan(ClaudeCLITests.turn, model: "claude-test") { _ in Issue.record("Unexpected reply") }
+            try await cli.reply(to: ClaudeCLITests.text, instructions: "Fixed grammar", model: "claude-test")
         }
         #expect(try first.userFrames().isEmpty)
         #expect(!other.launched)

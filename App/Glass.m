@@ -1,6 +1,6 @@
 #import "Glass.h"
 
-// Restrict undocumented KVC to the chat's own glass. Swift cannot catch an
+// Restrict undocumented KVC to Morse's own glass. Swift cannot catch an
 // Objective-C exception if a system update removes a key or makes it read-only.
 static MorseLensResult tune(CALayer *layer, NSDictionary<NSString *, NSNumber *> *profile) {
     for (NSObject *filter in layer.filters) {
@@ -50,7 +50,7 @@ CALayer *MorseFindLens(CALayer *layer) {
     return nil;
 }
 
-MorseLensResult MorseApplyChatLens(CALayer *layer, NSDictionary<NSString *, NSNumber *> *profile) {
+MorseLensResult MorseApplyLens(CALayer *layer, NSDictionary<NSString *, NSNumber *> *profile) {
     @try {
         return tune(layer, profile);
     } @catch (NSException *exception) {

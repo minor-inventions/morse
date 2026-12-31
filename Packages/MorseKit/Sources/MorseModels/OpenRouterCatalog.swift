@@ -14,32 +14,24 @@ package struct OpenRouterCatalog: Sendable {
     }
 
     private let chat: PublicList<Entry>
-    private let judgments: PublicList<Entry>
     private let policy: PublicList<Endpoint>
 
     package init(http: any HTTP) {
         chat = PublicList(http, "models", output: "text")
-        judgments = PublicList(http, "models", output: "decisions")
         policy = PublicList(http, "endpoints/zdr")
-    }
-
-    private func list(for operation: ProviderModel.Operation) -> PublicList<Entry> {
-        operation == .decisions ? judgments : chat
     }
 
     /// Resolve both lists in parallel. A refresh of either list invalidates its
     /// previous answer even while the other request is still in flight.
-    private func load(for operation: ProviderModel.Operation, refresh: Bool = false) async throws {
-        async let catalog: Void = list(for: operation).load(refresh: refresh)
+    private func load(refresh: Bool = false) async throws {
+        async let catalog: Void = chat.load(refresh: refresh)
         async let privacy: Void = policy.load(refresh: refresh)
         _ = try await (catalog, privacy)
     }
 
-    func models(for operation: ProviderModel.Operation = .assistant, refresh: Bool = false) async throws
-        -> [ProviderModel]
-    {
-        try await load(for: operation, refresh: refresh)
-        let entries = try await list(for: operation).current()
+    func models(refresh: Bool = false) async throws -> [ProviderModel] {
+        try await load(refresh: refresh)
+        let entries = try await chat.current()
         let routes = try await policy.current()
         try Task.checkCancellation()
         let endpoints = Dictionary(grouping: routes, by: \.modelId)
@@ -62,9 +54,9 @@ package struct OpenRouterCatalog: Sendable {
         }
     }
 
-    package func resolve(_ id: String, for operation: ProviderModel.Operation) async throws -> Route {
-        try await load(for: operation)
-        return try await currentRoute(id, for: operation)
+    package func resolve(_ id: String) async throws -> Route {
+        try await load()
+        return try await currentRoute(id)
     }
 
     /// Fetch what a cleanup will need while the user talks. Cancelling stops the requests.
@@ -77,12 +69,12 @@ package struct OpenRouterCatalog: Sendable {
 
     /// Preparing a take is the only chance to wait for metadata. A refresh or
     /// expiry during the backup race fails closed without starting another GET.
-    func currentRoute(_ id: String, for operation: ProviderModel.Operation) async throws -> Route {
-        let entries = try await list(for: operation).current()
+    func currentRoute(_ id: String) async throws -> Route {
+        let entries = try await chat.current()
         let endpoints = try await policy.current()
         try Task.checkCancellation()
         guard let entry = entries.first(where: { $0.id == id }),
-            let route = entry.route(endpoints.filter { $0.modelId == id }), route.model.supports(operation)
+            let route = entry.route(endpoints.filter { $0.modelId == id })
         else { throw CleanupError.noZeroRetention }
         return route
     }
@@ -160,18 +152,16 @@ package struct OpenRouterCatalog: Sendable {
             let inputModalities: [String]
             let outputModalities: [String]
         }
-        struct Reasoning: Decodable { let supportedEfforts: [String]? }
         let id: String
         let name: String
         let architecture: Architecture
         let endpoints: [String]?
-        let supportedParameters: [String]?
-        let reasoning: Reasoning?
 
         func route(_ routes: [Endpoint]) -> Route? {
-            guard !id.isEmpty, !id.hasPrefix("openrouter/"), architecture.inputModalities.contains("text") else {
-                return nil
-            }
+            guard !id.isEmpty, !id.hasPrefix("openrouter/"), architecture.inputModalities.contains("text"),
+                architecture.outputModalities.contains("text"),
+                endpoints?.contains("/api/v1/chat/completions") == true
+            else { return nil }
             // A provider slug matches its subpaths too. Don't allow a broad slug
             // when even one matching region or tier permits retention.
             let unsafe = routes.filter { $0.safetyRetention != false }.map(\.tag)
@@ -179,24 +169,7 @@ package struct OpenRouterCatalog: Sendable {
                 !tag.isEmpty && !unsafe.contains { $0 == tag || $0.hasPrefix(tag + "/") }
             }
             guard !allowed.isEmpty else { return nil }
-            var model = ProviderModel(id: id, name: name, operations: [])
-            let vision = architecture.inputModalities.contains("image")
-            if endpoints?.contains("/api/v1/chat/completions") == true, architecture.outputModalities.contains("text") {
-                model.operations.insert(.cleanup)
-                if vision { model.operations.insert(.assistant) }
-                if supportedParameters?.contains("reasoning") == true, let levels = reasoning?.supportedEfforts {
-                    model.efforts = ThinkingEffort.allCases.filter { levels.contains($0.rawValue) }
-                }
-            }
-            // Exclude disputed image support (Flash v1.3 and Liquid D1.2). A safety
-            // check needs the entire picture, even when this turn has no frame.
-            if vision, endpoints?.contains("/api/v1/decisions") == true,
-                architecture.outputModalities.contains("decisions"),
-                !id.hasPrefix("perplexity/pplx-decider-flash-v1.3"), !id.hasPrefix("liquid/d1.2")
-            {
-                model.operations.insert(.decisions)
-            }
-            return model.operations.isEmpty ? nil : Route(model: model, tags: allowed.sorted())
+            return Route(model: ProviderModel(id: id, name: name), tags: allowed.sorted())
         }
     }
 }

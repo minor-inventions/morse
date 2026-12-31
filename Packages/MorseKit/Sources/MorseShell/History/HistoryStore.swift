@@ -1,28 +1,24 @@
 import Foundation
 import MorseCore
-import MorseDo
 import Observation
 
-/// A single history switch covers the chat, dictations, daily counts, memory and remembered workflows.
+/// A single history switch covers dictations and daily counts.
 @MainActor @Observable
 public final class HistoryStore {
     private let defaults: UserDefaults
     private let file: HistoryFile
-    private let memoryFile: AboutYouFile
     private let writer = HistoryWriter()
-    private let pendingReply = LateWrite()
     private let automaticallyPrunes: Bool
     private let log = Log.make("app")
     @ObservationIgnored private var totalsFile: TotalsFile.Session
-    @ObservationIgnored private var workflows: WorkflowLibrary
-    @ObservationIgnored private var privateWorkflows = Workflows(privateChat: true)
+    /// Set until the Assistant's old files are gone, so a retry deletes them too.
+    @ObservationIgnored private var clearsOldFiles = false
     @ObservationIgnored private(set) var expiry: Task<Void, Never>?
     @ObservationIgnored public var onExpiry: (() -> Void)?
     public private(set) var updateFailures = 0
     public var recent = RecentDictations() {
         didSet { scheduleExpiry() }
     }
-    public var aboutYou = AboutYou()
     public var totals = DailyTotals() {
         didSet { rebuildInsights() }
     }
@@ -37,18 +33,8 @@ public final class HistoryStore {
             if keepHistory {
                 saveDictation()
             } else {
-                aboutYou = AboutYou()
                 sync()
             }
-        }
-    }
-
-    public var keepsChatsForAWeek: Bool {
-        get { recent.chatAge == RecentDictations.maxAge }
-        set {
-            defaults.set(newValue ? 7 : 30, forKey: "chatHistoryDays")
-            recent.chatAge = savedChatAge
-            save()
         }
     }
 
@@ -62,20 +48,16 @@ public final class HistoryStore {
         self.defaults = defaults
         keepHistory = defaults.object(forKey: "keepHistory") as? Bool ?? true
         file = HistoryFile(url: folder.appendingPathComponent("history.json"))
-        memoryFile = AboutYouFile(url: folder.appendingPathComponent("about-you.json"))
         totalsFile = TotalsFile.Session(TotalsFile(url: folder.appendingPathComponent("totals.json")))
-        workflows = WorkflowLibrary(folder: folder)
     }
 
     public func load() {
         guard keepHistory else {
-            recent.chatAge = savedChatAge
             // Retry failed deletion on launch without reading history.
             sync()
             return
         }
         recent = file.load(chatAge: savedChatAge) { updateFailures += 1 }
-        aboutYou = memoryFile.load()
         do {
             if let saved = try totalsFile.load() {
                 totals = saved
@@ -102,38 +84,18 @@ public final class HistoryStore {
     }
 
     public func prune() {
-        let before = recent.saved
+        let before = recent
         recent.prune(now: .now)
         if updateFailures > 0 {
             sync()
-        } else if recent.saved != before {
+        } else if recent != before {
             save()
         }
-    }
-
-    public func togglePrivateChat() {
-        if recent.isPrivate {
-            privateWorkflows = Workflows(privateChat: true)
-            recent.endPrivateChat()
-        } else {
-            recent.startPrivateChat()
-        }
-        save()
-    }
-
-    public func workflow(_ text: String) -> Workflows.Result {
-        recent.isPrivate ? privateWorkflows.handle(text) : workflows.handle(text, keepHistory: keepHistory)
-    }
-
-    public func clearChat() {
-        recent.removeAssistant()
-        if keepHistory && !recent.isPrivate { sync() }
     }
 
     public func clear() {
         recent.removeAll()
         totals = DailyTotals()
-        aboutYou = AboutYou()
         sync(clearTotals: true)
     }
 
@@ -148,16 +110,8 @@ public final class HistoryStore {
         }
     }
 
-    /// The reply is visible immediately. Capture history after this event so a new take can start.
-    public func record(_ ending: Chat.Request.Save) -> Chat.Recovery? {
-        let recovery = ending.add(to: &recent)
-        pendingReply.schedule { [weak self] in self?.save() }
-        return recovery
-    }
-
     public func flush() async -> Bool {
-        pendingReply.flush()
-        return await writer.flush()
+        await writer.flush()
     }
 
     public func saveDictation() {
@@ -171,15 +125,6 @@ public final class HistoryStore {
             try totalsFile.save(totals)
         } catch {
             log.error("couldn't save daily counts")
-        }
-    }
-
-    public func saveMemory() {
-        do {
-            if keepHistory { try memoryFile.save(aboutYou) } else { try memoryFile.clear() }
-        } catch {
-            updateFailures += 1
-            log.error("couldn't save memory")
         }
     }
 
@@ -217,14 +162,13 @@ public final class HistoryStore {
                 try totalsFile.clear()
             }
         }
-        update {
-            if keepHistory { try memoryFile.save(aboutYou) } else { try memoryFile.clear() }
+        if !keepHistory || clearTotals { clearsOldFiles = true }
+        if clearsOldFiles {
+            update {
+                try file.clearOldAssistantFiles()
+                clearsOldFiles = false
+            }
         }
-        if !keepHistory || clearTotals || workflows.deletionPending {
-            privateWorkflows = Workflows(privateChat: true)
-            update { try workflows.clear() }
-        }
-        update { try file.clearOldTimings() }
         if failed {
             updateFailures += 1
             log.error("couldn't update history")

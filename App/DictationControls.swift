@@ -1,12 +1,13 @@
 import MorseShell
 import SwiftUI
 
-/// The same controls serve a chat draft and the nonactivating desktop pill.
+/// Cancel, the voice, and finish.
 struct DictationControls: View {
     let model: PillPanel.Model
     let listening: Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.lit) private var lit
+    static let button: CGFloat = 38
 
     var body: some View {
         let id = model.takeID
@@ -15,16 +16,16 @@ struct DictationControls: View {
                 if let id { model.discardTake(id) }
             } label: {
                 Image(systemName: "xmark").font(Look.bodyMedium)
-                    .frame(width: ComposeInset.action, height: ComposeInset.action)
-                    .litGlass(ComposeInset.action / 2) { Circle().fill(Look.capsuleInk.opacity(0.08)) }
+                    .frame(width: Self.button, height: Self.button)
+                    .litGlass(Self.button / 2) { Circle().fill(Look.capsuleInk.opacity(0.08)) }
                     .contentShape(Circle())
             }.help("Cancel dictation").accessibilityLabel("Cancel dictation")
             let still = reduced || model.reduceOverride == true
             // One trace throughout, so the bars settle into the dots.
             if lit != nil {
-                LitTrace(levels: model.levels, listening: listening, still: still).frame(height: ComposeInset.action)
+                LitTrace(levels: model.levels, listening: listening, still: still).frame(height: Self.button)
             } else if listening {
-                VoiceTrace(levels: model.levels, still: still).frame(height: ComposeInset.action)
+                VoiceTrace(levels: model.levels, still: still).frame(height: Self.button)
             }
             if listening {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -39,8 +40,8 @@ struct DictationControls: View {
                 } label: {
                     Image(systemName: "stop.fill").font(Look.bodyMedium)
                         .litInk(.ready, else: Look.capsule)
-                        .frame(width: ComposeInset.action, height: ComposeInset.action)
-                        .litGlass(ComposeInset.action / 2, .ready) { Circle().fill(Look.capsuleInk) }
+                        .frame(width: Self.button, height: Self.button)
+                        .litGlass(Self.button / 2, .ready) { Circle().fill(Look.capsuleInk) }
                         .contentShape(Circle())
                 }.help("Finish dictating").accessibilityLabel("Finish dictating")
             } else if lit != nil {

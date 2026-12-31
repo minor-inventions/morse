@@ -4,9 +4,8 @@ import MorseChatGPT
 public struct ProviderModel: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
-    public enum Operation: Sendable { case cleanup, assistant, decisions }
-    var operations: Set<Operation> = [.cleanup, .assistant]
-    var efforts: [ThinkingEffort] = []
+    public enum Operation: Sendable { case cleanup, polish }
+    var operations: Set<Operation> = [.cleanup]
 
     public func supports(_ operation: Operation) -> Bool { operations.contains(operation) }
 }
@@ -19,7 +18,7 @@ private func isSpeechModel(_ id: String) -> Bool {
 }
 
 extension ModelProviders {
-    /// Requested by Settings and the explicit Morse Dev planner preflight. Catalogs carry no question, screen, or conversation.
+    /// Requested by Settings. Catalogs carry nothing the user said.
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
         var request: URLRequest
         switch connection {

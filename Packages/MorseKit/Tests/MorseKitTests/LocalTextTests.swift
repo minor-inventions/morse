@@ -191,11 +191,10 @@ import Testing
         let empty = open(false)
         #expect(!empty.selectLocalCleanup(.downloaded))
         let ready = open(true)
-        #expect(!ready.assistant.isOn && !ready.cleanup.enabled)
+        #expect(!ready.cleanup.enabled)
         #expect(!ready.usesDownloadedText)
         #expect(ready.selectLocalCleanup(.downloaded))
         #expect(ready.usesDownloadedText)
-        #expect(!ready.assistant.isOn)
         let local = try #require(ready.cleanup.forDictation)
         #expect(!local.allowsBackup)
         #expect(try await local.clean("um move it") == "Move it.")
@@ -204,7 +203,6 @@ import Testing
         let missing = open(false)
         let unavailable = try #require(missing.cleanup.forDictation)
         await #expect(throws: CleanupError.localUnavailable) { try await unavailable.clean("test") }
-        #expect(!missing.assistant.isOn)
         #expect(store.keys.accounts.isEmpty)
     }
 }

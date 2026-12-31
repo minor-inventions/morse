@@ -20,7 +20,7 @@ import Testing
     @Test("A spelling typed over a paste is offered once it stands still, and never over another offer")
     func typedFix() async throws {
         let session = session()
-        let host = DraftHost()
+        let host = TestDictationHost()
         session.host = host
         var looks = ["Ask Sara now", "Ask Sar now", "Ask Sarah now", "Ask Sarah now"]
         session.watchForTypedFix(in: "Ask Sara now", every: .milliseconds(1)) { looks.removeFirst() }

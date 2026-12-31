@@ -109,24 +109,11 @@
             model.pill.model.recordsMeeting = true
             defer {
                 model.pill.model.recordsMeeting = false
-                model.pill.showsChat = false
             }
-            let turns = Chat.turns(history: AppModel.snapshotChat.entries, live: nil)
             let faces: [(String, Pill)] = [
                 ("listening", .listening), ("handsfree", .handsFree), ("working", .working),
-                ("assistant", .assistant(.working("Opening mail.google.com"))), ("chat", .chat(.ready)),
             ]
             for (label, pill) in faces {
-                let chat = label == "chat"
-                top.showsChat = chat
-                model.pill.showsChat = chat
-                if chat {
-                    top.chat = turns
-                    model.pill.chat = turns
-                    // The card is still growing after the usual wait.
-                    _ = model.snapshotPill(pill, level: 0.6)
-                    try? await Task.sleep(for: .seconds(1))
-                }
                 await shot(model.snapshotPill(pill, level: 0.6), "meetings-pill-behind-\(label)\(look)", folder)
                 _ = top.stage.show(pill, landed: false)
                 await shot(notch.window, "meetings-notch-behind-\(label)\(look)", folder)
@@ -135,7 +122,6 @@
                     await shot(notch.window, "meetings-notch-behind-finish\(look)", folder)
                 }
             }
-            top.showsChat = false
         }
 
         private func shot(_ window: NSWindow, _ name: String, _ folder: URL) async {

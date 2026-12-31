@@ -2,38 +2,61 @@ import Foundation
 import Security
 
 extension ProviderSettings {
-    static let claudeChoiceKey = "verifiedClaudeChoice"
+    static let claudeChoiceKey = "claudePolishChoice"
+    /// Where earlier versions saved it, when Claude Code answered for the Assistant too.
+    static let sharedClaudeChoiceKey = "verifiedClaudeChoice"
 
-    public var canRememberClaude: Bool { assistant.providers.claudeCLI?.routeID != nil }
+    public var canRememberClaude: Bool { accounts.providers.claudeCLI?.routeID != nil }
 
-    func rememberClaudeChoice(_ choice: ModelSelection) {
-        guard choice.connection == .claudeCLI, let client = assistant.providers.claudeCLI,
+    /// Off when `model` is empty. Claude is only ever used from a past dictation's menu.
+    @discardableResult
+    public func selectClaude(_ model: String) -> Bool {
+        guard model.isEmpty || canUseClaude(model) else { return false }
+        accounts.claudeModel = model
+        issues[.claudeCLI] = nil
+        rememberClaudeChoice()
+        return true
+    }
+
+    public func canUseClaude(_ model: String) -> Bool {
+        accounts.claudeCodePath != nil && models(.claudeCLI, for: .polish).contains { $0.id == model }
+    }
+
+    private func rememberClaudeChoice() {
+        forgetClaudeChoice()
+        guard !accounts.claudeModel.isEmpty, let client = accounts.providers.claudeCLI,
             let installation = client.installationID, let route = client.routeID
-        else {
-            defaults.removeObject(forKey: Self.claudeChoiceKey)
-            return
-        }
+        else { return }
         defaults.set(
-            ["installation": installation, "route": route, "model": Data(choice.modelID.utf8)],
+            ["installation": installation, "route": route, "model": Data(accounts.claudeModel.utf8)],
             forKey: Self.claudeChoiceKey)
     }
 
-    /// No CLI launch for a new installation, a paused assistant or a previous build's unverified choice.
+    func forgetClaudeChoice() {
+        defaults.removeObject(forKey: Self.claudeChoiceKey)
+        defaults.removeObject(forKey: Self.sharedClaudeChoiceKey)
+    }
+
+    /// A choice made for the Assistant counts only if it was still on: a paused one never
+    /// launched Claude Code.
+    private var savedClaudeChoice: [String: Data]? {
+        let shared = defaults.string(forKey: "assistantBrain") == "claudeCLI" ? Self.sharedClaudeChoiceKey : nil
+        return [Self.claudeChoiceKey, shared].compactMap { $0 }
+            .compactMap { defaults.dictionary(forKey: $0) as? [String: Data] }.first
+    }
+
+    /// No CLI launch for a new installation or a previous build's unverified choice.
     public func restoreClaudeChoice() async {
-        guard assistant.cloud == .claudeCLI, assistant.brain == .off,
-            defaults.string(forKey: "assistantBrain") == AssistantSettings.Cloud.claudeCLI.rawValue,
-            let client = assistant.providers.claudeCLI, let installation = client.installationID,
-            let saved = defaults.dictionary(forKey: Self.claudeChoiceKey) as? [String: Data],
-            saved["installation"] == installation, saved["model"] == Data(assistant.cloudModel.utf8),
-            requests[.claudeCLI] == nil
+        guard accounts.claudeModel.isEmpty, let client = accounts.providers.claudeCLI,
+            let installation = client.installationID, let saved = savedClaudeChoice,
+            saved["installation"] == installation, let model = saved["model"], requests[.claudeCLI] == nil
         else { return }
-        let revision = assistant.selectionRevision
+        let revision = accounts.claudeRevision
         do { try await load(.claudeCLI) } catch { return }
-        guard assistant.selectionRevision == revision, assistant.providers.claudeCLI === client,
-            let route = client.routeID, route == saved["route"],
-            defaults.dictionary(forKey: Self.claudeChoiceKey) as? [String: Data] == saved
+        guard accounts.claudeRevision == revision, accounts.providers.claudeCLI === client,
+            let route = client.routeID, route == saved["route"], savedClaudeChoice == saved
         else { return }
-        select(selection(.claudeCLI, model: assistant.cloudModel))
+        selectClaude(String(decoding: model, as: UTF8.self))
     }
 
     public func needsClaudeLogin(_ error: any Error) -> Bool {
@@ -41,19 +64,19 @@ extension ProviderSettings {
     }
 
     public func loginToClaude(console: Bool) async throws {
-        guard offersClaudeSetup, let client = assistant.providers.claudeCLI else { throw CancellationError() }
+        guard offersClaudeSetup, let client = accounts.providers.claudeCLI else { throw CancellationError() }
         try await client.login(console: console)
         try Task.checkCancellation()
-        guard assistant.providers.claudeCLI === client else { throw CancellationError() }
+        guard accounts.providers.claudeCLI === client else { throw CancellationError() }
     }
 
     public func installClaude() async throws {
-        guard offersClaudeSetup, assistant.installationTask == nil, assistant.claudeCodePath == nil else {
+        guard offersClaudeSetup, accounts.installationTask == nil, accounts.claudeCodePath == nil else {
             throw CancellationError()
         }
         let task = Task.detached { try await ClaudeInstaller.install() }
-        assistant.installationTask = task
-        defer { assistant.installationTask = nil }
+        accounts.installationTask = task
+        defer { accounts.installationTask = nil }
         try await withTaskCancellationHandler {
             try await task.value
         } onCancel: {
@@ -62,7 +85,7 @@ extension ProviderSettings {
         try Task.checkCancellation()
         guard offersClaudeSetup, !task.isCancelled else { throw CancellationError() }
         setClaudeCodeAvailable(true)
-        guard assistant.claudeCodePath != nil else { throw CLIError.configuration }
+        guard accounts.claudeCodePath != nil else { throw CLIError.configuration }
     }
 }
 

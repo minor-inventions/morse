@@ -65,9 +65,6 @@ enum AppDefaults {
         var fixture = startupCheck ? [:] : (UserDefaults.standard.persistentDomain(forName: mine) ?? [:])
         fixture = fixture.filter { !$0.key.hasPrefix("assistant") && !$0.key.hasPrefix("cleanup") }
         fixture["dictationDisabled"] = false
-        fixture["assistantBrain"] = "cloud"
-        fixture["assistantCloud"] = "openAI"
-        fixture["assistantModels"] = ["openAI": CleanupModel.gptTerra.id]
         fixture["cleanupEnabled"] = true
         fixture["cleanupProvider"] = "openai"
         fixture["cleanupModels"] = ["openai": CleanupModel.gptLuna.id]

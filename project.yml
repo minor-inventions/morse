@@ -46,10 +46,7 @@ targets:
     platform: macOS
     sources:
       - path: App
-        excludes: [AppIcon.icon, Fonts, Spatial]
-      - path: App/Spatial
-        type: folder
-        buildPhase: resources
+        excludes: [AppIcon.icon, Fonts]
       - path: App/Fonts
         type: folder
         buildPhase: resources
@@ -73,10 +70,6 @@ targets:
         copy:
           destination: wrapper
           subpath: Contents/Helpers
-    postBuildScripts:
-      - name: Embed verified Cua Driver
-        script: '"$SRCROOT/scripts/cua.sh" embed'
-        basedOnDependencyAnalysis: false
     info:
       path: App/Info.plist
       properties:
@@ -87,8 +80,7 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
         NSPhotoLibraryUsageDescription: Morse searches photos, screenshots, videos and their audio on this Mac. It never edits your library or uploads media for indexing.
-        NSCalendarsFullAccessUsageDescription: Morse reads your calendars to answer what you ask about them, and adds and moves events when you ask. Event details go only to the assistant model you chose.
-        NSMicrophoneUsageDescription: Morse transcribes dictation, spoken Assistant requests and meetings you take notes on, on this Mac.
+        NSMicrophoneUsageDescription: Morse transcribes dictation and meetings you take notes on, on this Mac.
         NSAudioCaptureUsageDescription: Morse writes notes on calls when you ask it to. It hears what your Mac plays, transcribes it on this Mac and deletes the audio.
         # Plain http only to servers on this Mac (Ollama at http://localhost:11434). Everything else stays https.
         NSAppTransportSecurity:
@@ -109,7 +101,6 @@ targets:
       path: App/Morse.entitlements
       properties:
         com.apple.security.device.audio-input: true
-        com.apple.security.personal-information.calendars: true
         com.apple.security.personal-information.photos-library: true
     settings:
       base:

@@ -12,7 +12,7 @@ struct ChatGPTProviderLockTests {
         let app = ProviderSettings(
             defaults: fixture.defaults, keys: Keychain(service: "morse-tests-\(UUID())"),
             http: ProviderTestHTTP { _ in throw URLError(.badURL) })
-        #expect(app.assistant.providers.chatGPT.renewal?.folder == ChatGPTRenewalLock.standard.folder)
-        #expect(fixture.providers.assistant.providers.chatGPT.renewal == nil)
+        #expect(app.accounts.providers.chatGPT.renewal?.folder == ChatGPTRenewalLock.standard.folder)
+        #expect(fixture.providers.accounts.providers.chatGPT.renewal == nil)
     }
 }

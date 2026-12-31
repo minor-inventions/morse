@@ -123,12 +123,11 @@ struct TotalsFileTests {
         try file.clear()
     }
 
-    @Test("Filled once from history's dictations, without their recording time; questions don't count")
+    @Test("Filled once from history's dictations, without their recording time")
     func backfill() throws {
         var recent = RecentDictations()
         recent.add("one two three", app: "Ghostty", bundleID: "com.mitchellh.ghostty", at: now - 2 * day)
         recent.add("four five", app: "Ghostty", bundleID: "com.mitchellh.ghostty", at: now - 2 * day + 60)
-        recent.add("what changed", app: "Ghostty", at: now - 60, answer: "Nothing yet.")
         recent.add("six", app: "Mail", bundleID: "com.apple.mail", at: now - 30)
         let totals = DailyTotals(backfilling: recent.entries, calendar: calendar)
         #expect(totals.days.map { $0.date } == ["2027-01-13", "2027-01-15"])

@@ -5,23 +5,9 @@ extension EnvironmentValues {
     /// What Morse is doing and the light that shows it, for whatever is drawn in light and glass. Nil with Reduce
     /// Transparency or Increase Contrast, and the same controls are plain.
     @Entry var lit: Lit.Scene?
-    /// The Mac is in Light Mode, so the windows behind are likely bright. Read before the notch and pill force their
-    /// own dark look.
-    @Entry var lightMode = false
 }
 
-extension View {
-    /// Tells the glass inside whether the Mac is in Light Mode, before a forced dark look hides it.
-    func readsLightMode() -> some View { modifier(LightModeReader()) }
-}
-
-private struct LightModeReader: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View { content.environment(\.lightMode, scheme == .light) }
-}
-
-/// What the notch, the pill and their chat are made of.
+/// What the notch and the pill are made of.
 ///
 /// Glass is dark on top, clearing toward the bottom, where the light and its pixels rest.
 /// Ink is white. How much of either glows says what a thing is: still, pressable or alive.
@@ -66,9 +52,6 @@ enum Lit {
         /// Morse, and a voice.
         case alive = 1.6
     }
-
-    /// Where you write isn't glass: nothing shows through it.
-    static let field = Color(red: 0.104, green: 0.114, blue: 0.13)  // guard-ok: only this field has it
 }
 
 extension View {
@@ -150,7 +133,7 @@ private struct LitHalo: View {
 
 /// How it went, or why Morse can't hear.
 struct PillBadge: View {
-    enum Kind { case lock, problem, done, failed, stopped, question }
+    enum Kind { case lock, problem, done, question }
 
     let badge: Kind
     @Environment(\.lit) private var lit
@@ -159,9 +142,8 @@ struct PillBadge: View {
         if lit != nil {
             switch badge {
             case .lock: LitBadge(symbol: "lock.fill", level: .still, tone: .calm)
-            case .problem, .failed: LitBadge(symbol: "exclamationmark", level: .press, tone: .trouble)
+            case .problem: LitBadge(symbol: "exclamationmark", level: .press, tone: .trouble)
             case .done: LitBadge(symbol: "checkmark", level: .press, tone: .done)
-            case .stopped: LitBadge(symbol: "stop.fill", level: .still, tone: .calm)
             case .question: LitBadge(symbol: "questionmark", level: .press, tone: .calm)
             }
         } else {
@@ -170,8 +152,6 @@ struct PillBadge: View {
                 case .lock: ("lock.fill", .white.opacity(0.8))
                 case .problem: ("exclamationmark.circle.fill", Lit.Tone.trouble.ink)
                 case .done: ("checkmark.circle.fill", Lit.Tone.done.ink)
-                case .failed: ("exclamationmark.circle.fill", Lit.Tone.trouble.ink)
-                case .stopped: ("stop.circle.fill", .white.opacity(0.7))
                 case .question: ("questionmark.circle.fill", .white)
                 }
             Image(systemName: name).font(Look.bodyMedium).foregroundStyle(color)

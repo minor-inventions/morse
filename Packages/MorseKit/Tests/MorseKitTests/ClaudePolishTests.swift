@@ -21,12 +21,11 @@ import Testing
         try cli.install(in: folder)
         let fixture = ProviderFixture()
         let settings = fixture.providers
-        settings.assistant.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        settings.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
         try await settings.load(.claudeCLI)
         #expect(settings.claudePolishModel == nil)
-        let choice = try #require(settings.assistantOptions(.claudeCLI).first)
-        try #require(settings.select(choice))
-        let revision = settings.assistant.selectionRevision
+        try #require(settings.selectClaude("claude-test"))
+        let revision = settings.accounts.claudeRevision
         let original = "um don’t send 42 files"
         await #expect(throws: CleanupError.noModel) {
             try await settings.polishDictation(original, revision: revision - 1)
@@ -59,13 +58,12 @@ import Testing
         try cli.install(in: folder)
         let fixture = ProviderFixture()
         let settings = fixture.providers
-        settings.assistant.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        settings.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
         try await settings.load(.claudeCLI)
-        let choice = try #require(settings.assistantOptions(.claudeCLI).first)
-        try #require(settings.select(choice))
+        try #require(settings.selectClaude("claude-test"))
         #expect(settings.claudePolishModel == nil)
         await #expect(throws: CleanupError.noModel) {
-            try await settings.polishDictation("um hello", revision: settings.assistant.selectionRevision)
+            try await settings.polishDictation("um hello", revision: settings.accounts.claudeRevision)
         }
         #expect(try cli.userFrames().isEmpty)
     }

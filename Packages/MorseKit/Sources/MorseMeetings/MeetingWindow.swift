@@ -114,7 +114,7 @@ struct MeetingWindow: Sendable {
 
     /// The call's window alone. Nil without Screen Recording, which this never asks for.
     private static func picture(pid: pid_t, frame: CGRect) async -> SpeakingRing.Picture? {
-        guard ScreenFrame.isAllowed,
+        guard CGPreflightScreenCaptureAccess(),
             let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true),
             let window = content.windows.first(where: {
                 $0.owningApplication?.processID == pid && abs($0.frame.minX - frame.minX) < 2

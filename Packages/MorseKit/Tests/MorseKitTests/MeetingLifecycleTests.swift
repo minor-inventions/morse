@@ -133,17 +133,6 @@ struct MeetingLifecycleTests {
         #expect(notes.offer == call)
     }
 
-    @Test func tellingMorseToStopIsLeftOut() async throws {
-        defer { try? FileManager.default.removeItem(at: library.root) }
-        let folder = try saved(.recorded).folder
-        let loud = [Int16](repeating: 8_000, count: Utterances.rate).withUnsafeBytes { Data($0) }
-        try loud.write(to: folder.mic)
-        try Data().write(to: folder.call)
-        let written = try await MeetingWriter(transcribe: { _ in "Stop taking notes." })
-            .transcript(of: folder, who: SpeakerTimeline())
-        #expect(written.said.isEmpty)
-    }
-
     @Test func deletingAMeetingWhileItIsWrittenUpIsNotAProblem() async throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let meeting = try saved(.recorded).meeting

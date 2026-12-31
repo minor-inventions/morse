@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-@testable import MorseDo
 @testable import MorseSearch
 @testable import MorseSpeech
 
@@ -41,8 +40,6 @@ import Testing
                 url: URL(fileURLWithPath: "/Applications/" + name + ".app"), info: [:],
                 summary: name == "Cadence" ? "Music player for listening to songs and playlists" : nil)
         }
-        let workspace = FakeWorkspace(
-            apps: Dictionary(uniqueKeysWithValues: apps.map { ($0.name.lowercased(), $0.url) }), inventory: apps)
         let descriptions = apps.map(\.searchText)
         let index = await AppIndex { progress in
             try await model.prepare(descriptions: descriptions, progress: progress)
@@ -78,18 +75,16 @@ import Testing
         let db = try FileDatabase(directory: fixture.url.appending(path: "index"))
         let recording = try #require(try await files.search("004 wav", byMeaning: false).first)
         #expect(try db.lastSecond(.sound, for: recording) == 25)
-        let search = AppSearch(workspace: workspace) { query, descriptions in
-            try await model.scores(query, descriptions: descriptions)
-        }
         for (query, expected) in [
             ("launch my database manager", "TablePlus"),
             ("open the app for making slide decks", "Keynote"),
             ("open the tool for annotating PDFs", "Preview"),
             ("open my music player", "Cadence"),
         ] {
-            let command = try #require(QuickCommand.parse(query))
-            let match = try await search.resolve(command)
-            #expect(match == .open(.app(expected)), "\(query)")
+            let found = try await AppSearch.described(query, in: apps) { query, descriptions in
+                try await model.scores(query, descriptions: descriptions)
+            }
+            #expect(found.first?.name == expected, "\(query)")
         }
     }
 }

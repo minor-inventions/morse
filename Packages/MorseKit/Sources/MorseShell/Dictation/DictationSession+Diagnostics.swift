@@ -4,7 +4,7 @@ import MorseCore
 import MorseDictation
 
 extension DictationSession {
-    static func pasteReason(_ decision: PasteTarget.Decision) -> VisualDiagnostics.Code? {
+    static func pasteReason(_ decision: PasteTarget.Decision) -> Diagnostics.Code? {
         switch decision {
         case .copy(.pasteNotAllowed): .permissionMissing
         case .copy(.pasteAppChanged): .appChanged
@@ -23,15 +23,14 @@ extension DictationSession {
         let peak = await Self.nearFullScale(recording.samples)
         guard diagnostics.epoch == job.epoch else { return }
         let trace = diagnostics.begin(
-            chat: job.chat != nil, model: job.speechID,
-            feature: job.practice == nil ? .dictation : .practice, started: job.released,
-            initial: .audio, checkpoint: false)
+            model: job.speechID, feature: job.practice == nil ? .dictation : .practice,
+            started: job.released, initial: .audio, checkpoint: false)
         if let levels = recording.levels, levels.zeros > 0, levels.zeros < levels.slices {
             trace.event(.audio, .zeroGap, elapsed: 0)
         }
         if peak { trace.event(.audio, .nearFullScale, elapsed: 0) }
         for span in job.trace.spans {
-            guard let stage = VisualDiagnostics.Stage(rawValue: span.name),
+            guard let stage = Diagnostics.Stage(rawValue: span.name),
                 [.context, .transcribe, .cleanup, .paste].contains(stage)
             else { continue }
             trace.event(
@@ -42,14 +41,14 @@ extension DictationSession {
             job.trace.total?.milliseconds ?? job.trace.spans.map { ($0.start + $0.length).milliseconds }.max() ?? 0
         if job.backup { trace.event(.cleanup, .backup, elapsed: elapsed) }
         if job.cleanupFailed { trace.event(.cleanup, .failed, elapsed: elapsed) }
-        let stage: VisualDiagnostics.Stage
+        let stage: Diagnostics.Stage
         switch job.result {
         case .interrupted, .digitalSilence, .silence: stage = .audio
         case .noWords, .failed: stage = .transcribe
         case .unavailable: stage = .modelLoad
         default: stage = .paste
         }
-        let outcome: VisualDiagnostics.Outcome
+        let outcome: Diagnostics.Outcome
         switch job.result {
         case .completed: outcome = job.cleanupFailed ? .degraded : .committed
         case .copied: outcome = .degraded

@@ -3,7 +3,7 @@ import MorseText
 
 /// How much was dictated each day, kept past history's 7 days for Home's numbers: dates and
 /// counts only, never what was said (ADR 0090). Lives in `TotalsFile`, kept and cleared with
-/// history. Questions to the assistant don't count.
+/// history.
 public struct DailyTotals: Codable, Equatable, Sendable {
     /// One day where the user is.
     public struct Day: Codable, Equatable, Sendable {
@@ -73,7 +73,7 @@ public struct DailyTotals: Codable, Equatable, Sendable {
     /// The dictations in history, the first time there are no counts: their words, apps
     /// and days, without recording time or code names, which history doesn't hold.
     public init(backfilling entries: some Sequence<RecentDictations.Entry>, calendar: Calendar = .current) {
-        for entry in entries where HistorySearch.Scope.dictations.includes(entry) {
+        for entry in entries {
             let dictation = Dictation(
                 text: entry.text, seconds: 0, changes: [], bundleID: entry.bundleID, secureInput: false,
                 passwordField: false)

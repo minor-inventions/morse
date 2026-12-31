@@ -99,7 +99,7 @@ public struct ModelPlan: Sendable {
         guard !selected.isEmpty, downloads.isEmpty,
             Set(selected.map(\.task)).count == selected.count, selected.allSatisfy({ settings.isValid($0) })
         else { return nil }
-        return selected.filter { $0.task != .assistant } + selected.filter { $0.task == .assistant }
+        return selected
     }
 }
 

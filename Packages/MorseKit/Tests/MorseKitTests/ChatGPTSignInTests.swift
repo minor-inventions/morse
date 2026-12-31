@@ -199,12 +199,10 @@ extension ChatGPTSignInTests {
         #expect(providers.all.contains(.chatGPT(nil)))
         #expect(providers.visibleProviders.contains(.chatGPT(nil)))
         let profile = try await fixture.select(in: providers)
-        providers.cleanup.use(.chatGPT(profile.id), model: "active")
 
         let restored = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
-        #expect(restored.assistant.selection == ModelSelection(connection: .chatGPT(profile.id), modelID: "active"))
         #expect(restored.cleanup.enabled && restored.cleanup.source == .chatGPT(profile.id))
         #expect(restored.cleanup.forDictation is ChatGPTCleanup)
-        #expect(try await restored.assistant.providers.chatGPT.accessToken(for: profile.id) == "access")
+        #expect(try await restored.accounts.providers.chatGPT.accessToken(for: profile.id) == "access")
     }
 }

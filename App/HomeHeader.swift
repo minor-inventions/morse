@@ -1,7 +1,7 @@
 import MorseKeys
 import SwiftUI
 
-/// Both features keep their shortcut when off. The title row and key stay in place
+/// Dictation keeps its shortcut when off. The title row and key stay in place
 /// while the content below them scrolls.
 struct FeatureHeader<Controls: View>: View {
     @Bindable var model: AppModel
@@ -28,13 +28,11 @@ struct FeatureHeader<Controls: View>: View {
     }
 
     private var shortcut: some View {
-        @Bindable var doing = model.doing
         let keys = $model.keys
-        let assistant = page == .assistant
         return HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
             if AppDefaults.launch == .companion {
                 Text(AppDefaults.companionStatus)
-            } else if !assistant && keys.wrappedValue.separate {
+            } else if keys.wrappedValue.separate {
                 if !enabled { Text("Off ·") }
                 Text("Hold")
                 cap(keys.hold, role: "hold")
@@ -42,15 +40,10 @@ struct FeatureHeader<Controls: View>: View {
                 cap(keys.tap, role: "tap")
             } else {
                 if !enabled { Text("Off ·") }
-                let key = assistant ? $doing.shortcut : keys.one
-                let conflict = assistant && enabled && key.wrappedValue != nil && doing.keyLabel.isEmpty
-                let hint = enabled && key.wrappedValue != nil && !conflict
+                let hint = enabled && keys.one.wrappedValue != nil
                 if hint { Text("Hold") }
-                cap(key)
-                if conflict { Text("Shortcut unavailable") }
-                if hint {
-                    Text(assistant ? "to talk to Morse" : "to dictate")
-                }
+                cap(keys.one)
+                if hint { Text("to dictate") }
             }
         }
         .font(empty ? Look.reading : Look.body)
@@ -65,16 +58,11 @@ struct FeatureHeader<Controls: View>: View {
 
     private func cap(_ key: Binding<Shortcut?>, role: String? = nil) -> some View {
         let title = [page.title, role, "shortcut"].compactMap { $0 }.joined(separator: " ")
-        let assistant = page == .assistant
-        let refuse: (Shortcut) -> String? = assistant ? model.doing.refused : model.refusal(for: .dictate)
-        let current = key.wrappedValue
-        let choices =
-            assistant
-            ? Shortcut.assistantSuggestions(except: current) { refuse($0) == nil }
-            : Action.dictate.suggestions(except: current) { refuse($0) == nil }
+        let refuse = model.refusal(for: .dictate)
+        let choices = Action.dictate.suggestions(except: key.wrappedValue) { refuse($0) == nil }
         return ShortcutField(
             shortcut: key, monitor: model.keyMonitor, refuse: refuse,
-            quick: .init(title: title, presets: choices, options: assistant ? nil : { editing = true })
+            quick: .init(title: title, presets: choices, options: { editing = true })
         )
         .font(empty ? Look.rowTitle : Look.label)
         .foregroundStyle(Look.ink)

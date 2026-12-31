@@ -7,14 +7,12 @@
         func snapshotDictation(_ look: String, save: (NSWindow, String) -> Void) async {
             let panel = pill.window
             let m = pill.model
-            let original = m.editor
             let oldTake = m.takeID
             let oldFinish = m.finishTake, oldCancel = m.discardTake
             defer {
                 m.finishTake = oldFinish
                 m.discardTake = oldCancel
                 m.takeID = oldTake
-                m.editor = original
                 pill.reduceOverride = nil
             }
             m.takeID = 41
@@ -32,7 +30,7 @@
                     if let event = NSEvent.mouseEvent(
                         with: kind,
                         location: CGPoint(
-                            x: panel.frame.width / 2 + x, y: PillPanel.chatShadowRoom + Pill.shadowRoom + y),
+                            x: panel.frame.width / 2 + x, y: PillPanel.lightRoom + Pill.shadowRoom + y),
                         modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                         windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
                     {
@@ -40,17 +38,13 @@
                     }
                 }
             }
-            pill.showsChat = false
-            // Settle the card transition before measuring the smaller desktop surface.
             _ = snapshotPill(.idle, level: 0)
             try? await Task.sleep(for: .milliseconds(950))
-            let opensChat = m.opensChat
-            m.opensChat = true
             save(panel, "pill-dictation-idle" + look)
             // His party hat needs a bigger pill on January 1.
             let rest = SpecialDays.shared.today == .newYear ? Look.Voice.notice : Look.Voice.resting
             let center = CGPoint(
-                x: panel.frame.midX, y: panel.frame.minY + PillPanel.chatShadowRoom + Pill.shadowRoom + 12)
+                x: panel.frame.midX, y: panel.frame.minY + PillPanel.lightRoom + Pill.shadowRoom + 12)
             let outside = CGPoint(x: center.x + 180, y: center.y)
             pill.snapshotPointer = center
             pill.sampleSnapshotPointer()
@@ -86,11 +80,12 @@
             }
             save(panel, "pill-dictation-brief-hover" + look)
             pill.snapshotPointer = nil
-            m.opensChat = opensChat
+            // The middle of a button, from the pill's edge.
+            let edge = DictationControls.button / 2 + Look.Space.x6
             await capture("hold", .listening)
-            click(Look.Voice.listening.width / 2 - ComposeInset.height / 2, ComposeInset.height / 2)
+            click(Look.Voice.listening.width / 2 - edge, edge)
             await capture("hands-free", .handsFree)
-            click(-Look.Voice.listening.width / 2 + ComposeInset.height / 2, ComposeInset.height / 2)
+            click(-Look.Voice.listening.width / 2 + edge, edge)
             await capture("processing", .working)
             pill.landed()
             _ = snapshotPill(.idle, level: 0)
@@ -118,30 +113,13 @@
             m.holdKey = oldKey
             m.fix = oldFix
             m.dismiss = oldDismiss
-            var history = RecentDictations()
-            history.add(
-                "When should we leave for Sunrise Point?", app: "Morse",
-                answer: "Leave by 5:15 AM to reach the overlook about 20 minutes before sunrise.", steps: [])
-            pill.showsChat = true
-            pill.chat = Chat.turns(history: history.entries)
-            _ = snapshotPill(.chat(.ready), level: 0)
-            try? await Task.sleep(for: .milliseconds(950))
-            m.draft = "What should I pack"
-            let recording = m.editor.recording(during: nil)
-            await capture("chat", .chat(.listening))
-            let dx = ChatCardGlass.width / 2 - Look.Space.x12 - ComposeInset.height / 2
-            click(dx, Look.Space.x12 + ComposeInset.height / 2)
-            await capture("chat-working", .chat(.working))
-            click(-dx, Look.Space.x12 + ComposeInset.height / 2)
-            guard stopped == 2, cancelled == 2, m.draft == "What should I pack" else {
+            guard stopped == 1, cancelled == 1 else {
                 Log.make("snapshots").error(
                     "snapshot failed for dictation controls, stops \(stopped), cancels \(cancelled)")
                 return
             }
-            pill.write("for the hike?", from: recording)
-            await capture("draft", .chat(.ready))
             pill.reduceOverride = true
-            await capture("reduced", .chat(.listening))
+            await capture("reduced", .listening)
         }
     }
 #endif

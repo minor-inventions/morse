@@ -1,5 +1,4 @@
 import Foundation
-import MorseDecide
 import MorseModels
 import Testing
 
@@ -49,7 +48,7 @@ import Testing
         }
     }
 
-    @Test("Decider Flash goes once, and only its own folder; a saved On this Mac reads as None")
+    @Test("Decider Flash goes once, and only its own folder")
     func removesDecider() throws {
         try withDefaults { defaults in
             try make(Leftovers.deciderFolder)
@@ -59,8 +58,6 @@ import Testing
             try make(Leftovers.deciderFolder)
             #expect(Leftovers.removeDecider(defaults: defaults, store: models) == .init())
             #expect(exists(Leftovers.deciderFolder))
-            defaults.set("local", forKey: DecisionModel.key)
-            #expect(DecisionModel.saved(in: defaults) == .off)
         }
     }
 

@@ -1,21 +1,11 @@
 import MorseKeys
 import SwiftUI
 
-extension AppModel {
-    var assistantKeyHint: String {
-        if AppDefaults.launch == .companion { return AppDefaults.companionStatus }
-        guard assistant.isOn else { return "Turn on Assistant to use its shortcut." }
-        guard !doing.keyLabel.isEmpty else { return "Choose an available shortcut for Assistant." }
-        return "Hold \(doing.keyLabel), say what to do, then let go. Press Esc twice to stop."
-    }
-}
-
-/// Settings → Shortcuts: how to start each thing. Dictation's keys, then the assistant's keys.
+/// Settings → Shortcuts: how to start each thing. Dictation's keys, then search's.
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        @Bindable var doing = model.doing
         Form {
             Section {
                 ActionKeys(model: model, action: .dictate)
@@ -47,22 +37,17 @@ struct ShortcutsSettings: View {
                 }
             }
             Section {
-                LabeledContent("Ask Morse") {
+                LabeledContent("Search this Mac") {
                     ShortcutField(
-                        shortcut: $doing.shortcut, monitor: model.keyMonitor,
-                        refuse: model.doing.refused
+                        shortcut: $model.searchKey, monitor: model.keyMonitor, refuse: model.refusedForSearch
                     )
                     .disabled(model.shortcutEditorBusy)
                 }
             } header: {
-                Text("Assistant")
+                Text("Search")
             } footer: {
                 if AppDefaults.launch != .companion {
-                    if model.assistant.isOn {
-                        Text(model.assistantKeyHint).settingsNote()
-                    } else {
-                        Button("Set up Assistant") { MainWindow.settings.push(.task(.assistant)) }.settingsLink()
-                    }
+                    Text("Press it anywhere to find an app or a file.").settingsNote()
                 }
             }
         }

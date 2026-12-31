@@ -38,7 +38,7 @@ extension AppModel {
 
     func recordGrants(trusted: Bool, keys: Bool) {
         let trace = diagnostics.begin(feature: .permissions, initial: .setup, checkpoint: false)
-        let mic: VisualDiagnostics.Code =
+        let mic: Diagnostics.Code =
             switch micAccess {
             case .allowed: .granted
             case .denied: .denied
@@ -53,7 +53,7 @@ extension AppModel {
         trace.finish(.passedThrough)
     }
 
-    private static func signatureKind() -> VisualDiagnostics.Code {
+    private static func signatureKind() -> Diagnostics.Code {
         var code: SecCode?
         var info: CFDictionary?
         var staticCode: SecStaticCode?

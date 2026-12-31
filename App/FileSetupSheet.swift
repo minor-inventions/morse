@@ -169,7 +169,7 @@ struct FileSearchDetails: View {
             )
             detail(
                 "What can leave this Mac",
-                "Direct searches stay local. Cloud cleanup can send dictated text to your provider. Other assistant tasks can share your request and a screenshot."
+                "Nothing you search for, and nothing Morse finds."
             )
         }
         .frame(width: Look.formWidth / 2)

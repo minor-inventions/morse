@@ -14,7 +14,6 @@ struct DefaultsReview: View {
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
     @State private var proposals: [SelectionReview]?
-    @State private var effort: ThinkingEffort?
     @State private var excluded: Set<ProviderTask> = []
     @State private var issue: String?
     @State private var reload = 0
@@ -26,7 +25,7 @@ struct DefaultsReview: View {
     }
 
     var body: some View {
-        if item.cloud == .chatGPT && settings.profile(item)?.status != .ready {
+        if item.isChatGPT && settings.profile(item)?.status != .ready {
             ScrollView {
                 ChatGPTAccountField(model: model, item: item, show: navigation.connected)
                     .modifier(PageColumn(inset: inset))
@@ -63,7 +62,7 @@ struct DefaultsReview: View {
         HStack(spacing: Look.Space.x8) {
             ProviderMark(item: item)
             Text(settings.title(item)).font(Look.rowTitle)
-            if item.cloud == .chatGPT {
+            if item.isChatGPT {
                 Spacer()
                 Link("Manage usage", destination: planUsage).font(Look.callout).settingsLink().fixedSize()
             }
@@ -80,9 +79,6 @@ struct DefaultsReview: View {
                 Button("Back to " + navigation.previous) { navigation.back() }.morseButton()
             } else {
                 changes(proposals)
-                if let choice = proposedAssistant, !excluded.contains(.assistant) {
-                    EffortPicker(choice: choice, effort: $effort)
-                }
                 ForEach(plan.downloads, id: \.self) { asset in
                     ModelLine(title: asset.name, detail: model.detail(for: asset)) {
                         DownloadControl(model: model, asset: asset)
@@ -126,13 +122,12 @@ struct DefaultsReview: View {
     }
 
     private func before(_ row: SelectionReview) -> String {
-        if row.choice.task == .assistant, model.assistant.brain == .macCommands { return "Mac commands" }
         let old = row.previous
         return old.item == item ? settings.label(old) : settings.title(old.item)
     }
 
     @ViewBuilder private var notes: some View {
-        if single == nil && item.cloud == .chatGPT {
+        if single == nil && item.isChatGPT {
             Text("Speech to text stays as it is.").settingsNote()
         }
         if !plan.selected.isEmpty && item == .onDevice { Text("These tasks run on this Mac.").settingsNote() }
@@ -141,18 +136,11 @@ struct DefaultsReview: View {
         }
     }
 
-    private var proposedAssistant: ModelSelection? {
-        for proposal in proposals ?? [] {
-            if case .assistant(let choice) = proposal.choice { return choice }
-        }
-        return nil
-    }
-
     private func load() async {
         proposals = nil
         excluded = []
         if single == nil, let source = settings.connection(item),
-            item.cloud == .chatGPT,
+            item.isChatGPT,
             settings.catalogs[source] == nil || reload > 0
         {
             guard !AppDefaults.snapshotting else { return }
@@ -167,7 +155,6 @@ struct DefaultsReview: View {
         let options = offered
         guard !options.isEmpty else { issue = "There are no compatible models for this account."; return }
         proposals = options.filter { model.current($0.task) != $0 }.map { SelectionReview($0, model: model) }
-        effort = proposedAssistant.flatMap { settings.assistant.effort(for: $0) }
     }
 
     private var offered: [ProviderChoice] {
@@ -186,9 +173,6 @@ struct DefaultsReview: View {
             guard model.apply(choice) else {
                 issue = "Couldn’t apply \(choice.task.rawValue). Check the provider in Settings."
                 return
-            }
-            if case .assistant(let selection) = choice {
-                settings.assistant.setEffort(effort, for: selection)
             }
         }
         AccessibilityNotification.Announcement("Updated " + changes.map(\.task.rawValue).joined(separator: ", "))

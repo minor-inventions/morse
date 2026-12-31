@@ -146,7 +146,6 @@ if wants static || wants mac-static; then
         run diagnostics-tests ok "" python3 scripts/test_diagnostics.py
         run quality-tests ok "" python3 scripts/test_quality.py
         run derby-tests ok "" python3 scripts/test_derby.py
-        run do-latency-tests ok "" python3 scripts/test_do_latency.py
         run hunt-tests ok "" python3 scripts/test_hunt.py
         run guardrails ok "" scripts/test-guardrails.sh
         run checks-scope ok "" scripts/test-checks-scope.sh
@@ -158,7 +157,7 @@ if wants static || wants mac-static; then
         run beta ok "" scripts/test-beta.sh
         run beta-symbols ok "" scripts/test-beta-symbols.sh
     else
-        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, do-latency-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, ci-trim-packages, seed-packages, dev-launch, beta, beta-symbols"
+        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, ci-trim-packages, seed-packages, dev-launch, beta, beta-symbols"
     fi
     for ((i = 0; i < ${#static_pids[@]}; i++)); do
         wait "${static_pids[i]}" || failed+=("${static_names[i]}")
@@ -175,7 +174,6 @@ if wants tests; then
     rm -f "$logs/quality.xml" "$logs/quality-swift-testing.xml"
     run tests tests_summary '^✘|: error:|^error:|fatal error|Fatal error' \
         bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions --xunit-output "$1" $2' _ "$logs/quality.xml" "$index"
-    run do-coverage ok "" python3 scripts/do_coverage.py "$logs/quality.xml"
     run quality-coverage ok "" python3 scripts/quality.py --ci-results "$logs/quality.xml"
 fi
 if wants build; then

@@ -23,13 +23,12 @@ extension DictationSession {
         let trace = Trace()
         let released = Date()
         let epoch: Int?
-        var result: VisualDiagnostics.Code = .cancelled
-        var pasteReason: VisualDiagnostics.Code?
+        var result: Diagnostics.Code = .cancelled
+        var pasteReason: Diagnostics.Code?
         var cleanupFailed = false
         var backup = false
         var speechID = "other"
         let practice: SetupDraft?
-        let chat: Chat.Draft.Recording?
         let startingField: FocusedField.Identity?
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
@@ -41,7 +40,6 @@ extension DictationSession {
         init(_ model: DictationSession) {
             epoch = model.diagnostics?.epoch
             id = model.takes.lastID
-            chat = model.chatTake
             practice = model.practiceTake
             startingField = model.startingField
             privacy = model.privacy
@@ -145,7 +143,7 @@ extension DictationSession {
     }
 
     private func mayLoadLists(_ take: Int) -> Bool {
-        takes.recording == take && !privacy.secret && practiceTake == nil && chatTake?.skipsCleanup != true
+        takes.recording == take && !privacy.secret && practiceTake == nil
     }
 
     /// The field is asked off the main thread, so a slow app in front can't hold up the key's release.
@@ -164,9 +162,7 @@ extension DictationSession {
     }
 
     func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
-        // A correction is between the user and the running planner.
-        if job.practice != nil || job.chat?.skipsCleanup == true { return nil }
-        guard job.maySend(cleanup) else { return nil }
+        guard job.practice == nil, job.maySend(cleanup) else { return nil }
         let allowed: @MainActor @Sendable () -> Bool = { [weak self] in
             guard let self, isCurrent(job) else { return false }
             job.privacy.refresh()

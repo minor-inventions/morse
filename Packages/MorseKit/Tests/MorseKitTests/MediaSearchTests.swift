@@ -8,21 +8,6 @@ import Testing
 #endif
 
 @MainActor @Suite struct MediaSearchTests {
-    @Test("Local recordings stay local without taking web searches, apps or multi-step requests")
-    func routes() {
-        for query in [
-            "Find the video of my dog jumping into the pool", "Find the meeting where we discussed pricing",
-            "Show me the screen recording where I encountered that error",
-            "Find the podcast where they talked about sleep",
-            "Find my voice memo from yesterday", "Show me clips of the ocean",
-        ] { #expect(FileRequest.parse(query) != nil, "\(query)") }
-        for query in [
-            "open Apple Podcasts", "open Voice Memos", "open the video editor", "find videos on YouTube",
-            "find the video and share it", "find the clip then delete it", "find a video online",
-            "find my meeting in Calendar",
-        ] { #expect(FileRequest.parse(query) == nil, "\(query)") }
-    }
-
     @Test("Moment ranking keeps the best timestamp, respects filename priority and expires on edits or model changes")
     func ranking() throws {
         let store = TestFolder()

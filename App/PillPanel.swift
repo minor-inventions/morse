@@ -10,11 +10,11 @@ import SwiftUI
 final class PillPanel {
     /// The light goes on below the pill. Keep that strip click-through,
     /// including where it overlaps the Dock.
-    static let chatShadowRoom: CGFloat = 112
-    static let size = CGSize(width: 640, height: 500 + chatShadowRoom)
+    static let lightRoom: CGFloat = 112
+    static let size = CGSize(width: 640, height: 500 + lightRoom)
     /// As wide as a face can be.
     static let faceWidth: CGFloat = 500
-    /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
+    /// The pill's own room: tall enough for a problem that takes two lines.
     static let room: CGFloat = 170
 
     let model = Model()
@@ -41,8 +41,7 @@ final class PillPanel {
             }
         }
     }
-    /// Left out of screen captures: while Drive mode works, so its real clicks can land under
-    /// the pill (`MacWindows.topmost` counts Morse's windows as private, but for those).
+    /// Left out of screen captures.
     var hiddenFromCaptures = false {
         didSet {
             for window in [bottom.window, notch?.window] {
@@ -79,16 +78,6 @@ final class PillPanel {
         set { model.dismiss = newValue }
     }
 
-    /// The assistant's countdown: cancel the step or take it immediately.
-    var onCancel: () -> Void {
-        get { model.cancel }
-        set { model.cancel = newValue }
-    }
-    var onNow: () -> Void {
-        get { model.now }
-        set { model.now = newValue }
-    }
-
     /// The key that starts and stops hands-free, shown when hovering.
     var key: String {
         get { model.key }
@@ -104,17 +93,7 @@ final class PillPanel {
         pointer = { [weak self] in self?.pointerMoved() }
         guard AppDefaults.launch.showsPill, !AppDefaults.startupCheck else { return }
         bottom.load(onPointer: pointer)
-        model.revealCaret = { [weak self] in
-            guard let self, model.composing, let editor = shown.firstResponder as? NSTextView,
-                editor.string == model.draft, !editor.hasMarkedText(), editor.selectedRange().length == 0
-            else { return }
-            editor.revealComposerCaret(expanded: model.composerGrowth > 0)
-        }
         if AppDefaults.launch.acceptsInput {
-            model.pointerInWindow = { [weak self] in
-                guard let window = self?.shown else { return (.zero, 0) }
-                return (window.mouseLocationOutsideOfEventStream, window.frame.height)
-            }
             model.drawnChanged = pointer
         }
         place()
@@ -131,18 +110,7 @@ final class PillPanel {
         presentation = NSApp.observe(\.currentSystemPresentationOptions) { [weak self] _, _ in
             Task { @MainActor in self?.follow() }
         }
-        // A click in another app takes the keyboard back: the card closes.
-        let closes: @Sendable (Notification) -> Void = { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.shown.takesKeys else { return }
-                self.model.close()
-            }
-        }
-        observers = [bottom.window, notch?.window].compactMap(\.self).map { window in
-            center.addObserver(
-                forName: NSWindow.didResignKeyNotification, object: window, queue: .main, using: closes)
-        }
-        observers += watchIdle()
+        observers = watchIdle()
         observers += [
             workspace.addObserver(
                 forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
@@ -181,14 +149,9 @@ final class PillPanel {
         }
     }
 
-    func show(_ pill: Pill, progress: Pill? = nil, replyTo: UUID? = nil) {
+    func show(_ pill: Pill) {
         let landed = landNext && pill == .idle
         landNext = false
-        if AppDefaults.launch.acceptsInput, model.canExpand, case .assistant(.confirming) = progress ?? pill {
-            model.replacingTyping = overTypingStep(NSEvent.mouseLocation)
-        }
-        if model.progress != progress { model.progress = progress }
-        if model.replyTo != replyTo { model.replyTo = replyTo }
         guard pill != model.stage.pill else { return }
         if !model.stage.pill.hears && pill.hears {
             model.levels = model.levels.map { _ in 0 }
@@ -201,7 +164,6 @@ final class PillPanel {
         if stage.landed { settleLater() }
         place()
         guard AppDefaults.launch.acceptsInput else { return }
-        shown.takeKeys(model.composing)
         pointerMoved()
     }
 
@@ -211,8 +173,7 @@ final class PillPanel {
 
     /// Puts `stage` on screen the way `move` says (docs/design/pill-motion.md).
     private func apply(_ move: Pill.Move, _ stage: PillStage) {
-        // PillView animates the change. A separate animation transaction here can render
-        // the new chat turns with the preceding stage and leave the composer hidden.
+        // PillView animates the change.
         model.motion = Pill.Motion.of(move, reduceMotion: reduceMotion)
         model.stage = stage
         hoverCheck?.cancel()
@@ -244,7 +205,6 @@ final class PillPanel {
     #if DEBUG
         /// For `MORSE_SNAPSHOTS`: the panel, to capture it.
         var window: NSPanel { bottom.window }
-        func expandForSnapshot(_ step: Chat.StepID?) { model.expansion = Chat.Expansion(open: step) }
         /// For `MORSE_SNAPSHOTS`: draw the hover state, whatever the pointer does.
         func hover(_ on: Bool) {
             hoverOverride = on ? true : nil
@@ -283,7 +243,7 @@ final class PillPanel {
     /// Shows it in the notch or at the bottom, on the screen with keyboard focus.
     private func place() {
         guard !suspended, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let busy = NotchFace(model.stage, chat: model.showsChat).holdsPlace
+        let busy = NotchFace(model.stage).holdsPlace
         let before = shown
         if let notch,
             case .top(let housing) = placement.update(
@@ -302,9 +262,7 @@ final class PillPanel {
             if model.atTop ? notch?.face == .resting : model.stage.hovering { pointerMoved() }
             return
         }
-        // It changed places, as when the notch's lid closes: the keyboard and the pointer come along.
-        before.takeKeys(false)
-        shown.takeKeys(model.composing)
+        // It changed places, as when the notch's lid closes: the pointer comes along.
         pointerMoved()
     }
 
@@ -352,13 +310,12 @@ final class PillPanel {
         }
         aimEyes(mouse, head: nil, moved: moved)
         let inside = model.atTop ? notch?.clickArea?.contains(mouse) == true : bottom.contains(mouse)
-        let over = inside || overTypingStep(mouse)
         arriving?.cancel()
-        if AppDefaults.launch.acceptsInput, shown.ignoresMouseEvents == over { shown.ignoresMouseEvents = !over }
+        if AppDefaults.launch.acceptsInput, shown.ignoresMouseEvents == inside { shown.ignoresMouseEvents = !inside }
         #if DEBUG
             if hoverOverride != nil { return }
         #endif
-        setHovering(over)
+        setHovering(inside)
     }
 
     /// The resting notch is the camera, on the way to the menu bar's icons, so it opens only
@@ -383,15 +340,5 @@ final class PillPanel {
             setHovering(true)
             pointerMoved()
         }
-    }
-
-    /// A cut typing step takes a click to unfold, and a countdown that takes its place
-    /// must not get that click.
-    private func overTypingStep(_ mouse: CGPoint) -> Bool {
-        guard model.showsChat, model.canExpand, !model.typingAreas.isEmpty,
-            let transcript = model.atTop ? notch?.transcript : bottom.transcript, transcript.contains(mouse)
-        else { return false }
-        let point = CGPoint(x: mouse.x - transcript.minX, y: transcript.maxY - mouse.y)
-        return model.typingAreas.contains { $0.contains(point) }
     }
 }

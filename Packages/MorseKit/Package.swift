@@ -7,7 +7,7 @@ import PackageDescription
 //
 // Shared services know nothing about any feature: they use only other shared services.
 let services = [
-    // App identity, logs, clocks, audio samples, motion timing and edit distance.
+    // App identity, logs, clocks, audio samples, the typeface, motion timing and edit distance.
     "MorseCore",
     "MorseAudio",  // The mic, recording and playing audio.
     "MorseTextCore",  // Transcript rules in Blood, shared with other platforms (Core/, built by scripts/core.sh).
@@ -15,43 +15,35 @@ let services = [
     "MorseSpeech",  // Speech engines and shared local models.
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
-    "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
-    "MorseSearch",  // Search the folders a user chooses on this Mac.
-    "MorseCalendar",  // The Mac's calendars through EventKit, and the days and times people say.
-    "MorseOverlay",  // Drawing over the screen.
-    "MorseVisuals",  // Validated visual answers and layout.
+    "MorseContext",  // What's in front, and the field and text the cursor is in: Accessibility.
+    "MorseSearch",  // Search apps, and the folders a user chooses, on this Mac.
     "MorseAgentWaiting",  // Coding agents saying they're done or need you: the message, the socket, the list.
 ]
 // Features use shared services, never another feature or the shell.
 let features = [
     "dictation": ["MorseDictation", "MorseMacPaste"],
-    "assistant": ["MorseDo", "MorseDecide"],
     "meetings": ["MorseMeetings"],
 ]
 // The app owns take privacy, presentation, history and settings. It connects features.
 let shell = ["MorseShell"]
-// Tools and tests may use anything. MorseBenchmarks runs only in Debug Morse Dev.
+// Tools and tests may use anything.
 let tools = [
-    "MorseBenchmarks", "MorseClips", "MorseEval", "morse-eval", "morse-record", "morse-do", "morse-decide",
-    "morse-notify", "morse-meetings", "MorseKitTests",
+    "MorseClips", "MorseEval", "morse-eval", "morse-record", "morse-notify", "morse-meetings", "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
 // that removes it. The check fails on one that no longer exists, so the list only shrinks.
 let grandfathered: [String] = []
 
 let layered = services + features.sorted { $0.key < $1.key }.flatMap(\.value) + shell
-// The benchmark module contains no declarations in Release.
-let app = layered + ["MorseBenchmarks"]
 
 let modelCore = Target.Dependency.product(name: "MorseModelCore", package: "MorseShared")
 let chatGPT = Target.Dependency.product(name: "MorseChatGPT", package: "MorseShared")
-let safety = Target.Dependency.product(name: "MorseSafety", package: "MorseShared")
 
 let package = Package(
     name: "MorseKit",
     platforms: [.macOS(.v15)],
     products: [
-        .library(name: "MorseKit", targets: app),
+        .library(name: "MorseKit", targets: layered),
         // Also used by Tools/speech-bench.
         .library(name: "MorseEval", targets: ["MorseEval"]),
         // The helper inside Morse.app links only this (project.yml), so it starts in milliseconds.
@@ -87,11 +79,9 @@ let package = Package(
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
         .target(name: "MorseContext"),
-        .target(name: "MorseVisuals"),
         // Foundation only: `morse-notify` runs inside every agent's hook and must start fast.
         .target(name: "MorseAgentWaiting"),
         .target(name: "MorseSearch"),
-        .target(name: "MorseCalendar"),
         .target(name: "MorseKeys"),
         .target(
             name: "MorseModels",
@@ -109,55 +99,31 @@ let package = Package(
         .target(
             name: "MorseShell",
             dependencies: [
-                "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseMeetings", "MorseModels",
-                "MorseSpeech", "MorseText", "MorseMacPaste", "MorseVisuals", "MorseSearch",
+                "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseMeetings", "MorseModels",
+                "MorseSpeech", "MorseText", "MorseMacPaste",
             ],
             resources: [
                 .copy("Resources/TinyASR-LICENSE.txt"), .copy("Resources/Silero-LICENSE.txt"),
-                .copy("Resources/MorseIntent.mlpackage"), .copy("Resources/intent-schema.json"),
-                .copy("Resources/intent-vocab.txt"), .copy("Resources/BERT-LICENSE.txt"),
-                .copy("Resources/INTENT-NOTICES.txt"), .copy("Resources/BLOOD-NOTICES.txt"),
-                .copy("Resources/MacTaskIntent.mlpackage"),
-            ]),
-        // Marks drawn over the screen: circles, arrows, labels.
-        .target(name: "MorseOverlay", dependencies: ["MorseCore"]),
-        // The computer-use agent: the command grammar, the planner's turn, the run, the dry
-        // run, the live executor and its safety gate. Shared services only, no other feature.
-        .target(
-            name: "MorseDo",
-            dependencies: ["MorseSearch", "MorseCalendar", "MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
-        // The assistant's quick typed questions (is this risky, did that step work): rules
-        // first, a decision model only for what they're unsure of.
-        .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels", safety]),
-        .target(
-            name: "MorseBenchmarks",
-            dependencies: [
-                "MorseCore", "MorseContext", "MorseDo", "MorseModels", "MorseSpeech", "MorseClips", "MorseShell",
-                "MorseCalendar",
+                .copy("Resources/BLOOD-NOTICES.txt"),
             ]),
         .target(name: "MorseClips", dependencies: ["MorseCore"]),
         .target(name: "MorseEval", dependencies: ["MorseCore", "MorseClips"]),
         .executableTarget(
             name: "morse-eval",
             dependencies: [
-                "MorseCore", "MorseSpeech", "MorseText", "MorseContext", "MorseModels", "MorseDictation", "MorseDo",
+                "MorseCore", "MorseSpeech", "MorseText", "MorseContext", "MorseModels", "MorseDictation",
                 "MorseEval",
-                "MorseShell",
             ]),
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
-        // The agent from the command line (`just do`).
-        .executableTarget(name: "morse-do", dependencies: ["MorseCore", "MorseDecide", "MorseDo", "MorseModels"]),
         // A coding agent's hook calls this to say a session is done or needs you. Shipped in
         // Morse.app/Contents/Helpers (project.yml); ADR 0093.
         .executableTarget(name: "morse-notify", dependencies: ["MorseAgentWaiting"]),
         // Writes up made-up calls for `just meeting-eval`.
         .executableTarget(name: "morse-meetings", dependencies: ["MorseCore", "MorseMeetings", "MorseSpeech"]),
-        // The decision judgment set's runner (`just decide-eval`).
-        .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
         .testTarget(
             name: "MorseKitTests",
             dependencies: layered.map { .target(name: $0) } + [
-                "MorseEval", "MorseBenchmarks", "morse-notify", "morse-decide", modelCore, chatGPT,
+                "MorseEval", "morse-notify", modelCore, chatGPT,
                 .product(name: "MorseCompanion", package: "MorseShared"),
                 // WordCheckTests compares Morse's word check with FluidAudio's own answer.
                 .product(name: "FluidAudio", package: "FluidAudio"),

@@ -206,7 +206,6 @@ struct SidebarCompanion: View {
         guard !reduceMotion else { return .zero }
         switch selection {
         case .home: return CompanionExpression.rest.gaze
-        case .assistant: return CGSize(width: -0.7, height: 0.75)
         case .meetings: return CGSize(width: -0.8, height: 0.9)
         case .words: return CGSize(width: -0.9, height: 1)
         case .insights: return CGSize(width: -1.15, height: 1.35)

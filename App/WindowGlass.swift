@@ -4,7 +4,7 @@ import SwiftUI
 /// Let WindowServer supply the blurred desktop. Keep a continuous layer of Morse's
 /// paper under long passages, with a stronger tint in dark mode.
 struct WindowGlass: View {
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -46,13 +46,13 @@ extension View {
 }
 
 private struct SidebarGlass: ViewModifier {
-    @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.solidControls) private var solid
 
     func body(content: Content) -> some View {
         if #available(macOS 27, *), !solid, ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 27 {
             content.background(InspectorGlass().allowsHitTesting(false).accessibilityHidden(true))
         } else {
-            content.assistantGlass(in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
+            content.controlGlass(in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
         }
     }
 }

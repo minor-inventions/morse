@@ -31,10 +31,10 @@ struct ClaudeReplyTests {
         #expect(text == "OK")
     }
 
-    @Test("A new text block cannot extend a control number, and text before init is never delivered")
+    @Test("A new text block starts on its own line, and text before init is never delivered")
     func textBlocks() throws {
         let delta =
-            #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"press #1"}}}"#
+            #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Item 1"}}}"#
         #expect(throws: AssistantError.cutOff) {
             try decode([delta]) { _ in Issue.record("Text before initialization") }
         }
@@ -47,7 +47,7 @@ struct ClaudeReplyTests {
             #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"2"}}}"#,
             #"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}"#,
         ]) { text += $0 }
-        #expect(text == "press #1\n2")
+        #expect(text == "Item 1\n2")
     }
 
     @Test(
@@ -112,7 +112,7 @@ struct ClaudeReplyTests {
         ])
     func failure(response: String, expected: AssistantError) {
         #expect(throws: expected) {
-            try decode([ClaudeCLITests.initialFrame, response]) { _ in Issue.record("Unexpected planner text") }
+            try decode([ClaudeCLITests.initialFrame, response]) { _ in Issue.record("Unexpected text") }
         }
     }
 }

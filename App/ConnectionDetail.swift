@@ -1,4 +1,3 @@
-import MorseDecide
 import MorseModels
 import MorseSpeech
 import SwiftUI
@@ -18,15 +17,9 @@ struct ConnectionDetail: View {
 
     private var settings: ProviderSettings { model.providers }
     private var saved: Bool { settings.hasKey(item) }
-    private var uses: [String] { settings.usedFor(item) + decisionUse }
+    private var uses: [String] { settings.usedFor(item) }
     /// Everything this key's replacement or removal would change.
-    private var keyUses: [String] { settings.usingSameKey(as: item) + decisionUse }
-    /// The decision model reads its key from a Keychain item; any row saving into that item is its key.
-    private var decisionUse: [String] {
-        let decisions = DecisionModel.saved(in: AppDefaults.shared).provider?.keyAccount
-        let shared = decisions != nil && settings.keyAccount(for: item) == decisions
-        return shared ? ["Decision model"] : []
-    }
+    private var keyUses: [String] { settings.usingSameKey(as: item) }
     private var attribution: String {
         uses.isEmpty ? "No assignments. Available for \(item.purpose)." : uses.joined(separator: ", ")
     }
@@ -46,14 +39,15 @@ struct ConnectionDetail: View {
             if case .chatGPT = item {
                 ChatGPTAccountField(model: model, item: item, show: show)
             } else if item == .claudeCLI {
-                Text("Check your Claude Code sign-in and available models without sending a task.").settingsNote()
-                Button("Check Claude Code…") { MainWindow.settings.push(.editor(.assistant, item)) }
+                Text("Check your Claude Code sign-in and available models without sending anything you said.")
+                    .settingsNote()
+                Button("Check Claude Code…") { MainWindow.settings.push(.editor(.polish, item)) }
                     .settingsLink()
             } else {
                 keyEditor
             }
             if let message { Text(message).settingsNote() }
-            if item.cloud == .chatGPT && settings.profile(item)?.status == .ready
+            if item.isChatGPT && settings.profile(item)?.status == .ready
                 || !settings.recommended(from: item).isEmpty
             {
                 Button("Use \(item.name) defaults…") { MainWindow.settings.push(.defaults(item)) }.morseButton()
@@ -61,10 +55,6 @@ struct ConnectionDetail: View {
             if case .api(let provider) = item, !editingAddress, provider.api == .openAIChat,
                 settings.canUse(provider), provider.models.isEmpty
             {
-                if item.supports(.assistant) {
-                    Button("Choose assistant model…") { MainWindow.settings.push(.editor(.assistant, item)) }
-                        .settingsLink()
-                }
                 Button("Choose cleanup model…") { MainWindow.settings.push(.editor(.cleanup, item)) }.settingsLink()
             }
         }
@@ -87,7 +77,6 @@ struct ConnectionDetail: View {
     }
 
     private func consequences(_ change: Change) -> String {
-        // Moving Cleanup's server changes no key, so it never affects the decision model.
         let affected =
             switch change {
             case .replace, .remove: keyUses
@@ -172,7 +161,6 @@ struct ConnectionDetail: View {
                 }
             case .replace, .remove:
                 try settings.saveKey(change == .remove ? nil : key, for: item)
-                if !decisionUse.isEmpty { model.doing.settingsChanged() }
                 key = ""
                 if change == .replace && MainWindow.settings.startedFromTask {
                     show(item)

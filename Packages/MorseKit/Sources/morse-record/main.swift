@@ -4,16 +4,15 @@ import MorseAudio
 import MorseCore
 import MorseEval
 
-// `just record-evals`: one sitting of under 20 minutes. Shows a line, you say it, it saves
+// `just record-evals`: one sitting. Shows a line, you say it, it saves
 // the clip and what it should say to Morse's Application Support folder (never the repo).
-// Four parts (`Sitting`): the dictation prompts, questions for the assistant, messy
-// dictations, and requests that name apps. Stop any time; running it again picks up at the first line without a clip.
+// Two parts (`Sitting`): the dictation prompts and messy dictations. Stop any time; running it again picks up at the first line without a clip.
 //
 //   morse-record --evals <evals folder> [--part <name>] [--redo <id>]
 //   morse-record --set <file.json> [--count <n>]
 //
-// --evals  the repo's evals folder, where the sitting's four sets are.
-// --part   only one part: synthetic, questions, messy or apps.
+// --evals  the repo's evals folder, where the sitting's sets are.
+// --part   only one part: synthetic or messy.
 // --redo   record one line again, by id, even if it already has a clip.
 // --set    record any one set instead, into the dictation folder (--count: the first n).
 
@@ -31,46 +30,13 @@ enum Take {
     case saved, skipped, quit, redoLast
 }
 
-/// The line to say, with the thinking pause made plain.
-func shown(_ prompt: Prompt) -> String {
-    (prompt.say ?? prompt.expected).replacingOccurrences(of: "…", with: "…  (pause)  ")
-}
-
-/// Records until `TakeEnd` says the take is over: the last word and 2.5 s of quiet.
-/// Nil, after saying why, when nothing was said or the question ran past 20 s.
-func recordUntilQuiet(_ recorder: Recorder) async throws -> [Float]? {
-    try recorder.start()
-    print("● Recording. Say it, then stay quiet; it stops by itself.")
-    var end = TakeEnd()
-    let started = ContinuousClock.now
-    var heard = 0.0
-    while true {
-        try await Task.sleep(for: .milliseconds(100))
-        let elapsed = Double((ContinuousClock.now - started).milliseconds) / 1000
-        // Each check hears the slice since the last one, as `DictationEnd`'s watcher does.
-        let slice = max(0.05, elapsed - heard)
-        heard = elapsed
-        if end.heard(loudness: Audio.loudness(recorder.recent(seconds: slice)), at: elapsed) { break }
-    }
-    let samples = recorder.stop()
-    if !end.heardSpeech {
-        print("I didn't hear anything for \(Int(TakeEnd.nothingSaid)) s. Let's try again.")
-        return nil
-    }
-    if end.ranOut {
-        print("That ran to \(Int(TakeEnd.longest)) s without a long enough pause at the end. Let's try again.")
-        return nil
-    }
-    return samples
-}
-
 /// Records one line until it's saved, skipped or the user quits.
 func record(
     _ prompt: Prompt, number: String, part: Sitting.Part, recorder: Recorder, canRedoLast: Bool
 ) async throws -> Take {
     print("\n\(number)\n")
-    print("    \(shown(prompt))\n")
-    if part.stop == .key { print("    (Morse should write: \(prompt.expected))\n") }
+    print("    \(prompt.say ?? prompt.expected)\n")
+    print("    (Morse should write: \(prompt.expected))\n")
     let redo = canRedoLast ? ", r to redo the last one" : ""
     while true {
         guard let start = ask("Return to start\(redo), s to skip, q to quit:") else { return .quit }
@@ -78,16 +44,9 @@ func record(
         if start == "s" { return .skipped }
         if start == "r", canRedoLast { return .redoLast }
 
-        let samples: [Float]
-        switch part.stop {
-        case .key:
-            try recorder.start()
-            _ = ask("● Recording. Return when you're done.")
-            samples = recorder.stop()
-        case .quiet:
-            guard let heard = try await recordUntilQuiet(recorder) else { continue }
-            samples = heard
-        }
+        try recorder.start()
+        _ = ask("● Recording. Return when you're done.")
+        let samples = recorder.stop()
 
         switch Recordings.problem(with: samples) {
         case .micBlocked:
@@ -178,7 +137,7 @@ func main() async throws {
         sitting = Sitting(parts: [
             Sitting.Part(
                 name: set.name, prompts: Array(set.prompts.prefix(count ?? set.prompts.count)), place: set.place,
-                recordings: .standard, stop: .key, intro: "Read each line as you'd dictate it, then press Return.")
+                recordings: .standard, intro: "Read each line as you'd dictate it, then press Return.")
         ])
     } else {
         guard let evalsPath else { throw Failure(description: "Pass the evals folder: --evals evals") }
@@ -240,7 +199,6 @@ func main() async throws {
     print("\nSaved \(saved) this time. \(total - remaining) of \(total) recorded.")
     if remaining > 0 { print("Run `just record-evals` again to do the other \(remaining).") }
     print("Then: `just eval --mine` scores your dictation and `just eval --mine messy` the messy lines.")
-    print("`just eval-assistant --mine apps --all` scores the lines that name apps.")
 }
 
 do {

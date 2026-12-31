@@ -5,8 +5,6 @@ import AppKit
 public enum PrivacyList: String, Sendable, CaseIterable {
     /// Pasting, and hearing a lone modifier key.
     case accessibility = "Accessibility"
-    /// Control's pictures and the assistant's.
-    case screenRecording = "ScreenCapture"
 }
 
 /// Track unanswered requests only for this launch. A negative check can be stale.

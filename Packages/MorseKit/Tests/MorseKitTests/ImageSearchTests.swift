@@ -55,20 +55,8 @@ import Testing
     private var docs: URL { store.url.appending(path: "Docs").standardizedFileURL }
     private var directory: URL { store.url.appending(path: "Search") }
 
-    @Test("Image requests use local search without stealing app, web or multi-step commands")
-    func routes() {
-        for task in [
-            "find a photo of a dog", "show me pictures of a lake", "find the screenshot with payment declined",
-            "find my images from last month", "locate my screenshot",
-        ] {
-            #expect(FileRequest.parse(task) != nil, "\(task)")
-        }
-        for task in [
-            "open Photos", "open Google Photos", "open Image Capture", "open the photo editor",
-            "find images of a dog online", "find a photo and send it", "find the screenshot then share it",
-        ] {
-            #expect(FileRequest.parse(task) == nil, "\(task)")
-        }
+    @Test("A picture query searches for its subject, not for the word picture")
+    func query() {
         #expect(FileQuery("the screenshot with payment declined").terms == ["payment", "declined"])
         #expect(FileQuery("photo of a red circle").terms == ["red", "circle"])
     }

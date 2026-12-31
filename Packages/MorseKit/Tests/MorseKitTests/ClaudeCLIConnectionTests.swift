@@ -3,12 +3,6 @@ import Testing
 
 @testable import MorseModels
 
-extension ClaudeCLI {
-    func plan(_ turn: PlannerTurn, model: String, receive: @Sendable (String) -> Void) async throws {
-        for try await piece in ClaudeCLIPlanner(client: self, model: model).plan(turn) { receive(piece) }
-    }
-}
-
 /// A fake executable with real process launch and JSON pipes.
 struct ClaudeFixture {
     let root: URL
@@ -78,6 +72,19 @@ struct ClaudeFixture {
         client = try ClaudeCLI(executable: executable, home: scratch.url, timeout: timeout, environment: environment)
     }
 
+    /// Ask for one reply to `ClaudeCLITests.text`.
+    @discardableResult func ask(model: String = "claude-test") async throws -> String {
+        try await client.reply(to: ClaudeCLITests.text, instructions: "Fixed grammar", model: model)
+    }
+
+    func waitUntilStreaming() async throws {
+        let deadline = ContinuousClock.now + .seconds(30)
+        while !FileManager.default.fileExists(atPath: root.appending(path: "streaming").path) {
+            try #require(ContinuousClock.now < deadline, "The reply never started")
+            try await Task.sleep(for: .milliseconds(10))  // timing-ok: capped wait for the child's file
+        }
+    }
+
     func lines(_ file: String) throws -> [String] {
         try String(contentsOf: root.appending(path: file), encoding: .utf8)
             .components(separatedBy: "\n").dropLast().map { $0 }
@@ -132,7 +139,7 @@ struct ClaudeFixture {
         let cli = try ClaudeFixture(scratch)
         #expect(
             try await cli.client.models() == [
-                ProviderModel(id: "claude-test", name: "Sonnet", operations: [.assistant])
+                ProviderModel(id: "claude-test", name: "Sonnet", operations: [.polish])
             ])
         #expect(try cli.lines("input").count == 3)
         #expect(try cli.requests().compactMap { $0["subtype"] } == ["initialize", "get_hooks_listing", "mcp_status"])
@@ -167,10 +174,7 @@ struct ClaudeFixture {
     @Test("Never send task content before discovery of the CLI account")
     func unreviewed() async throws {
         let cli = try ClaudeFixture(scratch)
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(ClaudeCLITests.turn, model: "claude-test") { _ in Issue.record("Unexpected reply")
-            }
-        }
+        await #expect(throws: AssistantError.self) { try await cli.ask() }
         #expect(!FileManager.default.fileExists(atPath: cli.root.appending(path: "input").path))
     }
 
@@ -249,12 +253,11 @@ struct ClaudeFixture {
             status: #"{"loggedIn":true,"authMethod":"api_key","apiProvider":"firstParty"}"#)
         _ = try await cli.client.models()
         #expect(cli.client.signInMethod == "API key")
-        try await cli.client.plan(ClaudeCLITests.turn, model: "claude-test") { _ in }
+        try await cli.ask()
         #expect(try cli.lines("statusChecks").count == 2)
         let frames = try cli.userFrames()
         #expect(frames.count == 1)
         #expect(frames.first?.contains("W76 synthetic") == true)
-        #expect(frames.first?.contains("AQID") == true)
     }
 
     @Test(
@@ -284,7 +287,7 @@ struct ClaudeFixture {
     }
 
     @Test(
-        "Recheck the reported method and identity before sending a prompt or JPEG",
+        "Recheck the reported method and identity before sending a prompt",
         arguments: [
             #"{"loggedIn":true,"authMethod":"api_key","apiProvider":"firstParty"}"#,
             #"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","orgId":"changed"}"#,
@@ -293,37 +296,9 @@ struct ClaudeFixture {
         let cli = try ClaudeFixture(scratch)
         _ = try await cli.client.models()
         try Data(status.utf8).write(to: cli.root.appending(path: "newStatus"))
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(ClaudeCLITests.turn, model: "claude-test") { _ in }
-        }
+        await #expect(throws: AssistantError.self) { try await cli.ask() }
         #expect(try cli.userFrames().isEmpty)
         #expect(try cli.lines("statusChecks").count == 2)
-    }
-
-    @Test("Changing sign-in between screen observations keeps the second text and image out of the pipe")
-    func changedDuringTask() async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            answer: """
-                echo '{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[],"skills":[]}'
-                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"first"}}}'
-                echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
-                receive
-                """)
-        _ = try await cli.client.models()
-        let session = ClaudeCLIPlanner(client: cli.client, model: "claude-test").openSession()
-        for try await piece in session.plan(ClaudeCLITests.turn) { #expect(piece == "first") }
-        let status =
-            #"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","configDirectory":"changed"}"#
-        try Data(status.utf8).write(to: cli.root.appending(path: "newStatus"))
-        let second = PlannerTurn(instructions: "Fixed grammar", text: "second", frame: Data([4, 5, 6]))
-        await #expect(throws: AssistantError.self) {
-            for try await _ in session.plan(second) { Issue.record("Unexpected reply") }
-        }
-        await session.close()
-        #expect(try cli.lines("statusChecks").count == 3)
-        #expect(try cli.userFrames().count == 1)
-        #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
     }
 
     @Test(
@@ -342,15 +317,11 @@ struct ClaudeFixture {
             startup: problem == "startup" ? "provider_not_allowed" : nil)
         await #expect(throws: AssistantError.self) {
             _ = try await cli.client.models()
-            try await cli.client.plan(ClaudeCLITests.turn, model: problem == "missingModel" ? "removed" : "claude-test")
-            { _ in
-                Issue.record("Unexpected reply")
-            }
+            try await cli.ask(model: problem == "missingModel" ? "removed" : "claude-test")
         }
         #expect(try cli.userFrames().isEmpty)
         let frames = try cli.lines("input")
         #expect(!frames.isEmpty)
         #expect(!frames.joined().contains("synthetic"))
-        #expect(!frames.joined().contains("AQID"))
     }
 }

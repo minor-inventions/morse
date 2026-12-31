@@ -12,13 +12,12 @@ import SwiftUI
     var offset: CGFloat = 0
 }
 
-/// The dictation history, kept on this Mac for a week. Chats can stay longer (`MemorySettings`).
+/// The dictation history, kept on this Mac for a week.
 struct HomeView: View {
     @Bindable var model: AppModel
     @Bindable var state: HistoryPage
     let settings: () -> Void
     @State private var position = ScrollPosition()
-    private let scope = HistorySearch.Scope.dictations
     @State private var polishEntry: RecentDictations.Entry?
     @State private var copyRevision = 0
     @State private var showingHistoryFailure = false
@@ -33,14 +32,14 @@ struct HomeView: View {
     private enum Focus { case results }
 
     var body: some View {
-        let hasEntries = model.recent.entries.contains(where: scope.includes)
+        let hasEntries = !model.recent.entries.isEmpty
         let apps = HistorySearch.apps(in: model.recent)
         let app = apps.first { $0.id == state.filteredAppID }
         return ScrollViewReader { scroll in
             GeometryReader { space in
                 let inset = Look.inset(for: space.size.width)
                 let matches = HistorySearch(
-                    model.recent, query: "", scope: scope, bundleID: app?.id, calendar: calendar)
+                    model.recent, query: "", bundleID: app?.id, calendar: calendar)
                 // History's own numbers beside it, when the page is wide enough for both.
                 let wide =
                     hasEntries && space.size.width - 2 * inset - Look.panelWidth >= HomeColumn.minPageWidth
@@ -156,7 +155,7 @@ struct HomeView: View {
                     state.filteredAppID = id
                     return
                 }
-                let entries = model.recent.entries.filter(scope.includes)
+                let entries = model.recent.entries
                 if let pick = model.snapshotHomeSelection, entries.indices.contains(pick) {
                     state.selected = entries[pick].id
                 }
@@ -169,7 +168,7 @@ struct HomeView: View {
     }
 
     private func copy(_ entry: RecentDictations.Entry) {
-        let written = Inserter.copy(entry.historyCopyText)
+        let written = Inserter.copy(entry.text)
         state.copied = written ? entry.id : nil
         copyRevision += 1
     }
@@ -219,7 +218,6 @@ struct HomeView: View {
     }
 
     private var historyControls: some View {
-        // A private chat can hide saved chats. Counts and remembered facts can outlive every row.
         let rows: [PickList.Row] = [
             .choice(id: "keep", name: "Keep history on this Mac"),
             .action(id: "clear", name: "Clear all Morse history…"),
@@ -246,7 +244,7 @@ struct HomeView: View {
             Button("Stop keeping history", role: .destructive) { model.keepHistory = false }
         } message: {
             Text(
-                "Saved dictations and chats are deleted, with everything Morse remembers about you. What’s here now stays until you quit Morse."
+                "Saved dictations are deleted, with any old chats and facts from the Assistant. What’s here now stays until you quit Morse."
             )
         }
         .help("History options")
@@ -261,7 +259,7 @@ struct HomeView: View {
             }
         } message: {
             Text(
-                "This permanently deletes all dictations and chats in Morse, including hidden entries, and everything it remembers about you. Your provider’s own history stays separate."
+                "This permanently deletes all dictations in Morse, with any old chats and facts from the Assistant. Your provider’s own history stays separate."
             )
         }
     }
@@ -287,7 +285,7 @@ struct HomeView: View {
                     HistoryRow(
                         entry: entry, selected: entry.id == state.selected, keyboardFocus: focus == .results,
                         copied: state.copied == entry.id, copy: { copy(entry) },
-                        polish: entry.isAssistant || model.providers.claudePolishModel == nil
+                        polish: model.providers.claudePolishModel == nil
                             ? nil : { polishEntry = entry }
                     )
                     .id(entry.id)
@@ -298,7 +296,7 @@ struct HomeView: View {
                     }
                     .contextMenu {
                         Button("Copy dictation") { copy(entry) }
-                        if !entry.isAssistant, model.providers.claudePolishModel != nil {
+                        if model.providers.claudePolishModel != nil {
                             Button("Polish with Claude…") { polishEntry = entry }
                         }
                     }

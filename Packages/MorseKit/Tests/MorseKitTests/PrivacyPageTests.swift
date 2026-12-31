@@ -29,10 +29,9 @@ struct PrivacyPageTests {
         #expect(hidden.update(visible: false, running: false, now: later) == .stop)
     }
 
-    @Test("Accessibility and Screen Recording take a drag; the microphone only a switch")
+    @Test("Accessibility takes a drag; the microphone only a switch")
     func lines() {
         #expect(PrivacyPage.accessibility.takesDrag)
-        #expect(PrivacyPage.screenRecording.takesDrag)
         #expect(!PrivacyPage.microphone.takesDrag)
         for retry in [true, false] {
             #expect(PrivacyPage.microphone.line(retry: retry, app: "Morse") == "Switch Morse on.")
@@ -46,11 +45,10 @@ struct PrivacyPageTests {
         #expect(
             PrivacyPage.accessibility.url.absoluteString
                 == "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-        #expect(PrivacyPage.screenRecording.url.absoluteString.hasSuffix("?Privacy_ScreenCapture"))
+        #expect(PrivacyPage.screenRecording.absoluteString.hasSuffix("?Privacy_ScreenCapture"))
         #expect(PrivacyPage.microphone.url.absoluteString.hasSuffix("?Privacy_Microphone"))
         #expect(PrivacyPage.accessibility.url == Problem.Fix.accessibility.url)
         #expect(PrivacyPage.accessibility.list == .accessibility)
-        #expect(PrivacyPage.screenRecording.list == .screenRecording)
         #expect(PrivacyPage.microphone.list == nil)
     }
 

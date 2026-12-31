@@ -3,6 +3,7 @@ import Synchronization
 import Testing
 
 @testable import MorseChatGPT
+@testable import MorseDictation
 @testable import MorseModels
 
 struct ChatGPTFixture: Sendable {
@@ -24,11 +25,10 @@ struct ChatGPTFixture: Sendable {
     }
 
     @MainActor func select(in settings: ProviderSettings) async throws -> ChatGPTAccount {
-        let profile = try await settings.assistant.providers.chatGPT.complete(
+        let profile = try await settings.accounts.providers.chatGPT.complete(
             attempt, callback: callback, returning: nil)
-        let choice = ModelSelection(connection: .chatGPT(profile.id), modelID: "active")
-        try await settings.load(choice.connection) { [.init(id: choice.modelID, name: "Active")] }
-        try #require(settings.select(choice))
+        try await settings.load(.chatGPT(profile.id)) { [.init(id: "active", name: "Active")] }
+        try #require(settings.selectPlanCleanup(profile.id, model: "active"))
         return profile
     }
 
@@ -93,7 +93,7 @@ extension ChatGPTSessionTests {
     }
 
     @MainActor
-    @Test("Only a terminal renewal failure disables the active assistant, including after a restart")
+    @Test("Only a terminal renewal failure turns off the cleanup using it, including after a restart")
     func revokedAccount() async throws {
         let test = ProviderFixture()
         let fixture = try ChatGPTFixture()
@@ -106,24 +106,20 @@ extension ChatGPTSessionTests {
             return try fixture.respond(request, lifetime: 1)
         }
         let providers = test.reopen(http: http)
-        let settings = providers.assistant
-        settings.brain = .cloud
+        let settings = providers.accounts
         try providers.saveKey("paid-key", for: .api(.openAI))
         let profile = try await fixture.select(in: providers)
-        let connection = try #require(settings.connection)
-        var changed = false
-        settings.onSelectionChange = { changed = $0 }
+        let connection = ProviderConnection.chatGPT(profile.id)
         await #expect(throws: ChatGPTError.unavailable) { try await settings.providers.models(for: connection) }
-        #expect(settings.isOn && !changed)
+        #expect(providers.cleanup.enabled)
         temporary.withLock { $0 = false }
         await #expect(throws: ChatGPTError.signIn) { try await settings.providers.models(for: connection) }
-        #expect(changed && !settings.isOn && settings.selection == nil)
-        #expect(settings.chatGPTID == nil)
-        #expect(settings.chatGPTAccount?.status == .signedOut)
-        let restored = test.reopen().assistant
-        #expect(!restored.isOn && restored.chatGPTIDs == [profile.id])
+        #expect(!providers.cleanup.enabled && providers.cleanup.source == .chatGPT(profile.id))
+        #expect(providers.profile(.chatGPT(profile.id))?.status == .signedOut)
+        let restored = test.reopen()
+        #expect(!restored.cleanup.enabled && restored.accounts.chatGPTIDs == [profile.id])
         #expect(ChatGPTAccounts.savedProfile(profile.id, keys: test.keys)?.status == .signedOut)
-        #expect(throws: AssistantError.self) { try restored.makePlanner() }
+        #expect(restored.cleanup.forDictation == nil)
     }
 
     @Test("Parallel requests renew a rotating grant once and sign-out revokes its replacement")

@@ -73,7 +73,6 @@
             guard let screen = NSScreen.main else { return }
             let model = PillPanel.Model()
             model.atTop = true
-            model.opensChat = true
             let panel = NotchPanel(model: model, onPointer: {})
             defer { panel.hide(now: true) }
             let camera = PillHousing(

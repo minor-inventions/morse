@@ -42,7 +42,7 @@ change scripts/live-test/main.swift && change scripts/release.sh && change .gith
 expect $'code=false\nscripts=true\nexit=0' "live and release tools retain script tests" pull_request "$docs"
 change Packages/MorseShared/Sources/New.swift
 expect $'code=true\nscripts=true\nexit=0' "shared code mixed with tooling runs everything" pull_request "$docs"
-for path in scripts/cua.sh scripts/ci-setup.sh .claude/hooks/git-guardrails.sh project.yml justfile .github/workflows/checks.yml; do
+for path in scripts/ci-setup.sh .claude/hooks/git-guardrails.sh project.yml justfile .github/workflows/checks.yml; do
     (cd "$repo" && command git checkout -q "$docs")
     change "$path"
     expect $'code=true\nscripts=true\nexit=0' "$path runs the scripts' tests" pull_request "$base"

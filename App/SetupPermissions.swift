@@ -7,27 +7,24 @@ struct SetupPermissions: View {
     let practice: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var access: Setup { model.setupAccess }
-    private var computer: Bool { access.mode == .computer }
     private var app: String { AppIdentity.current.name }
 
     var body: some View {
         VStack(spacing: 32) {
             Button {
                 model.privacyHelper.close()
-                model.setupAccess.select(access.mode)
+                model.setupAccess.cancelRequest()
                 model.setupStart = .welcome
             } label: {
                 Label("Back", systemImage: "chevron.left")
             }.buttonStyle(.plain).keyboardShortcut("[", modifiers: .command).frame(
                 maxWidth: .infinity, alignment: .leading)
             SetupIntro(
-                title: computer ? "Use Morse with your Mac" : "Dictate with Morse",
-                detail: computer
-                    ? "Try opening an app without granting access. Allow these only for tasks that need them."
-                    : "Speak a few words and Morse will type them where you’re working.")
+                title: "Dictate with Morse",
+                detail: "Speak a few words and Morse will type them where you’re working.")
             VStack(spacing: 0) {
-                ForEach(access.required, id: \.self) { page in
-                    if page != access.required.first { Hairline().padding(.horizontal, 20) }
+                ForEach(Setup.required, id: \.self) { page in
+                    if page != Setup.required.first { Hairline().padding(.horizontal, 20) }
                     permission(page)
                 }
             }
@@ -35,16 +32,10 @@ struct SetupPermissions: View {
             .overlay(RoundedRectangle(cornerRadius: Look.Radius.lg).strokeBorder(Look.rule))
             .animation(reduced ? nil : .easeOut(duration: 0.18), value: access)
             HStack(spacing: 16) {
-                Button(computer ? "Just set up dictation" : "Set up Mac control") {
-                    model.privacyHelper.close()
-                    model.setupAccess.select(computer ? .dictation : .computer)
-                    model.refreshSetup()
-                }.buttonStyle(.plain).foregroundStyle(Look.setupLink)
                 Spacer()
                 if access.missing == nil {
                     Button("Try Morse", action: practice).buttonStyle(SetupCapsule())
                 } else {
-                    if computer { Button("Try Morse", action: practice).buttonStyle(SetupCapsule()) }
                     Button(MainWindow.settings.presentingSetup ? "Back to Settings" : "Set up later") {
                         model.setupOpen = false
                     }
@@ -57,8 +48,7 @@ struct SetupPermissions: View {
 
     private func permission(_ page: PrivacyPage) -> some View {
         let (icon, title, detail) = copy(page)
-        let tint = page == .screenRecording ? Look.setupViolet : Look.setupLink
-        let restart = page == .screenRecording && access.restartNeeded
+        let tint = Look.setupLink
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
                 Image(systemName: icon).font(.title2.weight(.medium))
@@ -76,19 +66,17 @@ struct SetupPermissions: View {
                     Label("Allowed", systemImage: "checkmark").font(Look.bodyStrong).foregroundStyle(Look.success)
                 } else {
                     let label =
-                        restart
-                        ? "Reopen"
-                        : access.waiting(for: page) || access.recovered == page
+                        access.waiting(for: page) || access.recovered == page
                             || (page == .microphone && access.mic == .denied) ? "Settings" : "Allow"
                     let action = Button {
-                        if restart { model.reopenWhenIdle() } else { model.allowInSetup(page) }
+                        model.allowInSetup(page)
                     } label: {
                         Text(label).frame(minWidth: 56)
                     }.accessibilityLabel("\(label) for \(title)")
                     action.buttonStyle(SetupAction(primary: access.missing == page))
                 }
             }
-            if !access.allowed(page) && page.takesDrag && !restart {
+            if !access.allowed(page) && page.takesDrag {
                 if access.recovered == page {
                     Text("Still on? Remove \(app) with −, then add this copy again and turn it on.")
                         .font(Look.body).foregroundStyle(Look.windowHint)
@@ -109,13 +97,7 @@ struct SetupPermissions: View {
         switch page {
         case .accessibility:
             (
-                "accessibility", "Accessibility",
-                computer ? "Click and type when you ask." : "Paste your words at the cursor."
-            )
-        case .screenRecording:
-            (
-                "macwindow", "Screen Recording",
-                access.restartNeeded ? "Reopen to finish setup." : "See your screen during a task."
+                "accessibility", "Accessibility", "Paste your words at the cursor."
             )
         case .microphone:
             (

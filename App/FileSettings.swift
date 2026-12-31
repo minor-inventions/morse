@@ -105,7 +105,7 @@ struct FileSettings: View {
                 Text("Search in").font(Look.groupLabel).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if files.configured {
-                    Button("Search…") { model.fileWindow.show(files, query: "", library: model.library) }.settingsLink()
+                    Button("Search…") { model.showSearch() }.settingsLink()
                     Button("Add folder…") { chooseFolder(files) }.settingsLink()
                     Menu("More") {
                         Button("Exclude subfolder…") { chooseFolder(files, excluding: true) }.disabled(

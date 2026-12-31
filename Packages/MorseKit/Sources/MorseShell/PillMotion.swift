@@ -20,14 +20,6 @@ extension Pill {
         /// The three dots: transcribing, and a slow cleanup with its model's name.
         case dots
         case problem, hint, download, copied
-        /// The assistant's one line: listening, working, or how it ended.
-        case strip
-        /// The assistant's step with what it said under it.
-        case caption
-        /// The assistant's countdown, with a filling action button and a round cancel button.
-        case countdown
-        /// The card to write a request in.
-        case compose
         /// Meeting notes: small while recording, and with its buttons.
         case meeting
 
@@ -60,10 +52,6 @@ extension Pill {
         case .copied: .copied
         case .hint: .hint
         case .download: .download
-        case .chat: .compose
-        case .assistant(.saying): .caption
-        case .assistant(.confirming): .countdown
-        case .assistant: .strip
         case .meeting: .meeting
         }
     }

@@ -1,44 +1,46 @@
 import AVKit
-import MorseDo
 import MorseSearch
 import MorseSpeech
 import SwiftUI
 
-extension AppModel {
-    var fileLookup: AgentRun.ShowFiles {
-        { [weak self] request in
-            guard let self, !Task.isCancelled, !AppDefaults.snapshotting else { return }
-            closeChat()
-            fileWindow.show(localFiles, query: request.text, library: library)
-        }
-    }
-}
-
-/// Results stay in a local, non-restorable window. Only a click can reveal a result in Finder or Photos.
+/// Finds apps, files, photos and recordings on this Mac. Results stay in a local, non-restorable window.
+/// Only a click or Return can open one.
 @MainActor
 final class FileSearchWindow: NSObject, NSWindowDelegate {
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
 
     func close() { window?.close() }
 
-    func show(_ files: LocalFiles, query: String, library: LocalLibrary) {
-        let panel =
-            window
-            ?? NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: Look.formWidth, height: Look.settingsHeight),
-                styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true)
-        if window == nil {
-            panel.title = "Search files"
-            panel.isReleasedWhenClosed = false
-            panel.isRestorable = false
-            panel.delegate = self
-            panel.center()
-            window = panel
-        }
+    /// `installed`: made-up apps for a picture of the window. Otherwise the ones on this Mac.
+    func show(
+        _ files: LocalFiles, library: LocalLibrary, embeddings: AppEmbeddings, query: String = "",
+        installed: [InstalledApp]? = nil
+    ) {
         if !files.monitoring { files.refreshIfIdle() }
-        panel.contentView = NSHostingView(rootView: FileResults(files: files, library: library, text: query))
+        let panel = window ?? make(files, library, embeddings, query, installed)
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func make(
+        _ files: LocalFiles, _ library: LocalLibrary, _ embeddings: AppEmbeddings, _ query: String,
+        _ installed: [InstalledApp]?
+    ) -> NSWindow {
+        let panel = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: Look.formWidth, height: Look.settingsHeight),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true)
+        panel.title = "Search this Mac"
+        panel.isReleasedWhenClosed = false
+        panel.isRestorable = false
+        panel.delegate = self
+        panel.contentView = NSHostingView(
+            rootView: SearchResults(
+                files: files, library: library, embeddings: embeddings, text: query, installed: installed ?? [],
+                looksForApps: installed == nil
+            ) { [weak self] in self?.close() })
+        panel.center()
+        window = panel
+        return panel
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -47,10 +49,17 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
     }
 }
 
-private struct FileResults: View {
+private struct SearchResults: View {
     let files: LocalFiles
     let library: LocalLibrary
+    let embeddings: AppEmbeddings
     @State var text: String
+    @State var installed: [InstalledApp]
+    let looksForApps: Bool
+    let close: () -> Void
+    /// Apps that fit a description, and the words they were found for.
+    @State private var described: (query: String, apps: [InstalledApp]) = ("", [])
+    @State private var unopened: String?
     @State private var matches: [FileItem] = []
     @State private var setup = false
     @State private var looking = false
@@ -76,11 +85,23 @@ private struct FileResults: View {
         let results: Int
     }
 
+    /// By name right away, so Return never waits.
+    private var apps: [InstalledApp] {
+        let named = AppSearch.named(text, in: installed)
+        return named.isEmpty && described.query == text ? described.apps : named
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
-            TextField("Search files, photos and recordings", text: $text)
+            TextField("Search apps, files, photos and recordings", text: $text)
                 .textFieldStyle(.roundedBorder).focused($focused)
                 .onAppear { focused = true }
+                .onSubmit { if let app = apps.first { open(app) } }
+            if !apps.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(apps) { app in AppMatch(app: app, first: app == apps.first) { open(app) } }
+                }
+            }
             HStack {
                 if files.enabled { FileIndexStatus(files: files) }
                 Spacer()
@@ -161,13 +182,23 @@ private struct FileResults: View {
         }
         .padding(Look.Space.x20)
         .frame(minWidth: Look.formWidth * 0.7, minHeight: Look.settingsHeight / 2)
-        .onAppear { if !files.configured { setup = true } }
+        .onExitCommand(perform: close)
+        .task { if looksForApps { installed = await AppInventory.installed() } }
+        .task(id: Described(query: text, apps: installed.count)) { await describe(text) }
         .sheet(isPresented: $setup) { FileSetupSheet(files: files, library: library) }
         .sheet(item: $playback) { item in
             MediaPreview(files: files, item: item)
         }
         .onChange(of: files.revision) { playback = nil }
         .onChange(of: files.photoRevision) { if playback?.isPhoto == true { playback = nil } }
+        .alert(
+            "Couldn’t open \(unopened ?? "the app")",
+            isPresented: Binding(get: { unopened != nil }, set: { if !$0 { unopened = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check that it’s still on this Mac.")
+        }
         .alert("Couldn’t open this photo", isPresented: $revealFailed) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -203,6 +234,36 @@ private struct FileResults: View {
         }
     }
 
+    private struct Described: Equatable {
+        let query: String
+        let apps: Int
+    }
+
+    /// Uses the search model on this Mac, once it's downloaded and search is on.
+    private func describe(_ query: String) async {
+        guard files.enabled, let index = library.appIndex, AppSearch.named(query, in: installed).isEmpty else { return }
+        do {
+            try await Task.sleep(for: .milliseconds(160))
+            let found = try await AppSearch.described(query, in: installed) { [embeddings] request, descriptions in
+                try await index.search { try await embeddings.scores(request, descriptions: descriptions) }
+            }
+            try Task.checkCancellation()
+            described = (query, found)
+        } catch {}
+    }
+
+    private func open(_ app: InstalledApp) {
+        Task {
+            if await app.open() {
+                close()
+            } else {
+                installed.removeAll { $0 == app }
+                described.apps.removeAll { $0 == app }
+                unopened = app.name
+            }
+        }
+    }
+
     private func openPhoto(_ item: FileItem) async {
         guard let url = await files.photoLink(item),
             let photos = NSWorkspace.shared.urlForApplication(
@@ -211,6 +272,32 @@ private struct FileResults: View {
         do {
             _ = try await NSWorkspace.shared.open([url], withApplicationAt: photos, configuration: .init())
         } catch { revealFailed = true }
+    }
+}
+
+/// An app that matches. Return opens the first.
+private struct AppMatch: View {
+    let app: InstalledApp
+    let first: Bool
+    let open: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: Look.Space.x12) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().scaledToFit()
+                    .frame(width: Look.Row.regular, height: Look.Row.regular).accessibilityHidden(true)
+                Text(app.name).font(Look.rowTitle).lineLimit(1)
+                Spacer(minLength: 0)
+                if first { Text("↩ Open").font(Look.callout).foregroundStyle(Look.windowHint) }
+            }
+            .padding(Look.Space.x6)
+            .background(first ? Look.selected : hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityLabel("Open " + app.name)
     }
 }
 

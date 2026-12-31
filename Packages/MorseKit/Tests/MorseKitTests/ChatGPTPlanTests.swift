@@ -1,13 +1,11 @@
 import Foundation
-import MorseContext
-import MorseCore
 import Synchronization
 import Testing
 
 @testable import MorseChatGPT
 @testable import MorseModels
 
-/// A ChatGPT plan behind Do it's planner: its models, its stream, and what its failures do to the account.
+/// Text written on a ChatGPT plan: its models, its stream, and what its failures do to the account.
 @Suite struct ChatGPTPlanTests {
     @Test("A plan lists only visible models in account order and streams the selected one without API billing")
     func answers() async throws {
@@ -36,11 +34,7 @@ import Testing
                 #expect(body["model"] as? String == "z")
                 #expect(body["tools"] == nil && body["previous_response_id"] == nil)
                 #expect(body["instructions"] as? String == "Plan.")
-                let input = try #require(body["input"] as? [[String: Any]])
-                #expect(input.map { $0["role"] as? String } == ["user"])
-                #expect(String(decoding: data, as: UTF8.self).contains("Where?"))
-                let content = try #require(input.last?["content"] as? [[String: String]])
-                #expect(content.last?["image_url"] == "data:image/jpeg;base64,AQID")
+                #expect(body["input"] as? [[String: String]] == [["role": "user", "content": "Where?"]])
                 return (
                     200,
                     """
@@ -60,13 +54,9 @@ import Testing
         let models = try await providers.models(for: connection)
         #expect(models.map(\.id) == ["z", "a"])
         #expect(models.map(\.name) == ["Zoom", "Apple"])
-        let planner = try providers.planner(for: ModelSelection(connection: connection, modelID: "z"))
-        var pieces: [String] = []
-        for try await piece in planner.plan(PlannerTurn(instructions: "Plan.", text: "Where?", frame: Data([1, 2, 3])))
-        {
-            pieces.append(piece)
-        }
-        #expect(pieces == ["Top ", "right."])
+        let reply = try await providers.planText(
+            id: account.id, model: "z", instructions: "Plan.", prompt: "Where?", allowed: { true }, firstText: {})
+        #expect(reply == "Top right.")
     }
 }
 
@@ -80,13 +70,9 @@ extension ChatGPTPlanTests {
         let profile = try await auth.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         let pending = PendingRequest(betweenLines: betweenLines)
         let providers = ModelProviders(keys: keys, http: pending)
-        let selection = ModelSelection(connection: .chatGPT(profile.id), modelID: "draft")
-        let planner = try providers.planner(for: selection)
         let job = Task {
             defer { pending.started.continuation.finish() }
-            for try await _ in planner.plan(Self.turn) {
-                pending.started.continuation.finish()
-            }
+            return try await Self.write(on: providers, profile.id) { pending.started.continuation.finish() }
         }
         for await _ in pending.started.stream {}
         // The discovery endpoint refuses revocation. Work must still stop locally.
@@ -119,7 +105,13 @@ extension ChatGPTPlanTests {
         }
     }
 
-    static let turn = PlannerTurn(instructions: "Plan.", text: "Open Mail", frame: nil)
+    @discardableResult private static func write(
+        on providers: ModelProviders, _ id: UUID, firstText: @escaping @Sendable () -> Void = {}
+    ) async throws -> String {
+        try await providers.planText(
+            id: id, model: "writer", instructions: "Fix it.", prompt: "um hello", allowed: { true },
+            firstText: firstText)
+    }
 
     @Test("Ordinary throttling, transient failures and incomplete replies leave the account usable")
     func interrupted() async throws {
@@ -127,25 +119,18 @@ extension ChatGPTPlanTests {
         let keys = ProviderTestKeys()
         let auth = ChatGPTAccounts(keys: keys, http: ProviderTestHTTP { try fixture.respond($0) })
         let profile = try await auth.complete(fixture.attempt, callback: fixture.callback, returning: nil)
-        let failures: [(Int, String, AssistantError)] = [
+        let failures: [(Int, String, CleanupError)] = [
             (429, #"{"error":{"code":"rate_limit_exceeded"}}"#, .busy),
-            (200, #"data: {"type":"response.incomplete"}"#, .cutOff),
-            (200, #"data: {"type":"response.output_text.delta","delta":"Partial"}"#, .cutOff),
-            (200, #"data: {"type":"response.output_text.delta","delta":{}}"#, .cutOff),
-            (200, "data: [DONE]", .cutOff),
+            (200, #"data: {"type":"response.incomplete"}"#, .unusable),
+            (200, #"data: {"type":"response.output_text.delta","delta":"Partial"}"#, .unusable),
+            (200, #"data: {"type":"response.output_text.delta","delta":{}}"#, .unusable),
+            (200, "data: [DONE]", .unusable),
             (200, #"data: {"type":"response.refusal.delta","delta":"No."}"#, .refused),
-            (
-                200, #"data: {"type":"error","code":"subscription_sharing_usage_unavailable"}"#,
-                .notSetUp(ChatGPTError.unavailable.localizedDescription)
-            ),
+            (200, #"data: {"type":"error","code":"subscription_sharing_usage_unavailable"}"#, .unreachable),
         ]
         for (status, reply, expected) in failures {
             let providers = ModelProviders(keys: keys, http: ProviderTestHTTP { _ in (status, reply) })
-            let selection = ModelSelection(connection: .chatGPT(profile.id), modelID: "writer")
-            let planner = try providers.planner(for: selection)
-            await #expect(throws: expected) {
-                for try await _ in planner.plan(Self.turn) {}
-            }
+            await #expect(throws: expected) { try await Self.write(on: providers, profile.id) }
             #expect(try await providers.chatGPT.accessToken(for: profile.id) == "access")
         }
     }
@@ -165,17 +150,13 @@ extension ChatGPTPlanTests {
         let providers = ModelProviders(keys: keys, http: http)
         let accounts = providers.chatGPT
         let profile = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
-        let selection = ModelSelection(connection: .chatGPT(profile.id), modelID: "writer")
-        let planner = try providers.planner(for: selection)
         for _ in 0..<2 {
-            await #expect(throws: AssistantError.notSetUp(ChatGPTError.usageLimit.localizedDescription)) {
-                for try await _ in planner.plan(Self.turn) {}
-            }
+            await #expect(throws: CleanupError.planLimit) { try await Self.write(on: providers, profile.id) }
         }
         #expect(requests.withLock { $0 } == 1)
         let restarted = ModelProviders(keys: keys, http: http)
         #expect(ChatGPTAccounts.savedProfile(profile.id, keys: keys)?.status == .limited)
-        await #expect(throws: ChatGPTError.usageLimit) { try await restarted.models(for: selection.connection) }
+        await #expect(throws: ChatGPTError.usageLimit) { try await restarted.models(for: .chatGPT(profile.id)) }
         try await restarted.chatGPT.resume(profile.id)
         #expect(try await restarted.chatGPT.accessToken(for: profile.id) == "access")
     }

@@ -177,20 +177,12 @@ public enum NotchFace: Equatable, Sendable {
     case cleaning(String)
     case pasted
     case copied(String, revision: Bool)
-    case assistant(Pill.Assist)
-    /// The conversation, over what the pill shows: the composer, a problem, or nothing more
-    /// while a request runs without one.
-    case chat(Pill)
     /// Meeting notes. Until opened, only his dot or a mark in its place beside the camera.
     case meeting(Pill.Meet)
 
     /// `camera`: there's a real notch. Without one a small lock would sit over the menu bar for
     /// as long as an app holds the keyboard, so it shows only once the pointer asks.
-    public init(_ stage: PillStage, chat: Bool = false, camera: Bool = true) {
-        if chat {
-            self = .chat(stage.pill)
-            return
-        }
+    public init(_ stage: PillStage, camera: Bool = true) {
         switch stage.pill {
         case .idle: self = stage.landed ? .pasted : stage.hovering ? .offer : .resting
         case .locked(let app): self = stage.hovering || camera ? .locked(app, explains: stage.hovering) : .resting
@@ -202,8 +194,6 @@ public enum NotchFace: Equatable, Sendable {
         case .working: self = .working
         case .cleaning(let provider): self = .cleaning(provider)
         case .copied(let text, let revision): self = .copied(text, revision: revision)
-        case .assistant(let assist): self = .assistant(assist)
-        case .chat: self = .chat(stage.pill)
         case .meeting(let meet): self = .meeting(stage.meet ?? meet)
         }
     }
@@ -221,7 +211,7 @@ public enum NotchFace: Equatable, Sendable {
     public var holdsPlace: Bool {
         switch self {
         case .resting, .offer, .locked, .hint, .download, .problem, .meeting: false
-        case .listening, .handsFree, .working, .cleaning, .pasted, .copied, .assistant, .chat: true
+        case .listening, .handsFree, .working, .cleaning, .pasted, .copied: true
         }
     }
 }

@@ -14,8 +14,6 @@ import Testing
     enum Scenario: String, CaseIterable, Codable {
         case appChanged, appUnknown, postBlocked, accessibilityBlocked, focusMissing, retryAccess
         case digitalSilence, noWords, cleanupOffline, modelFailure
-        case drawingQuestions
-        case privacyBlock, providerTimeout, invalidDrawing, displayLoss, formatFallback, inputUnconfirmed
     }
 
     @Test func syntheticCases() async throws {
@@ -31,7 +29,6 @@ import Testing
     }
 
     private func run(_ scenario: Scenario) async throws {
-        let store = VisualDiagnostics()
         switch scenario {
         case .postBlocked, .accessibilityBlocked, .focusMissing:
             let focus: FocusedField.Focus = scenario == .focusMissing ? .missing : .role("AXTextField")
@@ -77,53 +74,6 @@ import Testing
             await models.choose(.clean)
             await models.choose(.verbatim)
             #expect(models.active == .clean && models.failure != nil)
-        case .drawingQuestions:
-            var history = RecentDictations()
-            let planner = ScriptedPlanner(pieces: ["The balancer sends requests to B."])
-            let drawing = VisualAttachment(
-                flow: try VisualFixture.decode(VisualFixture.drawing), provider: planner.provider, model: planner.model)
-            #expect(drawing.commit("Draw three servers behind a load balancer", into: &history))
-            for question in ["Talk about server B", "What does that arrow mean?", "Explain the drawing"] {
-                let context = VisualRoute.context(history: history.entries)
-                #expect(VisualRoute.choose(question, context: context, entry: .chat) == .explain)
-                let reply = await VisualSession.explainDrawing(
-                    question, visual: drawing, revision: drawing.flow.revision, selected: nil, planner: planner,
-                    allowed: { true })
-                #expect(reply != nil)
-            }
-            #expect(planner.asked.withLock { $0.count == 3 && $0.allSatisfy { $0.frame == nil } })
-        case .privacyBlock, .providerTimeout, .invalidDrawing:
-            let trace = store.begin(route: .draw, chat: true)
-            let planner = ScriptedPlanner { _ in
-                AsyncThrowingStream { stream in
-                    if scenario == .providerTimeout { stream.finish(throwing: AssistantError.timeout); return }
-                    stream.yield("invalid")
-                    stream.finish()
-                }
-            }
-            let result = await VisualSession().respond(
-                "Draw a diagram", entry: .chat, context: .fresh, history: .init(),
-                planner: planner, allowed: { scenario != .privacyBlock }, trace: trace)
-            guard case .fallback = result else { Issue.record("Expected fallback"); return }
-            let events = try #require(store.records.first).events
-            if scenario == .privacyBlock {
-                #expect(events.last?.code == .blocked)
-                #expect(!events.contains { $0.stage == .generation })
-            } else if scenario == .providerTimeout {
-                #expect(events.last?.code == .timeout)
-            } else {
-                #expect(events.filter { $0.stage == .validation }.count == 2)
-            }
-        case .displayLoss, .formatFallback:
-            let trace = store.begin(route: .draw)
-            if scenario == .formatFallback { trace.event(.spatial, .switchedFormat) }
-            trace.finish(.committed)
-            if scenario == .displayLoss { trace.displayFailed() }
-            #expect(store.records.first?.outcome == .degraded)
-        case .inputUnconfirmed:
-            store.begin(feature: .assistant).assistantFailed("AgentError.inputUnconfirmed")
-            #expect(store.records.first?.events.last?.code == .inputUnconfirmed)
-            #expect(store.records.first?.outcome == .failed)
         }
     }
 

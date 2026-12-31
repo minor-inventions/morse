@@ -186,7 +186,7 @@ private struct MeetingDetail: View {
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
                 Text("Morse only heard your side. Turn on System Audio Recording for Morse, then try your next call.")
                     .foregroundStyle(Look.warning).fixedSize(horizontal: false, vertical: true)
-                Button("Open Settings") { NSWorkspace.shared.open(PrivacyPage.screenRecording.url) }.morseButton()
+                Button("Open Settings") { NSWorkspace.shared.open(PrivacyPage.screenRecording) }.morseButton()
             }
         }
         if meeting.cutShort == true {

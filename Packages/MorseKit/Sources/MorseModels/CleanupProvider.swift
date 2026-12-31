@@ -4,7 +4,6 @@ import Foundation
 public typealias CleanupProvider = ProviderPreset
 
 /// A provider preset. The shipped cleanup IDs also identify credentials and models.
-/// Optional adapters opt a preset into additional operations without changing the UI.
 public struct ProviderPreset: Identifiable, Hashable, Sendable {
     public enum API: Sendable { case anthropicMessages, openAIChat }
 
@@ -14,9 +13,6 @@ public struct ProviderPreset: Identifiable, Hashable, Sendable {
     public let api: API
     public enum Catalog: Sendable { case openAI, anthropic, openRouter }
     public let catalog: Catalog?
-    public let assistant: AssistantSettings.Cloud?
-    public enum DecisionAPI: String, Sendable { case openAI, openRouter }
-    public let decisions: DecisionAPI?
     /// Where requests go (shown, and used for the Keychain item of
     /// OpenAI-style servers). For an editable address, what the field starts
     /// with. Anthropic's adapter has its endpoint built in.
@@ -36,15 +32,15 @@ public struct ProviderPreset: Identifiable, Hashable, Sendable {
     public static let anthropic = CleanupProvider(
         id: "anthropic", name: "Anthropic", api: .anthropicMessages,
         address: URL(string: "https://api.anthropic.com/v1"),
-        catalog: .anthropic, assistant: .anthropic, models: [.claudeHaiku, .claudeSonnet, .claudeOpus])
+        catalog: .anthropic, models: [.claudeHaiku, .claudeSonnet, .claudeOpus])
     public static let openAI = CleanupProvider(
         id: "openai", name: "OpenAI", address: URL(string: "https://api.openai.com/v1"),
-        catalog: .openAI, assistant: .openAI, decisions: .openAI, models: [.gptLuna, .gptTerra])
+        catalog: .openAI, models: [.gptLuna, .gptTerra])
     public static let openRouter = CleanupProvider(
         id: "openrouter", name: "OpenRouter", address: URL(string: "https://openrouter.ai/api/v1"),
         note:
             "Morse requests zero data retention and limits routing to providers listed without Safety Retention. Check your OpenRouter privacy and logging settings.",
-        catalog: .openRouter, assistant: .openRouter, decisions: .openRouter,
+        catalog: .openRouter,
         modelPrompt: "e.g. openai/gpt-oss-20b, from openrouter.ai/models")
     public static let gemini = CleanupProvider(
         id: "gemini", name: "Google Gemini",
@@ -92,15 +88,12 @@ public struct ProviderPreset: Identifiable, Hashable, Sendable {
 
     private init(
         id: String, name: String, api: API = .openAIChat, address: URL?, editableAddress: Bool = false,
-        note: String? = nil, catalog: Catalog? = nil,
-        assistant: AssistantSettings.Cloud? = nil, decisions: DecisionAPI? = nil, models: [CleanupModel] = [],
+        note: String? = nil, catalog: Catalog? = nil, models: [CleanupModel] = [],
         modelPrompt: String = "Model name"
     ) {
         self.id = id
         self.name = name
         self.api = api
-        self.assistant = assistant
-        self.decisions = decisions
         self.address = address
         self.editableAddress = editableAddress
         self.note = note
@@ -111,8 +104,7 @@ public struct ProviderPreset: Identifiable, Hashable, Sendable {
 }
 
 extension CleanupProvider {
-    /// The Keychain item holding this preset's key. Cleanup, the assistant and the decision
-    /// model share it, so a key is saved once. Nil for a server the user can move (Ollama,
+    /// The Keychain item holding this preset's key. Nil for a server the user can move (Ollama,
     /// LM Studio, Other): its item follows the saved address (`CleanupSettings`).
     public var keyAccount: String? {
         editableAddress ? nil : CleanupSettings.account(for: api, server: address)

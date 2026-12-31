@@ -48,23 +48,6 @@ extension DictationSession {
         // Keep secure input sticky through transcription, even if it ended during cleanup.
         guard isCurrent(job) else { return }
         let trace = job.trace
-        // Ordinary drafts follow the recording even when the panel loses focus.
-        if let recording = job.chat {
-            if job.privacy.refresh(), job.privacy.pastePID == nil {
-                job.result = .discarded
-                showResult(problem: .privatePasteStopped)
-                return
-            }
-            host.writeDraft(spoken, from: recording)
-            trace.finish()
-            job.result = .completed
-            showResult(status: summary)
-            host.dictated()
-            let seconds = Double(samples.count) / Double(Audio.sampleRate)
-            log.info(
-                "\(seconds, format: .fixed(precision: 1))s of speech into the chat; \(trace.summary, privacy: .public)")
-            return
-        }
         let frontApp = job.front
         let (focus, cursor, field) = FocusedField.destination(includeCursor: !job.privacy.secret)
         _ = job.privacy.check(

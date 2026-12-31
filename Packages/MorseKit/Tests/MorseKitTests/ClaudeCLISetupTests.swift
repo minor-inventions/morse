@@ -6,7 +6,7 @@ import Testing
 @MainActor @Suite(.serialized) struct ClaudeCLISetupTests {
     @Test(
         "Resume only the exact reviewed Claude.ai destination",
-        arguments: ["same", "changed", "paused", "stable", "model"])
+        arguments: ["same", "changed", "off", "stable", "retired"])
     func resume(_ scenario: String) async throws {
         let folder = TestFolder()
         defer { _ = folder }
@@ -16,25 +16,57 @@ import Testing
         try cli.install(in: folder)
         let fixture = ProviderFixture()
         let settings = fixture.providers
-        settings.assistant.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        settings.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
         try await settings.load(.claudeCLI)
-        let choice = try #require(settings.assistantOptions(.claudeCLI).first)
-        try #require(settings.select(choice))
+        try #require(settings.selectClaude("claude-test"))
         let record = try #require(fixture.defaults.dictionary(forKey: ProviderSettings.claudeChoiceKey))
         #expect(!String(describing: record).contains("first@example.invalid"))
-        if scenario == "paused" { settings.assistant.pause() }
+        if scenario == "off" { settings.selectClaude("") }
         if scenario == "stable" { settings.setClaudeCodeAvailable(false) }
-        if scenario == "model" { settings.assistant.cloudModel = "different" }
+        if scenario == "retired" {
+            try await settings.load(.claudeCLI) { [ProviderModel(id: "other", name: "Other", operations: [.polish])] }
+        }
         if scenario == "changed" {
             try status.replacingOccurrences(of: "first@", with: "second@").write(
                 to: cli.root.appending(path: "newStatus"), atomically: true, encoding: .utf8)
         }
         let next = fixture.reopen()
-        next.assistant.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        next.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
         await next.restoreClaudeChoice()
-        #expect(next.assistant.isOn == (scenario == "same"))
+        #expect((next.accounts.claudeModel == "claude-test") == (scenario == "same"))
         #expect(try cli.lines("statusChecks").count == (["same", "changed"].contains(scenario) ? 2 : 1))
         #expect(try cli.userFrames().isEmpty)
+    }
+
+    @Test(
+        "A Claude Code model picked for the Assistant still polishes, unless it was paused",
+        arguments: ["claudeCLI", "paused.claudeCLI", "openAI"])
+    func assistantChoice(_ brain: String) async throws {
+        let folder = TestFolder()
+        defer { _ = folder }
+        let cli = try ClaudeFixture(
+            folder,
+            status:
+                #"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","email":"first@example.invalid","orgId":"org"}"#
+        )
+        try cli.install(in: folder)
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        settings.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        try await settings.load(.claudeCLI)
+        try #require(settings.selectClaude("claude-test"))
+        let record = try #require(fixture.defaults.dictionary(forKey: ProviderSettings.claudeChoiceKey))
+        fixture.defaults.removeObject(forKey: ProviderSettings.claudeChoiceKey)
+        fixture.defaults.set(record, forKey: ProviderSettings.sharedClaudeChoiceKey)
+        fixture.defaults.set(brain, forKey: "assistantBrain")
+        let next = fixture.reopen()
+        next.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        await next.restoreClaudeChoice()
+        #expect(next.accounts.claudeModel == (brain == "claudeCLI" ? "claude-test" : ""))
+        #expect(try cli.lines("statusChecks").count == (brain == "claudeCLI" ? 2 : 1))
+        // Once restored, it's saved under its own name.
+        #expect(
+            (fixture.defaults.dictionary(forKey: ProviderSettings.claudeChoiceKey) != nil) == (brain == "claudeCLI"))
     }
 
     @Test("Explicit browser login uses the selected CLI method and sends no task", arguments: [true, false])
@@ -55,12 +87,12 @@ import Testing
         let fixture = ProviderFixture()
         let settings = fixture.providers
         settings.offersClaudeSetup = true
-        settings.assistant.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
+        settings.accounts.offerInstalledClaudeCode(home: folder.url, systemRoot: folder.url, environment: [:])
         await #expect(throws: CLIError.signIn) { try await settings.load(.claudeCLI) }
         try await settings.loginToClaude(console: console)
         try await settings.load(.claudeCLI)
         #expect(!settings.canRememberClaude)
-        #expect(!settings.assistant.isOn)
+        #expect(settings.accounts.claudeModel.isEmpty)
         #expect(try cli.userFrames().isEmpty)
         settings.setClaudeCodeAvailable(false)
         await #expect(throws: CancellationError.self) { try await settings.loginToClaude(console: console) }

@@ -77,7 +77,7 @@ final class NotchPanel {
             CGRect(x: housing.rect.midX - width / 2, y: housing.rect.maxY - height, width: width, height: height),
             display: false)
         let view = NotchView(model: model, housing: housing)
-        // The same view carries on when its screen changes, so an open chat keeps its focus.
+        // The same view carries on when its screen changes, so nothing in it starts over.
         if let host { return host.rootView = view }
         let host = PillHost(rootView: view)
         self.host = host
@@ -103,7 +103,7 @@ final class NotchPanel {
     var face: NotchFace? { housing.map(face(on:)) }
 
     private func face(on housing: PillHousing) -> NotchFace {
-        NotchFace(model.stage, chat: model.showsChat, camera: housing.camera)
+        NotchFace(model.stage, camera: housing.camera)
     }
 
     /// The whole shape takes clicks where it has something to click. At rest that's where the
@@ -114,27 +114,12 @@ final class NotchPanel {
         if face.opens {
             return housing.restingArea
         }
-        guard face != .pasted, model.stage.pill.takesClicks(canReply: model.replyTo != nil) else { return nil }
+        guard face != .pasted, model.stage.pill.takesClicks else { return nil }
         let agents = model.agents.count + (model.moreAgents > 0 ? 1 : 0)
-        let form = NotchForm(face, housing, card: model.cardHeight, agents: agents)
+        let form = NotchForm(face, housing, agents: agents)
         let bottom = housing.rect.maxY - form.height
-        if model.showsChat, !model.composing, case .assistant = model.stage.pill {
-            // Only the conversation's last row, so a run's own clicks can land under the rest.
-            return CGRect(
-                x: housing.rect.midX - model.drawn.width / 2, y: bottom + form.apron, width: model.drawn.width,
-                height: model.drawn.height)
-        }
         return CGRect(
             x: housing.rect.midX - form.width / 2, y: bottom, width: form.width, height: form.height + 1)
-    }
-
-    /// Where the conversation scrolls, on the screen.
-    var transcript: CGRect? {
-        guard let housing else { return nil }
-        return CGRect(
-            x: housing.rect.midX - ChatCardGlass.width / 2,
-            y: housing.rect.minY - NotchForm.gap - model.transcriptHeight, width: ChatCardGlass.width,
-            height: model.transcriptHeight)
     }
 }
 
