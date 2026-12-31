@@ -309,4 +309,191 @@ Other sessions were using the Mac. Refused includes replies the 4 s limit cut of
 different text before and after.
 
 The repo's own sets are short: of 134 prompts the app would send 40 to Gemma as text, and 8 come
-back refused. Only two have 40 words or more. How often real dictations are refused isn't known.
+back refused. Only two have 40 words or more. How often it happens on public
+recordings of real people is in the next section.
+
+## Hex's small cleanup model
+
+Would the model [Hex](https://github.com/anomalyco/hex) runs on every dictation make Morse's
+better? **For one part: repeated words and false starts, with Morse's rules before it and
+Morse's checks after it. Not for spoken corrections, and never on its own.**
+
+CleanupTaggerV3.1 isn't a writer like Gemma. It labels each word keep, filler, restart or
+correction, then Hex's code drops words, moves punctuation and rewrites numbers. It only knows
+English. Hex has it on by default since 3.6.0.
+
+Measured 2026-12-31 on the M1 Pro, 32 GB, macOS 27.2.1. Each clip was transcribed once and every
+cleanup got the same words, so only cleanup differs. Hex ran from its own source at 20ad7c9, with
+its own safety rules (`--guard-mode pure`), on what the speech model wrote. Everything else went
+through the app's pipeline with inline repairs on.
+
+"Rules + Hex" is the version worth shipping, if any: Morse's rules, then Hex, then Morse's meaning
+checks. Hex's number, punctuation and capital edits are off (its own settings), and a reply that
+uses its correction labels is thrown away.
+
+### On real speech
+
+444 clips of real people from the sets `just dictation-eval` downloads: all 250 test sentences of
+DisfluencySpeech (one speaker, acting out phone calls), 151 Voice Arena dictations by 71 people and
+43 VoiceCodeBench calls full of exact values. DisfluencySpeech marks every repeat and "um", so
+those are counted word by word.
+
+| Cohere Nano (the default) | Clips sent | Clips with words changed | Repeat and false-start words removed | Everyday dictations changed | Clips harmed | Exact values lost |
+|---|---|---|---|---|---|---|
+| Cleanup off | – | – | 0 of 199 | – | – | – |
+| Gemma 4 E2B | 194 | 8 | 4 of 199 | 5 of 151 | 0 | 0 |
+| Apple Intelligence | 194 | 17 | 18 of 199 | 5 of 151 | 1, slightly | 0 |
+| Hex alone | all | 114 | 69 of 199 | 42 of 151 | 30 | 3 of 194 |
+| Rules + Hex | all | 45 | 49 of 199 | 9 of 151 | 1, and 3 slightly | 0 |
+
+- **Cohere Nano already leaves out "um".** 134 were said in the 250 sentences. It wrote four,
+  all "uh huh". Repeats and false starts are what's left to fix.
+- **Gemma rarely gets to help.** Morse sent it 70 of the 151 everyday dictations, and its checks
+  refused 61 of the replies. Gemma rewrites as it goes ("I'll" → "I will", a dropped opening "So"),
+  and one such change loses the whole reply. On `cleanup.json` it was refused 4 times in 11, which hid
+  this. It answers the question left open in the section above.
+- Apple did slightly better than Gemma: 53 of its 70 everyday replies were refused and 9 were too
+  late, even when run again. Its one slight harm made a question's "?" a full stop.
+- Of the 35 DisfluencySpeech clips "Rules + Hex" changed, 28 came out word for word the same from
+  a ten-line rule that drops a phrase said twice in a row. Of the everyday ones, 4 did. That rule
+  isn't ready to ship: it also broke 17 of the 43 exact-value clips ("colon slash slash").
+
+| Parakeet Ultra | "Um"s removed | Repeat and false-start words removed | "You know", "like" and "well" removed |
+|---|---|---|---|
+| Cleanup off | 0 of 128 | 0 of 256 | 0 of 203 |
+| Morse's "um" rule for meetings (`Hesitations`) | 124 | 33 | 0 |
+| Gemma 4 E2B | 8 | 10 | 0 |
+| Apple Intelligence | 36 | 32 | 19 |
+| Hex alone | 123 | 148 | 128 |
+| Rules + Hex | 86 | 79 | 88 |
+| Rules, the "um" rule, then Hex | 124 | 93 | 90 |
+
+Parakeet writes the "um"s down, so there's more to remove. The free rule beats Hex at that, because
+one refused edit loses Hex's whole reply. Hex's full stops can't be fully turned off for Parakeet:
+at least six of the 151 everyday dictations got one mid-sentence, and Morse's checks only compare
+words. Morse would have to take Hex's deletions and nothing else.
+
+### What it harms
+
+Read by hand: every word change Hex made to Cohere's words and to Parakeet's everyday dictations and
+conversation, every change on the repo's sets, and 44 clips picked at random. The clips can't be
+quoted, so most of these are made-up sentences that broke the same way when run.
+
+| Harm, Hex alone on Cohere's words | Clips | Example | With rules and checks |
+|---|---|---|---|
+| Spoken flag loses its dashes | 10 of 11 | "double dash dry dash run" → "double-dry-run" | stopped |
+| Correction word dropped, both versions kept | 4 | "Monday at noon. Sorry, 1230." → "Monday at noon. 1230." | stopped |
+| Sentence loses its capital | 5 | the word after a full stop, in lower case | stopped |
+| Web or email address joined wrongly | 6 | an address said letter by letter, joined halfway | stopped |
+| Number read as a clock time | 2 | "1820 Harbor Street" → "18:20 Harbor Street" | stopped |
+| Correction that breaks the sentence | 1 | "30 emails an hour, make that 12 per person" → "30 emails an 12 per person" | **passes the checks**; stopped by ignoring correction labels |
+| Date broken | 1 | "June thirty first" → "June 30 first" (as Parakeet's words) | stopped |
+| Said-out masked digits dropped | 1 | "star star star star" → "star" | **not stopped** |
+| A word that mattered | 2 | an "always", and the "in" before a place | stopped |
+
+That is 30 clips, two of them with two harms. The three slight ones that "Rules + Hex" lets through are
+a lost "like" that made a figure rough, "Did you - did you lock it?" left starting with the dash, and
+"that one, that one" said once. Hex alone also fixes things Morse leaves alone: it
+wrote many spoken web and email addresses with their symbols, most of them right.
+
+On Parakeet's words it also dropped "like" where it compares ("talks about it like it's done" →
+"talks about it it's done"), and split a person's name with a full stop.
+
+On the repo's own sentences, all synthetic:
+
+| Said | Hex alone | Rules + Hex |
+|---|---|---|
+| I'll check with the team and let you know by Friday. (Parakeet) | …and **let by Friday**. | unchanged |
+| Keep the old endpoint running for a month, and I mean it. (Parakeet) | …for a month, **and it**. | unchanged |
+| We need to fix the login bug first. (Cohere) | **Fix the login bug first.** | unchanged |
+| Run git rebase -i on main before you push. (after Morse's rules) | Run **git -i** on main… | unchanged |
+| Run jest dash dash watch and fix the failing snapshot. (Parakeet) | Run **jest--watch** and… | Run jest --watch and… (Morse's rule) |
+| I was going to, we should just rewrite the parser. | We should just rewrite the parser. | the same, right |
+
+And on 71 sentences written for this test, as text:
+
+| Said | Hex alone | Rules + Hex |
+|---|---|---|
+| Don't deploy it, no wait, deploy it to staging only. | **Don't deploy it to staging only.** | unchanged |
+| Call me at six, wait, make it seven. | Call me at **make it seven**. | Call me at seven. (Morse's rule) |
+| Can you can you check the logs? | Can you check the logs? | the same, right |
+| It was a long, long time ago. | It was a long time ago. | **the same: emphasis lost** |
+
+Gemma and Apple lose that emphasis too ("very, very good"): Morse's check counts it as a repeat.
+
+### Corrections, clean sentences and code
+
+| Right word for word, Cohere Nano / Parakeet Ultra | `corrections.json` (15) | `cleanup.json` (40) | `prose.json` (15) | Code words right, `holdout`, `synthetic` and `prose` (65) |
+|---|---|---|---|---|
+| Cleanup off | 13 / 13 | 32 / 28 | 14 / 15 | 43 / 38 |
+| Gemma 4 E2B | 13 / 14 | 35 / 34 | 14 / 15 | 43 / 38 |
+| Apple Intelligence | 13 / 14 | 35 / 35 | 14 / 15 | 43 / 38 |
+| Hex alone | 5 / 6 | 29 / 28 | 13 / 15 | 18 / 14 |
+| Rules + Hex | 13 / 13 | 34 / 35 | 14 / 15 | 43 / 38 |
+
+Morse's inline repairs already do 13 of the 15 corrections, with no model. Hex does 5 or 6. Hex
+alone has no code words, which is most of its last column.
+
+Other languages, 12 sentences in Spanish, French and German: Hex changed two, one for the better
+("creo que, que"), one for the worse ("Die, die das gesagt haben" lost its first "die"). It missed
+every correction and "euh". Hex's app doesn't run it unless the language is English.
+
+### Cost
+
+| | Added to a dictation, median / p95 | First one, nothing loaded | Memory | Download |
+|---|---|---|---|---|
+| Hex, 1,692 dictations of 1 to 214 words | 5.6 / 20.2 ms | 79–96 ms | 61 MB, the whole test tool | 30.4 MB |
+| Gemma 4 E2B, the everyday dictations it was sent | 355 / 1,151 ms, most of it on replies then refused | 3,440 ms (above) | 3.72 GB (above) | 3.58 GB |
+| Apple Intelligence, the same | 1,983 / 4,192 ms, 9 of 70 past the 4 s limit | not measured | not counted | built in |
+
+Hex runs on the CPU. Two passes, at load averages of 7 and 9, gave the same median. The table has the
+slower one for the 95th percentile and the first dictation. Gemma's row is a second pass, at 16 when it
+started and 64 when it ended. It gave the same text for all 151 dictations as the first. Apple's
+row is at 64 or more: simulators were running, so read its times as loose upper limits.
+The transcripts were made at loads of 5 to 24, which don't change what a model writes.
+
+### Licence
+
+Hex's release page says "jhu-clsp/ettin-encoder-32m 15-state Span-CRF, Apache-2.0" and
+`runtime.json` names the same base. Its third-party notices say the model is fine-tuned from
+`ModernBERT-base`, Apache 2.0. The two disagree, and
+[Ettin](https://huggingface.co/jhu-clsp/ettin-encoder-32m) is MIT, not Apache. The download holds no
+licence file, and nothing says plainly that the fine-tuned weights are Apache 2.0. Ask Hex before
+shipping them.
+
+### What this can't show
+
+- Repeats and false starts come from one actor in one accent. How often real Morse users stumble
+  isn't known, and the everyday set has only 5 clips where Morse's gate sees a repeat.
+- The scripted sets are short and synthetic, and Morse's rules were tuned on some of them. Hex
+  wasn't, so they favour Morse on corrections and code.
+- One reader judged harm. One harm in 444 clips can't show the rate is below about 1 in 100.
+
+### Recommendation
+
+**Adopt for one part**, and try the free part first.
+
+1. Run the "um" rule Morse has for meetings on English dictation too, and fix "Uh huh." → "Huh."
+   first. It costs nothing and matters most on Parakeet.
+2. If repeats still bother people, add Hex's model as a step after Morse's rules on English
+   dictation. Take only the words it labels filler or restart, ignore its corrections, numbers,
+   punctuation and capitals, and keep `CleanupGate.keepsLocalContent` and `MeaningGuard` after it.
+3. Look at why Gemma's replies to real dictation are refused. That's a bigger gap than any model
+   swap.
+
+The biggest risk is losing a word nobody notices. The checks accept any repeat being dropped, so
+"a long, long time" and "star star star" go through.
+
+### Repeating it
+
+`just eval --model cohere-nano --hear clips.ndjson` writes down what the speech model said. `just
+eval --model cohere-nano --replay heard.ndjson`, with or without `--local-cleanup gemma4-e2b|apple`,
+runs those words through the app's pipeline. Hex reads the same file with `said` renamed to `text`:
+`hex dev cleanup-eval --model-dir cleanup-v3 --guard-mode pure --asr qwen3` (`parakeet` for
+Parakeet, as Hex maps them). `just eval --check` runs Morse's checks on Hex's replies. For "Rules +
+Hex", copy the bundle and set `use_itn` to false and `min_nonseam_punct_edit_prob` and
+`min_case_edit_prob` to 1 under `decode` and each `decode_by_asr` entry in `runtime.json`.
+
+Building all of Hex wasn't needed: a small wrapper crate compiled its cleanup source files as they
+are. Nothing from Hex is in this repo. The archive's SHA-256 matched the one Hex publishes,
+`7fe0c6d2…c1f603`.
