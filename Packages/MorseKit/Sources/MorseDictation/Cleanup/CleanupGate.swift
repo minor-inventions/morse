@@ -18,6 +18,12 @@ public enum CleanupGate {
         return found
     }
 
+    /// Whether asking for a cleanup could improve text with these signals. One that can't reword
+    /// (`Cleanup.rewords`) has nothing to do for text that's only long or casual.
+    static func isWorthAsking(for signals: Set<Signal>, rewords: Bool) -> Bool {
+        rewords ? !signals.isEmpty : !signals.isDisjoint(with: [.filler, .repeated, .correction])
+    }
+
     /// Small local models sometimes answer a question or keep the detail the speaker
     /// took back. Accept punctuation, filler and repetition edits. For corrections
     /// require the actual replacement in order, including everything said after it.

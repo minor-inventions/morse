@@ -39,6 +39,8 @@ struct LocalCleanup: Cleanup {
     let engine: any LocalTextEngine
     /// Worked examples for a small downloaded model; Apple Intelligence gets none.
     let examples: Bool
+    /// `CleanupGate.keepsLocalContent` refuses a reply with any other word in it.
+    let rewords = false
     /// The evaluator's only: sees a reply the checks turned down. Nil in the app, which
     /// never shows or logs what was said or written.
     var refused: (@Sendable (String) -> Void)?

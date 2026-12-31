@@ -17,7 +17,7 @@ extension CleanupGate {
         }
     }
 
-    /// Dictations at least this long go to the model whatever else is found.
+    /// Dictations at least this long go to a provider's model whatever else is found.
     /// Long rambles are where cleanup earns its keep, and checks by word
     /// can't see a false start or a point made twice.
     public static let longWords = 40

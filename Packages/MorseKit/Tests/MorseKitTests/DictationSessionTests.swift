@@ -103,6 +103,16 @@ import Testing
         #expect(take.withheldCleanup)
     }
 
+    @Test("A take knows a model on this Mac can't reword, so the pipeline doesn't ask it for nothing")
+    func localTake() throws {
+        fixture.providers = ProviderSettings(
+            defaults: fixture.defaults, keys: fixture.keys, localText: LocalTextTests.Engine(isInstalled: true))
+        let session = session()
+        #expect(try #require(session.cleanupForTake(DictationSession.ReleasedTake(session))).rewords)
+        #expect(session.providers.selectLocalCleanup(.downloaded))
+        #expect(try !#require(session.cleanupForTake(DictationSession.ReleasedTake(session))).rewords)
+    }
+
     @Test("Release after losing the host drains the source once and discards the recording")
     func detachedHost() throws {
         let session = session()

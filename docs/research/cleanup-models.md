@@ -312,6 +312,62 @@ The repo's own sets are short: of 134 prompts the app would send 40 to Gemma as 
 back refused. Only two have 40 words or more. How often it happens on public
 recordings of real people is in the next section.
 
+## Why Gemma's replies to real speech are refused
+
+On 151 real everyday dictations heard by Cohere Nano, the gate sent 70 to Gemma 4 E2B and Morse
+refused 61 replies. Measured 2026-12-31 on the M1 Pro with the clips and saved words described in the
+next section, letting Gemma finish each reply so all of it could be read.
+
+**The instructions and the check disagree.** Morse asks for fixed grammar and trimmed rambling, but
+`CleanupGate.keepsLocalContent` accepts only what was said minus fillers, repeats and checked
+corrections. That check refused all 61, 55 of them while Gemma was still writing. What Gemma had
+changed in the 59 replies that finished within 4 s (sorted by script, and one reply can have several):
+
+| Change | Replies |
+|---|---|
+| Dropped other words | 43 |
+| Wrote out or reworded a contraction ("I'll" → "I will") | 36 |
+| Dropped an opener ("Okay, so", "Hi") | 33 |
+| Replaced words | 22 |
+
+By one person's reading, 23 of the 61 also held a good fix, such as a removed repeat or a correction
+applied. 27 of the 61 were sent only for having 40 words or more, and one only for a word like "gonna".
+With no filler, repeat or correction to take out, the check can accept nothing there but new
+punctuation and capitals, or the "yeah" in "so yeah".
+
+Three fixes, chosen on half the clips. The other half was held back:
+
+| Fix | Everyday dictations, Cohere Nano | Verdict |
+|---|---|---|
+| Don't ask when there's no filler, repeat or correction | 28 of 70 no longer wait. No reply to those had changed a word, in either half | **Shipped** |
+| Tell Gemma to only delete | Chosen half: pasted 2 → 12 of 31, but with words changed only 1 → 3. Time lost to refused replies 8.9 → 12.8 s | No: with both speech models it dropped part of one sentence that wasn't a correction, and the check let it through |
+| Keep only the fillers and repeats Gemma dropped, and everything else as said | Would improve 8 of the 61, and 14 of 64 with Parakeet | Not yet: it needs the whole reply, so the ones still sent would wait about 0.7 s instead of 0.25 s. It also dropped an "uh-huh" that was an answer, one of two "slash"es in a path and a "like" that wasn't a filler |
+
+What shipped, through the app's pipeline, before → after:
+
+| | Asked | Refused | Time lost to refused replies |
+|---|---|---|---|
+| Everyday, Cohere Nano (151) | 70 → 42 | 61 → 33 | 24–25 → 13–14 s |
+| Everyday, Parakeet Ultra (151) | 68 → 40 | 64 → 36 | – |
+| Exact values, Cohere Nano (43) | 43 → 21 | 43 → 21 | – |
+| Exact values, Parakeet Ultra (43) | 43 → 23 | 41 → 23 | – |
+
+The 28 everyday dictations with Cohere went from a median of 263–281 ms, 1.2 s at worst, to 2 ms. Across all 151 the
+95th percentile went from 650–718 to 444–480 ms. Two runs each, taking turns, at a load average of
+35–77. The other rows ran under a load of 40–230, so only their counts are given.
+
+With Cohere, one dictation of 444 pasted differently: a comma, because the busy Mac ran past the 4 s
+limit. With Parakeet, 11 did: nine gained a full stop at the end, and two kept an exact value that
+Gemma had altered in a way the check can't see (a dropped "$" and a capital). `corrections`,
+`cleanup`, `prose`, `holdout`, `synthetic` and 71 made-up sentences with corrections, code words and
+other languages pasted the same text as before.
+
+This covers Gemma and Apple Intelligence, which share the check. Providers' replies don't go through it
+and can reword, so long dictations still go to them.
+
+The third fix is the one to look at next, best by stopping Gemma once it has passed the last filler or
+repeat.
+
 ## Hex's small cleanup model
 
 Would the model [Hex](https://github.com/anomalyco/hex) runs on every dictation make Morse's
