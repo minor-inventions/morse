@@ -345,7 +345,8 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 
 **If history is damaged.** Morse recovers the entries it can read and tells you if it had to skip
 any. If it can’t read any entries, it leaves the file untouched. New entries then last until you
-quit. To start fresh, choose **Clear all Morse history…** in History options.
+quit. To start fresh, choose **Clear all Morse history…** in History options. If the files can’t be deleted then,
+Morse says so and finishes when you next dictate or open it. Anything you say after clearing is kept.
 
 If Morse can’t read the separate daily counts file, Insights uses recent dictations and
 keeps new counts in memory until you quit. Morse tries the original file again at the next

@@ -11,18 +11,20 @@ public final class HistoryStore {
     private let automaticallyPrunes: Bool
     private let log = Log.make("app")
     @ObservationIgnored private var totalsFile: TotalsFile.Session
-    /// The user asked to delete the Assistant's chats and files, and some may still be on disk.
-    /// Saved, so the next launch finishes what this one couldn't.
-    private var owesDeletion: Bool {
-        get { defaults.bool(forKey: "owesHistoryDeletion") }
+    /// Something the user asked to delete may still be on disk. Saved, so the next launch finishes what this
+    /// one couldn't. 0 when nothing is. 1 (`true` from earlier versions) for the Assistant's chats and files
+    /// alone. More after Clear: one past the last dictation cleared. One value, so it's never half saved.
+    private var owed: Int {
+        get { defaults.integer(forKey: "owesHistoryDeletion") }
         set {
-            if newValue {
-                defaults.set(true, forKey: "owesHistoryDeletion")
+            if newValue > 0 {
+                defaults.set(newValue, forKey: "owesHistoryDeletion")
             } else {
                 defaults.removeObject(forKey: "owesHistoryDeletion")
             }
         }
     }
+    private var clearedThrough: Int? { owed > 1 ? owed - 1 : nil }
     @ObservationIgnored private(set) var expiry: Task<Void, Never>?
     public private(set) var updateFailures = 0
     public var recent = RecentDictations() {
@@ -67,10 +69,19 @@ public final class HistoryStore {
     public func load() {
         guard keepHistory else {
             // Retry failed deletion on launch without reading history.
+            if let clearedThrough { recent.forget(through: clearedThrough) }
             sync()
             return
         }
         recent = file.load(chatAge: savedChatAge) { updateFailures += 1 }
+        if let clearedThrough {
+            recent.dropOldChats()
+            recent.forget(through: clearedThrough)
+            // The counts on disk may be the cleared ones.
+            totals = DailyTotals(backfilling: recent.entries)
+            sync()
+            return
+        }
         do {
             if let saved = try totalsFile.load() {
                 totals = saved
@@ -82,7 +93,7 @@ public final class HistoryStore {
             totals = DailyTotals(backfilling: recent.entries)
             log.error("couldn't read daily counts, keeping counts in memory")
         }
-        if owesDeletion {
+        if owed > 0 {
             recent.dropOldChats()
             sync()
         }
@@ -110,7 +121,12 @@ public final class HistoryStore {
     }
 
     public func clear() {
+        // A file that couldn't be read can hold higher IDs than this session's. The time in milliseconds is past
+        // any of those, and what's said from here on is numbered after it.
+        let last = max(recent.lastID, Int(Date.now.timeIntervalSince1970 * 1000))
+        owed = last + 1
         recent.removeAll()
+        recent.forget(through: last)
         totals = DailyTotals()
         sync(clearTotals: true)
     }
@@ -132,6 +148,8 @@ public final class HistoryStore {
 
     public func saveDictation() {
         guard keepHistory else { return }
+        // Replacing the files is what finishes a Clear.
+        if clearedThrough != nil { return sync() }
         save()
         saveTotals()
     }
@@ -157,8 +175,8 @@ public final class HistoryStore {
 
     private func sync(clearTotals: Bool = false) {
         writer.invalidate()
-        if !keepHistory || clearTotals { owesDeletion = true }
-        var historyDone = false
+        if !keepHistory { owed = max(owed, 1) }
+        var historyDone = false, totalsDone = false
         // A failure deleting one file mustn't leave all the others on disk.
         var failed = false
         func update(_ action: () throws -> Void) {
@@ -180,13 +198,16 @@ public final class HistoryStore {
             } else {
                 try totalsFile.clear()
             }
+            totalsDone = true
         }
-        if owesDeletion {
+        // Both now hold only what came after the Clear.
+        if historyDone, totalsDone { owed = min(owed, 1) }
+        if owed > 0 {
             // How long the Assistant's drawings took.
             defaults.removeObject(forKey: "visualPacing.v1")
             update {
                 try file.clearOldAssistantFiles()
-                if historyDone { owesDeletion = false }
+                if historyDone, totalsDone { owed = 0 }
             }
         }
         if failed {

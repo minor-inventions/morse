@@ -106,6 +106,15 @@ public struct RecentDictations: Sendable, Equatable {
         oldChats.removeAll()
     }
 
+    /// The last ID given out. Later dictations get higher ones, whatever the clock says.
+    var lastID: Int { count }
+
+    /// Drops dictations up to this ID, and never gives it or a lower one out again.
+    mutating func forget(through id: Int) {
+        entries.removeAll { $0.id <= id }
+        count = max(count, id)
+    }
+
     /// Drops what's too old, then all but the newest 500.
     public mutating func prune(now: Date = .now) {
         entries = Array(entries.filter { now.timeIntervalSince($0.date) <= Self.maxAge }.prefix(Self.limit))
