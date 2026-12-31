@@ -512,7 +512,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
                 while !pending.is_finished() {
                     if !step(mut win, mut scene, mut b) { open = false; break }
                 }
-                let raw = pending.join_ok() ?? ""
+                let raw = pending.join_ok()
                 if b.action is .None { apply_sources(mut b, raw) }
             }
             if !open { break }
