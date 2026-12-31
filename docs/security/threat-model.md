@@ -691,7 +691,17 @@ transcribed: up to a few hours, longer if transcribing fails, and until the next
 It's owner-only (0600, in a 0700 folder), and so are the notes, but another program running as the user
 can read them, as it can history. The files are deleted, not overwritten. A backup may copy them.
 
-What someone says in a call reaches the local model that writes the notes. It has no tools and its
+With a provider's model chosen for summaries (ADR 0097; off until the user picks one, apart from cleanup, and confirms a
+page that says so), the transcript of each later meeting goes to that provider, with everyone's names. The other
+people didn't choose it, and Morse can't tell whether they agreed: it says plainly what is sent, and the guide
+says to tell them. The request goes out once, over the connection in section 3, with the instructions and the
+transcript only. Audio, pictures, notes said while muted, other meetings and paths are never in it
+(`MeetingWriterChoiceTests`). Morse checks the choice again right before sending. A meeting that started before the
+choice stays here, and so does one whose provider fails: this Mac writes it, never another provider. Removing the
+key, signing out or moving a server ends the permission. Rewriting one meeting's notes sends that one only.
+What the provider keeps is up to its own terms.
+
+What someone says in a call reaches the model that writes the notes. It has no tools and its
 reply is only shown and saved, so the worst a hostile speaker can do is spoil the summary. Links in
 notes open only when clicked. A participant can choose any display name, so a name in the transcript is
 what the app showed, not proof of who spoke.
@@ -699,7 +709,8 @@ what the app showed, not proof of who spoke.
 Reading the window skips text fields and secure fields, and presses nothing. Pictures are of that one
 window, in memory. Logs carry the platform's name and errors, never titles, names or words.
 
-**Likelihood** medium (it's a rich file for anything already on the Mac); **impact** medium. Open: no
+**Likelihood** medium (it's a rich file for anything already on the Mac, and it can go to a provider the user
+picks); **impact** medium. Open: no
 expiry for meetings the user forgets.
 
 ## The privacy promise, checked against the code
@@ -710,7 +721,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 
 | Promise | Before this PR | Now |
 |---|---|---|
-| Nothing leaves but cleanup | Universal Clipboard offered every dictation to the user's other devices for half a second | Fixed: this Mac only |
+| Nothing leaves but cleanup (and, since 2026-12-30, meeting text the user sends to a provider: section 13) | Universal Clipboard offered every dictation to the user's other devices for half a second | Fixed: this Mac only |
 | Cleanup goes only to the provider picked | A redirect would have been followed, with the text | Fixed: redirects refused |
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |

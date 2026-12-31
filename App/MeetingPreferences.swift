@@ -1,10 +1,31 @@
 import MorseMeetings
+import MorseModels
 import SwiftUI
 
+/// Who writes the summaries, and the way to change it.
+struct SummaryRow: View {
+    let model: AppModel
+    let open: () -> Void
+
+    var body: some View {
+        let settings = model.providers
+        VStack(spacing: 0) {
+            SettingsRow(action: open) {
+                Text("Meeting summaries").font(Look.rowTitle)
+                Spacer(minLength: Look.Space.x8)
+                Text(settings.problem(for: .summaries) ?? settings.label(model.current(.summaries)))
+                    .foregroundStyle(Look.windowHint).multilineTextAlignment(.trailing)
+            }
+        }
+    }
+}
+
 struct MeetingPreferences: View {
+    let model: AppModel
     let notes: Meetings
 
     var body: some View {
+        SummaryRow(model: model) { MainWindow.settings.push(.task(.summaries)) }
         Text("When a call starts").font(Look.section).accessibilityAddTraits(.isHeader)
         VStack(spacing: 0) {
             ForEach(Meetings.Start.allCases, id: \.self) { mode in

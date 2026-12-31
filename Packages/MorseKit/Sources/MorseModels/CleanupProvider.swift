@@ -83,6 +83,23 @@ public struct ProviderPreset: Identifiable, Hashable, Sendable {
         models.first { $0.id == id }
     }
 
+    /// The models offered for a meeting's notes, set up for writing a page rather than a quick edit.
+    public var summaryModels: [CleanupModel] {
+        if self == .openAI { return [.gptTerraNotes] }
+        if self == .anthropic { return [.claudeSonnetNotes] }
+        return models
+    }
+
+    /// The one Morse recommends. Nil where nothing was tested on meetings.
+    public var recommendedSummary: CleanupModel? { self == .openAI || self == .anthropic ? summaryModels.first : nil }
+
+    public func summaryModel(_ id: String) -> CleanupModel? {
+        summaryModels.first { $0.id == id }
+    }
+
+    /// A model of either task, for its name.
+    public func anyModel(_ id: String) -> CleanupModel? { model(id) ?? summaryModel(id) }
+
     public static func == (a: Self, b: Self) -> Bool { a.id == b.id }
     public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 

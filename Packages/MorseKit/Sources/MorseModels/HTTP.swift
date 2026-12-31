@@ -45,13 +45,13 @@ extension HTTP {
     /// when the first piece of text or thinking arrives: the provider has
     /// started writing.
     func postStreaming(
-        _ url: URL, headers: [String: String], body: [String: Any],
+        _ url: URL, headers: [String: String], body: [String: Any], limits: ReplyLimits = .cleanup,
         refine: (_ status: Int, _ message: String) -> CleanupError? = { _, _ in nil },
         event: ([String: Any]) throws -> StreamEvent?,
         whole: ([String: Any]) throws -> String,
         firstText: @Sendable () -> Void
     ) async throws -> String {
-        let request = try Self.request(url, headers: headers, body: body)
+        let request = try Self.request(url, headers: headers, body: body, timeout: limits.quiet)
         do {
             let (lines, response) = try await self.lines(request)
             guard (200..<300).contains(response.statusCode) else {
@@ -83,6 +83,7 @@ extension HTTP {
                     firstText()
                 }
                 text += event.text
+                if text.utf8.count > limits.bytes { throw CleanupError.unusable }
                 if event.ended { return text }
             }
             // Stopped early: cancelled (a backup won, or time ran out) or the

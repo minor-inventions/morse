@@ -1,5 +1,4 @@
 import Foundation
-import MorseModels
 
 /// Turning a finished recording into a transcript and notes.
 extension Meetings {
@@ -59,36 +58,61 @@ extension Meetings {
     /// Tries a recording again, or writes the notes again.
     public func retry(_ id: Meeting.ID) {
         problem = nil
-        guard writing == nil, let meeting = all.first(where: { $0.id == id }) else { return }
+        guard writing == nil, rewriting[id] == nil, let meeting = all.first(where: { $0.id == id }) else { return }
         if meeting.stage == .recorded { return write(id) }
+        writing = id
         queue = Task { [weak self] in
-            self?.writing = id
             await self?.addNotes(to: id)
             self?.writing = nil
         }
     }
 
-    private func addNotes(to id: Meeting.ID) async {
-        guard let said = all.first(where: { $0.id == id })?.transcript, !said.isEmpty else { return }
-        for engine in engines() {
+    func addNotes(to id: Meeting.ID) async {
+        guard let meeting = all.first(where: { $0.id == id }), !meeting.transcript.isEmpty else { return }
+        let draft = UUID()
+        drafts[id] = draft
+        var fallback: Meeting.Fallback?
+        for writer in writers(meeting.started) {
             do {
-                guard let written = try await MeetingNotes(engine: engine).write(said) else { continue }
-                guard var meeting = all.first(where: { $0.id == id }) else { return }
-                meeting.notes = written.notes
-                if let title = written.title { meeting.title = title }
-                try library.folder(id).save(meeting)
-                replace(meeting)
-                return
+                guard let written = try await MeetingNotes(writer: writer).write(meeting.transcript) else { continue }
+                guard drafts[id] == draft else { return }
+                return try keep(written, by: writer, instead: fallback, for: id)
             } catch {
-                // The kind and code only: a model's own message can quote the call.
-                let kind = String(describing: type(of: error))
-                let code = (error as NSError).code
-                log.error("couldn't write notes: \(kind, privacy: .public) \(code, privacy: .public)")
+                log(error)
+                guard drafts[id] == draft else { return }
+                if let excuse = writer.excuse { fallback = .init(from: writer.name, why: excuse(error)) }
             }
         }
+        guard let fallback, var meeting = all.first(where: { $0.id == id }), meeting.notes == nil else { return }
+        meeting.fallback = fallback
+        do {
+            try library.folder(id).save(meeting)
+            replace(meeting)
+        } catch { log(error) }
     }
 
-    private func replace(_ meeting: Meeting) {
+    func keep(
+        _ written: MeetingNotes.Written, by writer: NotesWriter, instead fallback: Meeting.Fallback? = nil,
+        for id: Meeting.ID
+    ) throws {
+        // Deleted while its notes were being written.
+        guard var meeting = all.first(where: { $0.id == id }) else { return }
+        meeting.notes = written.notes
+        if let title = written.title { meeting.title = title }
+        meeting.writtenBy = writer.name
+        meeting.fallback = fallback
+        try library.folder(id).save(meeting)
+        replace(meeting)
+    }
+
+    /// The kind and code only: a model's own message can quote the call.
+    func log(_ error: any Error) {
+        let kind = String(describing: type(of: error))
+        let code = (error as NSError).code
+        log.error("couldn't write notes: \(kind, privacy: .public) \(code, privacy: .public)")
+    }
+
+    func replace(_ meeting: Meeting) {
         if let index = all.firstIndex(where: { $0.id == meeting.id }) { all[index] = meeting }
     }
 }

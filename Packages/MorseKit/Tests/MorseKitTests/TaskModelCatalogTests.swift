@@ -31,7 +31,7 @@ import Testing
         let settings = fixture.providers
         #expect(
             settings.recommended(from: .onDevice, appleAvailable: false) == [
-                .speech(.standard), .localCleanup(.downloaded),
+                .speech(.standard), .localCleanup(.downloaded), .summary(.onThisMac),
             ])
         #expect(settings.recommended(from: .onDevice, appleAvailable: true)[1] == .localCleanup(.apple))
         #expect(!settings.cleanup.enabled)
@@ -64,7 +64,7 @@ import Testing
         }
         #expect(
             settings.recommended(from: plan.item) == [
-                .planCleanup(id, "gpt-6-luna")
+                .planCleanup(id, "gpt-6-luna"), .summary(.plan(id, "gpt-6.1-terra")),
             ])
         try await settings.load(plan) { [.init(id: "custom", name: "Custom")] }
         #expect(settings.recommended(from: plan.item).map(\.id) == ["custom"])

@@ -55,6 +55,7 @@ extension ProviderSettings {
 public final class ProviderSettings {
     public let accounts: ProviderAccounts
     public let cleanup: CleanupSettings
+    public let summary: SummaryChoice
     public var credentialRevision: Int { accounts.keysChanged + accounts.profileRevision }
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
     /// A problem to show beside a provider: "Model unavailable", "Can’t check right now".
@@ -73,6 +74,7 @@ public final class ProviderSettings {
         credentials = ProviderCredentials(keys)
         accounts = ProviderAccounts(defaults: defaults, keys: credentials, http: http, localText: localText)
         cleanup = CleanupSettings(defaults: defaults, keys: credentials, providers: accounts.providers)
+        summary = SummaryChoice(defaults: defaults)
         accounts.onAccountChange = { [weak self] in self?.accountChanged($0) }
     }
 
@@ -114,6 +116,7 @@ public final class ProviderSettings {
         if cleanup.enabled && cleanup.source == item {
             tasks.append("Cleanup")
         }
+        if item != .onDevice && summaryModel.item == item { tasks.append("Meeting summaries") }
         if item == .claudeCLI && !accounts.claudeModel.isEmpty { tasks.append("Polish with Claude") }
         return tasks
     }
@@ -170,6 +173,12 @@ public final class ProviderSettings {
             }
         }
         if case .api = item { cleanup.credentialChanged(key) }
+        // A key saved later is a new decision, so meetings don't start going out again by themselves.
+        if trimmed == nil, case .api(let provider) = summary.model.item, account(summary.model.item) == key,
+            cleanup.needsKey(for: provider)
+        {
+            summary.use(.onThisMac)
+        }
         accounts.keysChanged += 1
     }
 
@@ -252,5 +261,6 @@ public final class ProviderSettings {
         issues[source.item] = nil
         cleanup.credentialChanged(source.slot)
         if profile.status == .signedOut, cleanup.source == source.item { cleanup.enabled = false }
+        if profile.status == .signedOut, summary.model.item == source.item { summary.use(.onThisMac) }
     }
 }

@@ -50,7 +50,7 @@ struct ConnectionDetail: View {
             if item.isChatGPT && settings.profile(item)?.status == .ready
                 || !settings.recommended(from: item).isEmpty
             {
-                Button("Use \(item.name) defaults…") { MainWindow.settings.push(.defaults(item)) }.morseButton()
+                Button("Use \(item.name) for…") { MainWindow.settings.push(.defaults(item)) }.morseButton()
             }
             if case .api(let provider) = item, !editingAddress, provider.api == .openAIChat,
                 settings.canUse(provider), provider.models.isEmpty
@@ -85,7 +85,11 @@ struct ConnectionDetail: View {
         let scope = affected.isEmpty ? "" : "Affects " + affected.joined(separator: ", ") + ". "
         switch change {
         case .server:
-            return scope + "Dictations that need cleanup will go to \(address). A saved key for that host will be used."
+            let cleanup =
+                affected.contains("Cleanup")
+                ? "Dictations that need cleanup will go to \(address). A saved key for that host will be used. " : ""
+            let meetings = affected.contains("Meeting summaries") ? "Meeting summaries go back to this Mac." : ""
+            return scope + cleanup + meetings
         case .replace: return scope + "Future requests will use the new key. This can change which account is billed."
         case .remove: return scope + "Morse won’t switch to another account automatically."
         }
@@ -102,7 +106,7 @@ struct ConnectionDetail: View {
                             key = ""; message = nil
                         }
                     Button("Save address") {
-                        if uses.contains("Cleanup") { confirm = .server } else { changeConnection(.server) }
+                        if !uses.isEmpty { confirm = .server } else { changeConnection(.server) }
                     }.morseButton().disabled(
                         CleanupSettings.server(at: address) == nil
                             || (address == model.cleanup.address(for: provider) && settings.configured.contains(item))
@@ -160,9 +164,12 @@ struct ConnectionDetail: View {
                     address = model.cleanup.address(for: provider)
                 }
             case .replace, .remove:
+                let first = !saved
                 try settings.saveKey(change == .remove ? nil : key, for: item)
                 key = ""
-                if change == .replace && MainWindow.settings.startedFromTask {
+                if change == .replace, first, !settings.recommended(from: item).isEmpty {
+                    MainWindow.settings.connected(item, reviewing: true)
+                } else if change == .replace && MainWindow.settings.startedFromTask {
                     show(item)
                 }
             }

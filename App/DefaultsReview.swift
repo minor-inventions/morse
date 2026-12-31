@@ -27,7 +27,7 @@ struct DefaultsReview: View {
     var body: some View {
         if item.isChatGPT && settings.profile(item)?.status != .ready {
             ScrollView {
-                ChatGPTAccountField(model: model, item: item, show: navigation.connected)
+                ChatGPTAccountField(model: model, item: item) { navigation.connected($0, reviewing: true) }
                     .modifier(PageColumn(inset: inset))
             }
         } else {
@@ -46,7 +46,7 @@ struct DefaultsReview: View {
                         HStack(spacing: Look.Space.x12) {
                             Spacer(minLength: 0)
                             Button("Cancel") { navigation.back() }.morseButton().keyboardShortcut(.cancelAction)
-                            Button(single.map { "Use for " + $0.task.rawValue } ?? "Apply defaults") { apply() }
+                            Button(confirmation) { apply() }
                                 .morseButton(primary: true)
                                 .disabled(plan.selected.isEmpty || !plan.downloads.isEmpty)
                         }
@@ -56,6 +56,11 @@ struct DefaultsReview: View {
                 }
             }
         }
+    }
+
+    private var confirmation: String {
+        if let single { return "Use for " + single.task.rawValue }
+        return item == .onDevice ? "Apply defaults" : "Use " + item.name
     }
 
     @ViewBuilder private var details: some View {
@@ -99,7 +104,7 @@ struct DefaultsReview: View {
                 HStack(spacing: Look.Space.x12) {
                     if single == nil {
                         Toggle(
-                            task.rawValue,
+                            task == .cleanup ? "Dictation cleanup" : task.rawValue,
                             isOn: Binding(
                                 get: { !excluded.contains(task) },
                                 set: { value in
@@ -123,7 +128,7 @@ struct DefaultsReview: View {
 
     private func before(_ row: SelectionReview) -> String {
         let old = row.previous
-        return old.item == item ? settings.label(old) : settings.title(old.item)
+        return old.item == item || old.task == .summaries ? settings.label(old) : settings.title(old.item)
     }
 
     @ViewBuilder private var notes: some View {
@@ -132,7 +137,14 @@ struct DefaultsReview: View {
         }
         if !plan.selected.isEmpty && item == .onDevice { Text("These tasks run on this Mac.").settingsNote() }
         ForEach(proposals ?? [], id: \.choice.task) { row in
-            if !excluded.contains(row.choice.task) && !row.message.isEmpty { Text(row.message).settingsNote() }
+            if !excluded.contains(row.choice.task) && !row.message.isEmpty {
+                if row.choice.task == .summaries {
+                    // Other people's words: never small print.
+                    Text(row.message).font(Look.body).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(row.message).settingsNote()
+                }
+            }
         }
     }
 
@@ -140,7 +152,6 @@ struct DefaultsReview: View {
         proposals = nil
         excluded = []
         if single == nil, let source = settings.connection(item),
-            item.isChatGPT,
             settings.catalogs[source] == nil || reload > 0
         {
             guard !AppDefaults.snapshotting else { return }

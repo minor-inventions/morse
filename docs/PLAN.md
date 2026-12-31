@@ -50,7 +50,8 @@ stands; update it in the PR that changes it.
 - **Model choices** keep a connection and model ID together. Settings lists models by task and previews
   a provider’s recommended defaults. Local offers Apple Intelligence and downloadable Gemma 4 E2B
   for cleanup. A ChatGPT plan works for cleanup in every build, including the private beta.
-- **Meeting notes:** built, on this Mac only (ADR 0095).
+- **Meeting notes:** built. Recorded and transcribed on this Mac. Summaries are written here too, or by a
+  provider’s model the user picks for them (ADR 0095, ADR 0097).
 - **Search:** built. Finds apps, files, photos and recordings by name or by description, on this Mac.
 - **Stages 2 and 3, show me and do it:** both built, then removed. Ask went once Do it
   replaced it, and Do it on 2026-12-30 with the rest of the Assistant.

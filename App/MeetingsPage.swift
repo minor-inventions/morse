@@ -1,4 +1,5 @@
 import MorseMeetings
+import MorseModels
 import MorseShell
 import MorseSpeech
 import SwiftUI
@@ -24,13 +25,17 @@ struct MeetingsPage: View {
                     VStack(alignment: .leading, spacing: Look.Space.x16) {
                         if let problem = notes.problem { self.problem(problem) }
                         if let meeting {
-                            MeetingDetail(meeting: meeting, notes: notes, back: { notes.shown = nil }) {
+                            MeetingDetail(model: model, meeting: meeting, notes: notes, back: { notes.shown = nil }) {
                                 deleting = meeting
                             }
                         } else {
+                            SummaryRow(model: model) {
+                                MainWindow.settings.show(.summaries, returningTo: .meetings)
+                                AppDefaults.shared.set(MainView.Page.settings.rawValue, forKey: MainWindow.pageKey)
+                            }
                             SwitchRow("Offer to take notes when a call starts", isOn: $notes.watching)
                             Text(
-                                "Notices calls in Zoom, Google Meet and Microsoft Teams. For any other app, choose Take notes now. While it takes notes, Morse records your microphone and what your Mac plays. It writes everything on this Mac, then deletes the audio."
+                                "Notices calls in Zoom, Google Meet and Microsoft Teams. For any other app, choose Take notes now. While it takes notes, Morse records your microphone and what your Mac plays. It writes the transcript on this Mac, then deletes the audio."
                             )
                             .font(Look.callout).foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)
@@ -143,6 +148,7 @@ struct MeetingsPage: View {
 
 /// One meeting: its notes, then who said what.
 private struct MeetingDetail: View {
+    let model: AppModel
     let meeting: Meeting
     let notes: Meetings
     let back: () -> Void
@@ -182,6 +188,9 @@ private struct MeetingDetail: View {
             .accessibilityAddTraits(.isHeader)
         Text(Self.summary(meeting, writing: writing)).font(Look.callout).foregroundStyle(Look.quiet)
             .fixedSize(horizontal: false, vertical: true)
+        if meeting.stage == .done, !meeting.transcript.isEmpty, !writing {
+            MeetingWriterRow(model: model, meeting: meeting, notes: notes)
+        }
         if meeting.missedCall {
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
                 Text("Morse only heard your side. Turn on System Audio Recording for Morse, then try your next call.")
@@ -193,14 +202,14 @@ private struct MeetingDetail: View {
             Text("The recording was cut short, so the end of the call is missing.")
                 .foregroundStyle(Look.warning).fixedSize(horizontal: false, vertical: true)
         }
-        if !writing, meeting.stage == .recorded || meeting.notes == nil {
+        if !writing, notes.rewriting[meeting.id] == nil, meeting.stage == .recorded || meeting.notes == nil {
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
                 Text(
                     meeting.stage == .recorded
                         ? "The recording is saved but not transcribed yet."
                         : notes.canWriteNotes
                             ? "Morse couldn’t write a summary."
-                            : "No summary. It needs Apple Intelligence, or Gemma from Settings → Local models."
+                            : "No summary. It needs Apple Intelligence, Gemma from Settings → Local models, or a provider you choose."
                 )
                 .foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
                 Button("Try again") { notes.retry(meeting.id) }.morseButton()

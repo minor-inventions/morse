@@ -3,7 +3,7 @@ import MorseCore
 import MorseModels
 
 public enum ProviderTask: String, CaseIterable, Sendable {
-    case speech = "Speech to text", cleanup = "Cleanup", polish = "Polish with Claude"
+    case speech = "Speech to text", cleanup = "Cleanup", summaries = "Meeting summaries", polish = "Polish with Claude"
 }
 
 /// A concrete model, including its billing identity. A draft changes nothing by itself.
@@ -14,6 +14,7 @@ public enum ProviderChoice: Equatable, Sendable {
     case cleanup(CleanupProvider, String, String)
     case planCleanup(UUID, String)
     case localCleanup(LocalTextModel)
+    case summary(SummaryModel)
     case off(ProviderTask)
 
     public var task: ProviderTask {
@@ -21,6 +22,7 @@ public enum ProviderChoice: Equatable, Sendable {
         case .speech: .speech
         case .polish: .polish
         case .cleanup, .planCleanup, .localCleanup: .cleanup
+        case .summary: .summaries
         case .off(let task): task
         }
     }
@@ -31,6 +33,7 @@ public enum ProviderChoice: Equatable, Sendable {
         case .cleanup(let provider, _, _): .api(provider)
         case .planCleanup(let id, _): .chatGPT(id)
         case .speech, .localCleanup: .onDevice
+        case .summary(let model): model.item
         case .off: nil
         }
     }
@@ -40,6 +43,7 @@ public enum ProviderChoice: Equatable, Sendable {
         case .speech(let model): model.id
         case .cleanup(_, let id, _), .planCleanup(_, let id), .polish(let id): id
         case .localCleanup(let model): model.rawValue
+        case .summary(let model): model.id
         case .off: ""
         }
     }
@@ -49,7 +53,7 @@ extension ProviderItem {
     public func supports(_ task: ProviderTask) -> Bool {
         switch task {
         case .speech: self == .onDevice
-        case .cleanup: supportsModel(.cleanup)
+        case .cleanup, .summaries: supportsModel(.cleanup)
         case .polish: supportsModel(.polish)
         }
     }
@@ -101,6 +105,10 @@ extension ProviderSettings {
         switch task {
         case .speech: return nil
         case .polish: return problem(.claudeCLI)
+        case .summaries:
+            let model = summaryModel
+            guard model != .onThisMac else { return nil }
+            return problem(model.item, checkingCatalog: false) ?? (canUseSummary(model) ? nil : "Choose a model")
         case .cleanup:
             guard cleanup.enabled, let item = cleanup.source else { return nil }
             if let issue = problem(item, checkingCatalog: false) { return issue }
@@ -118,6 +126,7 @@ extension ProviderSettings {
     public func current(_ task: ProviderTask, speech: SpeechModel) -> ProviderChoice {
         switch task {
         case .speech: return .speech(speech)
+        case .summaries: return .summary(summaryModel)
         case .polish:
             if !accounts.claudeModel.isEmpty { return .polish(accounts.claudeModel) }
         case .cleanup:
@@ -150,13 +159,14 @@ extension ProviderSettings {
 
     public func label(_ choice: ProviderChoice) -> String {
         if case .speech(let model) = choice { return model.name }
+        if choice == .summary(.onThisMac) { return "On this Mac" }
         if choice.item == .onDevice, let model = LocalTextModel(rawValue: choice.id) { return model.name }
         if let item = choice.item, let source = connection(item),
             let name = catalogs[source]?.first(where: { $0.id == choice.id })?.name
         {
             return name
         }
-        if case .api(let provider) = choice.item { return provider.model(choice.id)?.name ?? choice.id }
+        if case .api(let provider) = choice.item { return provider.anyModel(choice.id)?.name ?? choice.id }
         if choice.item?.isChatGPT == true {
             return CleanupProvider.openAI.model(choice.id)?.name ?? (choice.id.isEmpty ? "Choose a model" : choice.id)
         }
@@ -170,6 +180,7 @@ extension ProviderSettings {
             case .speech: return LocalModelOption.speechOptions.compactMap(\.choice)
             case .polish: return []
             case .cleanup: return LocalModelOption.cleanupOptions.compactMap(\.choice)
+            case .summaries: return [.summary(.onThisMac)]
             }
         }
         switch task {
@@ -190,6 +201,7 @@ extension ProviderSettings {
                 ids.insert(saved, at: 0)
             }
             return ids.map { .cleanup(provider, $0, cleanup.address(for: provider)) }
+        case .summaries: return summaryOptions(item).map { .summary($0) }
         case .speech: return []
         }
     }
@@ -201,7 +213,7 @@ extension ProviderSettings {
     ) -> [ProviderChoice] {
         if item == .onDevice {
             return [
-                .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded),
+                .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded), .summary(.onThisMac),
             ]
         }
         let models: [CleanupModel]
@@ -217,6 +229,7 @@ extension ProviderSettings {
         // manual choice can still use an unlisted deployment ID.
         let advertised = connection(item).flatMap { catalogs[$0] }.map { Set($0.map(\.id)) }
         return ProviderTask.allCases.compactMap { task in
+            if task == .summaries { return recommendedSummary(from: item).map { .summary($0) } }
             let choices = options(item, for: task).filter { advertised?.contains($0.id) ?? true }
             return choices.first { $0.id == models.first?.id } ?? choices.first
         }
@@ -233,8 +246,10 @@ extension ProviderSettings {
         case .localCleanup(let model): return canSelectLocalCleanup(model)
         case .cleanup(let provider, let id, let address):
             return cleanupID(provider, model: id, address: address) != nil
+        case .summary(let model): return canUseSummary(model)
         case .speech: return true
-        case .off(let task): return task != .speech
+        // Notes are always written: on this Mac when nothing else is picked.
+        case .off(let task): return task != .speech && task != .summaries
         }
     }
 }

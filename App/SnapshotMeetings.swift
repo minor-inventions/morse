@@ -124,7 +124,7 @@
             }
         }
 
-        private func shot(_ window: NSWindow, _ name: String, _ folder: URL) async {
+        func shot(_ window: NSWindow, _ name: String, _ folder: URL) async {
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent(name + ".png"))
         }

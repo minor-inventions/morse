@@ -1,4 +1,5 @@
 import MorseModels
+import MorseShell
 import MorseSpeech
 import SwiftUI
 
@@ -20,11 +21,17 @@ struct ModelPicker: View {
             Text("Morse skips simple dictations and private fields. Audio stays on this Mac.")
                 .font(Look.body).foregroundStyle(Look.windowHint).fixedSize(horizontal: false, vertical: true)
         }
+        if task == .summaries {
+            Text(
+                "Choose an online model and Morse sends it the text of future meetings, including what other people said and their names. The audio stays on this Mac. If that model can’t write a summary, this Mac does."
+            )
+            .font(Look.body).fixedSize(horizontal: false, vertical: true)
+        }
         if task == .polish {
             Text("Polish one past dictation from its menu in Dictation. Only that dictation is sent, when you ask.")
                 .settingsNote()
         }
-        if task != .speech { row(.off(task)) }
+        if task != .speech && task != .summaries { row(.off(task)) }
         choices
     }
 
@@ -35,7 +42,8 @@ struct ModelPicker: View {
             VStack(alignment: .leading, spacing: 0) {
                 groupTitle(item)
                 if case .chatGPT = item, settings.profile(item)?.status != .ready {
-                    ChatGPTAccountField(model: model, item: item, show: navigation.connected, compact: true)
+                    ChatGPTAccountField(
+                        model: model, item: item, show: { navigation.connected($0, reviewing: true) }, compact: true)
                 } else {
                     let choices = settings.options(item, for: task)
                     if settings.connection(item)?.usesPublicCatalog == true {
@@ -125,6 +133,15 @@ struct ModelPicker: View {
             return model.ready(asset) ? description : description + " " + model.detail(for: asset)
         }
         if let asset = choice.asset { return model.detail(for: asset) }
+        if case .summary(let summary) = choice {
+            if summary == .onThisMac {
+                return settings.localWriters.isEmpty
+                    ? "Needs Gemma 4 E2B from Local models, or Apple Intelligence."
+                    : settings.localWriters.map(\.name).joined(separator: ", then ") + ". Nothing is sent."
+            }
+            return summary == settings.recommendedSummary(from: summary.item)
+                ? "Recommended for meeting summaries." : ""
+        }
         if case .api(let provider) = choice.item { return provider.model(choice.id)?.purpose ?? "" }
         return ""
     }

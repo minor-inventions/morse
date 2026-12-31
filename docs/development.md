@@ -152,7 +152,7 @@ For new scenarios follow `.agents/skills/bug-hunt/SKILL.md`. Test the runner wit
 
 `just snapshots <folder>` draws every window, sheet and pill state with made-up data. Add one of these
 to draw a single area: `MORSE_SNAPSHOT_SEARCH=1`,
-`MORSE_SNAPSHOT_SETUP=1`, `MORSE_SNAPSHOT_MEETINGS=1`, `MORSE_SNAPSHOT_NOTCH=1`,
+`MORSE_SNAPSHOT_SETUP=1`, `MORSE_SNAPSHOT_MEETINGS=1`, `MORSE_SNAPSHOT_SUMMARIES=1`, `MORSE_SNAPSHOT_NOTCH=1`,
 `MORSE_SNAPSHOT_DICTATION=1`, `MORSE_SNAPSHOT_WAITING=1` or `MORSE_SNAPSHOT_AGENTS=1`.
 
 The `pill-dictation-*` frames cover the bottom pill: transcription and

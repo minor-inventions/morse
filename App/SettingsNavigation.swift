@@ -18,6 +18,7 @@ final class SettingsNavigation {
             case .accounts: "Accounts & API keys"
             case .task(.speech): "Speech recognition"
             case .task(.cleanup): "Automatic polishing"
+            case .task(.summaries): "Meeting summaries"
             case .task(.polish): "Polish with Claude"
             case .shortcuts: "Shortcuts"
             case .updates: "Updates"
@@ -28,7 +29,8 @@ final class SettingsNavigation {
             case .meetings: "Meetings"
             case .add: "Other providers"
             case .connection(let item), .editor(_, let item, _): item.name
-            case .defaults(let item): "Use \(item.name) defaults?"
+            case .defaults(.onDevice): "Use local defaults?"
+            case .defaults(let item): "Use \(item.name) for…"
             case .review(let choice): "Use \(choice.item?.name ?? "this model") for \(choice.task.rawValue)?"
             }
         }
@@ -87,7 +89,7 @@ final class SettingsNavigation {
     func finish() {
         if let index = stack.lastIndex(where: { screen in
             switch screen {
-            case .dictation, .accounts, .local, .connection: true
+            case .dictation, .meetings, .accounts, .local, .connection: true
             default: false
             }
         }) {
@@ -105,14 +107,16 @@ final class SettingsNavigation {
 
     /// Return to the originating job after setup. Browsing Providers stays on
     /// that connection, including when a new account acquires its permanent ID.
-    func connected(_ item: ProviderItem) {
+    /// `reviewing` first shows what the new account could do. Nothing changes until it's confirmed.
+    func connected(_ item: ProviderItem, reviewing: Bool) {
         if let index = taskIndex {
             stack = Array(stack.prefix(through: index))
         } else if case .defaults = screen {
-            stack = [.defaults(item)]
+            stack = []
         } else {
             stack = (stack.first == .accounts ? [.accounts] : []) + [.connection(item)]
         }
+        if reviewing || stack.isEmpty { stack.append(.defaults(item)) }
         visit += 1
     }
 }
@@ -121,7 +125,7 @@ extension SettingsView {
     /// Stable names for pill recovery actions and the synthetic snapshot driver.
     enum Section: String, CaseIterable {
         case providers, dictation, accounts, speech, cleanup, local, search, shortcuts, updates, agents, meetings,
-            position
+            summaries, position
 
         var screen: SettingsNavigation.Screen? {
             switch self {
@@ -137,6 +141,7 @@ extension SettingsView {
             case .agents: .agents
             case .position: .position
             case .meetings: .meetings
+            case .summaries: .task(.summaries)
             }
         }
     }

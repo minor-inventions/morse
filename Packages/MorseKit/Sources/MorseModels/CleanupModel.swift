@@ -33,6 +33,14 @@ public struct CleanupModel: Identifiable, Hashable, Sendable {
         id: "gpt-6-luna", name: "GPT-6 Luna", purpose: "Fastest, lowest cost.", reasoningEffort: "none")
     public static let gptTerra = CleanupModel(
         id: "gpt-6.1-terra", name: "GPT-6.1 Terra", purpose: "Slower, more careful.", reasoningEffort: "none")
+    /// For a meeting's notes. A little thinking, where cleanup has none.
+    static let gptTerraNotes = CleanupModel(
+        id: "gpt-6.1-terra", name: "GPT-6.1 Terra", purpose: "Recommended for meeting summaries.",
+        reasoningEffort: "low")
+    /// It can't turn thinking off, so its thinking counts toward the reply's limit.
+    static let claudeSonnetNotes = CleanupModel(
+        id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", purpose: "Recommended for meeting summaries.",
+        effort: "low", thinking: "adaptive")
     /// Gemini 3 can't stop thinking; "minimal" is as low as it goes.
     public static let geminiFlashLite = CleanupModel(
         id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite",

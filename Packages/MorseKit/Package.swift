@@ -100,7 +100,7 @@ let package = Package(
             name: "MorseShell",
             dependencies: [
                 "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseMeetings", "MorseModels",
-                "MorseSpeech", "MorseText", "MorseMacPaste",
+                "MorseSpeech", "MorseText", "MorseMacPaste", modelCore,
             ],
             resources: [
                 .copy("Resources/TinyASR-LICENSE.txt"), .copy("Resources/Silero-LICENSE.txt"),

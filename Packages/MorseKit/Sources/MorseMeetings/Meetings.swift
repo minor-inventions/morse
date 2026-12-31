@@ -4,7 +4,7 @@ import MorseModels
 import Observation
 
 /// Meeting notes: notices a call, offers to take notes, records both sides while the user has
-/// said yes, then writes it up on this Mac. The audio is deleted once the transcript is saved.
+/// said yes, then writes it up. The audio is deleted once the transcript is saved.
 @MainActor
 @Observable
 public final class Meetings {
@@ -49,16 +49,24 @@ public final class Meetings {
     /// The last thing that went wrong, for the page and the pill.
     public internal(set) var problem: String?
 
-    /// Whether this Mac has a model to write notes with.
-    public var canWriteNotes: Bool { !engines().isEmpty }
+    /// The model writing each meeting's notes again, by name.
+    public internal(set) var rewriting: [Meeting.ID: String] = [:]
+    /// Why the last try at that didn't work. The notes stay as they were.
+    public internal(set) var rewriteProblem: [Meeting.ID: String] = [:]
+
+    /// Whether a new meeting has a model to write its notes.
+    public var canWriteNotes: Bool { !writers(.now).isEmpty }
 
     public let library: MeetingLibrary
     private let defaults: UserDefaults
     /// Turns a piece of audio into text.
     public typealias Transcribe = @Sendable ([Float]) async throws -> String
     let transcriber: @MainActor () async throws -> Transcribe
-    /// What can write the notes, best first.
-    let engines: @MainActor () -> [any LocalTextEngine]
+    /// What can write the notes of a meeting that started then, best first.
+    let writers: @MainActor (Date) -> [NotesWriter]
+    /// The latest try at each meeting's notes: what an older one writes is thrown away.
+    @ObservationIgnored var drafts: [Meeting.ID: UUID] = [:]
+    @ObservationIgnored var rewrites: [Meeting.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var watcher: CallWatcher?
     /// The sound is opening.
     public private(set) var starting = false
@@ -81,12 +89,12 @@ public final class Meetings {
     public init(
         library: MeetingLibrary, defaults: UserDefaults,
         transcriber: @escaping @MainActor () async throws -> Transcribe,
-        engines: @escaping @MainActor () -> [any LocalTextEngine]
+        writers: @escaping @MainActor (Date) -> [NotesWriter]
     ) {
         self.library = library
         self.defaults = defaults
         self.transcriber = transcriber
-        self.engines = engines
+        self.writers = writers
         watching = defaults.bool(forKey: Self.watchingKey)
         automatic = defaults.bool(forKey: Self.automaticKey)
         notesWhenMuted = defaults.bool(forKey: Self.notesWhenMutedKey)
@@ -304,6 +312,9 @@ public final class Meetings {
     public func delete(_ id: Meeting.ID) {
         do {
             try library.delete(id)
+            cancelRewrite(id)
+            drafts[id] = nil
+            rewriteProblem[id] = nil
             all.removeAll { $0.id == id }
             if notice?.meeting == id { notice = nil }
         } catch {

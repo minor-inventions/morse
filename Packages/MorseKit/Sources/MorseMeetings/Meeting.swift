@@ -20,13 +20,27 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     /// Notes the user said to themselves while muted in the call. Kept out of the transcript, the
     /// summary and `markdown`, which get shared.
     public var asides: [Said]?
-    /// Markdown. Nil when no model on this Mac could write them.
+    /// Markdown. Nil when no model could write them.
     public var notes: String?
+    /// The model that wrote `notes`. Nil in meetings from before Morse kept it.
+    public var writtenBy: String?
+    /// The model the user picked couldn't write them, so this Mac did.
+    public var fallback: Fallback?
     /// The Mac's own sound never came through: System Audio Recording is probably off.
     public var missedCall = false
     /// The recording failed before the call ended, so the end is missing.
     public var cutShort: Bool?
     var timeline = SpeakerTimeline()
+
+    public struct Fallback: Codable, Equatable, Sendable {
+        public let from: String
+        /// "you were offline".
+        public let why: String
+
+        public init(from: String, why: String) { (self.from, self.why) = (from, why) }
+
+        public var sentence: String { "\(from) couldn’t write these notes: \(why)." }
+    }
 
     init(id: UUID = UUID(), platform: MeetingPlatform?, app: String? = nil, started: Date) {
         self.id = id

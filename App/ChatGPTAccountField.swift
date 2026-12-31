@@ -29,7 +29,7 @@ struct ChatGPTAccountField: View {
                     }
                 }
                 Text(
-                    "Cleanup can use your ChatGPT plan or credits. No API key needed. Morse saves its own sign-in in Keychain. Signing out here leaves ChatGPT and Codex signed in."
+                    "Cleanup and meeting summaries can use your ChatGPT plan or credits. No API key needed. Morse saves its own sign-in in Keychain. Signing out here leaves ChatGPT and Codex signed in."
                 ).settingsNote()
             }
             if let login {
@@ -99,7 +99,7 @@ struct ChatGPTAccountField: View {
                     Text("Review your plan or this app’s limit in ChatGPT settings.").settingsNote()
                 }
                 Button("Resume") {
-                    if resumesCleanup { restoring = true } else { resume(account.id) }
+                    if resumes { restoring = true } else { resume(account.id) }
                 }
                 .morseButton()
                 .accessibilityLabel("Resume ChatGPT")
@@ -109,7 +109,7 @@ struct ChatGPTAccountField: View {
                         .settingsNote()
                 }
                 Button(account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in again") {
-                    if resumesCleanup { restoring = true } else { signIn(account.id) }
+                    if resumes { restoring = true } else { signIn(account.id) }
                 }.morseButton().accessibilityLabel(
                     account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in to ChatGPT again")
             }
@@ -141,13 +141,18 @@ struct ChatGPTAccountField: View {
         Button("Continue with ChatGPT") { signIn(nil) }.morseButton(primary: true).fixedSize()
     }
 
-    private var resumesCleanup: Bool {
-        settings.cleanup.enabled && settings.cleanup.source == item && settings.profile(item)?.status != .ready
+    private var resumes: Bool {
+        !settings.usedFor(item).isEmpty && settings.profile(item)?.status != .ready
     }
 
     private var restoration: String {
-        guard settings.connection(item) != nil, resumesCleanup else { return "" }
-        return "Dictations that need cleanup will go to OpenAI using this ChatGPT plan or credits."
+        guard settings.connection(item) != nil, resumes else { return "" }
+        let uses = settings.usedFor(item)
+        let sent = [
+            uses.contains("Cleanup") ? "Dictations that need cleanup" : nil,
+            uses.contains("Meeting summaries") ? "The text of future meetings" : nil,
+        ].compactMap { $0 }
+        return sent.map { $0 + " will go to OpenAI using this ChatGPT plan or credits." }.joined(separator: " ")
     }
 
     private func resume(_ id: UUID) {

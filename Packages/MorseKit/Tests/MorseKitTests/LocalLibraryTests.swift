@@ -124,7 +124,7 @@ import Testing
         let checked = ModelPlan(choices, excluding: [.cleanup], ready: { _ in true })
         #expect(checked.downloads.isEmpty)
         let changes = try #require(checked.validated(using: settings))
-        #expect(Set(changes.map(\.task)) == [.speech])
+        #expect(Set(changes.map(\.task)) == [.speech, .summaries])
         let empty = ModelPlan(choices, excluding: Set(ProviderTask.allCases), ready: { _ in true })
         #expect(empty.validated(using: settings) == nil)
         #expect(!settings.cleanup.enabled)
