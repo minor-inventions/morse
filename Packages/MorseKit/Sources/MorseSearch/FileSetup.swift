@@ -114,3 +114,23 @@ public struct FileSetup: Sendable {
         return scope
     }
 }
+
+extension FileScope {
+    /// Nil for an invalid choice. An already covered folder leaves the selection unchanged.
+    func adding(_ url: URL, excluding: Bool) -> Self? {
+        guard let folder = Self.folder(url) else { return nil }
+        var next = self
+        if excluding {
+            guard allows(folder), !folders.contains(where: { Self.contains(folder, $0) }) else { return nil }
+            next.exclusions.removeAll { Self.contains(folder, $0) }
+            next.exclusions.append(folder)
+        } else {
+            guard !exclusions.contains(where: { Self.contains($0, folder) }) else { return nil }
+            if allows(folder) { return self }
+            next.folders.removeAll { Self.contains(folder, $0) }
+            next.folders.append(folder)
+            if FileTree.isProject(folder) { next.projects = (projects ?? []) + [folder] }
+        }
+        return next
+    }
+}

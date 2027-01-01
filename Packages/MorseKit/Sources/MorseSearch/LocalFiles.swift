@@ -108,27 +108,9 @@ public final class LocalFiles {
     }
 
     public func add(_ url: URL, excluding: Bool = false) {
+        guard let next = scope.adding(url, excluding: excluding) else { invalidFolder = true; return }
         invalidFolder = false
-        guard let folder = FileScope.folder(url) else { invalidFolder = true; return }
-        var next = scope
-        if excluding {
-            guard scope.allows(folder), !folders.contains(where: { FileScope.contains(folder, $0) }) else {
-                invalidFolder = true
-                return
-            }
-            next.exclusions.removeAll { FileScope.contains(folder, $0) }
-            next.exclusions.append(folder)
-        } else {
-            guard !scope.exclusions.contains(where: { FileScope.contains($0, folder) }) else {
-                invalidFolder = true
-                return
-            }
-            if scope.allows(folder) { return }
-            next.folders.removeAll { FileScope.contains(folder, $0) }
-            next.folders.append(folder)
-            if FileTree.isProject(folder) { next.projects = projects + [folder] }
-        }
-        change(next)
+        if next != scope { change(next) }
     }
 
     public func remove(_ url: URL, keepApps: Bool = false) {
