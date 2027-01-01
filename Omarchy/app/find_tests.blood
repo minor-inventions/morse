@@ -94,17 +94,42 @@ test "words stay usable if meaning fails or the user has chosen a line" {
     assert s.finder.awaits(1) && s.found.len() == 2
     let _ = s.answer(1, .None, 240)
     assert s.finder.found == 3 && s.found.len() == 2
-    let _ = s.finder.handle(.Refresh, 250)
+    assert s.refresh(250).is_empty()
+    s.events.push(.Typed { text: "different question" })
+    let _ = s.settle(251)
+    let _ = s.settle(400)
+    let _ = s.answer(2, .Some(found()), 410, true)
     s.events.push(.Down)
-    let _ = s.settle(260)
-    let _ = s.answer(2, .Some([]), 270)
+    let _ = s.settle(420)
+    let _ = s.answer(2, .Some([]), 430)
     assert s.finder.chosen == 1 && s.found.len() == 2
     s.events.push(.Typed { text: "new question" })
     s.events.push(.Return)
-    let _ = s.settle(280)
-    assert s.answer(3, .Some([]), 290, true).is_empty() && s.finder.says == .Looking
-    // A query can finish before the first meeting has an index. Return still counts.
-    assert s.answer(3, .None, 295, false, true).is_empty() && s.finder.says == .Looking
-    assert s.finder.handle(.Refresh, 298) == [morse.finder.Command.Ask { number: 4, text: "new question" }]
-    assert s.answer(4, .Some(found()), 300) == [morse.finder.Command.Open { index: 0 }, .Close]
+    let _ = s.settle(450)
+    assert s.answer(3, .Some([]), 460, true).is_empty() && s.finder.says == .Looking
+    assert s.answer(3, .Some(found()), 470) == [morse.finder.Command.Open { index: 0 }, .Close]
+}
+
+test "index progress cannot reopen a settled Return or retry an unsupported question" {
+    let c = ui.Color.srgb(10, 20, 30, 1.0)
+    let s = Search { theme: Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }, indexing: true }
+    s.events.push(.Typed { text: "zebras" })
+    s.events.push(.Return)
+    let _ = s.settle(0)
+    let _ = s.answer(1, .Some([]), 1)
+    assert s.finder.says == .NoMatch && s.refresh(2).is_empty()
+    s.events.push(.Typed { text: "new question" })
+    s.events.push(.Return)
+    let _ = s.settle(10)
+    let _ = s.answer(2, .Some([]), 11, true)
+    let _ = s.answer(2, .Some([]), 12)
+    assert s.finder.says == .NoMatch
+    assert s.refresh(20) == [morse.finder.Command.Ask { number: 3, text: "new question" }]
+    assert s.answer(3, .Some(found()), 21).is_empty() && s.found.len() == 2
+    s.events.push(.Typed { text: "too long" })
+    s.events.push(.Return)
+    let _ = s.settle(30)
+    let _ = s.answer(4, .Some([]), 31, true)
+    let _ = s.answer(4, .None, 32)
+    assert s.finder.says == .NoMatch && s.refresh(40).is_empty()
 }

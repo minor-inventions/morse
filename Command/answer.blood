@@ -16,12 +16,7 @@ pub struct Answer { id: str, title: str, started: str, minutes: u64, excerpts: V
 
 /// The desktop passes the question through a pipe so it never appears in a process listing.
 pub fn panel_question() -> Option<str> needs { std.sys.Stdio } {
-    let raw = std.bytes.Bytes.new()
-    loop {
-        let n = std.sys.Stdio.read_in(mut raw) catch { _ => return .None }
-        if n == 0 { break }
-        if raw.len() > 65536 { return .None }
-    }
+    let raw = std.sys.Stdio.read_all_bytes(65536) catch { _ => return .None }
     try raw.to_str()
 }
 

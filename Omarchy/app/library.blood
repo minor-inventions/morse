@@ -24,12 +24,6 @@ pub struct MeetingFile {
     summary: str = ""
 }
 
-pub fn meeting_dir() -> str needs { std.sys.Env } {
-    let home = std.sys.Env.var("HOME") ?? ""
-    let state = std.sys.Env.var_non_empty("XDG_STATE_HOME") ?? "$home/.local/state"
-    "$state/morse/meetings"
-}
-
 priv fn recording(name: str) -> bool {
     if name.len() != 33 || !name.ends_with(".json") { return false }
     let pattern = "0000-00-00 00.00.00-"
@@ -71,10 +65,6 @@ priv fn remove_if_present(path: str) -> bool needs { std.sys.Fs } {
     true
 }
 
-pub fn meaning_enabled(dir: str) -> bool needs { std.sys.Fs } {
-    !(std.sys.Fs.exists("$dir/meaning.off") ?? true)
-}
-
 priv fn meeting_print(name: str) -> bool {
     name.len() == 41 && name.ends_with(".meaning") && recording(name[0..33])
 }
@@ -85,15 +75,18 @@ pub fn has_meeting_prints(dir: str) -> bool needs { std.sys.Fs } {
     false
 }
 
-pub fn set_meaning(dir: str, enabled: bool) -> bool needs { std.sys.Fs } {
+pub fn set_meaning(dir: str, enabled: bool) -> bool needs { std.sys.Fs, std.sys.Clock } {
     std.sys.Fs.make_dir_all(std.path.parent(dir)) catch { _ => return false }
     std.sys.Fs.create_dir_mode(dir, 448) catch { e => if !(e.kind is .Exists) { return false } }
     let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
     defer std.sys.Fs.Lock.release(move lock)
-    // Cancel the old indexer even when search is turned back on before it finishes.
-    if !enabled && !save_file("$dir/meaning.off", "off") { return false }
-    let cleared = remove_if_present("$dir/meaning.session")
-    if enabled { return cleared && remove_if_present("$dir/meaning.off") }
+    let state = "$dir/meaning.state"
+    if enabled {
+        if search_revision(dir) is .Some(_) { return true }
+        return save_file(state, "${std.sys.Clock.now()}")
+    }
+    if !save_file(state, "off") { return false }
+    let cleared = true
     let items = std.sys.Fs.list(dir) catch { _ => return false }
     for item in items {
         if meeting_print(item.name) && !remove_if_present("$dir/${item.name}") { cleared = false }

@@ -56,16 +56,13 @@ int64_t meaning_embed(struct meaning *m, const char *text, size_t len, float *ou
     llama_token tokens[TOKENS];
     int n = llama_tokenize(llama_model_get_vocab(m->model), text, (int32_t)len, tokens, TOKENS, true, false);
     if (n <= 0) return -1;
-    llama_memory_t memory = llama_get_memory(m->ctx);
-    if (memory) llama_memory_clear(memory, true);
     llama_batch_ext_clear(m->batch);
     for (llama_pos i = 0; i < n; ++i) {
         if (llama_batch_ext_add_token(m->batch, 0, tokens[i]) != i ||
             !llama_batch_ext_set_pos(m->batch, i, &i) ||
             !llama_batch_ext_set_output_embd(m->batch, i, true)) return -1;
     }
-    enum llama_process_type pass = llama_model_has_encoder(m->model) ? LLAMA_PROCESS_TYPE_ENCODE : LLAMA_PROCESS_TYPE_DECODE;
-    if (llama_process(m->ctx, pass, m->batch) != 0) return -1;
+    if (llama_process(m->ctx, LLAMA_PROCESS_TYPE_DECODE, m->batch) != 0) return -1;
     const float *values = llama_get_embeddings_seq(m->ctx, 0);
     if (!values) return -1;
     memcpy(out, values, dims * sizeof *out);

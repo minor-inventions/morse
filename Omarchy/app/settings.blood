@@ -315,7 +315,7 @@ priv fn installed(mut p: Panel, dir: str) needs { std.sys.Fs, std.sys.Env } {
     p.gemma = present("$models/gemma.gguf")
     p.meaning = present("$models/embeddinggemma-2.gguf")
     let meetings = meeting_dir()
-    p.use_meaning = meaning_enabled(meetings)
+    p.use_meaning = search_revision(meetings) is .Some(_)
     p.old_index = (!p.meaning || !p.use_meaning) && has_meeting_prints(meetings)
     p.cleaner = present("$models/openwhispr-small.gguf") && present("$dir/cleaner/morse-cleaner", true)
 }
@@ -360,7 +360,7 @@ priv fn changes_preferences(action: Action) -> bool {
     action is .Remember || action is .Paste || action is .Clean || action is .Pick { .. }
 }
 
-priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
+priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Clock } {
     let action = std.mem.replace(mut p.action, Action.None)
     if action is .None { return }
     p.notice = ""
@@ -374,7 +374,7 @@ priv fn apply(mut p: Panel, dir: str) needs { std.sys.Process, std.sys.Fs, std.s
     perform(mut p, dir, move action)
 }
 
-priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Process, std.sys.Fs, std.sys.Env } {
+priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Clock } {
     let editing = changes_preferences(action)
     if editing {
         let .Some(raw) = local_file("settings") else { p.notice = "Could not read settings"; return }
@@ -526,6 +526,12 @@ pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { std.task
                     else if p.downloading == "meaning" { p.meaning } else { p.cleaner }
                 p.notice = if ok { "Download verified" } else { "Download failed. Try again." }
                 p.downloading = ""
+                scene.invalidate()
+            }
+            if p.page == 2 {
+                let previous = p.use_meaning
+                installed(mut p, dir)
+                if previous != p.use_meaning { p.notice = "" }
                 scene.invalidate()
             }
             if p.page == 4 {
@@ -680,5 +686,28 @@ test "settings survive reopening, vocabulary edits keep comments and history nee
         assert read_local("history").is_empty()
         let bytes = std.sys.Fs.read("${config_dir()}/settings") catch { _ => { assert false; return } }
         assert bytes.len() == 1 && bytes[0] == 255
+    }
+}
+
+@tag("native")
+test "an open Models page follows another window turning search off and back on" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        std.sys.Env.Test.set("XDG_STATE_HOME", "/state")
+        let dir = meeting_dir()
+        assert dir == "/state/morse/meetings"
+        std.sys.Fs.make_dir_all(dir)?
+        std.sys.Fs.make_dir_all("/models")?
+        std.sys.write_text("/models/embeddinggemma-2.gguf", "model")?
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let p = Panel { theme, highlight: c, prefs: Preferences {}, page: 2 }
+        installed(mut p, "/models")
+        assert p.meaning && p.use_meaning
+        std.sys.write_text("$dir/meaning.state", "off")?
+        installed(mut p, "/models")
+        assert p.meaning && !p.use_meaning
+        std.sys.write_text("$dir/meaning.state", "42")?
+        installed(mut p, "/models")
+        assert p.meaning && p.use_meaning && model_revision(dir, "/models/embeddinggemma-2.gguf") == .Some(42)
     }
 }

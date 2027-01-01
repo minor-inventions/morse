@@ -1,0 +1,21 @@
+namespace morse_omarchy
+
+pub fn meeting_dir() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let state = std.sys.Env.var_non_empty("XDG_STATE_HOME") ?? "$home/.local/state"
+    "$state/morse/meetings"
+}
+
+/// A downloaded model opts in by default. Clearing writes "off", and each re-enable
+/// has a new number so workers started before the clear can never publish afterwards.
+pub fn search_revision(dir: str) -> Option<u64> needs { std.sys.Fs } {
+    let state = std.sys.Fs.read_regular_bounded_nofollow("$dir/meaning.state", 32) catch {
+        err => return if err.kind is .NotFound { .Some(0) } else { .None }
+    }
+    try std.num.parse_u64(state.to_str() catch { _ => "" })
+}
+
+pub fn model_revision(dir: str, path: str) -> Option<u64> needs { std.sys.Fs } {
+    if !(std.sys.Fs.exists(path) ?? false) { return .None }
+    search_revision(dir)
+}

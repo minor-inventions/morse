@@ -1,4 +1,5 @@
 """Run with a built Omarchy app directory and a local EmbeddingGemma 2 GGUF. No downloads."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -35,39 +36,47 @@ with tempfile.TemporaryDirectory() as home:
     assert b"Eleven" not in cache.read_bytes()
     result = json.loads(run("morse-meaning", "query", question))
     assert result[0]["id"] == "abcdef12" and result[0]["excerpts"][0]["seconds"] == 1122
+    assert not run("morse-meaning", "query", "hello " * 3000, status=1)
+    assert not run("morse-command", "panel", "a" * 65537, status=1)
     original = cache.stat().st_mtime_ns
     assert not run("morse-meaning", "index")
     assert cache.stat().st_mtime_ns == original
     assert not run("morse-meaning", "query", "money", status=1)
     cache.write_bytes(cache.read_bytes()[:-1])
-    assert not run("morse-meaning", "query", question, status=1)
+    assert json.loads(run("morse-meaning", "query", question)) == words
     run("morse-meaning", "index")
     assert json.loads(run("morse-meaning", "query", question)) == result
     meeting.write_text(json.dumps({"note": "Choose the dark blue icon."}))
-    assert not run("morse-meaning", "query", question, status=1)
-    (meetings / "meaning.off").touch()
+    assert json.loads(run("morse-meaning", "query", question)) == words
+    state = meetings / "meaning.state"
+    state.write_text("off")
     assert not run("morse-meaning", "index", status=1)
     assert json.loads(run("morse-command", "panel", "dark blue"))[0]["id"] == "abcdef12"
 
     # Change the library after the worker takes its snapshot but before it can publish.
     cache.unlink()
-    (meetings / "meaning.off").unlink()
-    session = meetings / "meaning.session"
+    state.write_text("1")
     for change in ("clear and enable", "edit", "delete"):
-        session.unlink(missing_ok=True)
-        with subprocess.Popen([app / "morse-meaning", "index"], stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE, env=env) as worker:
-            until = time.monotonic() + 10
-            while not session.exists() and time.monotonic() < until:
-                assert worker.poll() is None
-                time.sleep(.005)
-            assert session.exists() and not cache.exists()
-            if change == "clear and enable":
-                session.unlink()
-            elif change == "edit":
-                meeting.write_text(json.dumps({"note": "The logo should be green."}))
-            else:
-                meeting.unlink()
-            assert worker.communicate(timeout=30) == (b"", b"") and worker.returncode == 0
-            assert not cache.exists(), change
+        with (meetings / ".library.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            with subprocess.Popen([app / "morse-meaning", "index"], stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, env=env) as worker:
+                try:
+                    # Pause at publish, after the model has processed the meeting.
+                    until = time.monotonic() + 15
+                    while not any("->" in line and f" {worker.pid} " in line
+                                  for line in Path("/proc/locks").read_text().splitlines()):
+                        assert worker.poll() is None and time.monotonic() < until
+                        time.sleep(.01)
+                    if change == "clear and enable":
+                        state.write_text("off")
+                        state.write_text("2")
+                    elif change == "edit":
+                        meeting.write_text(json.dumps({"note": "The logo should be green."}))
+                    else:
+                        meeting.unlink()
+                finally:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+                assert worker.communicate(timeout=30) == (b"", b"") and worker.returncode == 0
+                assert not cache.exists(), change
     print("Local search, reuse, damaged data, opt-out, concurrent changes and word fallback passed")

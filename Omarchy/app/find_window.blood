@@ -21,6 +21,8 @@ pub struct Search {
     text: str = ""
     found: Vec<FoundMeeting> = []
     indexing: bool = false
+    /// A successful query can improve as more meetings finish. A failed query needs new input.
+    can_refresh: bool = false
     /// Which reply is on screen. A click that began on other results isn't for these.
     shown: u64 = 0
     events: Vec<morse.finder.Event> = []
@@ -135,7 +137,7 @@ pub fn draw_find(s: Search, mut v: ui.View<FindAction>) {
             let says = match s.finder.says {
                 .Nothing => if s.text.trim().is_empty() { "Ask what was said, such as “What did we decide about pricing?”" } else { "" }
                 .Looking => "Searching…"
-                .NoMatch => if s.indexing { "Preparing more meetings for search…" } else { "No meetings match." }
+                .NoMatch => "No meetings match."
                 .Failed => "Couldn’t search your meetings. Press Return to try again."
             }
             if !says.is_empty() { line(mut v, "says", says, t.ink.with_alpha(0.8), 14.0) }
@@ -163,18 +165,21 @@ pub fn Search.settle(mut s: Search, now_ms: u64) -> Vec<morse.finder.Command> {
 }
 
 /// What search `number` found, or nothing if it failed. Shown only if the rules want it.
-pub fn Search.answer(mut s: Search, number: u64, found: Option<Vec<FoundMeeting>>, now_ms: u64, early: bool = false, more: bool = false) -> Vec<morse.finder.Command> {
+pub fn Search.answer(mut s: Search, number: u64, found: Option<Vec<FoundMeeting>>, now_ms: u64, early: bool = false) -> Vec<morse.finder.Command> {
     let count: Option<u64> = if found is .Some(f) { .Some(spots(f).len()) } else { .None }
-    // An empty partial index cannot settle a Return that is waiting for its first match.
-    if more && s.finder.found == 0 && (count ?? 0) == 0 { return [] }
     let awaited = s.finder.awaits(number)
     let event: morse.finder.Event = if early && count is .Some(n) { .Early { number, count: n } } else { .Found { number, count } }
     let out = s.finder.handle(event, now_ms)
+    if awaited { s.can_refresh = found is .Some(_) && morse.search.has_meaning(s.finder.text) }
     if awaited && (found is .Some(_) || s.finder.found == 0) {
         s.found = if found is .Some(f) { f.clone() } else { [] }
         s.shown += 1
     }
     out
+}
+
+pub fn Search.refresh(mut s: Search, now_ms: u64) -> Vec<morse.finder.Command> {
+    if s.can_refresh { s.finder.handle(.Refresh, now_ms) } else { [] }
 }
 
 priv enum Job { Words, Meaning, Index }
@@ -261,8 +266,11 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
     let _ = scene.step_host_with(s, mut win, draw_find)
     let looking: Option<Looking> = .None
     let models = std.sys.Env.var("MORSE_MODELS") ?? app
-    let enabled = present("$models/embeddinggemma-2.gguf") && meaning_enabled(meeting_dir())
-    let indexer: Option<Looking> = if enabled { start(app, .Index, 0, "") } else { .None }
+    let model = "$models/embeddinggemma-2.gguf"
+    let dir = meeting_dir()
+    let revision: Option<u64> = .None
+    let check_ms: u64 = 0
+    let indexer: Option<Looking> = .None
     let refresh = false
     let next_ms: u64 = 0
     loop {
@@ -271,6 +279,19 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
         if told is .Some(.Some(_)) { break }
         let now_ms = std.sys.Clock.now() / 1_000_000
         let commands: Vec<morse.finder.Command> = []
+        if now_ms >= check_ms {
+            let next = model_revision(dir, model)
+            if next != revision {
+                instead(mut indexer, .None)
+                if next is .Some(_) { instead(mut indexer, start(app, .Index, 0, "")) }
+                if check_ms != 0 && !s.finder.picked { s.events.push(.Changed) }
+                revision = next
+                refresh = false
+                s.indexing = false
+                scene.invalidate()
+            }
+            check_ms = now_ms + 500
+        }
         if !s.events.is_empty() || s.finder.wakes() is .Some(_) {
             commands = s.settle(now_ms)
             scene.invalidate()
@@ -284,7 +305,6 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
             if work.said.len() != 0 { refresh = true; work.said.clear() }
             if done {
                 let _ = work.end()
-                if s.finder.says == .Looking && looking is .None { refresh = true }
                 s.indexing = false
                 scene.invalidate()
             } else {
@@ -301,8 +321,8 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
             else {
                 let words = going.job is .Words
                 let found = going.end()
-                let early = words && found is .Some(_) && enabled && morse.search.has_meaning(s.finder.text)
-                for command in s.answer(number, found, now_ms, early, !words && (indexer is .Some(_) || refresh)) { commands.push(command.clone()) }
+                let early = words && found is .Some(_) && revision is .Some(_) && morse.search.has_meaning(s.finder.text)
+                for command in s.answer(number, found, now_ms, early) { commands.push(command.clone()) }
                 if early && s.finder.awaits(number) {
                     refresh = false
                     instead(mut looking, start(app, .Meaning, number, s.finder.text))
@@ -314,14 +334,12 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
         if refresh && looking is .None && commands.is_empty() && (indexer is .None || now_ms >= next_ms) {
             refresh = false
             next_ms = now_ms + 1500
-            if morse.search.has_meaning(s.finder.text) {
-                for command in s.finder.handle(.Refresh, now_ms) {
-                    if command is .Ask { number, text } {
-                        instead(mut looking, start(app, .Meaning, number, text))
-                        if looking is .None { let _ = s.answer(number, .None, now_ms) }
-                    }
+            for command in s.refresh(now_ms) {
+                if command is .Ask { number, text } {
+                    instead(mut looking, start(app, .Meaning, number, text))
+                    if looking is .None { let _ = s.answer(number, .None, now_ms) }
+                    scene.invalidate()
                 }
-                scene.invalidate()
             }
         }
         let closes = false

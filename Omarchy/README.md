@@ -167,9 +167,12 @@ Omarchy's dictation app, and apps that use the same one, such as VS Code for par
 
 For questions like “When do we run out of money?” when someone said “Eleven months at the current burn”,
 download **EmbeddingGemma 2** (310 MB) in **Settings → Models**. While the panel is open, Morse prepares
-saved meetings on this computer, newest first. Closing the panel stops the work. The next time you open it,
-Morse skips meetings it already finished. Word matches appear first. For two or more words, a match by
-meaning can move up the list until you choose a line. It can miss things or suggest the wrong meeting.
+saved meetings on this computer, newest first. Leave the panel open while it says **Indexing meetings**.
+If you close it, Morse starts the unfinished meeting over next time and skips the ones it finished.
+
+Word matches appear first. For two or more words, a match by meaning can move up the list until you
+choose a line. If the search found nothing and a match appears later as indexing continues, press
+Return to open it. Search can miss things or suggest the wrong meeting.
 
 The optional model reads transcripts, notes and summaries locally. The numbers it saves next to each meeting
 (`.json.meaning`) can reveal some of what was said. Only your account can read them. Editing or deleting

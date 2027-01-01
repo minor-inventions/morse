@@ -56,28 +56,30 @@ test "clearing meeting search stops indexing and forgets even orphaned prints wi
         let name = "2026-01-10 09.20.30-abcdefgh.json"
         let file = "$folder/$name"
         let orphan = "$folder/2026-01-10 09.20.30-01234567.json.meaning"
-        assert meaning_enabled(folder)
+        assert search_revision(folder) is .Some(_)
         assert set_meaning(folder, false)
-        assert !meaning_enabled(folder)
+        assert search_revision(folder) is .None
         assert set_meaning(folder, true)
-        assert meaning_enabled(folder)
+        assert search_revision(folder) is .Some(_)
         assert save_file(file, "{}")
         assert save_file("$file.meaning", "numbers")
         assert save_file(orphan, "old")
         assert save_file("$folder/other.json.meaning", "unrelated")
-        assert save_file("$folder/meaning.session", "in progress")
+        let before = search_revision(folder)
+        // A second Settings window may still show Turn on.
+        assert set_meaning(folder, true) && search_revision(folder) == before
         assert has_meeting_prints(folder)
         assert set_meaning(folder, false)
-        assert !meaning_enabled(folder)
+        assert search_revision(folder) is .None
         assert !has_meeting_prints(folder)
         assert !(std.sys.Fs.exists("$file.meaning") ?? true)
         assert !(std.sys.Fs.exists(orphan) ?? true)
-        assert !(std.sys.Fs.exists("$folder/meaning.session") ?? true)
         assert std.sys.Fs.exists("$folder/other.json.meaning") ?? false
         assert (std.sys.Fs.read_text(file) ?? "") == "{}"
 
         // If one print can't be removed, the error is visible and the source still exists.
         assert set_meaning(folder, true)
+        assert search_revision(folder) != before
         std.sys.Fs.create_dir_mode("$file.meaning", 448) catch { _ => { assert false; return } }
         assert save_file("$file.meaning/other", "keep")
         let .Some(doc) = open_meeting(folder, name) else { assert false; return }
@@ -85,7 +87,7 @@ test "clearing meeting search stops indexing and forgets even orphaned prints wi
         assert !doc.delete(folder, name)
         assert save_file(orphan, "unrelated meeting")
         assert !set_meaning(folder, false)
-        assert !meaning_enabled(folder) && has_meeting_prints(folder)
+        assert search_revision(folder) is .None && has_meeting_prints(folder)
         assert !(std.sys.Fs.exists(orphan) ?? true)
         assert (std.sys.Fs.read_text(file) ?? "") == "{}"
         assert (std.sys.Fs.read_text("$file.meaning/other") ?? "") == "keep"
@@ -93,17 +95,13 @@ test "clearing meeting search stops indexing and forgets even orphaned prints wi
 }
 
 @tag("native")
-test "an unreadable session cannot keep every meeting indexed or restart an older search" {
+test "an unreadable search setting disables indexing" {
     provide { std.sys.Host } {
         let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
         let folder = "$root/broken/meetings"
-        let print = "$folder/2026-01-10 09.20.30-01234567.json.meaning"
-        std.sys.Fs.make_dir_all("$folder/meaning.session")?
-        assert save_file("$folder/meaning.session/other", "keep")
-        assert save_file(print, "old")
-        assert !set_meaning(folder, false)
-        assert !(std.sys.Fs.exists(print) ?? true)
+        std.sys.Fs.make_dir_all("$folder/meaning.state")?
+        assert search_revision(folder) is .None
         assert !set_meaning(folder, true)
-        assert !meaning_enabled(folder)
+        assert search_revision(folder) is .None
     }
 }

@@ -14,6 +14,8 @@ scratch+=("$work")
 cd "$work"
 mkdir meaning
 cp "$root"/Omarchy/meaning/*.{blood,c} "$root"/Command/{library,answer}.blood meaning/
+# The panel and the worker read the same library and opt-out file.
+sed 's/^namespace morse_omarchy$/namespace morse_command/' "$root/Omarchy/app/search_state.blood" >meaning/search_state.blood
 cp -r "$vendor" meaning/vendor
 cp -r "$root/Core" morse
 sed -i '/toolchain:/d' morse/package.blood
