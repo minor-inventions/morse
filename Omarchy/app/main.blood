@@ -32,17 +32,18 @@ pub fn event(key: Key) -> morse.key.Event {
     }
 }
 
-/// Without the quiet after the last words, which a model can turn into words of its own. Keeps a second of it.
+/// Without the quiet after the last words, which a model can turn into words of its own. Keeps a second of
+/// it, and anything `worth_hearing` would count as speech.
 pub fn without_quiet_end(move sound: Vec<f32>) -> Vec<f32> {
     let part = RATE / 10
-    let levels: Vec<f32> = []
     let at: u64 = 0
+    let last: u64 = 0
     while at < sound.len() {
-        levels.push(loudness(sound.view_of()[at..std.num.min<u64>(at + part, sound.len())]))
-        at = at + part
+        let next = std.num.min<u64>(at + part, sound.len())
+        if loudness(sound.view_of()[at..next]) > QUIET { last = next }
+        at = next
     }
-    let .Some(last) = morse.sound.last(levels) else { return sound }
-    sound.truncate(std.num.min<u64>(sound.len(), (last + 1) * part + RATE))
+    if last > 0 { sound.truncate(std.num.min<u64>(sound.len(), last + RATE)) }
     sound
 }
 
@@ -149,40 +150,58 @@ priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Ow
 }
 
 /// Pastes the text, or leaves it on the clipboard when no window is in front. And when that was.
-priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>, prefs: Preferences) -> (Mode, u64)
-    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+/// Whether a cancel for the take being written got here after all.
+priv fn called_off(mut keys: Keys, mut story: Story) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Signals } {
+    while keys.next() is .Some(pressed) {
+        if pressed.key == .Quit { keys.quit = true } else { story.add(event(pressed.key), pressed.at_ns) }
+    }
+    story.cancelled()
+}
+
+/// Nothing if it was called off.
+priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Written, mut owed: Option<Owed>, prefs: Preferences) -> Option<(Mode, u64)>
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     owed = .None
     let front = active()
     let code = if front is .Some(window) { window.takes_code() } else { false }
     let Written { take, origin, clip } = move w
     let said = take.for_window(origin, front)
     let text = morse.text.spell(said, my_words(code)).text
-    if prefs.history { remember(text) }
     let same = same_destination(origin, front)
+    // Each thing below asks another program, so a cancel may come in between.
+    if called_off(mut keys, mut story) {
+        if move clip is .Some(c) { let _ = copy(c) }
+        return .None
+    }
     if !prefs.paste || !same {
+        if prefs.history { remember(text) }
         let copied = copy(text_clip(text, !same))
-        return (if copied { .Copied } else { .Stuck }, std.sys.Clock.now())
+        return .Some((if copied { .Copied } else { .Stuck }, std.sys.Clock.now()))
     }
-    let .Some(window) = front else { return (.Stuck, std.sys.Clock.now()) }
     // Without the copy, pasting would paste whatever was there before.
-    if !copy(text_clip(text, true)) { return (.Stuck, std.sys.Clock.now()) }
-    if !(active() is .Some(current) && current.address == window.address && current.takes_code() == code) {
-        return (.Copied, std.sys.Clock.now())
+    let copied = copy(text_clip(text, true))
+    let now_front = active()
+    if called_off(mut keys, mut story) {
+        if move clip is .Some(c) { let _ = copy(c) }
+        return .None
     }
-    let mods = window.paste_mods()
-    if !press_v(mods, "down") {
+    let pressed = false
+    if front is .Some(window) && copied && now_front is .Some(current) && current.address == window.address && current.takes_code() == code {
+        pressed = press_v(window.paste_mods(), "down")
         // It may have been pressed all the same.
-        let _ = press_v(mods, "up")
-        return (.Copied, std.sys.Clock.now())
+        if !pressed { let _ = press_v(window.paste_mods(), "up") }
     }
     let pasted_ns = std.sys.Clock.now()
+    if prefs.history { remember(text) }
+    let .Some(window) = front else { return .Some((.Stuck, pasted_ns)) }
+    if !pressed { return .Some((if copied { .Copied } else { .Stuck }, pasted_ns)) }
     let up_ns = pasted_ns + 30_000_000
     while std.sys.Clock.now() < up_ns {
         if !screen.turn(5) { break }
     }
-    let _ = press_v(mods, "up")
+    let _ = press_v(window.paste_mods(), "up")
     if move clip is .Some(c) { owed = .Some(Owed { clip: move c, text, at_ns: pasted_ns + RESTORE_NS }) }
-    (.Done, pasted_ns)
+    .Some((.Done, pasted_ns))
 }
 
 priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
@@ -249,28 +268,22 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
         }
         screen.show(.Working)
         let written: Result<Written, EngineError> = if worth_hearing(sound) { try write_down(mut screen, ears, sound, owed, prefs) } else { .Ok(Written { take: Transcript {}, origin: "", clip: .None }) }
-        let quit = false
-        while keys.next() is .Some(pressed) {
-            if pressed.key == .Quit {
-                quit = true
-                break
-            }
-            story.add(event(pressed.key), pressed.at_ns)
-        }
-        if story.cancelled() {
-            screen.hide()
-            if quit { break }
-            continue
-        }
         let heard_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
-        let (result, done_ns): (Mode, u64) = match move written {
-            .Err(_) => (.NoEngine, std.sys.Clock.now())
-            .Ok(w) => if !w.take.raw.is_empty() { deliver(mut screen, move w, mut owed, prefs) } else { (if no_mic { .NoMic } else { .Problem }, std.sys.Clock.now()) }
+        let done: Option<(Mode, u64)> = match move written {
+            .Err(_) => if called_off(mut keys, mut story) { .None } else { .Some((.NoEngine, std.sys.Clock.now())) }
+            .Ok(w) => if !w.take.raw.is_empty() {
+                deliver(mut screen, mut keys, mut story, move w, mut owed, prefs)
+            } else if called_off(mut keys, mut story) { .None } else { .Some((if no_mic { .NoMic } else { .Problem }, std.sys.Clock.now())) }
+        }
+        let .Some((result, done_ns)) = done else {
+            screen.hide()
+            if keys.quit { break }
+            continue
         }
         screen.show(result, .Some(if result.failed() { 1_800_000_000 } else { 1_200_000_000 }))
         let paste_ms = (done_ns - ended_ns) / 1_000_000
         std.sys.Stdio.eprintln("${result.logged()}: ${sound.len() * 10 / RATE} tenths of a second, microphone $woke and closed in $stop_ms ms, key to text $heard_ms ms, to paste $paste_ms ms")
-        if quit { break }
+        if keys.quit { break }
     }
     put_back(mut owed)
     0

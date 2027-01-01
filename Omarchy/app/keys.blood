@@ -14,6 +14,8 @@ pub struct Keys {
     /// How much of the file has been read.
     priv seen: u64 = 0
     priv waiting: Vec<Pressed> = []
+    /// Morse was told to quit while it still had words to deliver.
+    quit: bool = false
     /// From Linux's count since boot to our clock.
     priv boot_ns: i64 = 0
 }
@@ -143,12 +145,14 @@ pub fn Story.ended(mut s: Story) -> Option<Ended> {
 }
 
 /// Whether the last take, already over, turns out to have been cancelled: that press got here late.
+/// Another late press can have moved when it began, so it's the take that was under way then.
 pub fn Story.cancelled(s: Story) -> bool {
     let (_, takes) = s.told()
+    let off = false
     for t in takes {
-        if t.began_ns == s.over_ns && t.end is .Some(end) { return end.by == .Cancelled }
+        if t.began_ns <= s.over_ns { off = if t.end is .Some(end) { end.by == .Cancelled } else { false } }
     }
-    false
+    off
 }
 
 /// Morse can't listen any longer. What was said stays.

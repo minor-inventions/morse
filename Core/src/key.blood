@@ -102,6 +102,11 @@ pub fn Machine.handle(mut m: Machine, event: Event, at: u64, app: Option<i32>) -
         m.state = .Idle
         return []
     }
+    if event is .Stop {
+        let heard = m.listening()
+        m.state = .Idle
+        return if heard { [.Finish] } else { [] }
+    }
     let out: Vec<Command> = []
     // Hands-free only ends for quiet when the app reports it. Until then you saw it listening, so a key
     // means what it meant a moment ago, and someone talking again is heard.
@@ -132,11 +137,6 @@ priv fn Machine.step(mut m: Machine, event: Event, at: u64, app: Option<i32>) ->
         let heard = m.listening()
         m.state = .Idle
         return if heard { .Some(.Discard) } else { .None }
-    }
-    if event is .Stop {
-        let heard = m.listening()
-        m.state = .Idle
-        return if heard { .Some(.Finish) } else { .None }
     }
     if event is .Press { key } { return m.press(key, at, app) }
     if event is .Toggle && m.listening() {

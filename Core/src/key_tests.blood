@@ -98,6 +98,7 @@ test "nothing that can happen breaks the microphone's promises" {
                         assert open == m.listening()
                         assert commands.len() <= 2
                         if event == .Escape || event == .Stop { assert m.state == .Idle }
+                        if event == .Stop { for c in commands { assert c == .Finish } }
                         // Another app came to the front while a press waited, so it wasn't for Morse.
                         if from is .Pressing { app: .Some(was), .. } && app != .Some(was) {
                             assert commands.is_empty() && m.state == .Idle

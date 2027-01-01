@@ -123,14 +123,18 @@ extension AppModel {
     /// Wakes the trigger at its deadline, and once a second while hands-free
     /// to tell it whether anyone's talking.
     func schedule() {
+        let handsFree = trigger.isHandsFree
+        // Keys used for something else mustn't keep putting the check off.
+        if handsFree, awaitsQuiet { return }
         timer?.cancel()
         timer = nil
+        awaitsQuiet = handsFree
         guard trigger.deadline != nil else { return }
-        let handsFree = trigger.isHandsFree
         let wait = handsFree ? 1.0 : max(0, trigger.deadline! - ProcessInfo.processInfo.systemUptime)
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled, let self else { return }
+            awaitsQuiet = false
             handle(handsFree ? .sound(loud: dictation.loudness(lastSeconds: 1) > Trigger.loud) : .tick)
         }
     }
