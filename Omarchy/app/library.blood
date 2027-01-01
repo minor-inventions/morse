@@ -1,7 +1,7 @@
 namespace morse_omarchy
 
 @derive(std.Json)
-pub struct AudioSource { id: str, label: str, mic: bool, call: bool = false, follow: str = "" }
+pub struct AudioSource { id: str, label: str, mic: bool, call: bool = false, follow: str = "", pid: i64 = 0, name: str = "" }
 
 pub struct Sources { call: str = "", mic: str = "" }
 

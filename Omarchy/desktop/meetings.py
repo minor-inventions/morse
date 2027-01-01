@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import termios
+import threading
 import time
 from contextlib import ExitStack
 from datetime import datetime
@@ -55,7 +56,10 @@ def sources(nodes):
         name = props.get("node.description" if mic else "application.name") or props.get("node.name")
         if name:
             choice = {"id": str(serial), "label": " ".join(name.split())[:40], "mic": mic}
-            if not mic:
+            if mic:
+                choice["name"] = props.get("node.name") or ""
+            else:
+                choice["pid"] = props.get("application.process.id") or 0
                 companion = paired(nodes, props)
                 if companion:
                     choice["follow"] = str(companion["info"]["props"]["object.serial"])
@@ -65,24 +69,58 @@ def sources(nodes):
     return choices
 
 
+def family(pid):
+    """A browser plays sound from a helper: its window belongs to a process above."""
+    pids = []
+    while pid and pid > 1 and pid not in pids:
+        pids.append(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return pids
+
+
+def users(nodes):
+    """Who uses a microphone or plays sound now, by stream, and whether Morse is recording a meeting. Never the sound."""
+    found, recording = {}, False
+    for node in nodes:
+        if node.get("type") != "PipeWire:Interface:Node":
+            continue
+        info = node.get("info") or {}
+        props = info.get("props", {})
+        kind, pid = props.get("media.class"), props.get("application.process.id")
+        if kind not in ("Stream/Input/Audio", "Stream/Output/Audio") or not isinstance(pid, int):
+            continue
+        if props.get("application.name") == "Morse":
+            recording = recording or props.get("media.name") != "Dictation"
+        elif info.get("state") == "running":
+            user = found.setdefault(pid, {"pid": pid, "mic": [], "plays": []})
+            user["mic" if kind == "Stream/Input/Audio" else "plays"].append(props.get("object.serial") or 0)
+    return {"recording": recording, "users": [dict(u, pids=family(u["pid"])) for u in found.values()]}
+
+
 def snapshot():
     data = subprocess.check_output(["pw-dump"], stderr=subprocess.DEVNULL, timeout=1.5)
     return json.loads(data)
 
 
-def select(call, mic, follow=""):
+def select(call, mic, follow="", pid=0, hears=0):
     nodes = snapshot()
     offered = {(s["id"], s["mic"]): s for s in sources(nodes)}
     chosen = {k: v for k, v in (("call", call), ("mic", mic)) if v}
     if not chosen or any((v, k == "mic") not in offered for k, v in chosen.items()):
         raise ValueError("Source unavailable")
+    # Anything else there now could be another tab's.
+    if pid and not any((u["pid"], u["plays"], u["mic"]) == (pid, [int(call or 0)], [hears]) for u in users(nodes)["users"]):
+        raise ValueError("Not the call the user said yes to")
     if call and mic and offered[call, False].get("follow", "") != follow:
         raise ValueError("Call input changed")
     monitor = None
     if call and mic and follow:
         monitor = next(n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
                        and str((n.get("info") or {}).get("props", {}).get("object.serial")) == follow)
-    return chosen, monitor
+    return chosen, monitor, CallSound(pid, int(call), hears) if pid else None
 
 
 def leading_silence(elapsed, received):
@@ -157,12 +195,46 @@ class MuteGate:
         return bytes(skip) + chunk[skip:]
 
 
-def capture(chosen, audio, follow, monitor):
+class CallSound:
+    """Whether the call the user said yes to still uses a microphone (1) or plays (2), so its end can end the notes.
+    It follows that call's own streams: another tab shares its process. `capture` does the telling."""
+    def __init__(self, pid, plays, mic):
+        self.pid, self.plays, self.mic = pid, plays, mic
+        self.now = 3
+        self.failed = 0
+        self.done = threading.Event()
+
+    def look(self, nodes):
+        mine = [u for u in users(nodes)["users"] if u["pid"] == self.pid]
+        self.failed = 0
+        self.now = (1 if any(self.mic in u["mic"] for u in mine) else 0) + (2 if any(self.plays in u["plays"] for u in mine) else 0)
+
+    def miss(self):
+        # Not knowing for long can't keep a microphone on.
+        self.failed += 1
+        if self.failed >= 5:
+            self.now = 0
+
+    def watch(self):
+        while True:
+            try:
+                self.look(snapshot())
+            except (OSError, ValueError, subprocess.SubprocessError):
+                self.miss()
+            if self.done.wait(2):
+                return
+
+
+def capture(chosen, audio, follow, monitor, sound=None):
     gate = MuteGate(monitor, follow)
     gate.muted = bool(follow)
     decoder = codecs.getincrementaldecoder("utf8")()
     pending = ""
     with ExitStack() as stack:
+        told = None
+        if sound:
+            stack.callback(sound.done.set)
+            threading.Thread(target=sound.watch, daemon=True).start()
         events = stack.enter_context(selectors.DefaultSelector())
         events.register(sys.stdin, selectors.EVENT_READ, None)
         if follow:
@@ -187,6 +259,9 @@ def capture(chosen, audio, follow, monitor):
         while True:
             if not ready and time.monotonic() > deadline:
                 raise TimeoutError
+            if sound and sound.now != told:
+                told = sound.now
+                print(f"sound {told}", flush=True)
             for key, _ in events.select(0.25):
                 if key.data is None:
                     command = sys.stdin.buffer.raw.readline()
@@ -239,18 +314,26 @@ def app_home():
     return Path(os.environ.get("MORSE_HOME") or Path(__file__).resolve().parent)
 
 
-def record(root, call, mic, follow=""):
+def record(root, call, mic, follow="", pid=0, hears=0):
     home = app_home()
     env = dict(os.environ, LD_LIBRARY_PATH=str(home / "lib"))
     env.setdefault("MORSE_MODEL", str(Path(os.environ.get("MORSE_MODELS", home)) / "cohere-nano.gguf"))
     if not Path(env["MORSE_MODEL"]).is_file():
         raise FileNotFoundError
-    chosen, monitor = select(call, mic, follow)
+    chosen, monitor, sound = select(call, mic, follow, int(pid), int(hears))
     began = datetime.now()
     with ExitStack() as stack:
         audio = {side: stack.enter_context(tempfile.TemporaryFile()) for side in chosen}
-        if not capture(chosen, audio, follow if monitor is not None else "", monitor):
-            return
+        root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # One recording at a time, whichever window started it.
+        with open(root.parent / "recording.lock", "w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("busy", flush=True)
+                return
+            if not capture(chosen, audio, follow if monitor is not None else "", monitor, sound):
+                return
         print("writing", flush=True)
         tracks = {}
         for side, f in audio.items():
@@ -302,6 +385,8 @@ if __name__ == "__main__":
     try:
         if sys.argv[1] == "sources":
             print(json.dumps(sources(snapshot())))
+        elif sys.argv[1] == "users":
+            print(json.dumps(users(snapshot())))
         elif sys.argv[1] == "summary":
             print(summarize(app_home(), sys.stdin.read()))
         elif sys.argv[1] == "record":

@@ -53,6 +53,8 @@ It keeps timestamped transcripts and personal notes locally. A separate command 
 Mac and Omarchy read their sidebar order and labels from Core. Both show Dictation, Meetings and
 Dictionary with Settings at the bottom. Insights appears only where supported. They share the rules
 for splitting audio at pauses, editing the dictionary and reacting to the pointer in the sidebar.
+Morse can ask to take notes when a Zoom, Meet or Teams call starts, if the user turns that on, by the Mac's
+rules. Starting without asking waits until it can tell a lobby from a call.
 The Meetings page detects possible calls and can follow mute changes
 that the call app publishes to PipeWire. Users can mute Morse directly and request an offline
 summary from an optional Gemma download.

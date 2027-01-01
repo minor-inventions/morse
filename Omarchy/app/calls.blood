@@ -1,0 +1,445 @@
+/// Offers to take notes when a call starts. It only runs if the user turned that on, sleeps until an app uses
+/// a microphone, and looks at who uses sound, never at the sound. When to offer is decided in Core (call.blood).
+namespace morse_omarchy
+
+@derive(std.Json)
+pub struct User { pid: i64, pids: Vec<i64> = [], mic: Vec<i64> = [], plays: Vec<i64> = [] }
+
+@derive(std.Json)
+pub struct Users { recording: bool = false, users: Vec<User> = [] }
+
+@derive(std.Json)
+pub struct Client { class: str = "", title: str = "", pid: i64 = 0 }
+
+/// The meeting apps Morse knows, as on the Mac. Their place here is how Core knows a call.
+pub const APPS: [str; 3] = ["Zoom", "Google Meet", "Microsoft Teams"]
+
+/// Which one a window shows, by its place in `APPS`, if any. A web app has its address for a class.
+pub fn meeting_app(c: Client) -> Option<u64> {
+    let class = std.text.lower(c.class)
+    if class == "zoom" || class.contains("zoom.us__wc") || c.title.contains("Zoom Meeting") || c.title.contains("Zoom Webinar") { return .Some(0) }
+    // Its first page is called "Google Meet", a call "Meet – " and its name.
+    if class.contains("meet.google.com") || c.title.starts_with("Meet – ") || c.title.starts_with("Meet - ") { return .Some(1) }
+    if class.contains("teams.microsoft.com") || class.contains("teams.live.com") || class.contains("teams-for-linux") || c.title.contains("| Microsoft Teams") { return .Some(2) }
+    .None
+}
+
+/// One of `APPS`, as it uses sound now.
+@derive(Copy)
+pub struct Seen { mic: bool = false, plays: bool = false, pid: i64 = 0 }
+
+/// The streams of a call. Another tab shares its process, so what else there is says nothing.
+pub struct Own { pid: i64 = 0, mic: Vec<i64> = [], plays: Vec<i64> = [] }
+
+/// The one stream in `streams`, or 0.
+priv fn only(streams: [i64]) -> i64 { if streams.len == 1 { streams[0] } else { 0 } }
+
+priv fn has(items: [i64], item: i64) -> bool {
+    for i in items { if i == item { return true } }
+    false
+}
+
+/// Whether all of `own` is still there. With several, the one that's left may be another tab's.
+priv fn still(own: [i64], now: [i64]) -> bool {
+    for o in own { if !has(now, o) { return false } }
+    own.len != 0
+}
+
+priv fn shows(windows: [Client], user: User, app: u64) -> bool {
+    for w in windows { if meeting_app(w) == .Some(app) && has(user.pids, w.pid) { return true } }
+    false
+}
+
+/// A microphone stream, and whose it is. That's settled once: by the page that was in front when it opened.
+pub struct Heard {
+    mic: i64
+    pid: i64
+    /// Which of `APPS`, if any.
+    app: Option<u64> = .None
+    /// Until when its page can still show up. A page can get its title after it opens the microphone.
+    until_ms: u64
+    /// What began to play with it: PipeWire numbers streams as they open. Anything older was there before.
+    plays: Vec<i64> = []
+}
+
+/// How a call goes on: by its own streams, even when another tab hides its page. `started` is whether it was
+/// taken for a call already. From then on, several microphones count only together: one that's left may be
+/// another tab's.
+pub fn sighting(users: Users, windows: [Client], app: u64, heard: [Heard], played: [i64], started: bool, mut own: Own) -> Seen {
+    let best = Seen {}
+    let before = Own { pid: own.pid, mic: own.mic.clone(), plays: own.plays.clone() }
+    for user in users.users {
+        if started && before.pid != user.pid { continue }
+        let mic: Vec<i64> = []
+        for m in user.mic {
+            if started && has(before.mic, m) { continue }
+            for h in heard { if h.mic == m && h.app == .Some(app) { mic.push(m) } }
+        }
+        if started && still(before.mic, user.mic) { mic = before.mic.clone() }
+        let plays = before.pid == user.pid && still(before.plays, user.plays)
+        if mic.is_empty() && !(started && plays) { continue }
+        let now = Seen { mic: !mic.is_empty(), plays: plays || !user.plays.is_empty(), pid: user.pid }
+        // Two browsers can each have one open. Someone is talking in the call.
+        if best.pid != 0 && (best.plays || !now.plays) { continue }
+        best = now
+        // Its sound is what started with it, or in its place while its page is in front. What played before isn't.
+        let new: Vec<i64> = []
+        if shows(windows, user, app) { for p in user.plays { if !has(played, p) && !mic.is_empty() && p > mic[0] { new.push(p) } } }
+        if before.pid != user.pid {
+            let first: Vec<i64> = []
+            for h in heard { if has(mic, h.mic) { for p in h.plays { if !has(first, p) { first.push(p) } } } }
+            if new.is_empty() || still(first, user.plays) { new = move first }
+        }
+        let keep = before.pid == user.pid && (new.is_empty() || plays)
+        own = Own {
+            pid: user.pid
+            mic: if mic.is_empty() { before.mic.clone() } else { move mic }
+            plays: if keep { before.plays.clone() } else { move new }
+        }
+    }
+    best
+}
+
+priv const LOOK_MS: u64 = 2_000
+/// While some other app holds the microphone.
+priv const GLANCE_MS: u64 = 5_000
+priv const SETTLE_MS: u64 = 10_000
+/// A recording not under way by then never opened.
+priv const OPENS_MS: u64 = 30_000
+
+/// The one stream the call plays and the one it listens with, or 0 when it takes the user to tell.
+@derive(Copy, Eq)
+pub struct Certain { plays: i64 = 0, mic: i64 = 0 }
+
+/// What a process used since it began to listen. Any change or gap could be another tab, so from then on it takes
+/// the user to tell, until it stops listening.
+@derive(Copy)
+pub struct Habit { pid: i64, first: Certain, sure: bool = true }
+
+pub fn habit(before: [Habit], user: User) -> Habit {
+    let now = Certain { plays: only(user.plays), mic: only(user.mic) }
+    let e = Habit { pid: user.pid, first: now }
+    for b in before { if b.pid == user.pid { e = b } }
+    // Nobody else may have made a sound yet.
+    if e.first.plays == 0 { e.first.plays = now.plays }
+    if now.mic == 0 || user.plays.len() > 1 || now != e.first { e.sure = false }
+    e
+}
+
+priv const TITLE_MS: u64 = 10_000
+
+/// Everything between one look and the next. Nothing here touches the desktop.
+pub struct Watch {
+    calls: [morse.call.Call; 3] = [morse.call.Call.None; 3]
+    own: Vec<Own> = [Own {}, Own {}, Own {}]
+    meeting: morse.call.Machine = morse.call.Machine {}
+    opening_ms: u64 = 0
+    /// Calls that started while a window was opening, which nobody was asked about.
+    missed: [bool; 3] = [false; 3]
+    /// What a yes would record: the streams of the call as it was offered.
+    certain: Certain = Certain {}
+    habits: Vec<Habit> = []
+    /// Every microphone stream so far.
+    heard: Vec<Heard> = []
+    /// Every stream that played so far.
+    played: Vec<i64> = []
+}
+
+/// Whether there's something to keep looking at.
+pub fn Watch.busy(w: Watch) -> bool {
+    for c in w.calls { if c != .None { return true } }
+    w.meeting.state != .Idle
+}
+
+/// Settles whose the microphones are that opened lately.
+priv fn Watch.hear(mut w: Watch, users: Users, windows: [Client], now_ms: u64) {
+    for u in users.users {
+        // What opens beside a call's own microphone isn't the call's. While a call is still being set up, it can be.
+        let beside = false
+        for a in 0u64..3 { let o = w.own[a]; if o.pid == u.pid && w.calls[a] is .On { .. } { for m in o.mic { if has(u.mic, m) { beside = true } } } }
+        let newest: u64 = 0
+        for m in u.mic {
+            let known = false
+            for h in w.heard { if h.mic == m { known = true } }
+            if !known {
+                let plays: Vec<i64> = []
+                for p in u.plays { if p > m && !has(w.played, p) { plays.push(p) } else if !has(w.played, p) { w.played.push(p) } }
+                w.heard.push(Heard { mic: m, pid: u.pid, until_ms: now_ms + TITLE_MS, plays: move plays })
+            }
+            for h in w.heard { if h.mic == m && h.app is .None && h.until_ms > newest { newest = h.until_ms } }
+        }
+        let page: Option<u64> = .None
+        for app in 0u64..3 { if page is .None && shows(windows, u, app) { page = .Some(app) } }
+        for i in 0..w.heard.len() {
+            let until = w.heard[i].until_ms
+            if w.heard[i].pid != u.pid || w.heard[i].app is .Some(_) || now_ms >= until { continue }
+            if !has(u.mic, w.heard[i].mic) {
+                // One that's paused now opened earlier too.
+                if page is .Some(_) && until < newest { w.heard[i].until_ms = 0 }
+                continue
+            }
+            // Of two that could be the page's, it's the one that opened last.
+            if beside || page is .Some(_) && until < newest { w.heard[i].until_ms = 0 } else { w.heard[i].app = page }
+        }
+    }
+}
+
+/// What the offer, the window and this look at the sound come to.
+pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) -> Vec<morse.call.Command> {
+    let recording = users.recording
+    let before = w.meeting.state
+    for u in users.users {
+        // Nobody looked while nothing listened. When a microphone resumes, what began since can be anyone's.
+        let resumed = !u.mic.is_empty()
+        for b in w.habits { if b.pid == u.pid { resumed = false } }
+        for m in u.mic {
+            let known = false
+            for h in w.heard { if h.mic == m { known = true } }
+            if !known { resumed = false }
+        }
+        if resumed { for p in u.plays { if !has(w.played, p) { w.played.push(p) } } }
+    }
+    w.hear(users, windows, now_ms)
+    let habits: Vec<Habit> = []
+    for u in users.users {
+        if u.mic.is_empty() { continue }
+        let e = habit(w.habits, u)
+        let first = true
+        for b in w.habits { if b.pid == u.pid && b.first.plays != 0 { first = false } }
+        // The first it plays may be anyone's if it played before, unless it came with this microphone.
+        if first && has(w.played, e.first.plays) {
+            let own = false
+            for h in w.heard { if h.mic == e.first.mic && has(h.plays, e.first.plays) { own = true } }
+            if !own { e.sure = false }
+        }
+        habits.push(e)
+    }
+    w.habits = habits
+    let out: Vec<morse.call.Command> = []
+    let news: Vec<morse.call.Event> = []
+    for app in 0u64..3 {
+        let call = w.calls[app]
+        // One browser's sound is one call, whatever else its windows show.
+        let free = Users {}
+        for u in users.users {
+            let taken = false
+            for other in 0u64..3 { if other != app && w.own[other].pid == u.pid { taken = true } }
+            if !taken { free.users.push(u.clone()) }
+        }
+        let seen = sighting(free, windows, app, w.heard, w.played, call is .On { .. }, mut w.own[app])
+        let said = call.look(seen.mic, seen.plays, false, now_ms)
+        w.calls[app] = call
+        if said == .Some(.Started) { w.missed[app] = w.meeting.state is .Opening { .. } }
+        if said is .Some(n) { news.push(if n == .Started { .Started { id: app + 1, by_itself: false } } else { .Ended { id: app + 1 } }) }
+        // Once it's over, none of its streams starts another.
+        if said == .Some(.Ended) {
+            for i in 0..w.heard.len() { if has(w.own[app].mic, w.heard[i].mic) { w.heard[i] = Heard { mic: w.heard[i].mic, pid: w.heard[i].pid, until_ms: 0 } } }
+        }
+        // A pause while it's being set up isn't the end either, as long as its sound goes on.
+        let goes_on = false
+        for u in users.users { if u.pid == w.own[app].pid && still(w.own[app].plays, u.plays) { goes_on = true } }
+        if call == .None && !seen.mic && (said == .Some(.Ended) || !goes_on) { w.own[app] = Own {} }
+    }
+    for u in users.users { for p in u.plays { if !has(w.played, p) { w.played.push(p) } } }
+    // The window records, so what it does is told here as it's seen.
+    match w.meeting.state {
+        .Opening { .. } => if recording { news.push(.Opened { ok: true }) } else if now_ms >= w.opening_ms + OPENS_MS {
+            news.push(.Opened { ok: false })
+            for a in 0u64..3 { if w.missed[a] && w.calls[a] is .On { .. } { news.push(.Started { id: a + 1, by_itself: false }) } }
+        }
+        // Over before anything that started since.
+        .Recording { .. } => if !recording { for c in w.tell(.Stop, now_ms) { out.push(c) } }
+        _ => if recording {
+            // Started by hand, so there's nothing left to open.
+            for c in w.tell(.Record, now_ms) { if c != .Open { out.push(c) } }
+            let _ = w.tell(.Opened { ok: true }, now_ms)
+        }
+    }
+    for event in news { for c in w.tell(event, now_ms) { out.push(c) } }
+    if w.meeting.state is .Offered { id } && before != w.meeting.state { w.certain = w.streams(id) }
+    out
+}
+
+pub fn Watch.tell(mut w: Watch, event: morse.call.Event, now_ms: u64) -> Vec<morse.call.Command> {
+    if event == .Record { w.opening_ms = now_ms }
+    w.meeting.handle(event, now_ms)
+}
+
+priv fn Watch.streams(w: Watch, id: u64) -> Certain {
+    let own = w.own[id - 1].plays
+    for e in w.habits { if e.pid == w.own[id - 1].pid && e.sure && only(own) != 0 && e.first.plays == own[0] { return e.first } }
+    Certain {}
+}
+
+/// A yes to call `id`, and what the window should record: its process and streams, or 0 for those if the user has
+/// to pick. That's whenever they weren't certain from the start until now.
+/// Nothing if that call isn't on offer any longer. `looked` is whether the last look could tell.
+pub fn Watch.accept(w: Watch, id: u64, looked: bool) -> Option<str> {
+    if !(w.meeting.state == (morse.call.State.Offered { id })) { return .None }
+    let now = if looked { w.streams(id) } else { Certain {} }
+    if now != w.certain { now = Certain {} }
+    .Some("${w.own[id - 1].pid}:${now.plays}:${now.mic}")
+}
+
+/// The user said yes to call `id`. What the window should open with, if that call is still on offer, and what to do.
+/// If they have to pick, whatever they record is their own, so nothing waits for it here.
+pub fn Watch.yes(mut w: Watch, id: u64, looked: bool, now_ms: u64, mut todo: Vec<morse.call.Command>) -> Option<str> {
+    let to = w.accept(id, looked)?
+    let picks = to.ends_with(":0:0")
+    for c in w.tell(if picks { .No } else { .Record }, now_ms) { todo.push(c) }
+    if picks { todo.push(.Open) }
+    .Some(to)
+}
+
+/// Who uses sound now, or nothing if that couldn't be told.
+priv fn who(adapter: str) -> Option<Users> needs { std.sys.Process } {
+    try std.json.decode<Users>(out_text("python3", ["-I", adapter.clone(), "users"]))
+}
+
+/// The question on screen. `notify-send` waits for the answer and prints it after the notification's number.
+priv struct Offer { child: std.sys.IoChild, said: std.bytes.Bytes }
+
+priv fn Offer.ask(app: str) -> Option<Offer> needs { std.sys.Process } {
+    let cmd = std.sys.command("notify-send")
+    for a in ["--app-name=Morse", "--icon=audio-input-microphone", "--expire-time=30000", "--print-id", "--action=take=Take notes", "--action=no=Not now", "$app call", "Take notes?"] {
+        std.sys.arg(mut cmd, a)
+    }
+    let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true })
+    let .Some(child) = move started else { return .None }
+    .Some(Offer { child: move child, said: std.bytes.Bytes.new() })
+}
+
+@derive(Copy, Eq)
+pub enum Answer { Waiting, Take, No, Gone }
+
+pub fn reply_in(said: str, over: bool) -> Answer {
+    for line in said.lines() {
+        if line == "take" { return .Take }
+        if line == "no" { return .No }
+    }
+    if over { .Gone } else { .Waiting }
+}
+
+priv fn Offer.answered(mut o: Offer) -> Answer {
+    let over = false
+    let got = try { o.child.read_stdout_within(mut o.said, 1_000_000)? } catch { std.sys.IoError { kind, .. } => if kind is .TimedOut { 1u64 } else { 0u64 } }
+    if got == 0 { over = true }
+    reply_in(o.said.to_str() catch { _ => "" }, over)
+}
+
+priv fn Offer.withdraw(move o: Offer) needs { std.sys.Process } {
+    let Offer { child, said } = move o
+    let id = (said.to_str() catch { _ => "" }).lines()
+    if !id.is_empty() {
+        let _ = out_text("gdbus", ["call", "--session", "--dest", "org.freedesktop.Notifications", "--object-path", "/org/freedesktop/Notifications",
+            "--method", "org.freedesktop.Notifications.CloseNotification", id[0].clone()])
+    }
+    child.abort()
+}
+
+/// Puts `next` in the place of what's asked now.
+priv fn show(mut offer: Option<Offer>, move next: Option<Offer>) needs { std.sys.Process } {
+    let old = std.mem.replace(mut offer, move next)
+    if move old is .Some(o) { o.withdraw() }
+}
+
+/// Opens the Meetings window on `target`. Apart from this process, so a restart here doesn't end it.
+priv fn open_window(target: str) needs { std.sys.Process, std.sys.Env } {
+    let app = app_dir()
+    let args: Vec<str> = ["--user", "--quiet", "--collect", "--setenv=MORSE_TAKE=$target"]
+    for name in ["MORSE_HOME", "MORSE_MODELS", "MORSE_MODEL", "LD_LIBRARY_PATH"] {
+        if std.sys.Env.var(name) is .Some(value) { args.push("--setenv=$name=$value") }
+    }
+    args.push("--property=LimitCORE=0")
+    args.push("$app/morse")
+    args.push("--meetings")
+    let _ = out_text("systemd-run", args)
+}
+
+pub fn app_dir() -> str needs { std.sys.Env } {
+    std.sys.Env.var("MORSE_HOME") ?? "${std.sys.Env.var("HOME") ?? ""}/.local/share/morse"
+}
+
+/// Until something goes wrong, and then systemd starts it again.
+pub fn watch_calls() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Clock } {
+    let cmd = std.sys.command("pactl")
+    std.sys.arg(mut cmd, "subscribe")
+    let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true })
+    let .Some(changes) = move started else { return 1 }
+    let heard = std.bytes.Bytes.new()
+    let adapter = "${app_dir()}/meetings.py"
+    let w = Watch {}
+    let offer: Option<Offer> = .None
+    let held = true
+    let next_ms: u64 = 0
+    let looked_ms: u64 = 0
+    // An app's microphone can take a moment to start.
+    let until_ms = std.sys.Clock.now() / 1_000_000 + SETTLE_MS
+    loop {
+        let following = w.busy() || held || std.sys.Clock.now() / 1_000_000 < until_ms
+        // A change in who listens is all that can start a call, so sleep until then.
+        let count = try { changes.read_stdout_within(mut heard, if following { 1_000_000 } else { 3_600_000_000_000 })? } catch {
+            std.sys.IoError { kind, .. } => if kind is .TimedOut { 1u64 } else { 0u64 }
+        }
+        if count == 0 { break }
+        // Silence for that long is a reason to look too.
+        let changed = !following && heard.len() == 0 || (heard.to_str() catch { _ => "" }).contains("source-output")
+        heard.clear()
+        let now_ms = std.sys.Clock.now() / 1_000_000
+        let todo: Vec<morse.call.Command> = []
+        let target = ""
+        if changed {
+            until_ms = now_ms + SETTLE_MS
+            if looked_ms + LOOK_MS < next_ms { next_ms = looked_ms + LOOK_MS }
+        }
+        let said: Answer = .Waiting
+        let asked = std.mem.replace(mut offer, Option<Offer>.None)
+        if move asked is .Some(o) {
+            let open = move o
+            said = open.answered()
+            show(mut offer, .Some(move open))
+        }
+        if said == .No { todo = w.tell(.No, now_ms) }
+        if said == .Gone {
+            show(mut offer, .None)
+        }
+        // A yes is to the call that was asked about, and is checked against what's going on now.
+        let asked_id: u64 = if w.meeting.state is .Offered { id } { id } else { 0 }
+        if changed && !following || following && now_ms >= next_ms || said == .Take {
+            looked_ms = now_ms
+            next_ms = now_ms + (if now_ms < until_ms { LOOK_MS } else { GLANCE_MS })
+            let found = who(adapter)
+            let windows: Vec<Client> = []
+            // Not knowing isn't the same as no one: keep looking.
+            if found is .None { held = true }
+            if found is .Some(users) {
+                held = false
+                for user in users.users { if !user.mic.is_empty() { held = true } }
+            }
+            // Window titles are only read while an app listens. They stay here.
+            // A stuck hyprctl is stopped, where its socket would keep this waiting.
+            if found is .Some(_) && held {
+                let listed: Option<Vec<Client>> = try std.json.decode<Vec<Client>>(out_text("hyprctl", ["-j", "clients"]))
+                if move listed is .Some(l) { windows = move l } else { found = .None; held = true }
+            }
+            if found is .Some(users) {
+                for c in w.look(users, windows, now_ms) { todo.push(c) }
+                if w.busy() { next_ms = now_ms + LOOK_MS }
+            }
+            if said == .Take && asked_id != 0 && w.yes(asked_id, found is .Some(_), now_ms, mut todo) is .Some(to) { target = to }
+        }
+        for command in todo {
+            match command {
+                .Offer { id } => show(mut offer, Offer.ask(APPS[id - 1]))
+                .Withdraw => show(mut offer, .None)
+                .Open => open_window(target)
+                // The window closes its own recording.
+                .Join { .. } | .Drop | .Finish => {}
+            }
+        }
+        if following { std.sys.Clock.sleep(std.time.millis(200)) }
+    }
+    if move offer is .Some(o) { o.withdraw() }
+    changes.abort()
+    1
+}

@@ -1,0 +1,14 @@
+[Unit]
+Description=Morse, asking to take notes when a call starts
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Environment=LD_LIBRARY_PATH=%h/.local/share/morse/lib
+ExecStart=%h/.local/share/morse/morse --calls
+Restart=always
+LimitCORE=0
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

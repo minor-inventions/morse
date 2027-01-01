@@ -24,8 +24,8 @@ class Recording(unittest.TestCase):
     def test_never_offers_a_whole_output_or_window_title(self):
         nodes = [node("Audio/Sink", 22), node("Audio/Source", 53), node("Stream/Output/Audio", 77)]
         self.assertEqual(meetings.sources(nodes), [
-            {"id": "53", "label": "test", "mic": True},
-            {"id": "77", "label": "App", "mic": False},
+            {"id": "53", "label": "test", "mic": True, "name": "test"},
+            {"id": "77", "label": "App", "mic": False, "pid": 333},
         ])
 
     def test_a_browser_that_listens_may_be_in_a_call_but_its_mute_is_unknown(self):
@@ -33,9 +33,64 @@ class Recording(unittest.TestCase):
         plays, hears = node("Stream/Output/Audio", 77), node("Stream/Input/Audio", 78)
         plays["info"]["props"]["application.name"] = "Chromium"
         hears["info"]["props"]["application.name"] = "Chromium input"
-        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False, "call": True}])
+        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False, "pid": 333, "call": True}])
         hears["info"]["props"]["application.process.id"] = 334
-        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False}])
+        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False, "pid": 333}])
+
+    def test_who_uses_the_sound_leaves_out_morse_and_what_is_paused(self):
+        plays, hears = node("Stream/Output/Audio", 77), node("Stream/Input/Audio", 78)
+        hears["info"]["state"] = "running"
+        plays["info"]["state"] = "suspended"
+        hears["info"]["props"]["application.process.id"] = plays["info"]["props"]["application.process.id"] = os.getpid()
+        found = meetings.users([plays, hears])
+        self.assertEqual([(u["mic"], u["plays"]) for u in found["users"]], [([78], [])])
+        self.assertEqual(found["users"][0]["pids"][:2], [os.getpid(), os.getppid()])
+        for name, recording in (("Dictation", False), ("-", True)):
+            hears["info"]["props"].update({"application.name": "Morse", "media.name": name})
+            self.assertEqual(meetings.users([plays, hears]), {"recording": recording, "users": []})
+
+    def test_notes_end_with_their_own_call_whatever_else_the_browser_plays(self):
+        def nodes(*streams):
+            found = [node(f"Stream/{kind}/Audio", serial) for kind, serial in streams]
+            for n in found:
+                n["info"]["state"] = "running"
+            return found
+        call = meetings.CallSound(333, 77, 78)
+        for streams, now in (([("Input", 78), ("Output", 77), ("Output", 90)], 3), ([("Input", 78), ("Output", 90)], 1),
+                             ([("Input", 91), ("Output", 90)], 0), ([("Output", 77)], 2)):
+            call.look(nodes(*streams))
+            self.assertEqual(call.now, now)
+        for now in (2, 2, 2, 2, 0):
+            call.miss()
+            self.assertEqual(call.now, now)
+
+    def test_only_one_recording_at_a_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "cohere-nano.gguf").touch()
+            with patch.dict(os.environ, MORSE_HOME=folder, MORSE_MODELS=folder), \
+                    patch.object(meetings, "snapshot", return_value=[node("Audio/Source", 77)]), \
+                    patch.object(meetings, "capture") as capture, patch("builtins.print") as said, \
+                    open(Path(folder) / "recording.lock", "w") as other:
+                meetings.fcntl.flock(other, meetings.fcntl.LOCK_EX)
+                meetings.record(Path(folder) / "meetings", "", "77")
+                capture.assert_not_called()
+                said.assert_called_once_with("busy", flush=True)
+
+    def test_an_accepted_call_must_still_be_the_same_app(self):
+        def nodes(*streams, state="running"):
+            found = [node(f"Stream/{kind}/Audio", serial) for kind, serial in streams]
+            for n in found:
+                n["info"]["state"] = state
+            return found
+        call = [("Input", 78), ("Output", 77)]
+        with patch.object(meetings, "snapshot", return_value=nodes(*call)):
+            self.assertEqual(meetings.select("77", "", "", 333, 78)[0], {"call": "77"})
+            for pid, hears in ((334, 78), (333, 79)):
+                with self.assertRaises(ValueError):
+                    meetings.select("77", "", "", pid, hears)
+        for now in (nodes(*call, ("Output", 90)), nodes(*call, ("Input", 91)), nodes(*call, state="suspended")):
+            with patch.object(meetings, "snapshot", return_value=now), self.assertRaises(ValueError):
+                meetings.select("77", "", "", 333, 78)
 
     def test_gone_or_changed_source_fails_before_recording(self):
         with patch.object(meetings, "snapshot", return_value=[node("Audio/Source", 77)]):

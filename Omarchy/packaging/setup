@@ -3,7 +3,7 @@
 set -eu
 app=/usr/lib/morse
 config=${XDG_CONFIG_HOME:-$HOME/.config}
-if [[ -e "$config/systemd/user/morse-dictation.service" || -e "$HOME/.local/bin/morse" ]]; then
+if [[ -e "$config/systemd/user/morse-dictation.service" || -e "$config/systemd/user/morse-calls.service" || -e "$HOME/.local/bin/morse" ]]; then
     echo "Move the source installation's user service and commands aside first. Keep your models and settings." >&2
     exit 1
 fi

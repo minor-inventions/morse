@@ -21,7 +21,7 @@ if [[ ${1:-} == --remove ]]; then
         echo "Morse is your dictation app. Pick another in Setup > Defaults > Dictation first." >&2
         exit 1
     fi
-    systemctl --user disable --now morse-dictation 2>/dev/null || true
+    systemctl --user disable --now morse-dictation morse-calls 2>/dev/null || true
     if [[ -f $menu ]] && grep -qxF -- "$row" "$menu"; then
         text=$(grep -vxF -- "$row" "$menu")
         new_menu "$text"
@@ -32,7 +32,7 @@ if [[ ${1:-} == --remove ]]; then
     rm -f "$home"/{morse,morse-model,morse-command,meetings.py,starter-words.txt,starter-code-only.txt}
     rm -f "$home"/{cohere-nano,openwhispr-small,gemma}.gguf
     rmdir "$home" 2>/dev/null || true
-    rm -f "$unit" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
+    rm -f "$unit" "${unit%/*}/morse-calls.service" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
     systemctl --user daemon-reload
     echo "Removed. Your settings, words and any saved history are still in $config/morse."
     exit
@@ -61,7 +61,7 @@ install -m 755 .build/out/morse "$home/"
 install -m 644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{words,code-only}.txt "$home/"
 install -m 755 desktop/morse desktop/omarchy-dictation-morse desktop/omarchy-install-dictation-morse "$bin/"
 install -m 644 desktop/shortcuts.lua "$config/morse/"
-install -m 644 desktop/morse-dictation.service "$unit"
+install -m 644 desktop/morse-{dictation,calls}.service "${unit%/*}/"
 # The models of earlier versions.
 rm -rf "$home/parakeet-v3" "$home/parakeet-unified-en.gguf"
 systemctl --user daemon-reload
@@ -74,3 +74,4 @@ fi
 echo "Installed. Choose it with: omarchy-install-dictation-morse"
 grep -qs '"setup.default.dictation.morse"' "$menu" || echo "Setup > Defaults > Dictation won't list it: $menu has a layout this script leaves alone."
 ! systemctl --user is-active --quiet morse-dictation || echo "The old version is still running: systemctl --user restart morse-dictation"
+! systemctl --user is-active --quiet morse-calls || systemctl --user restart morse-calls

@@ -38,13 +38,13 @@ omarchy update &&
 If Morse came from a source build, [move that aside](#test-an-arch-package) first.
 
 From then on `omarchy update` brings new betas. The running Morse keeps the old version until
-you log in again or run `systemctl --user restart morse-dictation`, so do that between recordings.
+you log in again or run `systemctl --user restart morse-dictation` (and `morse-calls`, if it asks about calls), so do that between recordings.
 `omarchy refresh pacman` writes a new `pacman.conf`. To keep the repository through that, turn
 on Omarchy's own hook for it by renaming
 `~/.config/omarchy/hooks/pre-refresh-pacman.d/add-custom-repo.sample` to drop `.sample`.
 
 `omarchy default dictation superwhisper` goes back. To remove Morse, run that, then
-`systemctl --user disable --now morse-dictation` and `sudo pacman -R morse`. Your settings,
+`systemctl --user disable --now morse-dictation morse-calls` and `sudo pacman -R morse`. Your settings,
 models and meetings stay.
 
 ## Build from source
@@ -75,9 +75,10 @@ beta=$(cd .. && python3 scripts/omarchy_release.py preview)
 
 The package puts binaries in `/usr/lib/morse` and commands in `/usr/bin`.
 Models stay in `~/.local/share/morse`. A source installation can shadow the packaged commands
-and service. Before switching, stop dictation while idle and move the user-installed
+and service. Before switching, run
+`systemctl --user disable --now morse-dictation morse-calls` while idle and move the user-installed
 `morse`, `omarchy-dictation-morse` and `omarchy-install-dictation-morse` commands and
-the user service aside. Keep the models, configuration and meetings. After installation
+both user services (`morse-dictation.service` and `morse-calls.service` in `~/.config/systemd/user`) aside. Keep the models, configuration and meetings. After installation
 choose `omarchy default dictation morse` to set up downloads and shortcuts.
 Restart the service after an upgrade when you are done recording.
 
@@ -114,6 +115,19 @@ Choose **Meetings** in the sidebar. The **Morse Meetings** launcher and `morse m
 page directly. It needs Python 3, PipeWire’s `pw-dump` and
 `pw-record`, and the installed speech model. The window works without the dictation service.
 
+To be asked when a call starts, turn on **Ask to take notes when a Zoom, Meet or Teams call starts**. It's off
+at first. A notification then asks once per call, about five seconds in. **Take notes** opens this page already
+recording the call and the microphone you dictate with, and stops and transcribes by itself when the call
+ends. Get permission first. Morse finds calls by which apps use a microphone and, while one does, by the
+titles of your windows. It doesn't keep either. In a browser, the call's tab has to be in front when it
+starts. It starts
+by itself only if the call app has used exactly one sound and one microphone stream all along, and your usual
+microphone is connected. Otherwise you pick.
+During a call Chromium mixes all its tabs into one stream, so music in another tab gets into the notes. Notes you start yourself don't stop by themselves.
+If the call app reopens its sound, for example for other headphones, the recording ends there and is saved.
+
+Or start by hand:
+
 1. Start audio in the call app. The Meetings page checks PipeWire every four seconds.
    A communication stream, or an app that plays sound while it uses a microphone, appears as a **Possible call**.
    Check the app before recording. Select its playback stream, a microphone,
@@ -137,7 +151,7 @@ page directly. It needs Python 3, PipeWire’s `pw-dump` and
 Morse uses private temporary audio files until transcription finishes. A failure can lose the take.
 Only timestamped transcripts, notes and summaries persist, as plain text in owner-only JSON files under
 `$XDG_STATE_HOME/morse/meetings` (normally `~/.local/state/morse/meetings`). They survive uninstall.
-Detection runs only while choosing sources. There is no speaker recognition or automatic recording.
+Detection runs only while choosing sources, or in the background if you asked to be asked. There is no speaker recognition or automatic recording.
 
 To try a fresh build from the Omarchy directory with the installed speech model, run
 `MORSE_HOME="$PWD/.build/out" MORSE_MODEL="$HOME/.local/share/morse/cohere-nano.gguf" desktop/morse meetings`.
