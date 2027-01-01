@@ -222,12 +222,14 @@ pub fn shown_landed(end: morse.land.End) -> Mode {
     }
 }
 
-/// Why words were copied instead of pasted, for the log: never which window.
-pub fn why_copied(end: morse.land.End) -> str {
+/// Why words were copied instead of pasted, for the log: never which window. With pasting off, `pastes` is false.
+pub fn why_copied(end: morse.land.End, pastes: bool) -> str {
     match end {
+        .Copied { why: .Partial } => ""
+        .Copied { .. } if !pastes => ", pasting is off"
         .Copied { why: .CopyOnly } => ", pasting is off"
         .Copied { why: .Other } => ", the window changed"
-        .Copied { why: .Unknown } => ", no window to paste into"
+        .Copied { why: .Unknown } => ", couldn't tell which window"
         .PressFailed => ", the paste key failed"
         _ => ""
     }
@@ -353,7 +355,7 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
             }, move w, mut owed, prefs, partial)
             if landed is .Some((end, at_ns)) {
                 done = .Some((shown_landed(end), at_ns))
-                why_not = why_copied(end)
+                why_not = why_copied(end, prefs.paste)
             }
             let _ = tell(mut m, .Landed)
         }

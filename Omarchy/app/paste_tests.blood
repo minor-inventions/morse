@@ -1,11 +1,14 @@
 /// Delivering words to a pretend desktop: what gets pasted, and what's on the clipboard afterwards.
 namespace morse_omarchy
 
+/// When another window comes to the front.
+@derive(Copy, Eq)
+priv enum When { Never, Copying, Checking }
+
 priv struct Desk {
     front: Option<Front> = .None
     clip: Option<Clip> = .None
-    /// Whether `next` comes to the front while the words are being copied.
-    switches: bool = false
+    switches: When = .Never
     next: Option<Front> = .None
     copies: bool = true
     presses: bool = true
@@ -22,19 +25,25 @@ priv fn Desk.text(d: Desk) -> str {
 priv service Pretend {
     fn set(desk: Desk)
     fn get() -> Desk
+    /// Looking for a late cancel took a while.
+    fn checked()
+    /// The paste key stayed down for a while.
+    fn held()
 }
 
 priv layer PretendDesktop: Desktop, Pretend {
     let desk: std.sync.Mutex<Desk> = std.sync.Mutex.new(Desk {})
     fn set(next: Desk) { desk.with { mut d => d = next.clone() } }
     fn get() -> Desk { desk.with { d => d.clone() } }
+    fn checked() { desk.with { mut d => if d.switches == .Checking { d.front = d.next.clone() } } }
+    fn held() { desk.with { mut d => d.keys.push("held") } }
     fn active() -> Option<Front> { desk.with { d => d.front.clone() } }
     fn clipboard() -> Option<Clip> { desk.with { d => d.clip.clone() } }
     fn holds(text: str) -> bool { desk.with { d => d.text() == text } }
     fn clear() { desk.with { mut d => d.clip = .None } }
     fn copy(clip: Clip) -> bool {
         desk.with { mut d =>
-            if d.switches { d.front = d.next.clone() }
+            if d.switches == .Copying { d.front = d.next.clone() }
             if d.copies { d.clip = .Some(clip.clone()) }
             d.copies
         }
@@ -58,13 +67,14 @@ priv fn desk() -> Desk { Desk { front: page(), clip: .Some(text_clip("mine", fal
 
 /// Delivers "send it", cleaned up as "Send it.", said with the page in front. `cancel_at` is which look finds it cancelled.
 priv fn land(mut owed: Option<Owed>, cancel_at: u64 = 0, prefs: Preferences = Preferences {}, partial: bool = false) -> Option<morse.land.End>
-    needs { Desktop, std.sys.Fs, std.sys.Env, std.sys.Clock } {
+    needs { Desktop, Pretend, std.sys.Fs, std.sys.Env, std.sys.Clock } {
     let w = Written { take: Transcript { raw: "send it", edit: "Send it." }, origin: PAGE, clip: if prefs.paste { before(owed) } else { .None } }
     let looks: u64 = 0
     let landed = deliver(|| {
         looks = looks + 1
+        if looks == 2 { Pretend.checked() }
         looks == cancel_at
-    }, || {}, move w, mut owed, prefs, partial)
+    }, || { Pretend.held() }, move w, mut owed, prefs, partial)
     if landed is .Some((end, _)) { .Some(end) } else { .None }
 }
 
@@ -75,7 +85,7 @@ test "words are pasted, and what was copied before comes back" {
         let owed: Option<Owed> = .None
         assert land(mut owed) == .Some(.Pasted)
         let after = Pretend.get()
-        assert after.pasted == ["Send it."] && after.keys == ["CTRL down", "CTRL up"]
+        assert after.pasted == ["Send it."] && after.keys == ["CTRL down", "held", "CTRL up"]
         // Out of clipboard history while it's only passing through.
         assert after.clip is .Some(passing) && passing.private
         put_back(mut owed)
@@ -91,22 +101,24 @@ test "a terminal gets the words as said, with its own paste key" {
         let owed: Option<Owed> = .None
         assert land(mut owed) == .Some(.Pasted)
         let after = Pretend.get()
-        assert after.pasted == ["send it"] && after.keys == ["CTRL SHIFT down", "CTRL SHIFT up"]
+        assert after.pasted == ["send it"] && after.keys == ["CTRL SHIFT down", "held", "CTRL SHIFT up"]
     }
 }
 
 @tag("native")
-test "nothing is pasted once the window changed, even while copying" {
+test "nothing is pasted once the window changed, even at the last moment" {
     provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
         let other = morse.land.End.Copied { why: .Other }
         let gone = morse.land.End.Copied { why: .Unknown }
         // The same window can become a terminal, where pasting could run something.
         for (now, end) in [(chat(), other), (terminal(), other), (.None, gone)] {
-            Pretend.set(Desk { switches: true, next: now.clone(), ..desk() })
-            let owed: Option<Owed> = .None
-            assert land(mut owed) == .Some(end)
-            let after = Pretend.get()
-            assert after.keys.is_empty() && after.text() == "Send it." && owed is .None
+            for switches in [When.Copying, .Checking] {
+                Pretend.set(Desk { switches, next: now.clone(), ..desk() })
+                let owed: Option<Owed> = .None
+                assert land(mut owed) == .Some(end)
+                let after = Pretend.get()
+                assert after.keys.is_empty() && after.text() == "Send it." && owed is .None
+            }
         }
         for (now, end) in [(chat(), other), (.None, gone)] {
             Pretend.set(Desk { front: now.clone(), ..desk() })
@@ -189,12 +201,14 @@ test "only whole dictations are pasted and kept, and only if you want" {
 test "the log says why words were copied" {
     let reasons = Set.new<str>()
     for end in [morse.land.End.Copied { why: .CopyOnly }, .Copied { why: .Other }, .Copied { why: .Unknown }, .PressFailed] {
-        assert shown_landed(end) == .Copied && !why_copied(end).is_empty()
-        reasons.insert(why_copied(end))
+        assert shown_landed(end) == .Copied && !why_copied(end, true).is_empty()
+        reasons.insert(why_copied(end, true))
     }
     assert reasons.len() == 4
     // These say it all in the word itself.
     for (end, mode) in [(morse.land.End.Pasted, Mode.Done), (.CopyFailed, .Stuck), (.Copied { why: .Partial }, .Partial)] {
-        assert shown_landed(end) == mode && why_copied(end).is_empty()
+        assert shown_landed(end) == mode && why_copied(end, true).is_empty() && why_copied(end, false).is_empty()
     }
+    // Wherever you went meanwhile, it would never have been pasted.
+    assert why_copied(.Copied { why: .Other }, false) == why_copied(.Copied { why: .CopyOnly }, false)
 }

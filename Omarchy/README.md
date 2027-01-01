@@ -216,8 +216,8 @@ journalctl --user -u morse-dictation --since -7d
 ```
 
 - **Kept:** how the take ended (pasted, copied, couldn't copy, no microphone, too quiet, speech engine failed and
-  so on), why it was copied instead of pasted (pasting is off, the window changed, no window to paste into, the
-  paste key failed), its length and how long each step took. Also starts, stops, crashes and a speech model that's
+  so on), why it was copied instead of pasted (pasting is off, the window changed, it couldn't tell which
+  window, the paste key failed), its length and how long each step took. Also starts, stops, crashes and a speech model that's
   missing or won't load.
 - **Never kept:** sound, what you said, your words, the clipboard, window names or the microphone's name.
 - **How long:** as long as the rest of your journal, which the system limits by size. A service can't set its
