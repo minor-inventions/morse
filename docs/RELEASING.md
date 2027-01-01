@@ -47,10 +47,9 @@ repository snapshot and a signed source manifest. Its download directory is a pi
 pacman repository. Verify the signatures before trusting assets. A rolling pacman mirror is
 a separate deployment.
 
-The `omarchy-v` tags in the releases repo are the only record of what's out. Files upload to
-a draft, which goes public once they all match. If a run stops partway, run it again: it
-finishes what's left, including the source tag. If it reports an incomplete draft, delete
-that draft first, never a published release. For a different package, build a new commit.
+The `omarchy-v` tags in the releases repo are the only record of what's out. If a run stops
+partway, run it again: it finishes what's left, including the source tag. For a different
+package, build a new commit.
 
 ## Mac
 
@@ -131,6 +130,10 @@ and signed appcast go to a prerelease on `minor-inventions/morse-releases`. Once
 the signed appcast replaces `beta/appcast.xml` on that repository's main branch.
 A stale job refuses to overwrite a newer feed. If the feed write fails, leave the tag in
 place and publish a newer build from a later commit.
+
+Mac and Omarchy files upload to a draft, which goes public once GitHub has every one of them
+(`upload` in `scripts/beta_publish.py`). If a run reports an unfinished draft, delete that
+draft, never a published release, and run it again.
 
 **Trying the first beta.** Install the first prerelease DMG manually or wait for a
 stable build containing the setting. Pick **Beta** in **Settings → Updates**.

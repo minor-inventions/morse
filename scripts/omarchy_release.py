@@ -1,5 +1,4 @@
 """Publish signed Arch packages separately from Sparkle and GitHub Latest."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -30,15 +29,11 @@ def filenames(beta):
     return [f"morse-{version}.{build}-1-x86_64.pkg.tar.zst", "morse.db"]
 
 
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def manifest(folder, beta, commit):
     if not re.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("Invalid source commit")
     return {"beta": beta, "commit": commit,
-            "sha256": {name: digest(folder / name) for name in filenames(beta)}}
+            "sha256": {name: release.digest(folder / name) for name in filenames(beta)}}
 
 
 def published(github):
@@ -56,17 +51,6 @@ def assets(beta):
         yield name + ".sig"
 
 
-def matches(found, files, prerelease, draft=False):
-    return (bool(found) and found["isDraft"] in (False, draft) and found["isPrerelease"] == prerelease
-            and {a["name"]: a.get("digest") for a in found["assets"]}
-            == {p.name: "sha256:" + digest(p) for p in files})
-
-
-def different(name):
-    return ValueError(f"Refusing to replace {name}: its files differ. If it is an unfinished draft, "
-                      "delete the draft and run this again. Never delete a published release")
-
-
 def offer(folder, meta, channel, notes, github=release.gh):
     """Publish once, from a draft that holds exactly these files. A rerun finishes what's left."""
     beta = meta["beta"]
@@ -75,7 +59,7 @@ def offer(folder, meta, channel, notes, github=release.gh):
     files = [folder / f for f in assets(beta)]
     if channel == "stable":
         source = tag(beta, "beta")
-        if not matches(release.existing(source, github), files, True):
+        if not release.matches(release.existing(source, github), files, True):
             raise ValueError("Promotion requires the exact files of a published beta")
     betas, stables = published(github)
     out = (version, build) in betas if channel == "beta" else version in stables
@@ -84,19 +68,7 @@ def offer(folder, meta, channel, notes, github=release.gh):
         if (any(release.parse_version(v) >= number for v in stables)
                 or channel == "beta" and any(b >= build or release.parse_version(v) > number for v, b in betas)):
             raise ValueError("Omarchy already offers this version or newer")
-    found = release.existing(name, github)
-    if not out and found is None:
-        # As a draft first: when `gh release create` loses the answer to its last step, it deletes
-        # the release, even one that went live.
-        github("release", "create", name, "--repo", REPO, "--draft",
-               *(["--prerelease"] if channel == "beta" else []),
-               "--title", "Morse for Omarchy " + name[len(PREFIX):], "--notes", notes or name,
-               *map(str, files))
-        found = release.existing(name, github)
-    if not matches(found, files, channel == "beta", draft=True):
-        raise different(name)
-    if found["isDraft"]:
-        github("release", "edit", name, "--repo", REPO, "--draft=false", "--latest=false")
+    release.upload(github, name, "Morse for Omarchy " + name[len(PREFIX):], notes, files, prerelease=channel == "beta")
 
 
 def git(*args):
@@ -181,8 +153,9 @@ def main():
     github = lambda *args, **kwargs: release.gh(*args, token=publisher, **kwargs)
     source = tag(beta, "beta")
     found = release.existing(source, github)
-    if found and {a["name"] for a in found["assets"]} != set(assets(beta)):
-        raise different(source)
+    # GitHub can keep a file's name without its bytes when an upload fails.
+    if found and {a["name"] for a in found["assets"] if a["state"] == "uploaded"} != set(assets(beta)):
+        raise release.different(source)
     if requested or found:
         folder = Path(os.environ["RUNNER_TEMP"]) / "published"
         github("release", "download", source, "--repo", REPO, "--dir", str(folder),

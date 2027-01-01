@@ -20,6 +20,38 @@ def feed(build, channel="beta", short="0.4.0-beta.221"):
     length="3" sparkle:edSignature="test"/></item></channel></rss>""".encode()
 
 
+class Releases:
+    """The releases repo's releases. `lost` is a publish whose answer never arrives: True if it
+    went through anyway, False if it didn't."""
+
+    def __init__(self, lost=None):
+        self.found, self.lost = {}, lost
+
+    def __call__(self, *args):
+        """An answer, or None for anything that isn't about releases."""
+        if "/git/matching-refs/tags/" in args[1]:
+            return json.dumps([{"ref": "refs/tags/" + tag} for tag, r in self.found.items()
+                               if not r["isDraft"]]).encode()
+        if args[:2] == ("release", "view"):
+            if args[2] not in self.found:
+                raise subprocess.CalledProcessError(1, "gh", b"", b"release not found")
+            return json.dumps(self.found[args[2]]).encode()
+        if args[:2] == ("release", "create"):
+            assert "--draft" in args and args[2] not in self.found
+            files = [Path(arg) for arg in args if arg.startswith("/")]
+            self.found[args[2]] = dict(isDraft=True, isPrerelease="--prerelease" in args, assets=[
+                dict(name=f.name, size=f.stat().st_size, digest="sha256:" + beta.digest(f)) for f in files])
+            return b""
+        if args[:2] == ("release", "edit"):
+            assert "--draft=false" in args
+            lost, self.lost = self.lost, None
+            if lost is not False:
+                self.found[args[2]]["isDraft"] = False
+            if lost is not None:
+                raise subprocess.CalledProcessError(1, "gh", b"", b"HTTP 502")
+            return b""
+
+
 class Publication(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -30,11 +62,14 @@ class Publication(unittest.TestCase):
         self.env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
                         GITHUB_REPOSITORY="minor-inventions/morse")
         self.calls = []
+        self.releases = Releases()
         self.queue_runs = b'["success"]'
 
     def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None, released="0.3.6",
-                 landed=None, unreadable=0):
+                 landed=None, unreadable=0, uploaded=None):
         changed = False
+        self.releases.found = dict(uploaded or {})
+
         def github(*args, payload=None, token=None):
             nonlocal changed, unreadable
             self.calls.append(args)
@@ -47,10 +82,12 @@ class Publication(unittest.TestCase):
                 return feed(stable, "", released)
             if args[0:2] == ("release", "create"):
                 self.assertIn("--prerelease", args)
-                self.assertIn("--latest=false", args)
                 if fail_upload:
                     raise RuntimeError("upload failed")
-                return b""
+            if args[0:2] == ("release", "edit"):
+                self.assertIn("--latest=false", args)
+            if (answer := self.releases(*args)) is not None:
+                return answer
             if "PUT" in args:
                 self.assertEqual(base64.b64decode(payload["content"]), feed("221.1"))
                 if concurrent and not changed:
@@ -83,9 +120,11 @@ class Publication(unittest.TestCase):
                 return feed("220.1", "", "0.3.6")
             if args[:2] == ("release", "create"):
                 self.assertIn("--prerelease", args)
-                self.assertIn("--latest=false", args)
                 self.assertEqual(args[2], "v" + name)
-                return b""
+            if args[:2] == ("release", "edit"):
+                self.assertIn("--latest=false", args)
+            if (answer := self.releases(*args)) is not None:
+                return answer
             self.assertEqual(args[1], f"repos/{beta.REPO}/contents/development/appcast.xml")
             self.assertNotIn("sha", payload)
             self.assertEqual(base64.b64decode(payload["content"]), xml)
@@ -105,7 +144,7 @@ class Publication(unittest.TestCase):
     def test_creates_prerelease_before_advancing_feed(self):
         for prev in [None, "220.1"]:
             self.run_beta(previous=prev)
-            self.assertEqual(self.calls[-2][:2], ("release", "create"))
+            self.assertEqual(self.calls[-2][:2], ("release", "edit"))
             self.assertIn("PUT", self.calls[-1])
 
     def merged(self, commit="a" * 40):
@@ -116,7 +155,7 @@ class Publication(unittest.TestCase):
             self.calls.clear()
             with patch.dict(self.env, env):
                 self.run_beta()
-            self.assertEqual(self.calls[-2][:2], ("release", "create"))
+            self.assertEqual(self.calls[-2][:2], ("release", "edit"))
         args, token = self.queue_query
         self.assertTrue(args[1].endswith(f"head_sha={'a' * 40}"))
         self.assertIn('.event == "merge_group" and (.head_branch | startswith("gh-readonly-queue/main/"))', args[-1])
@@ -251,7 +290,25 @@ class Publication(unittest.TestCase):
                 self.run_beta(released=released)
         self.assertFalse(any("create" in call or "PUT" in call for call in self.calls))
         self.run_beta(released="0.3.9")
-        self.assertEqual(self.calls[-2][:2], ("release", "create"))
+        self.assertEqual(self.calls[-2][:2], ("release", "edit"))
+
+    def test_a_lost_publish_answer_never_loses_or_offers_the_wrong_release(self):
+        self.releases.lost = True
+        self.run_beta()
+        self.assertIn("PUT", self.calls[-1])
+        self.calls.clear()
+        self.releases.lost = False
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_beta()
+        self.assertFalse(any("PUT" in call or "delete" in call for call in self.calls))
+
+    def test_a_rebuild_never_replaces_or_offers_an_earlier_upload(self):
+        for draft in (True, False):
+            self.calls.clear()
+            earlier = dict(isDraft=draft, isPrerelease=True, assets=[dict(name="Morse.dmg", digest="sha256:other")])
+            with self.assertRaisesRegex(ValueError, "delete the draft"):
+                self.run_beta(uploaded={"v0.4.0-beta.221": earlier})
+            self.assertFalse(any(word in call for call in self.calls for word in ("create", "edit", "PUT")))
 
     def test_failed_upload_leaves_feed_alone(self):
         with self.assertRaises(RuntimeError):
@@ -284,6 +341,7 @@ class Stable(unittest.TestCase):
         self.env = dict(GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
                         GITHUB_REPOSITORY="minor-inventions/morse")
         self.calls = []
+        self.releases = Releases()
 
     def test_version_comes_from_the_beta(self):
         self.assertEqual(beta.beta_fields("0.4.0-beta.221"), ("0.4.0", "221.1"))
@@ -322,6 +380,8 @@ class Stable(unittest.TestCase):
         def github(*args, payload=None):
             self.calls.append(args)
             if args[:3] == ("release", "view", "v0.4.0"):
+                if published is None and error == b"release not found":
+                    return self.releases(*args)
                 if published is None:
                     raise subprocess.CalledProcessError(1, "gh", b"", error)
                 return json.dumps(release).encode()
@@ -330,17 +390,23 @@ class Stable(unittest.TestCase):
             if args[:2] == ("release", "download"):
                 return feed(stable, "")
             if args[:2] == ("release", "create"):
-                self.assertIn("--latest", args)
                 self.assertNotIn("--prerelease", args)
-                return b""
-            raise AssertionError(args)
+            if args[:2] == ("release", "edit"):
+                self.assertIn("--latest", args)
+            return self.releases(*args)
 
         with patch.dict(os.environ, self.env, clear=True):
             beta.promote(self.folder, "0.4.0", "221.1", "- Faster", github)
 
     def test_publishes_as_latest(self):
         self.run_promote()
-        self.assertEqual(self.calls[-1][:3], ("release", "create", "v0.4.0"))
+        self.assertEqual(self.calls[-1][:3], ("release", "edit", "v0.4.0"))
+        self.assertFalse(self.releases.found["v0.4.0"]["isDraft"])
+
+    def test_a_lost_publish_answer_keeps_the_release(self):
+        self.releases.lost = True
+        self.run_promote()
+        self.assertFalse(self.releases.found["v0.4.0"]["isDraft"])
 
     def test_rerun_after_publishing_changes_nothing(self):
         # A later run writes another date into its feed; the release is still the same.

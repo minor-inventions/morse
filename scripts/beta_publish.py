@@ -7,6 +7,7 @@ whose commit passed the checks in the merge queue; a stable release only from a 
 checks passed on that commit (exit status)."""
 import base64
 from datetime import datetime, timezone
+import hashlib
 import html
 import itertools
 import json
@@ -182,8 +183,7 @@ def publish(folder, version, build, github=gh, track="beta", notes=""):
     released = released_version(stable)
     if parse_version(released) >= parse_version(version.split("-")[0]):
         raise ValueError(f"Morse {released} is already out, so this beta can't become it")
-    github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}",
-           "--prerelease", "--latest=false", "--notes", notes or f"Morse {version}", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
+    upload(github, f"v{version}", f"Morse {version}", notes, [folder / "Morse.dmg", folder / "appcast.xml"], prerelease=True)
     # A feed outage must never free a published tag for a different binary.
     advance_feed(github, xml, version, sha, path)
 
@@ -301,6 +301,43 @@ def existing(tag, github=gh):
         return None
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def matches(found, files, prerelease, draft=False):
+    return (bool(found) and found["isDraft"] in (False, draft) and found["isPrerelease"] == prerelease
+            and {a["name"]: a.get("digest") for a in found["assets"]}
+            == {p.name: "sha256:" + digest(p) for p in files})
+
+
+def different(tag):
+    return ValueError(f"Refusing to replace {tag}: its files differ. If it is an unfinished draft, "
+                      "delete the draft and run this again. Never delete a published release")
+
+
+def upload(github, tag, title, notes, files, prerelease=False, latest=False):
+    """Publish exactly these files at this tag, or finish doing so. They go up as a draft first:
+    when `gh release create` loses the answer to its last step, it deletes the release, even one
+    that went live."""
+    found = existing(tag, github)
+    # Drafts have no tag, and unlike `release view` a failed read of the tags can't look like no release.
+    refs = json.loads(github("api", f"repos/{REPO}/git/matching-refs/tags/{tag}"))
+    if found is None and not any(ref["ref"] == f"refs/tags/{tag}" for ref in refs):
+        github("release", "create", tag, "--repo", REPO, "--draft", *(["--prerelease"] if prerelease else []),
+               "--title", title, "--notes", notes or title, *map(str, files))
+        found = existing(tag, github)
+    if not matches(found, files, prerelease, draft=True):
+        raise different(tag)
+    if found["isDraft"]:
+        try:
+            github("release", "edit", tag, "--repo", REPO, "--draft=false", "--latest" if latest else "--latest=false")
+        except subprocess.CalledProcessError:
+            found = existing(tag, github)
+            if not found or found["isDraft"]:
+                raise
+
+
 def promote(folder, version, build, notes, github=gh):
     """Publish the checked stable files as the latest release. A rerun after this
     succeeded finds the same release complete and leaves it alone; anything else
@@ -308,10 +345,10 @@ def promote(folder, version, build, notes, github=gh):
     require_requested_run()
     xml = validate_stable(folder, version, build)
     release = existing(f"v{version}", github)
-    if release is not None:
+    if release is not None and not release["isDraft"]:
         assets = {asset["name"]: asset["size"] for asset in release["assets"]}
         published = github("release", "download", f"v{version}", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
-        if (release["isDraft"] or release["isPrerelease"] or download(published) != download(xml)
+        if (release["isPrerelease"] or download(published) != download(xml)
                 or assets.get("Morse.dmg") != (folder / "Morse.dmg").stat().st_size):
             raise ValueError(f"Morse {version} is already out, but not as these files")
         print(f"Morse {version} was already published")
@@ -319,8 +356,7 @@ def promote(folder, version, build, notes, github=gh):
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
     if build_number(stable) >= build_number(xml):
         raise ValueError("The stable release is already at this build or newer")
-    github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}", "--latest",
-           "--notes", notes.strip() or f"Morse {version}", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
+    upload(github, f"v{version}", f"Morse {version}", notes.strip(), [folder / "Morse.dmg", folder / "appcast.xml"], latest=True)
 
 
 if __name__ == "__main__":
