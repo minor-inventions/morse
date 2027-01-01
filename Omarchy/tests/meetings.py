@@ -119,6 +119,12 @@ class Recording(unittest.TestCase):
         self.assertTrue(loud.due(0))
         loud.hear("mic", quiet, 0.1)
         self.assertFalse(loud.due(40))
+        # Half a sample stays what it was: this one is 7,935 and loud by itself once whole.
+        loud = meetings.Loud(0.006)
+        loud.hear("mic", talk[:3072] + b"\xff", 0)
+        self.assertTrue(loud.due(0))
+        loud.hear("mic", b"\x1e" + bytes(3198), 40)
+        self.assertTrue(loud.due(40))
 
     def test_an_accepted_call_must_still_be_the_same_app(self):
         def nodes(*streams, state="running"):
