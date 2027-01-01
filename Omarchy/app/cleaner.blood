@@ -74,13 +74,13 @@ pub fn Transcript.for_window(t: Transcript, origin: str, front: Option<Front>) -
     t.raw.clone()
 }
 
-pub fn dictate(ears: Ears, sound: [f32], words: Vec<str>, dir: str) -> Option<Transcript> needs { Engine } {
-    let .Some(text) = hear(ears, sound, words) else { return .None }
-    if dir.is_empty() || !needs_edit(text) { return .Some(Transcript { raw: text }) }
+pub fn dictate(ears: Ears, sound: [f32], words: Vec<str>, dir: str) -> Transcript needs { Engine } fails { EngineError } {
+    let text = hear(ears, sound, words)?
+    if dir.is_empty() || !needs_edit(text) { return Transcript { raw: text } }
     let out = Vec.filled<u8>(16384, 0)
     let n = Engine.clean(std.bytes.of_str(dir), std.bytes.of_str(text), mut out)
-    if n <= 0 { return .Some(Transcript { raw: text }) }
-    let edit = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()]) catch { _ => return .Some(Transcript { raw: text }) }
+    if n <= 0 { return Transcript { raw: text } }
+    let edit = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()]) catch { _ => return Transcript { raw: text } }
     let accepted = safe_edit(text, edit)
-    .Some(Transcript { raw: text, edit: if accepted { edit } else { "" } })
+    Transcript { raw: text, edit: if accepted { edit } else { "" } }
 }

@@ -11,6 +11,15 @@ pub struct Recorder {
     ended: bool = false
 }
 
+/// Awake, it sends sound within a fraction of a second, even in silence. One that's unplugged can
+/// send nothing and still not end.
+priv const WAKE_NS: u64 = 1_000_000_000
+
+/// Whether the microphone never worked, as opposed to you saying nothing.
+pub fn never_woke(ready_ns: Option<u64>, ended: bool, held_ns: u64) -> bool {
+    ready_ns is .None && (ended || held_ns >= WAKE_NS)
+}
+
 pub fn Recorder.start(now_ns: u64, device: str) -> Recorder needs { std.sys.Process } fails { std.sys.IoError } {
     let cmd = std.sys.command("parecord")
     for a in ["--raw", "--rate=$RATE", "--channels=1", "--format=float32le", "--latency-msec=20", "--client-name=Morse", "--stream-name=Dictation"] {

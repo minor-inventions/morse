@@ -354,3 +354,62 @@ test "a recording that had to stop keeps its words, and a late toggle doesn't st
     story.add(event(.Toggle), 13_000_000_000)
     assert story.opens(13_100_000_000)
 }
+
+priv fn answer(said: str, mut out: [u8]) -> i64 {
+    for i in 0..said.len() { out[i] = said.byte(i) }
+    said.len().to_i64()
+}
+
+priv layer BrokenEngine: Engine {
+    fn warm(home: [u8]) {}
+    fn clean(home: [u8], text: [u8], mut out: [u8]) -> i64 { -1 }
+    fn open(model: [u8], threads: i32) -> Option<Ears> { .None }
+    fn hear(ears: Ears, sound: [f32], words: [u8], mut out: [u8]) -> i64 { -1 }
+}
+
+/// Hears only "um".
+priv layer UmEngine: Engine {
+    fn warm(home: [u8]) {}
+    fn clean(home: [u8], text: [u8], mut out: [u8]) -> i64 { -1 }
+    fn open(model: [u8], threads: i32) -> Option<Ears> { .None }
+    fn hear(ears: Ears, sound: [f32], words: [u8], mut out: [u8]) -> i64 { answer("Um.", mut out) }
+}
+
+/// Hears a sentence that wants cleanup, and its cleaner fails.
+priv layer NoCleanerEngine: Engine {
+    fn warm(home: [u8]) {}
+    fn clean(home: [u8], text: [u8], mut out: [u8]) -> i64 { -1 }
+    fn open(model: [u8], threads: i32) -> Option<Ears> { .None }
+    fn hear(ears: Ears, sound: [f32], words: [u8], mut out: [u8]) -> i64 { answer("send it on Monday", mut out) }
+}
+
+test "an engine that fails isn't silence" {
+    provide { BrokenEngine } {
+        let taken: Result<Transcript, EngineError> = try dictate(Ears { raw: 0 }, tone(1, 0.2), [], "")
+        assert taken is .Err(.Failed)
+    }
+    provide { UmEngine } { assert dictate(Ears { raw: 0 }, tone(1, 0.2), [], "")?.raw.is_empty() }
+}
+
+test "a failed cleanup keeps what you said" {
+    provide { NoCleanerEngine } {
+        let take = dictate(Ears { raw: 0 }, tone(1, 0.2), [], "/cleaner")?
+        assert take.raw == "send it on Monday" && take.edit.is_empty()
+    }
+}
+
+test "a microphone that never woke isn't silence, but a quick tap is" {
+    assert never_woke(.None, true, 50_000_000)
+    assert never_woke(.None, false, 1_000_000_000)
+    assert !never_woke(.None, false, 400_000_000)
+    assert !never_woke(.Some(80_000_000), true, 5_000_000_000)
+}
+
+test "each failure has its own word in the log" {
+    let words = Set.new<str>()
+    for mode in [Mode.Stuck, Mode.Problem, Mode.NoMic, Mode.NoEngine] {
+        assert mode.failed()
+        words.insert(mode.logged())
+    }
+    assert words.len() == 4 && !Mode.Done.failed() && !Mode.Copied.failed()
+}

@@ -10,6 +10,7 @@ meeting)
         echo 'usage: morse meeting RECORDING' >&2
         exit 2
     fi
+    ulimit -c 0 # a crash must not save the recording's words
     home=${MORSE_HOME:-$HOME/.local/share/morse}
     transcribe() {
         LD_LIBRARY_PATH="$home/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
@@ -27,6 +28,7 @@ meetings-model)
     exec "$home/morse-model" gemma
     ;;
 settings|meetings)
+    ulimit -c 0
     home=${MORSE_HOME:-$HOME/.local/share/morse}
     export LD_LIBRARY_PATH="$home/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export MORSE_HOME="$home"
