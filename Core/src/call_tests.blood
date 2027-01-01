@@ -16,6 +16,8 @@ test "a call starts once, lasts through mute, and ends after a while" {
             assert (news == .Some(.Started)) == (!was_on && long_enough && mic && (plays || camera))
             assert (news == .Some(.Ended)) == (was_on && long_gone && !mic && !plays)
             assert (c is .On { .. }) == (news == .Some(.Started) || was_on && news is .None)
+            // Any sound counts as still going on.
+            if c is .On { last } && (mic || plays) { assert last == now }
             if c is .Maybe { .. } { assert mic && (plays || camera) }
         }
     }
@@ -65,11 +67,16 @@ priv fn check(before: World, event: Event, out: [Command], fresh: bool) -> World
             // Never by itself unless the user wants that, and never what they just said no to.
             if !busy { assert joins == (by_itself && !(fresh && before.refused == id)) }
         }
-        .Record => assert opens(out) == !busy
+        .Record => {
+            let want: Vec<Command> = if busy { [] } else if before.offered != 0 { [.Withdraw, .Open] } else { [.Open] }
+            assert out == want
+        }
         _ => assert !opens(out)
     }
     if event is .Stop && before.open { assert out == [Command.Finish] }
     if event is .Ended { id } && before.open && before.call == id { assert out == [Command.Finish] }
+    // Another call, or the end of one that's still opening, changes nothing yet.
+    if event is .Ended { id } && busy && !(before.open && before.call == id) { assert out.is_empty() }
     if event is .Off | .No || event is .Ended { .. } && !busy { assert out.is_empty() == !(before.offered != 0 && (!(event is .Ended { .. }) || event == (Event.Ended { id: before.offered }))) }
     if event == (Event.Opened { ok: true }) && before.opening {
         let want: Vec<Command> = if before.off { [.Drop] } else if before.over { [.Finish] } else { [] }
