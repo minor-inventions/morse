@@ -230,7 +230,9 @@ milliseconds, never text.
   recipes build it into `Packages/MorseKit/Binaries/` when it changed (`scripts/core.sh`), and the
   first time download the pinned compiler, about 140 MB (`scripts/blood.sh`). After a fresh clone, run a recipe
   before opening the package in Xcode. `just core-test` runs its tests, on a Mac or Linux.
-- `Omarchy/`: dictation and meeting notes on Omarchy, in Blood, on top of `Core/`. It isn't released. See its
+- `Command/`: `morse search`, `show` and `mcp` for both apps, in Blood. The ranking is in `Core/src/search.blood`.
+  `scripts/build-command.sh test` runs its tests. `MORSE_MEETINGS` points it at a folder of made-up meetings.
+- `Omarchy/`: dictation and meeting notes on Omarchy, in Blood, on top of `Core/`. See its
   [README](../Omarchy/README.md). `Omarchy/build.sh test` runs its tests, on Linux only.
 - `evals/`: test sets for `just eval`.
 - `scripts/`: the release script, the live test, the script that draws the mark, and the

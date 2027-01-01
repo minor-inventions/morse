@@ -81,7 +81,10 @@ exec "$clang" $plain \$linker -DUI_LINUX_HAS_WGPU=1 -I"$work/cc/include" -L"$wor
 CC
     chmod +x "$work/cc/bin/clang"
     export BLOOD_CC=$work/cc/bin/clang
-    if [[ -z ${1:-} ]]; then "$PWD/scripts/build-cleaner.sh" "$out/cleaner"; fi
+    if [[ -z ${1:-} ]]; then
+        "$PWD/scripts/build-cleaner.sh" "$out/cleaner"
+        "$PWD/scripts/build-command.sh" "$out/morse-command"
+    fi
 fi
 export BLOOD_TOOLCHAIN=local LD_LIBRARY_PATH=$vendor/lib:$work/wgpu/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 cd "$work"

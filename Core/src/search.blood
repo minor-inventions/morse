@@ -1,0 +1,306 @@
+namespace morse.search
+
+// Finds the meetings a question is about, and the lines that answer it. It matches words, so it
+// needs no model and no index. Spans are bytes of the line they're in.
+
+pub struct Line {
+    /// Seconds into the meeting. Notes have none.
+    at: Option<u64>
+    speaker: str
+    text: str
+}
+
+pub struct Document { title: str, lines: Vec<Line> }
+
+pub struct Excerpt { line: u64, matches: Vec<morse.text.Span> }
+
+pub struct Hit {
+    document: u64
+    score: f64
+    /// In the order they were said.
+    excerpts: Vec<Excerpt>
+}
+
+/// Words that carry a question rather than its subject.
+priv const ASKING: str = " a about an and any are as at be been by can could did discuss discussed do does for from had has have he her his how i if in is it its me meeting meetings mention mentioned my of on or our said say says she should so some talk talked tell that the their them there they this to told us was we were what when where which who whom whose why will with would you your "
+
+/// People rarely say "decide" when they do. These say as much, a little less surely.
+priv const DECIDING: str = " agre decid decis settl "
+
+priv const PREFIX: f64 = 0.6
+priv const DECISION: f64 = 0.5
+/// How much of a word's worth reaches the line beside it, then the one after.
+priv const NEARBY: f64 = 0.5
+
+priv struct Term { stem: str, written: str, worth: f64 = 1.0 }
+
+/// `written` in small letters. Its first `stem` bytes are what its other forms share.
+priv struct Word { written: str, stem: u64, at: morse.text.Span }
+
+priv fn Word.root(w: Word) -> view str from { w } { w.written[0..w.stem] }
+
+/// The lines of one document that hold at least one term: how well each matches each term.
+priv struct Match { line: u64, words: u64, terms: Vec<f64>, spans: Vec<morse.text.Span> }
+
+priv struct Found { document: u64, title: Vec<f64>, lines: Vec<Match>, words: u64, count: u64 }
+
+/// The best `limit` documents, best first, with at most `each` excerpts. Equal ones keep their order.
+pub fn find(question: str, documents: [Document], limit: u64, each: u64) -> Vec<Hit> {
+    let terms = subject(question)
+    let hits: Vec<Hit> = []
+    if terms.is_empty() || limit == 0 { return hits }
+    let found: Vec<Found> = []
+    let holding = Vec.filled<u64>(terms.len(), 0)
+    for i in 0..documents.len {
+        let one = look(terms, documents[i], i)
+        for t in 0..terms.len() { if held(one, t) { holding[t] = holding[t] + 1 } }
+        found.push(one)
+    }
+    // A word most meetings have says little about which one is meant.
+    let total = documents.len.to_f64()
+    let worth: Vec<f64> = []
+    for t in 0..terms.len() {
+        let n = holding[t].to_f64()
+        worth.push(terms[t].worth * std.f64.ln(1.0 + (total - n + 0.5) / (n + 0.5)))
+    }
+    let all = sum(worth)
+    for one in found { if weigh(one, worth, all, each) is .Some(hit) { hits.push(hit) } }
+    hits.sort_by({ (a: Hit, b: Hit) -> std.Ordering =>
+        if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { a.document.cmp(b.document) }
+    })
+    // One shared word among many isn't an answer.
+    if !hits.is_empty() {
+        let least = hits[0].score * 0.25
+        hits.retain({ h => h.score >= least })
+    }
+    hits.truncate(std.num.min<u64>(limit, hits.len()))
+    hits
+}
+
+priv fn sum(xs: [f64]) -> f64 {
+    let total: f64 = 0.0
+    for x in xs { total = total + x }
+    total
+}
+
+priv fn held(one: Found, term: u64) -> bool {
+    if one.title[term] > 0.0 { return true }
+    for line in one.lines { if line.terms[term] > 0.0 { return true } }
+    false
+}
+
+priv fn look(terms: [Term], document: Document, index: u64) -> Found {
+    let title = Vec.filled<f64>(terms.len, 0.0)
+    for word in words(document.title) { let _ = credit(terms, word, mut title) }
+    let out = Found { document: index, title: move title, lines: [], words: 0, count: document.lines.len() }
+    for i in 0..document.lines.len() {
+        let worth = Vec.filled<f64>(terms.len, 0.0)
+        let spans: Vec<morse.text.Span> = []
+        let said = words(document.lines[i].text)
+        out.words = out.words + said.len()
+        for word in said {
+            if credit(terms, word, mut worth) {
+                // Two characters of Chinese or Japanese overlap with the next two.
+                let last = spans.len()
+                if last > 0 && spans[last - 1].end >= word.at.start {
+                    spans[last - 1].end = word.at.end
+                } else { spans.push(word.at) }
+            }
+        }
+        for name in words(document.lines[i].speaker) { let _ = credit(terms, name, mut worth) }
+        if sum(worth) > 0.0 { out.lines.push(Match { line: i, words: said.len(), terms: move worth, spans: move spans }) }
+    }
+    out
+}
+
+/// Notes how well `word` matches each term. Whether it matched any.
+priv fn credit(terms: [Term], word: Word, mut worth: [f64]) -> bool {
+    let any = false
+    for t in 0..terms.len {
+        let fit = fits(terms[t], word)
+        if fit > 0.0 { any = true }
+        if fit > worth[t] { worth[t] = fit }
+    }
+    any
+}
+
+priv fn fits(term: Term, word: Word) -> f64 {
+    if word.stem == term.stem.len() && word.written.starts_with(term.stem) { return 1.0 }
+    if term.worth < 1.0 { return if listed(DECIDING, word.root()) { 0.9 } else { 0.0 } }
+    if term.written.len() >= 3 && word.written.starts_with(term.written) { PREFIX } else { 0.0 }
+}
+
+priv fn weigh(one: Found, worth: [f64], all: f64, each: u64) -> Option<Hit> {
+    let usual = if one.count == 0 { 1.0 } else { std.num.max<f64>(one.words.to_f64() / one.count.to_f64(), 8.0) }
+    let scores: Vec<f64> = []
+    let best: f64 = 0.0
+    for i in 0..one.lines.len() {
+        // What was said just before and after is part of what a line means.
+        let here = one.lines[i].terms.clone()
+        let low = if i > 2 { i - 2 } else { 0 }
+        for j in low..std.num.min<u64>(i + 3, one.lines.len()) {
+            let apart = if one.lines[j].line > one.lines[i].line { one.lines[j].line - one.lines[i].line } else { one.lines[i].line - one.lines[j].line }
+            if apart == 0 || apart > 2 { continue }
+            let share = if apart == 1 { NEARBY } else { NEARBY * NEARBY }
+            for t in 0..worth.len { here[t] = std.num.max<f64>(here[t], one.lines[j].terms[t] * share) }
+        }
+        let value: f64 = 0.0
+        for t in 0..worth.len { value = value + here[t] * worth[t] }
+        let long = std.num.min<f64>(one.lines[i].words.to_f64() / usual, 3.0)
+        // All of the subject in one place beats one word of it said often.
+        let score = value * (0.4 + 0.6 * value / all) / (0.8 + 0.2 * long)
+        best = std.num.max<f64>(best, score)
+        scores.push(score)
+    }
+    let anywhere: f64 = 0.0
+    let titled: f64 = 0.0
+    for t in 0..worth.len {
+        titled = titled + one.title[t] * worth[t]
+        if held(one, t) { anywhere = anywhere + worth[t] }
+    }
+    if anywhere <= 0.0 { return .None }
+    let order: Vec<u64> = []
+    for i in 0..scores.len() { if scores[i] >= best * 0.4 && !one.lines[i].spans.is_empty() { order.push(i) } }
+    order.sort_by({ (a: u64, b: u64) -> std.Ordering =>
+        if scores[a] > scores[b] { .Less } else if scores[a] < scores[b] { .Greater } else { a.cmp(b) }
+    })
+    order.truncate(std.num.min<u64>(each, order.len()))
+    order.sort()
+    let excerpts: Vec<Excerpt> = []
+    for i in order { excerpts.push(Excerpt { line: one.lines[i].line, matches: one.lines[i].spans.clone() }) }
+    .Some(Hit { document: one.document, score: best + 0.5 * titled + 0.5 * anywhere, excerpts })
+}
+
+/// What a question is about: its words without the asking. If that's all there is, those.
+priv fn subject(question: str) -> Vec<Term> {
+    let asked = words(question)
+    let out: Vec<Term> = []
+    for pass in 0..2 {
+        for word in asked {
+            if pass == 0 && listed(ASKING, word.written) { continue }
+            let worth = if listed(DECIDING, word.root()) { DECISION } else { 1.0 }
+            let known = false
+            for term in out { if term.stem == word.root() || worth < 1.0 && term.worth < 1.0 { known = true } }
+            if !known { out.push(Term { stem: word.root().to_owned(), written: word.written.clone(), worth }) }
+        }
+        if !out.is_empty() { break }
+    }
+    out
+}
+
+priv fn listed(list: str, word: str) -> bool { list.contains(" $word ") }
+
+priv fn words(text: str) -> Vec<Word> {
+    let out: Vec<Word> = []
+    let at: u64 = 0
+    while at < text.len() {
+        if text.byte(at) == 32 {
+            at = at + 1
+            continue
+        }
+        let first = std.text.decode_char(text, at)
+        if !morse.text.is_word(first.c) {
+            at = at + first.len
+            continue
+        }
+        let start = at
+        let end = at + first.len
+        if unspaced(first.c) {
+            // Chinese and Japanese don't put spaces between words, so every two characters count as one.
+            let next = if end < text.len() { std.text.decode_char(text, end) } else { first }
+            let pair = end < text.len() && unspaced(next.c)
+            let stop = if pair { end + next.len } else { end }
+            let alone = start == 0 || !unspaced(before(text, start))
+            if pair || alone {
+                out.push(Word { written: text[start..stop].clone(), stem: stop - start, at: morse.text.Span { start, end: stop } })
+            }
+            at = end
+            continue
+        }
+        while end < text.len() {
+            let b = text.byte(end)
+            if b >= 97 && b <= 122 {
+                end = end + 1
+                continue
+            }
+            let next = std.text.decode_char(text, end)
+            if !morse.text.is_word(next.c) || unspaced(next.c) { break }
+            end = end + next.len
+        }
+        at = end
+        // "Priya's" is about Priya, and "let's" about nothing.
+        if end < text.len() {
+            let mark = std.text.decode_char(text, end)
+            if mark.c == 39 || mark.c == 8217 {
+                let tail = end + mark.len
+                if tail < text.len() && (text.byte(tail) == 115 || text.byte(tail) == 83) { at = tail + 1 }
+            }
+        }
+        let written = morse.text.lower(text[start..end].clone())
+        if !morse.text.is_ascii(written) { written = morse.text.canonical(written) }
+        out.push(Word { stem: stem(written), written, at: morse.text.Span { start, end } })
+    }
+    out
+}
+
+/// The character that ends at byte `at`.
+priv fn before(text: str, at: u64) -> u32 {
+    std.text.decode_char(text, text.floor_char_boundary(at - 1)).c
+}
+
+/// Kana and Chinese characters.
+priv fn unspaced(c: u32) -> bool { c >= 12352 && c <= 12543 || c >= 13312 && c <= 40959 || c >= 131072 && c <= 205743 }
+
+/// How much of a word its English forms share: price, prices and pricing. Other alphabets stay whole.
+priv fn stem(word: str) -> u64 {
+    let end = word.len()
+    if end < 4 || !morse.text.is_ascii(word) { return end }
+    if end > 4 && word.ends_with("ies") { return end - 3 }
+    if end > 4 && word.ends_with("y") { return end - 1 }
+    if word.ends_with("s") && !word.ends_with("ss") && !word.ends_with("us") && !word.ends_with("is") { end = end - 1 }
+    if end > 5 && word[0..end].ends_with("ing") { end = end - 3 } else if end > 4 && word[0..end].ends_with("ed") { end = end - 2 }
+    if end > 3 && word.byte(end - 1) == 101 { end = end - 1 }
+    if end > 3 && word.byte(end - 1) == word.byte(end - 2) { end = end - 1 }
+    end
+}
+
+/// A line cut to about `most` bytes around its matches, and where they are in it.
+pub fn snippet(text: str, matches: [morse.text.Span], most: u64) -> (str, Vec<morse.text.Span>) {
+    if text.len() <= most { return (text.clone(), matches.to_vec()) }
+    // Start where the most matches fit.
+    let first: u64 = 0
+    let most_held: u64 = 0
+    for i in 0..matches.len {
+        let held: u64 = 0
+        for m in matches { if m.start >= matches[i].start && m.end <= matches[i].start + most * 3 / 4 { held = held + 1 } }
+        if held > most_held { first = i; most_held = held }
+    }
+    let middle = if matches.len == 0 { 0u64 } else { matches[first].start }
+    let start = if middle > most / 4 { word_start(text, middle - most / 4) } else { 0u64 }
+    let end = if start + most >= text.len() { text.len() } else { word_start(text, start + most) }
+    if matches.len > 0 && end < matches[first].end { end = matches[first].end }
+    let out = if start > 0 { "…" } else { "" }
+    let lead = out.len()
+    let body = text[start..end].trim()
+    let skipped = text[start..end].len() - text[start..end].trim_start().len()
+    out.push(body)
+    if end < text.len() { out.push("…") }
+    let kept: Vec<morse.text.Span> = []
+    for m in matches {
+        if m.start >= start + skipped && m.end <= start + skipped + body.len() {
+            kept.push(morse.text.Span { start: m.start - start - skipped + lead, end: m.end - start - skipped + lead })
+        }
+    }
+    (out, kept)
+}
+
+/// The nearest gap at or before byte `at`, or `at` itself in a long run without one.
+priv fn word_start(text: str, at: u64) -> u64 {
+    let edge = text.floor_char_boundary(at)
+    let back = edge
+    while back > 0 && edge - back < 40 {
+        if text.byte(back) == 32 { return back }
+        back = back - 1
+    }
+    edge
+}

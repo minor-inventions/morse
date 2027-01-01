@@ -143,6 +143,25 @@ To try a fresh build from the Omarchy directory with the installed speech model,
 `MORSE_HOME="$PWD/.build/out" MORSE_MODEL="$HOME/.local/share/morse/cohere-nano.gguf" desktop/morse meetings`.
 This uses the same meeting library as the installed app.
 
+## Search your meetings
+
+```sh
+morse search "What did we decide about Stripe pricing?"
+morse show ab12cd34 --at 18:42          # the minutes around a moment
+morse search "Stripe pricing" --json    # for scripts
+```
+
+It matches words rather than meaning, in transcripts, notes and summaries. Each result has the meeting's ID and the time of each
+line that matched. To let an agent search over MCP, add it once:
+
+```sh
+claude mcp add --scope user morse -- morse mcp
+codex mcp add morse -- morse mcp
+```
+
+The command only reads, and sends nothing itself. What a connected agent reads, including your notes, goes to the company that
+runs its model. An agent that can already run commands as you can read your meetings without this.
+
 ## Existing recordings
 
 Run `morse meeting call.wav` to print a timestamped transcript from a local file.

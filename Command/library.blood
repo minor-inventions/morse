@@ -1,0 +1,170 @@
+namespace morse_command
+
+/// One saved meeting, whichever app saved it. Notes and summaries are lines without a time.
+pub struct Meeting {
+    /// Eight characters, enough to name it on a command line.
+    id: str
+    /// The whole name, should two ever share those eight.
+    name: str
+    title: str
+    /// "2026-12-16 14:00", local time.
+    started: str
+    minutes: u64
+    lines: Vec<morse.search.Line>
+}
+
+pub struct Library { meetings: Vec<Meeting>, unreadable: u64 }
+
+pub enum Kind { Mac, Omarchy }
+
+/// Bigger than weeks of talking. A file past it isn't a meeting.
+priv const LARGEST: u64 = 67108864
+
+// The parts of the Mac's `Meeting` (MorseMeetings/Meeting.swift) this reads. Its `asides`, said
+// while muted, stay out of everything that gets shared, so they stay out of here.
+@derive(std.Json)
+priv struct MacLine { start: f64 = 0.0, speaker: str = "", text: str = "" }
+
+@derive(std.Json)
+priv struct MacFile {
+    title: str = ""
+    /// Seconds since 2001, as Swift writes a date.
+    started: f64 = 0.0
+    seconds: f64 = 0.0
+    transcript: Vec<MacLine> = []
+    notes: Option<str> = .None
+}
+
+// Omarchy's `MeetingFile` (Omarchy/app/library.blood). Its name has the local time it began.
+@derive(std.Json)
+priv struct OmarchyFile { call: str = "", mic: str = "", note: str = "", summary: str = "" }
+
+/// Every meeting in `root`, newest first. Reads them afresh, so a deleted one is gone at once.
+pub fn read(root: str, kind: Kind) -> Library needs { std.sys.Fs, Place } {
+    let out = Library { meetings: [], unreadable: 0 }
+    let items = std.sys.Fs.list(root) catch { _ => return out }
+    let names: Vec<(str, str)> = []
+    for item in items {
+        match kind {
+            .Mac => if item.name.len() == 36 { names.push((item.name.clone(), "$root/${item.name}/meeting.json")) },
+            .Omarchy => if omarchy_name(item.name) { names.push((item.name.clone(), "$root/${item.name}")) },
+        }
+    }
+    for pair in names {
+        let raw = std.sys.Fs.read_regular_bounded_nofollow(pair.1, LARGEST) catch {
+            _ => {
+                out.unreadable = out.unreadable + 1
+                continue
+            }
+        }
+        let made = match kind { .Mac => mac(pair.0, raw.view_of()), .Omarchy => omarchy(pair.0, raw.view_of()) }
+        if made is .Some(meeting) { out.meetings.push(meeting) } else { out.unreadable = out.unreadable + 1 }
+    }
+    out.meetings.sort_by({ (a: Meeting, b: Meeting) -> std.Ordering =>
+        if a.started == b.started { std.bytes.cmp(b.name, a.name) } else { std.bytes.cmp(b.started, a.started) }
+    })
+    out
+}
+
+priv fn mac(name: str, raw: [u8]) -> Option<Meeting> needs { Place } {
+    let file = std.json.decode_bytes<MacFile>(raw) catch { _ => return .None }
+    let lines: Vec<morse.search.Line> = []
+    for line in file.transcript {
+        let at = std.num.max<f64>(line.start, 0.0).to_u64()
+        lines.push(morse.search.Line { at: .Some(at), speaker: line.speaker.clone(), text: line.text.clone() })
+    }
+    if file.notes is .Some(notes) { untimed(mut lines, "Notes", notes) }
+    .Some(Meeting {
+        id: std.text.ascii_lower_str(name[0..8].clone()), name: name.clone(), title: file.title.clone()
+        started: Place.clock_at(file.started.to_i64() + 978307200)
+        minutes: std.num.max<u64>((std.num.max<f64>(file.seconds, 0.0) / 60.0 + 0.5).to_u64(), 1), lines
+    })
+}
+
+priv fn omarchy(name: str, raw: [u8]) -> Option<Meeting> {
+    let file = std.json.decode_bytes<OmarchyFile>(raw) catch { _ => return .None }
+    let lines: Vec<morse.search.Line> = []
+    let last: u64 = 0
+    for turn in morse.meeting.timeline(file.call, file.mic) {
+        let at = seconds(turn.stamp) ?? last
+        last = at
+        lines.push(morse.search.Line { at: .Some(at), speaker: turn.speaker.clone(), text: turn.text.clone() })
+    }
+    untimed(mut lines, "Note", file.note)
+    untimed(mut lines, "Summary", file.summary)
+    .Some(Meeting {
+        id: name[20..28].clone(), name: name[0..28].clone(), title: "Meeting"
+        started: "${name[0..10]} ${name[11..13]}:${name[14..16]}", minutes: last / 60 + 1, lines
+    })
+}
+
+priv fn untimed(mut lines: Vec<morse.search.Line>, speaker: str, text: str) {
+    for line in text.lines() {
+        // Markdown's own marks aren't words.
+        let bare = line.trim()
+        while bare.starts_with("#") || bare.starts_with("- ") || bare.starts_with("* ") { bare = bare[1..bare.len()].trim() }
+        if !bare.is_empty() { lines.push(morse.search.Line { at: .None, speaker: speaker.clone(), text: bare.clone() }) }
+    }
+}
+
+/// "2026-12-16 14.00.00-ab12cd34.json"
+priv fn omarchy_name(name: str) -> bool {
+    if name.len() != 33 || !name.ends_with(".json") { return false }
+    let shape = "0000-00-00 00.00.00-"
+    for i in 0..shape.len() {
+        let digit = name.byte(i) >= 48 && name.byte(i) <= 57
+        if shape.byte(i) == 48 && !digit || shape.byte(i) != 48 && name.byte(i) != shape.byte(i) { return false }
+    }
+    for i in 20..28 {
+        let b = name.byte(i)
+        if !(b >= 97 && b <= 122 || b >= 48 && b <= 57 || b == 95) { return false }
+    }
+    true
+}
+
+/// "18:42", "1:02:03" or a stamp's "18:42.3", in seconds.
+pub fn seconds(text: str) -> Option<u64> {
+    let whole = text.split(".")
+    let parts = whole[0].split(":")
+    if whole.len() > 2 || parts.len() < 2 || parts.len() > 3 { return .None }
+    let total: u64 = 0
+    for i in 0..parts.len() {
+        if parts[i].is_empty() || parts[i].len() > 5 { return .None }
+        let n = std.num.parse_u64(parts[i]) catch { _ => return .None }
+        if i > 0 && n > 59 { return .None }
+        total = total * 60 + n
+    }
+    .Some(total)
+}
+
+priv fn two(n: u64) -> str { if n < 10 { "0$n" } else { "$n" } }
+
+pub fn clock(at: u64) -> str {
+    let tail = "${two(at / 60 % 60)}:${two(at % 60)}"
+    if at >= 3600 { "${at / 3600}:$tail" } else { tail }
+}
+
+/// The meeting `asked` names, by its eight characters or its whole name, or why there isn't one.
+pub fn named(library: Library, asked: str) -> Result<u64, str> {
+    let want = std.text.ascii_lower_str(asked.trim())
+    let found: Vec<u64> = []
+    for i in 0..library.meetings.len() {
+        let m = library.meetings[i]
+        if m.id == want || std.text.ascii_lower_str(m.name) == want { found.push(i) }
+    }
+    if found.len() == 1 { return .Ok(found[0]) }
+    if found.is_empty() { return .Err("There's no meeting called ${plain(asked)}. Search for it to see its ID.") }
+    let names: Vec<str> = []
+    for i in found { names.push("\"${library.meetings[i].name}\"") }
+    .Err("More than one meeting is called ${plain(asked)}. Use one of these instead: ${std.text.join(names, ", ")}.")
+}
+
+/// Text that can't steer a terminal: what people say, or a note says, is only ever shown.
+pub fn plain(text: str) -> str {
+    let out = ""
+    for c in text.chars() {
+        let control = c < 32 || c >= 127 && c < 160 || c >= 8234 && c <= 8238 || c >= 8294 && c <= 8297
+        if control { out.push(" ") } else { std.text.push_char(mut out, std.text.Char(c)) }
+    }
+    out
+}

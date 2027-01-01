@@ -842,6 +842,27 @@ Once it's downloaded, Morse writes meetings up with it and dictation keeps its o
 can take a few minutes longer while macOS gets it ready. If dictation uses Parakeet Ultra or Cohere Nano,
 meetings use that too.
 
+**Search them from a terminal or an agent.** The app includes a `morse` command that finds what was said in any
+saved meeting. It works while Morse is closed, matches words rather than meaning, and can't change anything.
+
+```sh
+alias morse=/Applications/Morse.app/Contents/Helpers/morse   # add this to ~/.zshrc
+morse search "What did we decide about Stripe pricing?"
+morse show ab12cd34 --at 18:42                               # the minutes around a moment
+morse search "Stripe pricing" --json                         # for scripts
+```
+
+Each result has the meeting’s ID, and the time of each line that matched. `morse show` with the ID alone prints
+the whole meeting. To let a coding agent do the same over MCP, add it once:
+
+```sh
+claude mcp add --scope user morse -- /Applications/Morse.app/Contents/Helpers/morse mcp
+codex mcp add morse -- /Applications/Morse.app/Contents/Helpers/morse mcp
+```
+
+Any other agent that runs local MCP servers takes the same program with the argument `mcp`. Once it’s connected,
+what the agent reads goes to whoever runs its model ([Privacy](#privacy)).
+
 **Ums.** In English, Morse leaves “um”s out of the transcript, and a few small words said twice (“the, the plan”).
 Other repeated words stay as they were said, and so do answers like “uh huh” and “uh uh”.
 
@@ -878,6 +899,13 @@ with…**. Then Morse sends that provider its instructions and the transcript: w
 names. It never sends the audio, the pictures, **Your notes** from while you were muted, other meetings or where files
 are kept. Nothing said in a meeting goes into logs. Meetings stay until you delete them. **Clear all Morse
 history…** doesn't delete them.
+
+**Meetings and your agents.** The `morse` command reads your meetings on this Mac and sends nothing itself. If you
+connect it to an agent, the agent can search every meeting and read a few minutes around a moment: what
+people said, with their names, and the summary. **That text goes to the company that runs the agent’s model**,
+under your terms with them. The others on the call didn’t choose that, so tell them if it matters. **Your notes**
+from while you were muted are left out. Removing the connection stops it. An agent that can
+already run commands or read files as you can read your meetings without being connected.
 
 Morse bundles [Swift package notices](../App/SwiftPackageNotices.txt) as plain text.
 You can read them offline. Morse never contacts the sites listed in that file.

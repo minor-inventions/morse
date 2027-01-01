@@ -22,7 +22,7 @@ mac=(. ':(exclude)docs' ':(exclude)research' ':(exclude).agents' ':(exclude).cla
      ':(exclude)scripts/release-paths.sh' ':(exclude)scripts/beta-ship.sh' ':(exclude)scripts/test-beta-ship.sh'
      ':(exclude)scripts/release-notes.sh')
 
-omarchy=(Omarchy Core Cleaner VERSION scripts/blood.sh scripts/llama.sh scripts/build-cleaner.sh
+omarchy=(Omarchy Core Cleaner Command VERSION scripts/blood.sh scripts/llama.sh scripts/build-cleaner.sh scripts/build-command.sh
          .github/workflows/omarchy.yml
          'Packages/MorseKit/Sources/MorseDictation/Resources/starter-*.txt'
          ':(exclude,glob)**/*.md' ':(exclude)Omarchy/tests')

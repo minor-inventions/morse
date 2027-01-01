@@ -199,6 +199,7 @@ for lib in "$app"/Contents/Helpers/lib/*.dylib; do
     codesign "${sign_flags[@]}" "$lib"
 done
 codesign "${sign_flags[@]}" --identifier "$BUNDLE_ID.morse-cleaner" "$app/Contents/Helpers/morse-cleaner"
+codesign "${sign_flags[@]}" --identifier "$BUNDLE_ID.command" "$app/Contents/Helpers/morse"
 codesign "${sign_flags[@]}" --entitlements App/Morse.entitlements "$app"
 
 # ── Check the signature before Apple does ─────────────────────────────────────────────
@@ -230,7 +231,7 @@ while IFS= read -r -d '' code; do
         grep -q "^Timestamp=" <<<"$details" || fail "$name has no secure timestamp"
     fi
 done < <(find "$app" \( -name "*.app" -o -name "*.xpc" -o -name "*.framework" -o -perm -u+x -type f -path "*/MacOS/*" \
-    -o -name Autoupdate -type f -o -name morse-notify -type f -o -name morse-cleaner -type f -o -path "*/Helpers/lib/*.dylib" -type f \) -print0)
+    -o -name Autoupdate -type f -o -name morse-notify -type f -o -name morse-cleaner -type f -o -path "*/Helpers/morse" -type f -o -path "*/Helpers/lib/*.dylib" -type f \) -print0)
 
 # Allow only the microphone and Photos library. Accessibility needs none: it's a grant in Privacy &
 # Security, tied to this signature. get-task-allow (debugging) would fail notarization.
