@@ -422,6 +422,13 @@ a dictation waits during a write-up. It downloads about 3.5 GB of public recordi
 `~/Library/Caches/morse-meeting-eval` and needs `uv`. Accuracy repeats exactly. Times need a Mac doing
 nothing else. It doesn't score summaries.
 
+`just meeting-search-eval` scores `morse search` on real meetings from
+[QMSum](https://github.com/Yale-LILY/QMSum) (MIT): 35 meetings with 244 questions people wrote, each marked with the
+lines that answer it. That's the control set, and it fails if the search got worse. Change the search against its
+other 35 meetings, `just meeting-search-eval val`. It takes seconds and needs no model. Product teams score lowest
+because they all discuss the same remote control, so many questions fit several meetings. Nobody has a title or a
+name there, as on Omarchy, so questions about one person are harder than in the Mac app.
+
 `just record-evals` records your own voice in one sitting: the 30
 dictation prompts (`just eval --mine`) and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.

@@ -23,7 +23,7 @@ pub struct Hit {
 }
 
 /// Words that carry a question rather than its subject.
-priv const ASKING: str = " a about an and any are as at be been by can could did discuss discussed do does for from had has have he her his how i if in is it its me meeting meetings mention mentioned my of on or our said say says she should so some talk talked tell that the their them there they this to told us was we were what when where which who whom whose why will with would you your "
+priv const ASKING: str = " a about an and any are as at be been by can could did discuss discussed discussing discussion discussions do does for from had has have he her his how i if in is it its me meeting meetings mention mentioned my of on opinion opinions or our said say says she should so some summarise summarize summary talk talked tell that the their them there they think thinks this thought thoughts to told us was we were what when where which who whom whose why will with would you your "
 
 /// Words that fill out a question ("did we make a decision"), unless they come after "about": Go is a subject too.
 priv const FILLING: str = " came come ended ever far finally go going got made make making reach reached take taken took up yet "
