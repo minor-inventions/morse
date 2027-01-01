@@ -1,0 +1,151 @@
+namespace morse.land
+
+// Where finished words go: pasted, copied or nowhere. The app looks at the window in front, says what it
+// saw, and does what comes back. Nothing here touches a clipboard or a window.
+
+/// The window in front now, against the one that was in front when the dictation started.
+@derive(Copy, Eq)
+pub enum Front { Same, Other, Unknown }
+
+@derive(Copy, Eq)
+pub struct Seen {
+    front: Front
+    /// Whether the system lets the app press keys.
+    allowed: bool = true
+    /// Going into a password field, or macOS says what's typed is secret.
+    secret: bool = false
+    /// Nothing in front takes text.
+    no_field: bool = false
+    /// The user called this dictation off.
+    cancelled: bool = false
+    /// The user only ever wants a copy.
+    copy_only: bool = false
+}
+
+@derive(Copy, Eq)
+pub enum Why { CopyOnly, NotAllowed, Other, Unknown, NoField }
+
+@derive(Copy, Eq)
+pub enum Place { Paste, Copy { why: Why }, Discard { why: Why } }
+
+/// Secret words go where they were meant for, or nowhere.
+pub fn place(seen: Seen) -> Place {
+    let why: Option<Why> = if !seen.allowed { .Some(.NotAllowed) }
+        else if seen.front == .Unknown { .Some(.Unknown) }
+        else if seen.front == .Other { .Some(.Other) }
+        else if seen.copy_only { .Some(.CopyOnly) }
+        else if seen.no_field { .Some(.NoField) }
+        else { .None }
+    match why {
+        .None => .Paste
+        .Some(w) => if seen.secret { .Discard { why: w } } else { .Copy { why: w } }
+    }
+}
+
+/// By process, 0 or less if there isn't one: two missing ones don't match.
+pub fn front(started: i32, now: i32) -> Front {
+    if started <= 0 || now <= 0 { .Unknown } else if started == now { .Same } else { .Other }
+}
+
+@derive(Copy, Eq)
+pub enum End { Pasted, Copied { why: Why }, Discarded { why: Why }, CopyFailed, PressFailed, Cancelled }
+
+@derive(Copy, Eq)
+pub enum Event {
+    /// What the app sees now. It's asked for right before anything that can't be taken back.
+    Looked { seen: Seen }
+    /// Whether the clipboard took the words.
+    Put { ok: bool }
+    /// Whether the paste key was pressed.
+    Pressed { ok: bool }
+}
+
+@derive(Copy, Eq)
+pub enum Command {
+    /// Answer with `Looked`.
+    Look
+    /// On the clipboard, to stay. `hidden` from clipboard history, unless the user asked for a copy.
+    Leave { hidden: bool }
+    /// On the clipboard, hidden, for the paste that follows. Keep what was there.
+    Lend
+    /// Answer with `Pressed`.
+    Press
+    /// Put back what was on the clipboard.
+    TakeBack
+    Done { end: End }
+}
+
+@derive(Copy, Eq)
+pub enum State { Ready, Leaving { why: Why }, Lending { secret: bool }, Lent { secret: bool }, Pressing { secret: bool }, Over }
+
+@derive(Copy, Eq)
+pub struct Landing { state: State = .Ready }
+
+/// Starts with `Look`. What to do about `event`, in order.
+pub fn Landing.handle(mut l: Landing, event: Event) -> Vec<Command> {
+    match l.state {
+        .Ready => match event {
+            .Looked { seen } => {
+                if seen.cancelled { return l.end(.Cancelled) }
+                match place(seen) {
+                    .Paste => {
+                        l.state = .Lending { secret: seen.secret }
+                        [.Lend]
+                    }
+                    .Copy { why } => {
+                        l.state = .Leaving { why }
+                        [.Leave { hidden: why != .CopyOnly }]
+                    }
+                    .Discard { why } => l.end(.Discarded { why })
+                }
+            }
+            _ => []
+        }
+        .Leaving { why } => match event {
+            .Put { ok } => l.end(if ok { .Copied { why } } else { .CopyFailed })
+            _ => []
+        }
+        .Lending { secret } => match event {
+            // Without the copy, the paste key would paste whatever was there before.
+            .Put { ok: false } => l.end(.CopyFailed)
+            .Put { ok: true } => {
+                l.state = .Lent { secret }
+                [.Look]
+            }
+            _ => []
+        }
+        .Lent { secret: was } => match event {
+            .Looked { seen: now } => {
+                if now.cancelled { return l.undo(.Cancelled) }
+                let seen = now
+                // Leaving a password field doesn't make what was said there less secret.
+                if was { seen.secret = true }
+                match place(seen) {
+                    .Paste => {
+                        l.state = .Pressing { secret: seen.secret }
+                        [.Press]
+                    }
+                    .Copy { why } => l.end(.Copied { why })
+                    .Discard { why } => l.undo(.Discarded { why })
+                }
+            }
+            _ => []
+        }
+        .Pressing { secret } => match event {
+            .Pressed { ok: true } => l.end(.Pasted)
+            .Pressed { ok: false } => if secret { l.undo(.PressFailed) } else { l.end(.PressFailed) }
+            _ => []
+        }
+        .Over => []
+    }
+}
+
+priv fn Landing.end(mut l: Landing, end: End) -> Vec<Command> {
+    l.state = .Over
+    [.Done { end }]
+}
+
+priv fn Landing.undo(mut l: Landing, end: End) -> Vec<Command> {
+    l.state = .Over
+    [.TakeBack, .Done { end }]
+}

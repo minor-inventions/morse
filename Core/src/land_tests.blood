@@ -1,0 +1,93 @@
+namespace morse.land
+
+priv fn everything_seen() -> Vec<Seen> {
+    let out: Vec<Seen> = []
+    for front in [Front.Same, Front.Other, Front.Unknown] {
+        for n in 0u32..32 {
+            out.push(Seen { front, allowed: n & 1 != 0, secret: n & 2 != 0, no_field: n & 4 != 0, cancelled: n & 8 != 0, copy_only: n & 16 != 0 })
+        }
+    }
+    out
+}
+
+priv fn events() -> Vec<Event> {
+    let out: Vec<Event> = [.Put { ok: true }, .Put { ok: false }, .Pressed { ok: true }, .Pressed { ok: false }]
+    for seen in everything_seen() { out.push(.Looked { seen }) }
+    out
+}
+
+/// What a clipboard and a keyboard that obey have been through.
+@derive(Copy)
+priv struct World { lent: bool = false, left: bool = false, pressed: bool = false, secret: bool = false, over: bool = false }
+
+/// Every story there can be: at most four events change anything, and the rest are ignored.
+priv fn follow(l: Landing, w: World, left: u64) -> u64 {
+    let stories: u64 = 1
+    if left == 0 { return stories }
+    for event in events() {
+        let next = l
+        let world = w
+        let out = next.handle(event)
+        // Something out of place changes nothing.
+        if out.is_empty() {
+            assert next == l
+            continue
+        }
+        if event is .Looked { seen } && seen.secret { world.secret = true }
+        for c in out {
+            assert !world.over
+            match c {
+                .Look => assert world.lent
+                .Lend => {
+                    assert !world.lent && event is .Looked { seen } && place(seen) == .Paste && !seen.cancelled
+                    world.lent = true
+                }
+                .Leave { .. } => {
+                    assert !world.secret && event is .Looked { seen } && !seen.cancelled
+                    world.left = true
+                }
+                .Press => {
+                    // Right after a look at the same window, with the words on the clipboard, and only once.
+                    assert world.lent && !world.pressed
+                    assert event is .Looked { seen } && place(seen) == .Paste && !seen.cancelled
+                    world.pressed = true
+                }
+                .TakeBack => {
+                    assert world.lent
+                    world.lent = false
+                }
+                .Done { end } => {
+                    world.over = true
+                    if end == .Pasted { assert world.pressed }
+                    if end == .Cancelled { assert !world.lent && !world.left && !world.pressed }
+                    // Secret words never stay behind, unless they were pasted or never got there.
+                    if world.secret && world.lent { assert end == .Pasted || end == .CopyFailed }
+                }
+            }
+        }
+        assert world.over == (next.state == .Over)
+        stories = stories + follow(next, world, left - 1)
+    }
+    stories
+}
+
+test "a cancelled or secret dictation never ends up where it shouldn't" {
+    assert follow(Landing {}, World {}, 5) > 300
+}
+
+test "once it's over nothing happens" {
+    for event in events() {
+        let l = Landing { state: .Over }
+        assert l.handle(event).is_empty() && l.state == .Over
+    }
+}
+
+test "where words go" {
+    let same = Seen { front: .Same }
+    assert place(same) == .Paste
+    assert place(Seen { secret: true, ..same }) == .Paste
+    assert place(Seen { front: .Other, secret: true }) == .Discard { why: .Other }
+    assert place(Seen { front: .Other }) == .Copy { why: .Other }
+    assert place(Seen { copy_only: true, ..same }) == .Copy { why: .CopyOnly }
+    assert front(41, 41) == .Same && front(41, 72) == .Other && front(0, 0) == .Unknown && front(-1, -1) == .Unknown
+}

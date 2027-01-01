@@ -88,7 +88,9 @@ let package = Package(
             dependencies: ["MorseCore", "MorseContext", modelCore, chatGPT]),
         .target(
             name: "MorseDictation",
-            dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseText", "MorseContext", "MorseModels"],
+            dependencies: [
+                "MorseAudio", "MorseCore", "MorseSpeech", "MorseText", "MorseContext", "MorseModels", "MorseTextCore",
+            ],
             resources: [.copy("Resources/starter-words.txt"), .copy("Resources/starter-code-only.txt")]),
         .target(name: "MorseMacPaste", dependencies: ["MorseCore", "MorseDictation"]),
         // Notes on calls: noticing one, recording both sides, who said what, the write-up.

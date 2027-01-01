@@ -297,3 +297,19 @@ pub fn c_key_listening(state: [u64]) -> u64 {
     if state.len < 5 { return 0 }
     if key_machine(state).listening() { 1 } else { 0 }
 }
+
+/// Where finished words go, for the processes in front when the dictation started and now. 1 to paste,
+/// 2 to copy, 3 for nowhere, then why in the next hex digit: not allowed, another app, unknown, no field.
+@export("morse_text_place")
+pub fn c_place(allowed: u32, secret: u32, no_field: u32, started: i32, now: i32) -> u64 {
+    let seen = morse.land.Seen { front: morse.land.front(started, now), allowed: allowed != 0, secret: secret != 0, no_field: no_field != 0 }
+    match morse.land.place(seen) {
+        .Paste => 1
+        .Copy { why } => 2 | why_code(why) << 4
+        .Discard { why } => 3 | why_code(why) << 4
+    }
+}
+
+priv fn why_code(why: morse.land.Why) -> u64 {
+    match why { .CopyOnly => 0, .NotAllowed => 1, .Other => 2, .Unknown => 3, .NoField => 4 }
+}

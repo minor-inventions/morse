@@ -1,5 +1,6 @@
 import MorseContext
 import MorseText
+import MorseTextCore
 
 /// The process at key-down and the privacy checks for this take. A matching
 /// process cannot establish that the same window or field still has focus.
@@ -55,13 +56,17 @@ public struct PasteTarget: Sendable {
         bundleID == "com.apple.loginwindow" ? nil : pid
     }
 
+    /// Decided in Core (land.blood), for Omarchy too.
     public func decision(frontPID: Int32?, allowed: Bool) -> Decision {
-        guard allowed else { return secret ? .discard(.privatePasteNotAllowed) : .copy(.pasteNotAllowed) }
-        guard let pid, pid > 0, let frontPID, frontPID > 0 else {
-            return secret ? .discard(.privatePasteStopped) : .copy(.pasteAppUnknown)
+        let code = morse_text_place(allowed ? 1 : 0, secret ? 1 : 0, noField ? 1 : 0, pid ?? 0, frontPID ?? 0)
+        switch (code & 15, code >> 4) {
+        case (1, _): return .paste(pid ?? 0, concealed: secret)
+        case (2, 1): return .copy(.pasteNotAllowed)
+        case (2, 2): return .copy(.pasteAppChanged)
+        case (2, 4): return .copyForLater
+        case (2, _): return .copy(.pasteAppUnknown)
+        case (_, 1): return .discard(.privatePasteNotAllowed)
+        default: return .discard(.privatePasteStopped)
         }
-        guard pid == frontPID else { return secret ? .discard(.privatePasteStopped) : .copy(.pasteAppChanged) }
-        if noField { return secret ? .discard(.privatePasteStopped) : .copyForLater }
-        return .paste(pid, concealed: secret)
     }
 }
