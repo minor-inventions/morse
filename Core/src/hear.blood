@@ -69,9 +69,9 @@ priv fn talking(levels: [f32], i: u64, loudest: f32) -> bool {
     if level < FAINT && level < loudest * LEAST { return false }
     let start = if i > AROUND { i - AROUND } else { 0 }
     let around = room(levels[start..std.num.min<u64>(i + AROUND, levels.len)])
+    // The quiet after a fan stops says nothing about the fan, so what's faint has to stand out from before it too.
+    if level < SPEECH { around = std.num.max<f32>(around, room(levels[start..i + 1])) }
     if level >= FAINT && level >= around * STANDS_OUT { return true }
-    // The quiet after a fan stops says nothing about the fan.
-    if level < FAINT { around = std.num.max<f32>(around, room(levels[start..i + 1])) }
     let most = std.num.max<f32>(SPEECH, std.num.min<f32>(around * OVER_ROOM, std.num.min<f32>(loudest * PLENTY, CERTAIN)))
     level >= std.num.min<f32>(most, std.num.max<f32>(loudest * LEAST, around * ABOVE_ROOM))
 }
