@@ -77,7 +77,7 @@ pub enum Command {
 pub enum State {
     Ready
     /// Waiting for the clipboard. To paste, or only to copy, and why.
-    Putting { secret: bool, why: Option<Why> }
+    Putting { secret: bool, why: Option<Why>, copy_only: bool }
     /// Looking once more, as the clipboard can take a while.
     Checking { secret: bool, why: Option<Why>, ok: bool }
     Pressing { secret: bool }
@@ -98,15 +98,15 @@ pub fn Landing.handle(mut l: Landing, event: Event) -> Vec<Command> {
                     .Copy { why: w } => .Some(w)
                     .Discard { why: w } => return l.end(.Discarded { why: w })
                 }
-                l.state = .Putting { secret: seen.secret, why }
+                l.state = .Putting { secret: seen.secret, why, copy_only: seen.copy_only }
                 [.Put { hidden: why != .Some(.CopyOnly) }]
             }
             _ => []
         }
-        .Putting { secret, why } => match event {
+        .Putting { secret, why, copy_only } => match event {
             .Put { ok } => {
-                // A copy is all the user wanted, and it's in their clipboard history now.
-                if why == .Some(.CopyOnly) { return l.end(if ok { .Copied { why: .CopyOnly } } else { .CopyFailed }) }
+                // A copy is all the user ever wanted, so that was it.
+                if copy_only { return l.end(if ok { .Copied { why: why ?? .CopyOnly } } else { .CopyFailed }) }
                 l.state = .Checking { secret, why, ok }
                 [.Look]
             }

@@ -26,6 +26,12 @@ priv struct World {
     hidden: bool = false
     pressing: bool = false
     secret: bool = false
+    copy_only: bool = false
+}
+
+/// Not by asking the rules.
+priv fn may_paste(seen: Seen) -> bool {
+    seen.front == .Same && seen.allowed && !seen.no_field && !seen.cancelled && !seen.copy_only
 }
 
 /// What has to come of `event`, whatever the rules are made of.
@@ -46,14 +52,16 @@ priv fn check(w: World, event: Event, out: [Command]) -> World {
             .Look => assert event is .Put { .. }
             .Put { hidden } => {
                 // Only a copy the user asked for, where they asked for it, goes in clipboard history.
-                assert !world.asked && event is .Looked { seen } && !seen.cancelled && (!seen.secret || place(seen) == .Paste) && hidden == (place(seen) != .Copy { why: .CopyOnly })
+                assert !world.asked && event is .Looked { seen } && !seen.cancelled && (!seen.secret || may_paste(seen))
+                assert event is .Looked { seen: at } && hidden == !(at.copy_only && at.front == .Same && at.allowed)
                 world.asked = true
+                if event is .Looked { seen: first } { world.copy_only = first.copy_only }
                 world.hidden = hidden
             }
             .Press => {
                 // Right after a look at the same window, with the words really on the clipboard, and only once.
                 assert world.put == .Some(true) && !world.pressing
-                assert event is .Looked { seen } && place(seen) == .Paste && !seen.cancelled
+                assert event is .Looked { seen } && may_paste(seen)
                 world.pressing = true
             }
             .TakeBack => {
@@ -64,6 +72,8 @@ priv fn check(w: World, event: Event, out: [Command]) -> World {
         }
     }
     if event is .Looked { seen } && seen.cancelled { assert end == .Some(.Cancelled) && !world.there }
+    // The clipboard can take a while, so a cancel always gets one more chance. A copy the user asked for is the end.
+    if event is .Put { .. } { assert if world.copy_only { end is .Some(_) && world.there } else { out == [.Look] } }
     if event is .Pressed { ok } { assert end == .Some(if ok { End.Pasted } else { .PressFailed }) }
     if end is .Some(e) {
         match e {
