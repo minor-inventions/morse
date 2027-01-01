@@ -342,6 +342,7 @@ private struct SearchResults: View {
                 installed.removeAll { $0 == app }
                 unopened = app.name
                 finder.again()
+                tell()
             }
         }
     }

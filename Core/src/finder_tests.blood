@@ -104,8 +104,10 @@ test "what's ready comes first, and Return opens it without waiting" {
     let h = answered()
     let _ = h.handle(.Down, 150)
     let _ = h.handle(.Typed { text: "prices" }, 200)
-    assert h.chosen == 0
+    // What's still on screen keeps its highlight.
+    assert h.chosen == 1
     let _ = h.handle(.Ready { count: 3 }, 201)
+    assert h.chosen == 0
     let _ = h.handle(.Down, 202)
     let _ = h.handle(.Down, 203)
     let _ = h.handle(.Ready { count: 1 }, 204)
@@ -130,6 +132,7 @@ test "an app that comes late doesn't take over from a line the user picked" {
     // With nothing there to pick, a key picks nothing.
     let h = Finder {}
     let _ = h.handle(.Down, 0)
+    assert !h.picked
     let _ = h.handle(.Ready { count: 2 }, 1)
     assert h.chosen == 0
 }
@@ -145,4 +148,38 @@ test "when there's something else to search, it asks again and a Return still co
     assert f.handle(.Found { number: 3, count: .Some(1) }, 240) == [Command.Open { index: 0 }, .Close]
     let empty = Finder {}
     assert empty.handle(.Changed, 0).is_empty()
+}
+
+test "whatever happens in whatever order, what's chosen is there, and an app that matches opens first" {
+    let seed: u64 = 7
+    for round in 0u64..400 {
+        let f = Finder {}
+        let asked: u64 = 0
+        for step in 0u64..40 {
+            seed = (seed * 48271) % 2147483647
+            let n = seed / 16 % 4
+            let typed = f.text.clone()
+            let before = (f.chosen, f.picked, f.ready)
+            let event: Event = match seed % 9 {
+                0 => .Typed { text: "$n" }
+                1 => .Tick
+                2 => .Found { number: asked, count: .Some(n) }
+                3 => .Found { number: asked, count: .None }
+                4 => .Ready { count: n }
+                5 => .Up
+                6 => .Down
+                7 => .Changed
+                _ => if n == 0 { .Return } else { .Show { index: n } }
+            }
+            let out = f.handle(event.clone(), round * 10_000 + step * 70)
+            for command in out {
+                if command is .Ask { number, .. } { asked = number }
+                if command is .Open { index } { assert index < f.ready + f.found && index == f.chosen }
+            }
+            assert f.chosen < std.num.max<u64>(f.ready + f.found, 1)
+            if event is .Ready { count } { if count != 0 && !f.picked && !before.1 { assert f.chosen == 0 || before.0 < before.2 } }
+            if f.text != typed && f.ready != 0 && !f.picked { assert f.chosen == 0 || f.chosen >= f.ready }
+            if f.over { break }
+        }
+    }
 }

@@ -66,11 +66,14 @@ struct MeetingFinderTests {
         #expect(finder.chosen == 0 && finder.chosenLine == nil)
         finder.handle(.submit)
         #expect(finder.outcome == .ready(0))
-        // It didn't open: the window goes on.
+        // It didn't open: the window goes on, with what's typed by now.
+        finder.handle(.typed("full"))
         finder.again()
+        finder.handle(.ready(0))
         #expect(finder.outcome == nil)
         try await clock.waitForTimers(1)
-        try await search(finder, "calendar ")
+        try await search(finder, "full ")
+        #expect(finder.chosenLine == finder.lines.first)
         finder.open(try #require(finder.lines.first))
         #expect(finder.outcome == .line(finder.lines[0]))
     }

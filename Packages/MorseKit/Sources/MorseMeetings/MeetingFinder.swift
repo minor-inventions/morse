@@ -80,15 +80,14 @@ public final class MeetingFinder {
         handle(.changed)
     }
 
-    /// Starts over with what's typed, as when what was chosen didn't open.
+    /// Starts over with what's typed, as when what was chosen didn't open. Say again what's ready.
     public func again() {
-        let (text, ready) = (finder.text, finder.ready)
+        let text = finder.text
         stop()
         finder = Finder()
         lines = []
         outcome = nil
         handle(.typed(text))
-        handle(.ready(ready))
     }
 
     /// Call it when the window closes.

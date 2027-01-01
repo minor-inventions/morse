@@ -68,8 +68,9 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             // An answer to what was typed before is no answer to this.
             f.waiting = false
             f.eager = false
-            f.chosen = 0
             f.picked = false
+            // What was found stays as it is until the answer to this.
+            if f.chosen < f.ready { f.chosen = 0 }
             if text.is_empty() {
                 f.due = .None
                 f.show(0, .Nothing)
@@ -86,9 +87,9 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             []
         }
         .Ready { count } => {
-            // What was chosen stays chosen. The first of what's found wasn't, until the user picks it.
+            // What the user picked stays chosen. Otherwise these come first.
             if f.chosen >= f.ready {
-                if f.chosen != 0 || f.picked && f.found != 0 { f.chosen = f.chosen - f.ready + count }
+                if f.picked || count == 0 { f.chosen = f.chosen - f.ready + count } else { f.chosen = 0 }
             } else if f.chosen >= count { f.chosen = 0; f.picked = false }
             f.ready = count
             []
@@ -98,8 +99,8 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             // A Return still waiting gets its answer from what's there now.
             if f.text.is_empty() { [] } else { f.ask() }
         }
-        .Up => { f.picked = true; f.chosen = f.chosen.saturating_sub(1); [] }
-        .Down => { f.picked = true; if f.chosen + 1 < f.ready + f.found { f.chosen += 1 }; [] }
+        .Up => { f.picks(); f.chosen = f.chosen.saturating_sub(1); [] }
+        .Down => { f.picks(); if f.chosen + 1 < f.ready + f.found { f.chosen += 1 }; [] }
         .Show { index } => { if index < f.ready + f.found { f.chosen = index; f.picked = true }; [] }
         .Return => {
             // What's ready is for what's typed now.
@@ -114,6 +115,9 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
         .Escape => { f.over = true; [.Close] }
     }
 }
+
+/// With nothing there, a key picks nothing.
+priv fn Finder.picks(mut f: Finder) { if f.ready + f.found != 0 { f.picked = true } }
 
 priv fn Finder.show(mut f: Finder, found: u64, says: Says) {
     f.found = found
