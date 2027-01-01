@@ -15,8 +15,8 @@ priv const ABOVE_ROOM: f32 = 2.0
 /// And at least this much of the loudest moment.
 priv const LEAST: f32 = 0.05
 /// But what's loud enough to be speech always counts, however loud a bump before it was. Only a room about as
-/// loud as that raises it, to this many times the room (of 1.5 to 2 on real speech, the least that still cuts
-/// every quiet end), and to at most this much of the loudest moment or this loud: someone who never pauses
+/// loud as that raises it, to this many times the room (of 1.3 to 2 on real speech, the least that still cuts
+/// nearly every quiet end), and to at most this much of the loudest moment or this loud: someone who never pauses
 /// leaves no room to hear.
 priv const OVER_ROOM: f32 = 1.6
 priv const PLENTY: f32 = 0.25
@@ -48,11 +48,12 @@ pub fn loudness(sound: [f32]) -> f32 {
     std.f64.sqrt(sum / sound.len.to_f64()).to_f32()
 }
 
-/// How loud it is when nobody talks: a tenth of the time it's quieter than this.
+/// How loud it is when nobody talks: in the last ten seconds, a tenth of the time it's quieter than this. Not
+/// before, as a fan may have stopped or started since.
 priv fn room(levels: Vec<f32>) -> f32 {
     // None is below 0, so their bits are in the same order as they are.
     let sorted: Vec<u32> = []
-    for l in levels { sorted.push(l.to_bits()) }
+    for i in (if levels.len() > 100 { levels.len() - 100 } else { 0 })..levels.len() { sorted.push(levels[i].to_bits()) }
     sorted.sort()
     std.f32.from_bits(sorted[(sorted.len() - 1) / 10])
 }

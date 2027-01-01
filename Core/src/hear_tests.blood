@@ -43,6 +43,13 @@ test "a steady hum isn't talking" {
     assert heard(sound([(100, 0.05), (1100, 0.0021)])).to == 100 * PART
 }
 
+test "a fan that stops or starts changes nothing" {
+    let stops = heard(sound([(200, 0.02), (200, 0.003), (15, 0.0003), (8, 0.004), (5, 0.0003)]))
+    assert stops.to == 423 * PART
+    let starts = heard(sound([(200, 0.0004), (20, 0.02), (1200, 0.0014)]))
+    assert starts.to == 220 * PART
+}
+
 test "a click at the very end isn't speech" {
     let quiet = sound([(10, 0.0002)])
     for _ in 0..16 { quiet.push(0.012) }
