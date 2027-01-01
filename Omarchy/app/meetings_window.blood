@@ -541,7 +541,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
 
 @tag("native")
 test "meeting window selects a source, waits for the recorder and opens its saved transcript" {
-    provide { std.sys.Host, ui.WindowHost, Engine } {
+    provide { std.sys.Host, ui.WindowHost } {
         let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
         let script = "$root/recorder.py"
         let name = "2026-12-31 10.20.45-abcdefgh.json"
