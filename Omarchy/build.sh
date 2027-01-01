@@ -4,7 +4,7 @@
 #   build.sh          the app
 #   build.sh test     its tests
 #   build.sh test-settings    native Blood UI input tests, with clang
-# The app needs clang (`mise use -g conda:clang` if you have none). BLOOD_CC names another one.
+# Blood UI embeds its shaders with C23 #embed. BLOOD_CC selects the compiler.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 scratch=()
@@ -13,7 +13,18 @@ trap 'rm -rf ${scratch[@]+"${scratch[@]}"}' EXIT
 . scripts/blood.sh
 [[ $platform == linux-x86_64 ]] || { echo "omarchy: builds on 64-bit x86 Linux only" >&2; exit 1; }
 clang=${BLOOD_CC:-clang}
-[[ ${1:-} == test ]] || "$clang" --version >/dev/null 2>&1 || { echo "omarchy: needs a working clang; try \`mise use -g conda:clang\`" >&2; exit 1; }
+if [[ ${1:-} != test ]]; then
+    if ! "$clang" --no-default-config -std=c23 -x c -fsyntax-only - <<'C'
+static const char version[] = {
+#embed "VERSION" suffix(,)
+    0
+};
+C
+    then
+        echo "omarchy: Blood UI needs C23 #embed. Set BLOOD_CC to Clang 19 or newer." >&2
+        exit 1
+    fi
+fi
 find_blood
 
 # get NAME URL SHA256: `$cache/NAME`, downloaded if it isn't there.

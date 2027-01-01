@@ -10,8 +10,11 @@ which runs Cohere Transcribe 2 Nano on the graphics chip, or on the processor wi
 
 ## Install
 
+Blood UI needs Clang 19 or newer for C23 `#embed`. Install it with `mise use -g conda:clang`
+or set `BLOOD_CC` to an existing compiler. CI uses `/usr/bin/clang-20`.
+
 ```sh
-./build.sh                          # needs clang: `mise use -g conda:clang`. ./build.sh test runs the tests
+./build.sh                          # ./build.sh test runs the portable tests
 ./install.sh                        # downloads 530 MB for speech and 529 MB for cleanup
 omarchy default dictation morse     # or Setup > Defaults > Dictation
 ```
