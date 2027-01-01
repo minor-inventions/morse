@@ -119,10 +119,12 @@ private struct SearchResults: View {
                 .textFieldStyle(.roundedBorder).focused($focused)
                 .onAppear { focused = true }
                 .onSubmit {
+                    // Fast typing can report its last change after Return.
+                    tell()
                     if looksForApps, installed.isEmpty, !finder.picked {
                         opensWhenListed = text
                     } else {
-                        submit()
+                        finder.handle(.submit)
                     }
                 }
                 .onKeyPress(keys: [.upArrow, .downArrow]) { key in
@@ -137,7 +139,6 @@ private struct SearchResults: View {
                     return .handled
                 }
                 .onChange(of: text, initial: true) {
-                    // Fast typing can report its last change after Return.
                     if opensWhenListed != text { opensWhenListed = nil }
                     tell()
                 }
@@ -246,7 +247,10 @@ private struct SearchResults: View {
         .task {
             guard looksForApps else { return }
             installed = await AppInventory.installed()
-            if !Task.isCancelled, opensWhenListed == text { submit() }
+            if !Task.isCancelled, opensWhenListed == text {
+                tell()
+                finder.handle(.submit)
+            }
             opensWhenListed = nil
         }
         .task(id: AppMatches.Lookup(text, in: installed, index: appIndex)) { await describe() }
@@ -316,11 +320,6 @@ private struct SearchResults: View {
     private func tell() {
         finder.handle(.typed(text))
         finder.handle(.ready(apps.count))
-    }
-
-    private func submit() {
-        tell()
-        finder.handle(.submit)
     }
 
     private func act() {

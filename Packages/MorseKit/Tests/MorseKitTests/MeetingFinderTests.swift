@@ -52,10 +52,20 @@ struct MeetingFinderTests {
         #expect(finder.lines.allSatisfy { $0.meeting == pricing.id && $0.title == "Stripe" })
         #expect(finder.chosenLine == finder.lines[0])
         finder.handle(.down)
-        #expect(finder.chosenLine == finder.lines[1])
+        #expect(finder.chosenLine == finder.lines[1] && finder.picked)
         finder.handle(.up)
         finder.handle(.submit)
         #expect(finder.outcome == .line(finder.lines[0]))
+    }
+
+    @Test func aPickDoesntOutliveWhatWasTyped() async throws {
+        let finder = finder([meeting("One", ["Pricing.", "Flat pricing."])])
+        try await search(finder, "pricin")
+        finder.handle(.down)
+        #expect(finder.picked)
+        // Return now waits for the apps again.
+        finder.handle(.typed("pricing"))
+        #expect(!finder.picked)
     }
 
     @Test func appsComeFirst() async throws {
