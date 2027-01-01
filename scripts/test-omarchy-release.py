@@ -40,23 +40,24 @@ class Releases(unittest.TestCase):
             self.uploads[args[2]] = {Path(x).name: Path(x).read_bytes() for x in args if x.startswith("/")}
             self.drafts.add(args[2])
             return b""
-        if args[:2] == ("release", "edit"):
-            self.assertIn("--draft=false", args)
-            self.assertIn("--latest=false", args)
-            self.drafts.remove(args[2])
-            if self.lost == "edit":
-                self.lost = None
-                raise subprocess.CalledProcessError(1, "gh", stderr=b"HTTP 502")
-            return b""
-        if args[:2] == ("release", "view"):
-            if args[2] not in self.uploads:
-                raise subprocess.CalledProcessError(1, "gh", stderr=b"release not found")
-            return json.dumps(dict(isDraft=args[2] in self.drafts, isPrerelease="-beta." in args[2],
-                assets=[dict(name=k, state="uploaded" if v else "starter", digest="sha256:" + hashlib.sha256(v).hexdigest())
-                        for k, v in self.uploads[args[2]].items()])).encode()
         self.assertEqual(args[0], "api")
         if self.lost == "refs":
             raise subprocess.CalledProcessError(1, "gh", stderr=b"HTTP 502")
+        if "/releases" in args[1]:
+            releases = [dict(id=n, tag_name=name, draft=name in self.drafts, prerelease="-beta." in name, assets=[
+                            dict(name=k, state="uploaded" if v else "starter", digest="sha256:" + hashlib.sha256(v).hexdigest())
+                            for k, v in files.items()]) for n, (name, files) in enumerate(self.uploads.items())]
+            if "/releases?" in args[1]:
+                return b"".join(json.dumps(release).encode() + b"\n" for release in releases)
+            release = releases[int(args[1].rsplit("/", 1)[1])]
+            if "PATCH" in args:
+                self.assertIn("draft=false", args)
+                self.assertIn("make_latest=false", args)
+                self.drafts.remove(release["tag_name"])
+                if self.lost == "publish":
+                    self.lost = None
+                    raise subprocess.CalledProcessError(1, "gh", stderr=b"HTTP 502")
+            return json.dumps(release).encode()
         prefix = args[1].split("/git/matching-refs/tags/")[1]
         return json.dumps([{"ref": "refs/tags/" + t} for t in self.uploads
                            if t.startswith(prefix) and t not in self.drafts]).encode()
@@ -101,7 +102,7 @@ class Releases(unittest.TestCase):
 
     def test_lost_publish_answer_keeps_the_release(self):
         for channel in ("beta", "stable"):
-            self.lost = "edit"
+            self.lost = "publish"
             self.offer(channel)
         self.assertFalse(self.drafts)
 

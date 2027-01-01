@@ -292,13 +292,15 @@ def download(item):
 
 
 def existing(tag, github=gh):
-    """The release at this tag, or None. A failed read raises; it never looks like "not there"."""
-    try:
-        return json.loads(github("release", "view", tag, "--repo", REPO, "--json", "isDraft,isPrerelease,assets"))
-    except subprocess.CalledProcessError as error:
-        if b"release not found" not in (error.stderr or b""):
-            raise
-        return None
+    """The release at this tag, or its draft, or None. Lists them all, because `gh release view`
+    can say "not found" when reading a draft failed."""
+    lines = github("api", f"repos/{REPO}/releases?per_page=100", "--paginate",
+                   "--jq", ".[] | {id, tag_name, draft, prerelease, assets: [.assets[] | {name, size, state, digest}]}")
+    found = [release for release in map(json.loads, lines.splitlines()) if release["tag_name"] == tag]
+    published = [release for release in found if not release["draft"]]
+    if not published and len(found) > 1:
+        raise ValueError(f"More than one draft of {tag}. Delete them, never a published release, and run this again")
+    return next(iter(published or found), None)
 
 
 def digest(path):
@@ -306,7 +308,7 @@ def digest(path):
 
 
 def matches(found, files, prerelease, draft=False):
-    return (bool(found) and found["isDraft"] in (False, draft) and found["isPrerelease"] == prerelease
+    return (bool(found) and found["draft"] in (False, draft) and found["prerelease"] == prerelease
             and {a["name"]: a.get("digest") for a in found["assets"]}
             == {p.name: "sha256:" + digest(p) for p in files})
 
@@ -319,23 +321,27 @@ def different(tag):
 def upload(github, tag, title, notes, files, prerelease=False, latest=False):
     """Publish exactly these files at this tag, or finish doing so. They go up as a draft first:
     when `gh release create` loses the answer to its last step, it deletes the release, even one
-    that went live."""
+    that went live. From then on it's that one release by id: a tag can have other drafts."""
     found = existing(tag, github)
-    # Drafts have no tag, and unlike `release view` a failed read of the tags can't look like no release.
-    refs = json.loads(github("api", f"repos/{REPO}/git/matching-refs/tags/{tag}"))
-    if found is None and not any(ref["ref"] == f"refs/tags/{tag}" for ref in refs):
+    if found is None:
         github("release", "create", tag, "--repo", REPO, "--draft", *(["--prerelease"] if prerelease else []),
                "--title", title, "--notes", notes or title, *map(str, files))
-        found = existing(tag, github)
+        for attempt in range(6):  # a new draft can take a moment to be listed
+            found = existing(tag, github)
+            if found:
+                break
+            time.sleep(attempt + 1)
     if not matches(found, files, prerelease, draft=True):
         raise different(tag)
-    if found["isDraft"]:
+    if found["draft"]:
+        release = f"repos/{REPO}/releases/{found['id']}"
         try:
-            github("release", "edit", tag, "--repo", REPO, "--draft=false", "--latest" if latest else "--latest=false")
+            github("api", release, "--method", "PATCH", "-F", "draft=false", "-f", f"make_latest={str(latest).lower()}")
         except subprocess.CalledProcessError:
-            found = existing(tag, github)
-            if not found or found["isDraft"]:
+            if json.loads(github("api", release))["draft"]:
                 raise
+        if not matches(json.loads(github("api", release)), files, prerelease):
+            raise different(tag)
 
 
 def promote(folder, version, build, notes, github=gh):
@@ -345,10 +351,10 @@ def promote(folder, version, build, notes, github=gh):
     require_requested_run()
     xml = validate_stable(folder, version, build)
     release = existing(f"v{version}", github)
-    if release is not None and not release["isDraft"]:
+    if release is not None and not release["draft"]:
         assets = {asset["name"]: asset["size"] for asset in release["assets"]}
         published = github("release", "download", f"v{version}", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
-        if (release["isPrerelease"] or download(published) != download(xml)
+        if (release["prerelease"] or download(published) != download(xml)
                 or assets.get("Morse.dmg") != (folder / "Morse.dmg").stat().st_size):
             raise ValueError(f"Morse {version} is already out, but not as these files")
         print(f"Morse {version} was already published")

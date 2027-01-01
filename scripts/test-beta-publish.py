@@ -22,34 +22,39 @@ def feed(build, channel="beta", short="0.4.0-beta.221"):
 
 class Releases:
     """The releases repo's releases. `lost` is a publish whose answer never arrives: True if it
-    went through anyway, False if it didn't."""
+    went through anyway, False if it didn't. `swap` changes the release's files as it publishes."""
 
-    def __init__(self, lost=None):
-        self.found, self.lost = {}, lost
+    def __init__(self, *found, lost=None, swap=None):
+        self.found, self.lost, self.swap = list(found), lost, swap
 
     def __call__(self, *args):
         """An answer, or None for anything that isn't about releases."""
-        if "/git/matching-refs/tags/" in args[1]:
-            return json.dumps([{"ref": "refs/tags/" + tag} for tag, r in self.found.items()
-                               if not r["isDraft"]]).encode()
-        if args[:2] == ("release", "view"):
-            if args[2] not in self.found:
-                raise subprocess.CalledProcessError(1, "gh", b"", b"release not found")
-            return json.dumps(self.found[args[2]]).encode()
         if args[:2] == ("release", "create"):
-            assert "--draft" in args and args[2] not in self.found
+            assert "--draft" in args
             files = [Path(arg) for arg in args if arg.startswith("/")]
-            self.found[args[2]] = dict(isDraft=True, isPrerelease="--prerelease" in args, assets=[
-                dict(name=f.name, size=f.stat().st_size, digest="sha256:" + beta.digest(f)) for f in files])
+            self.found.append(dict(id=len(self.found) + 1, tag_name=args[2], draft=True,
+                                   prerelease="--prerelease" in args, assets=[asset(f) for f in files]))
             return b""
-        if args[:2] == ("release", "edit"):
-            assert "--draft=false" in args
+        path = args[1].split(f"repos/{beta.REPO}/releases")
+        if args[0] != "api" or len(path) != 2:
+            return None
+        if path[1].startswith("?"):
+            assert "--paginate" in args
+            return b"".join(json.dumps(release).encode() + b"\n" for release in self.found)
+        release, = [r for r in self.found if path[1] == f"/{r['id']}"]
+        if "PATCH" in args:
+            assert "draft=false" in args
             lost, self.lost = self.lost, None
             if lost is not False:
-                self.found[args[2]]["isDraft"] = False
+                release["draft"] = False
+                release["assets"] = self.swap or release["assets"]
             if lost is not None:
                 raise subprocess.CalledProcessError(1, "gh", b"", b"HTTP 502")
-            return b""
+        return json.dumps(release).encode()
+
+
+def asset(path):
+    return dict(name=path.name, size=path.stat().st_size, state="uploaded", digest="sha256:" + beta.digest(path))
 
 
 class Publication(unittest.TestCase):
@@ -66,9 +71,9 @@ class Publication(unittest.TestCase):
         self.queue_runs = b'["success"]'
 
     def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None, released="0.3.6",
-                 landed=None, unreadable=0, uploaded=None):
+                 landed=None, unreadable=0, uploaded=()):
         changed = False
-        self.releases.found = dict(uploaded or {})
+        self.releases.found = list(uploaded)
 
         def github(*args, payload=None, token=None):
             nonlocal changed, unreadable
@@ -84,8 +89,8 @@ class Publication(unittest.TestCase):
                 self.assertIn("--prerelease", args)
                 if fail_upload:
                     raise RuntimeError("upload failed")
-            if args[0:2] == ("release", "edit"):
-                self.assertIn("--latest=false", args)
+            if "PATCH" in args:
+                self.assertIn("make_latest=false", args)
             if (answer := self.releases(*args)) is not None:
                 return answer
             if "PUT" in args:
@@ -121,8 +126,8 @@ class Publication(unittest.TestCase):
             if args[:2] == ("release", "create"):
                 self.assertIn("--prerelease", args)
                 self.assertEqual(args[2], "v" + name)
-            if args[:2] == ("release", "edit"):
-                self.assertIn("--latest=false", args)
+            if "PATCH" in args:
+                self.assertIn("make_latest=false", args)
             if (answer := self.releases(*args)) is not None:
                 return answer
             self.assertEqual(args[1], f"repos/{beta.REPO}/contents/development/appcast.xml")
@@ -144,7 +149,7 @@ class Publication(unittest.TestCase):
     def test_creates_prerelease_before_advancing_feed(self):
         for prev in [None, "220.1"]:
             self.run_beta(previous=prev)
-            self.assertEqual(self.calls[-2][:2], ("release", "edit"))
+            self.assertIn("PATCH", self.calls[-3])
             self.assertIn("PUT", self.calls[-1])
 
     def merged(self, commit="a" * 40):
@@ -155,7 +160,7 @@ class Publication(unittest.TestCase):
             self.calls.clear()
             with patch.dict(self.env, env):
                 self.run_beta()
-            self.assertEqual(self.calls[-2][:2], ("release", "edit"))
+            self.assertIn("PATCH", self.calls[-3])
         args, token = self.queue_query
         self.assertTrue(args[1].endswith(f"head_sha={'a' * 40}"))
         self.assertIn('.event == "merge_group" and (.head_branch | startswith("gh-readonly-queue/main/"))', args[-1])
@@ -290,7 +295,7 @@ class Publication(unittest.TestCase):
                 self.run_beta(released=released)
         self.assertFalse(any("create" in call or "PUT" in call for call in self.calls))
         self.run_beta(released="0.3.9")
-        self.assertEqual(self.calls[-2][:2], ("release", "edit"))
+        self.assertIn("PATCH", self.calls[-3])
 
     def test_a_lost_publish_answer_never_loses_or_offers_the_wrong_release(self):
         self.releases.lost = True
@@ -302,13 +307,55 @@ class Publication(unittest.TestCase):
             self.run_beta()
         self.assertFalse(any("PUT" in call or "delete" in call for call in self.calls))
 
+    def earlier(self, **changes):
+        """This build's release from an earlier run, complete unless told otherwise."""
+        return dict(id=9, tag_name="v0.4.0-beta.221", draft=True, prerelease=True,
+                    assets=[asset(self.folder / name) for name in ("Morse.dmg", "appcast.xml")]) | changes
+
+    def rebuilt(self):
+        """The same names and sizes, with another DMG."""
+        dmg, xml = self.earlier()["assets"]
+        return [dict(dmg, digest="sha256:other"), xml]
+
     def test_a_rebuild_never_replaces_or_offers_an_earlier_upload(self):
         for draft in (True, False):
             self.calls.clear()
-            earlier = dict(isDraft=draft, isPrerelease=True, assets=[dict(name="Morse.dmg", digest="sha256:other")])
             with self.assertRaisesRegex(ValueError, "delete the draft"):
-                self.run_beta(uploaded={"v0.4.0-beta.221": earlier})
-            self.assertFalse(any(word in call for call in self.calls for word in ("create", "edit", "PUT")))
+                self.run_beta(uploaded=[self.earlier(draft=draft, assets=self.rebuilt())])
+            self.assertFalse(any(word in call for call in self.calls for word in ("create", "PATCH", "PUT")))
+            self.calls.clear()
+            self.run_beta(uploaded=[self.earlier(draft=draft)])  # the same files finish
+            self.assertEqual(any("PATCH" in call for call in self.calls), draft)
+            self.assertIn("PUT", self.calls[-1])
+
+    def test_different_live_files_never_reach_the_feed(self):
+        for lost in (None, True):
+            self.calls.clear()
+            self.releases = Releases(lost=lost, swap=self.rebuilt())
+            with self.assertRaisesRegex(ValueError, "its files differ"):
+                self.run_beta()
+            self.assertFalse(any("PUT" in call for call in self.calls))
+
+    def test_two_drafts_of_one_build_stop_the_run(self):
+        self.calls.clear()
+        with self.assertRaisesRegex(ValueError, "More than one draft"):
+            self.run_beta(uploaded=[self.earlier(), self.earlier(id=8, assets=self.rebuilt())])
+        self.assertFalse(any(word in call for call in self.calls for word in ("create", "PATCH", "PUT")))
+
+    def test_waits_for_a_new_draft_to_show_up(self):
+        hidden = [2]
+        real = Releases.__call__
+
+        def slow(releases, *args):
+            if releases.found and "/releases?" in args[1] and hidden[0]:
+                hidden[0] -= 1
+                return b""
+            return real(releases, *args)
+
+        with patch.object(Releases, "__call__", slow), patch.object(beta.time, "sleep") as sleep:
+            self.run_beta()
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(sum("create" in call for call in self.calls), 1)
 
     def test_failed_upload_leaves_feed_alone(self):
         with self.assertRaises(RuntimeError):
@@ -373,26 +420,25 @@ class Stable(unittest.TestCase):
         with self.assertRaises(ValueError):
             beta.validate_stable(self.folder, "0.4.0", "221.1")
 
-    def run_promote(self, published=None, stable="61", release=None, error=b"release not found"):
+    def run_promote(self, published=None, stable="61", release=None, error=None):
         out = self.folder / "appcast.xml"
-        release = release or dict(isDraft=False, isPrerelease=False, assets=[dict(name="Morse.dmg", size=3),
-                                                                          dict(name="appcast.xml", size=9)])
+        self.releases.found = []
+        if published is not None:
+            self.releases.found = [dict(id=1, tag_name="v0.4.0", draft=False, prerelease=False, assets=[
+                dict(name="Morse.dmg", size=3), dict(name="appcast.xml", size=9)]) | (release or {})]
+
         def github(*args, payload=None):
             self.calls.append(args)
-            if args[:3] == ("release", "view", "v0.4.0"):
-                if published is None and error == b"release not found":
-                    return self.releases(*args)
-                if published is None:
-                    raise subprocess.CalledProcessError(1, "gh", b"", error)
-                return json.dumps(release).encode()
+            if error and "/releases?" in args[1]:
+                raise subprocess.CalledProcessError(1, "gh", b"", error)
             if args[:3] == ("release", "download", "v0.4.0"):
                 return out.read_bytes() if published == "same" else published
             if args[:2] == ("release", "download"):
                 return feed(stable, "")
             if args[:2] == ("release", "create"):
                 self.assertNotIn("--prerelease", args)
-            if args[:2] == ("release", "edit"):
-                self.assertIn("--latest", args)
+            if "PATCH" in args:
+                self.assertIn("make_latest=true", args)
             return self.releases(*args)
 
         with patch.dict(os.environ, self.env, clear=True):
@@ -400,13 +446,20 @@ class Stable(unittest.TestCase):
 
     def test_publishes_as_latest(self):
         self.run_promote()
-        self.assertEqual(self.calls[-1][:3], ("release", "edit", "v0.4.0"))
-        self.assertFalse(self.releases.found["v0.4.0"]["isDraft"])
+        release, = self.releases.found
+        self.assertEqual((release["tag_name"], release["draft"]), ("v0.4.0", False))
 
     def test_a_lost_publish_answer_keeps_the_release(self):
         self.releases.lost = True
         self.run_promote()
-        self.assertFalse(self.releases.found["v0.4.0"]["isDraft"])
+        self.assertFalse(self.releases.found[0]["draft"])
+
+    def test_different_live_files_fail_the_promotion(self):
+        for lost in (None, True):
+            self.releases = Releases(lost=lost, swap=[dict(asset(self.folder / "Morse.dmg"), digest="sha256:other"),
+                                                      asset(self.folder / "appcast.xml")])
+            with self.assertRaisesRegex(ValueError, "its files differ"):
+                self.run_promote()
 
     def test_rerun_after_publishing_changes_nothing(self):
         # A later run writes another date into its feed; the release is still the same.
@@ -422,10 +475,10 @@ class Stable(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_promote(published, stable)
         # Same feed, but the release is missing its DMG, has another one, or isn't final.
-        for release in [dict(isDraft=False, isPrerelease=False, assets=[]),
-                        dict(isDraft=False, isPrerelease=False, assets=[dict(name="Morse.dmg", size=4)]),
-                        dict(isDraft=False, isPrerelease=True, assets=[dict(name="Morse.dmg", size=3)]),
-                        dict(isDraft=True, isPrerelease=False, assets=[dict(name="Morse.dmg", size=3)])]:
+        for release in [dict(assets=[]),
+                        dict(assets=[dict(name="Morse.dmg", size=4)]),
+                        dict(prerelease=True),
+                        dict(draft=True)]:
             with self.assertRaises(ValueError):
                 self.run_promote("same", release=release)
         # A failed read is not an absent release.
