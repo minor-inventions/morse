@@ -225,7 +225,51 @@ class CallSound:
                 return
 
 
-def capture(chosen, audio, follow, monitor, sound=None):
+class Loud:
+    """Says that someone could be heard, once in a while, so a recording nobody is in can end. Never what was heard."""
+    EVERY = 30
+    # 100 ms of 16 kHz mono.
+    FRAME = 1600
+
+    def __init__(self, level):
+        self.floor = (level * 32768) ** 2 * self.FRAME
+        self.sides = {}
+        self.heard = False
+        self.told = -self.EVERY
+
+    def hear(self, side, chunk, now):
+        if not self.floor:
+            return
+        # Half a sample, how loud this frame is so far, how much of it is left, and when it was last added to.
+        half, energy, left, last = self.sides.get(side, (b"", 0, self.FRAME, now))
+        if now - last > 1:
+            # It paused. What came before has had its say.
+            energy, left = 0, self.FRAME
+        sound = half + chunk
+        whole = len(sound) // 2 * 2
+        samples = array.array("h", sound[:whole])
+        at = 0
+        while at < len(samples):
+            part = samples[at:at + left]
+            at += len(part)
+            left -= len(part)
+            energy += sum(s * s for s in part)
+            loud = energy >= self.floor
+            self.heard = self.heard or loud
+            if loud or not left:
+                energy, left = 0, self.FRAME
+        self.sides[side] = sound[whole:], energy, left, now
+
+    def due(self, now):
+        if not self.heard or now - self.told < self.EVERY:
+            return False
+        self.heard = False
+        self.told = now
+        return True
+
+
+def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
+    loud = Loud(loud)
     gate = MuteGate(monitor, follow)
     gate.muted = bool(follow)
     decoder = codecs.getincrementaldecoder("utf8")()
@@ -255,6 +299,16 @@ def capture(chosen, audio, follow, monitor, sound=None):
             if side == "mic":
                 mic_fd = child.stdout.fileno()
         ready = False
+
+        def ended():
+            # Stop every source before waiting for the window's decision.
+            stack.close()
+            print("ended", flush=True)
+            while True:
+                command = sys.stdin.buffer.raw.readline()
+                if command not in (b"mute\n", b"unmute\n", b"end\n"):
+                    return command == b"save\n"
+
         deadline = time.monotonic() + 6
         while True:
             if not ready and time.monotonic() > deadline:
@@ -262,6 +316,8 @@ def capture(chosen, audio, follow, monitor, sound=None):
             if sound and sound.now != told:
                 told = sound.now
                 print(f"sound {told}", flush=True)
+            if loud.due(time.monotonic()):
+                print("loud", flush=True)
             for key, _ in events.select(0.25):
                 if key.data is None:
                     command = sys.stdin.buffer.raw.readline()
@@ -269,6 +325,8 @@ def capture(chosen, audio, follow, monitor, sound=None):
                         gate.manual = command == b"mute\n"
                         gate.apply(audio["mic"], mic_fd)
                         continue
+                    if ready and command == b"end\n":
+                        return ended()
                     return ready and command == b"save\n"
                 chunk = os.read(key.fd, 65536)
                 if key.data == "watch":
@@ -295,13 +353,9 @@ def capture(chosen, audio, follow, monitor, sound=None):
                 if not chunk:
                     if not ready:
                         raise OSError("Audio unavailable")
-                    # Stop every source before waiting for the window's decision.
-                    stack.close()
-                    print("ended", flush=True)
-                    while True:
-                        command = sys.stdin.buffer.raw.readline()
-                        if command not in (b"mute\n", b"unmute\n"):
-                            return command == b"save\n"
+                    return ended()
+                # Before the mute: someone who talks to others in the room is still there.
+                loud.hear(key.data, chunk, time.monotonic())
                 if len(audio) > 1 and not audio[key.data].tell():
                     audio[key.data].write(bytes(leading_silence(time.monotonic() - start, len(chunk))))
                 audio[key.data].write(gate.filter(chunk) if key.data == "mic" else chunk)
@@ -314,7 +368,7 @@ def app_home():
     return Path(os.environ.get("MORSE_HOME") or Path(__file__).resolve().parent)
 
 
-def record(root, call, mic, follow="", pid=0, hears=0):
+def record(root, call, mic, follow="", pid=0, hears=0, loud=0.0):
     home = app_home()
     env = dict(os.environ, LD_LIBRARY_PATH=str(home / "lib"))
     env.setdefault("MORSE_MODEL", str(Path(os.environ.get("MORSE_MODELS", home)) / "cohere-nano.gguf"))
@@ -332,7 +386,7 @@ def record(root, call, mic, follow="", pid=0, hears=0):
             except BlockingIOError:
                 print("busy", flush=True)
                 return
-            if not capture(chosen, audio, follow if monitor is not None else "", monitor, sound):
+            if not capture(chosen, audio, follow if monitor is not None else "", monitor, sound, float(loud)):
                 return
         print("writing", flush=True)
         tracks = {}
