@@ -70,6 +70,15 @@ test "faint last words after a loud start, and a fan that winds down" {
     assert heard(sound([(10, 0.05), (15, 0.00025), (10, 0.00182), (5, 0.00025)])).to == 35 * PART
     let winds = sound([(14, 0.02), (900, 0.0012), (5, 0.0008), (5, 0.0005), (100, 0.0003)])
     assert heard(winds).to < 120 * PART
+    // One that flickers up to where faint words start.
+    let flickers: Vec<(u64, f32)> = [(14, 0.02)]
+    for _ in 0..300 {
+        flickers.push((2, 0.0014))
+        flickers.push((1, 0.0017))
+    }
+    for level in [0.0011f32, 0.0008, 0.0005] { flickers.push((10, level)) }
+    flickers.push((300, 0.0003))
+    assert heard(sound(flickers)).to < 120 * PART
 }
 
 test "faint speech in a silent room, and one short word" {
