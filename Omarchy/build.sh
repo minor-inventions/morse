@@ -85,7 +85,7 @@ CC
     chmod +x "$work/cc/bin/clang"
     export BLOOD_CC=$work/cc/bin/clang
     if [[ -z ${1:-} ]]; then
-        "$PWD/scripts/build-cleaner.sh" "$out/cleaner"
+        "$PWD/scripts/build-cleaner.sh" "$out/cleaner" --meeting-search
         "$PWD/scripts/build-command.sh" "$out/morse-command"
     fi
 fi

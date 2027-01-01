@@ -42,7 +42,7 @@ Find files, photos, recordings and apps on this computer, by name or by descript
 today, in its own window. The `morse` command finds what was said in past meetings on the Mac and Omarchy, for
 people, scripts and agents over MCP. It only reads. On Omarchy a small panel on Ctrl+Shift+Space does the same and
 opens a meeting at that moment. The Mac's search window does too, beside apps and files,
-and finds them by what was meant once the search model is there. Next, Omarchy does too.
+and both panels find meetings by what was meant once the optional search model is there.
 Clipboard history, a calculator, window snapping and plugins are not part of it.
 
 ## Omarchy

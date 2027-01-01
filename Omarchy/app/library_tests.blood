@@ -24,7 +24,10 @@ test "opening, annotating and deleting a meeting leaves dictation and unrelated 
         assert saved_meetings(folder).len() == 1
         let .Some(doc) = open_meeting(folder, name) else { assert false; return }
         assert doc.call == "[0:01.0] Hello"
+        let print = "$folder/$name.meaning"
+        assert save_file(print, "old")
         assert doc.annotate(folder, name, "Send agenda")
+        assert !(std.sys.Fs.exists(print) ?? true)
         let .Some(reopened) = open_meeting(folder, name) else { assert false; return }
         assert reopened.note == "Send agenda" && reopened.call == doc.call
         assert doc.store(folder, name, "Send agenda", "Sam will send the agenda.")
@@ -33,11 +36,72 @@ test "opening, annotating and deleting a meeting leaves dictation and unrelated 
         assert !doc.annotate(folder, name, "Stale")
         let .Some(updated) = open_meeting(folder, name) else { assert false; return }
         assert updated.note == "New note" && updated.summary == "Sam will send the agenda."
+        assert save_file(print, "new")
         assert !doc.delete(folder, name)
+        assert std.sys.Fs.exists(print) ?? false
         assert open_meeting(folder, name) is .Some(_)
         assert updated.delete(folder, name)
+        assert !(std.sys.Fs.exists(print) ?? true)
         assert !doc.annotate(folder, name, "stale")
         assert saved_meetings(folder).is_empty()
         assert std.sys.Fs.exists("$folder/other.json") ?? false
+    }
+}
+
+@tag("native")
+test "clearing meeting search stops indexing and forgets even orphaned prints without touching notes" {
+    provide { std.sys.Host } {
+        let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
+        let folder = "$root/state/morse/meetings"
+        let name = "2026-01-10 09.20.30-abcdefgh.json"
+        let file = "$folder/$name"
+        let orphan = "$folder/2026-01-10 09.20.30-01234567.json.meaning"
+        assert search_revision(folder) is .Some(_)
+        assert set_meaning(folder, false)
+        assert search_revision(folder) is .None
+        assert set_meaning(folder, true)
+        assert search_revision(folder) is .Some(_)
+        assert save_file(file, "{}")
+        assert save_file("$file.meaning", "numbers")
+        assert save_file(orphan, "old")
+        assert save_file("$folder/other.json.meaning", "unrelated")
+        let before = search_revision(folder)
+        // A second Settings window may still show Turn on.
+        assert set_meaning(folder, true) && search_revision(folder) == before
+        assert has_meeting_prints(folder)
+        assert set_meaning(folder, false)
+        assert search_revision(folder) is .None
+        assert !has_meeting_prints(folder)
+        assert !(std.sys.Fs.exists("$file.meaning") ?? true)
+        assert !(std.sys.Fs.exists(orphan) ?? true)
+        assert std.sys.Fs.exists("$folder/other.json.meaning") ?? false
+        assert (std.sys.Fs.read_text(file) ?? "") == "{}"
+
+        // If one print can't be removed, the error is visible and the source still exists.
+        assert set_meaning(folder, true)
+        assert search_revision(folder) != before
+        std.sys.Fs.create_dir_mode("$file.meaning", 448) catch { _ => { assert false; return } }
+        assert save_file("$file.meaning/other", "keep")
+        let .Some(doc) = open_meeting(folder, name) else { assert false; return }
+        assert !doc.annotate(folder, name, "Oops")
+        assert !doc.delete(folder, name)
+        assert save_file(orphan, "unrelated meeting")
+        assert !set_meaning(folder, false)
+        assert search_revision(folder) is .None && has_meeting_prints(folder)
+        assert !(std.sys.Fs.exists(orphan) ?? true)
+        assert (std.sys.Fs.read_text(file) ?? "") == "{}"
+        assert (std.sys.Fs.read_text("$file.meaning/other") ?? "") == "keep"
+    }
+}
+
+@tag("native")
+test "an unreadable search setting disables indexing" {
+    provide { std.sys.Host } {
+        let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
+        let folder = "$root/broken/meetings"
+        std.sys.Fs.make_dir_all("$folder/meaning.state")?
+        assert search_revision(folder) is .None
+        assert !set_meaning(folder, true)
+        assert search_revision(folder) is .None
     }
 }

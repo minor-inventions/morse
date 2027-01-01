@@ -103,7 +103,7 @@ priv fn setup(mut v: ui.View<BookAction>, b: Book) {
         book_text(mut v, "heading", page_title(MEETINGS), t.ink, 25.0)
         control(mut v, "refresh", "Refresh", t, false, .Refresh)
     }
-    book_text(mut v, "intro", "Choose an app, a microphone, or both. Get everyone’s permission before recording.", t.ink, 14.0)
+    book_text(mut v, "intro", "Choose an app, a mic, or both. Get everyone’s permission to record.", t.ink, 14.0)
     v.scroll("choices", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
         for mic in [false, true] {
             book_text(mut v, if mic { "mic" } else { "app" }, if mic { "MICROPHONE" } else { "CALL AUDIO" }, t.accent, 13.0)
@@ -139,7 +139,7 @@ priv fn setup(mut v: ui.View<BookAction>, b: Book) {
             else { "Independent microphone. Muting the call app won’t mute Morse." }
         book_text(mut v, "warning", warning, if follows { t.ink } else { t.urgent }, 14.0)
     }
-    book_text(mut v, "privacy", "Only the transcript, notes and optional summary are kept.", t.ink.with_alpha(0.8), 13.0)
+    book_text(mut v, "privacy", "Audio is temporary. Morse saves transcripts and notes locally. Summaries and the local search index are optional.", t.ink.with_alpha(0.8), 13.0)
     control(mut v, "start", "Start recording", t, b.chosen.ready(), .Start)
 }
 
@@ -583,8 +583,7 @@ fn Book.go(mut b: Book, wanted: str) needs { std.sys.Fs } {
 /// meeting to open (`Book.go`), or empty.
 pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, take: str, shown: str) -> Option<u64>
     needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
-    let state = std.sys.Env.var("XDG_STATE_HOME") ?? "$home/.local/state"
-    let dir = "$state/morse/meetings"
+    let dir = meeting_dir()
     let app = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
     let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)

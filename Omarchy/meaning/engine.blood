@@ -1,0 +1,11 @@
+namespace morse_command
+
+@repr(transparent)
+@derive(Copy)
+pub struct Model { priv raw: u64 }
+
+pub extern service Embeddings {
+    fn open(path: [u8]) -> Option<Model> = "meaning_open"
+    fn embed(model: Model, text: [u8], mut out: [f32]) -> i64 = "meaning_embed"
+    fn close(model: Model) = "meaning_close"
+}

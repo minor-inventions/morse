@@ -743,9 +743,11 @@ the user can already read the files. So there's no switch in Settings that would
 Someone in a meeting could say words meant to steer an agent that reads them later. The server tells the agent
 to treat what it returns as information and its own tools only read, but the agent may have others that don't.
 
-**Finding meetings by meaning (ADR 0100).** With the search model there, `meaning.bin` beside each transcript holds
-numbers someone could turn back into part of what was said. It has the transcript's permissions, and goes with the
-meeting or with **Clear index…**. Whoever can read it can read the transcript too, so it adds no one.
+**Finding meetings by meaning (ADR 0100).** With the search model installed and enabled, Morse keeps
+numbers someone could turn back into part of what was said. Each meeting has its own owner-only file, `meaning.bin`
+on Mac or the transcript filename with `.meaning` appended on Omarchy. Deleting the meeting in Morse or clearing the
+index removes it. On Omarchy, removing a JSON file outside Morse can leave the numbers behind until the index
+is cleared. The panel passes questions through pipes, and the model runs in a local process with no server.
 
 ## The privacy promise, checked against the code
 

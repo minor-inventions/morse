@@ -1,0 +1,16 @@
+Package {
+    name: "morse_command"
+    entry: "morse_command.main"
+    deps: [Dep { name: "morse", allow_ffi: true }]
+    caps: [.Env, .Fs, .Stdio]
+    ffi: Ffi {
+        symbols: ["meaning_*"]
+        linux: Link {
+            c_sources: ["engine.c"]
+            include_dirs: ["vendor/include"]
+            c_flags: ["-std=gnu11", "-Wall", "-Wextra", "-O2"]
+            libs: ["llama", "ggml"]
+            ld_flags: ["-Lvendor/lib"]
+        }
+    }
+}

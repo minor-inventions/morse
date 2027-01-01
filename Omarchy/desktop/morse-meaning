@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Keep llama.cpp and its CPU backend separate from the app's speech libraries.
+set -eu
+ulimit -c 0
+cleaner=${MORSE_HOME:-$HOME/.local/share/morse}/cleaner
+export MORSE_LLAMA_LIB="$cleaner/lib"
+export LD_LIBRARY_PATH="$MORSE_LLAMA_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$cleaner/meaning" "$@"

@@ -1,5 +1,13 @@
 namespace morse_command
 
+/// Which app this came with, and the time here. Tests answer for it.
+pub service Place {
+    /// The bundle ID of the Mac app it was built into. Empty on Omarchy.
+    fn bundle() -> str
+    /// "2026-12-16 14:00" here, for seconds since 1970.
+    fn clock_at(seconds: i64) -> str
+}
+
 /// One saved meeting, whichever app saved it. Notes and summaries are lines without a time.
 pub struct Meeting {
     /// Eight characters, enough to name it on a command line.
@@ -96,7 +104,7 @@ priv fn mac(name: str, raw: [u8]) -> Option<Meeting> needs { Place } {
 /// Seconds into a meeting, kept within a year.
 priv fn whole(seconds: f64) -> u64 { std.num.min<f64>(std.num.max<f64>(seconds, 0.0), 31536000.0).to_u64() }
 
-priv fn omarchy(name: str, raw: [u8]) -> Option<Meeting> {
+pub fn omarchy(name: str, raw: [u8]) -> Option<Meeting> {
     let file = std.json.decode_bytes<OmarchyFile>(raw) catch { _ => return .None }
     let lines: Vec<morse.search.Line> = []
     let last: u64 = 0

@@ -179,7 +179,9 @@ You don’t need to install the font. Code and diffs keep their fixed-width type
 - [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Apache-2.0), in
   [Minor Inventions’ 8-bit build](https://huggingface.co/minor-inventions/embeddinggemma-2-mlx-8bit)
   based on [MLX Community’s conversion](https://huggingface.co/mlx-community/embeddinggemma-2-8bit),
-  for local app, document, image, video and audio search.
+  for local app, document, image, video, audio and meeting search on Mac.
+  Omarchy uses [Unsloth’s Q8_0 build](https://huggingface.co/unsloth/embeddinggemma-2-GGUF)
+  with llama.cpp for [local meeting search](Omarchy/README.md#search-your-meetings).
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
   (Apache-2.0), the default speech model, run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).

@@ -150,7 +150,7 @@ Or start by hand:
    against the transcript. You can regenerate it without changing your own note.
 
 Morse uses private temporary audio files until transcription finishes. A failure can lose the take.
-Only timestamped transcripts, notes and summaries persist, as plain text in owner-only JSON files under
+Morse saves timestamped transcripts, notes and summaries as plain text in owner-only JSON files under
 `$XDG_STATE_HOME/morse/meetings` (normally `~/.local/state/morse/meetings`). They survive uninstall.
 Detection runs only while choosing sources, or in the background if you asked to be asked. There is no speaker recognition or automatic recording.
 
@@ -165,6 +165,22 @@ Return opens that meeting at that moment. Esc or the shortcut closes the panel. 
 Omarchy's dictation app, and apps that use the same one, such as VS Code for parameter hints, don't get it then.
 `morse find` opens the panel too, for a shortcut of your own.
 
+For questions like “When do we run out of money?” when someone said “Eleven months at the current burn”,
+download **EmbeddingGemma 2** (310 MB) in **Settings → Models**. While the panel is open, Morse prepares
+saved meetings on this computer, newest first. Leave the panel open while it says **Indexing meetings**.
+If you close it, Morse starts the unfinished meeting over next time and skips the ones it finished.
+
+Word matches appear first. For two or more words, a match by meaning can move up the list until you
+choose a line. If the search found nothing and a match appears later as indexing continues, press
+Return to open it. Search can miss things or suggest the wrong meeting.
+
+The optional model reads transcripts, notes and summaries locally. The numbers it saves next to each meeting
+(`.json.meaning`) can reveal some of what was said. Only your account can read them. Editing or deleting
+a meeting in Morse removes its numbers. If you remove a JSON file outside Morse, clear the index to
+remove the numbers left behind. **Settings → Models → Turn off and clear index** removes them
+all and keeps your meetings and the model. You can turn it back on there. Without the model, the panel
+searches by words alone.
+
 From a terminal:
 
 ```sh
@@ -173,7 +189,7 @@ morse show ab12cd34 --at 18:42          # the minutes around a moment
 morse search "Stripe pricing" --json    # for scripts
 ```
 
-Both match words rather than meaning, in transcripts, notes and summaries. Each result has the meeting's ID and up to three
+The command and MCP search transcripts, notes and summaries by word. Each result has the meeting's ID and up to three
 lines that matched, with their times. Notes and summaries have no time. `morse show` with the ID alone prints the whole meeting. To let an
 agent search, and read the minutes around a moment, add it once over MCP:
 

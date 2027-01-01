@@ -18,3 +18,6 @@ else
 fi
 cp LICENSE "$dest/llama-LICENSE"
 install -m755 "$work/polish" "$dest/morse-cleaner"
+if [[ ${2:-} == --meeting-search ]]; then
+    "$root/Omarchy/meaning/build.sh" "$dest" "$work/vendor"
+fi
