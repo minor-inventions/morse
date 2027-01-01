@@ -1,5 +1,4 @@
 """Publish signed Arch packages separately from Sparkle and GitHub Latest."""
-import base64
 import hashlib
 import json
 import os
@@ -42,14 +41,13 @@ def manifest(folder, beta, commit):
             "sha256": {name: digest(folder / name) for name in filenames(beta)}}
 
 
-def feed(channel, github):
-    sha, data = release.beta_feed(github, f"omarchy/{channel}.json")
-    if data is None:
-        return None, None
-    entry = json.loads(data)
-    if entry["tag"] != tag(entry["beta"], channel):
-        raise ValueError("Unexpected Omarchy feed")
-    return sha, entry
+def published(github):
+    """What's out, from its tags: {(version, build)} of the betas and the stable versions.
+    Drafts have no tag. A failed read raises; it never looks like nothing is out."""
+    refs = json.loads(github("api", f"repos/{REPO}/git/matching-refs/tags/{PREFIX}"))
+    names = [ref["ref"].removeprefix("refs/tags/" + PREFIX) for ref in refs]
+    return ({fields(name) for name in names if "-beta." in name},
+            {name for name in names if "-beta." not in name})
 
 
 def assets(beta):
@@ -69,48 +67,25 @@ def different(name):
                       "delete the draft and run this again. Never delete a published release")
 
 
-def released(name, github):
-    """Whether this tag is public. Drafts have no tag, and unlike `release view` a failed
-    read can't pass for a missing release."""
-    refs = json.loads(github("api", f"repos/{REPO}/git/matching-refs/tags/{name}"))
-    return any(ref["ref"] == f"refs/tags/{name}" for ref in refs)
-
-
 def offer(folder, meta, channel, notes, github=release.gh):
-    """Upload once, then advance only this channel using the previous blob SHA."""
+    """Publish once, from a draft that holds exactly these files. A rerun finishes what's left."""
     beta = meta["beta"]
     name = tag(beta, channel)
     version, build = fields(beta)
-    sha, current = feed(channel, github)
-    entry = dict(meta, tag=name)
     files = [folder / f for f in assets(beta)]
     if channel == "stable":
         source = tag(beta, "beta")
         if not matches(release.existing(source, github), files, True):
             raise ValueError("Promotion requires the exact files of a published beta")
-    if current == entry:
-        if not matches(release.existing(name, github), files, channel == "beta"):
-            raise ValueError("Omarchy feed and release disagree")
-        return
-    if current:
-        old, number = fields(current["beta"])
-        if channel == "stable" and number > build and matches(release.existing(name, github), files, False):
-            return  # Already out, and since passed by a newer one. The workflow can still tag its source.
-        if (number >= build or release.parse_version(old) > release.parse_version(version)
-                or (channel == "stable" and old == version)):
+    betas, stables = published(github)
+    out = (version, build) in betas if channel == "beta" else version in stables
+    if not out:
+        number = release.parse_version(version)
+        if (any(release.parse_version(v) >= number for v in stables)
+                or channel == "beta" and any(b >= build or release.parse_version(v) > number for v, b in betas)):
             raise ValueError("Omarchy already offers this version or newer")
-    if channel == "beta":
-        _, stable = feed("stable", github)
-        if stable:
-            old, number = fields(stable["beta"])
-            if number >= build or release.parse_version(old) >= release.parse_version(version):
-                raise ValueError("Omarchy stable already supersedes this beta")
-        # The stable release goes out before its pointer and source tag, so it alone says a version is taken.
-        taken = tag(beta, "stable")
-        if released(taken, github):
-            raise ValueError(f"{taken} is already published. Run its promotion again to finish it")
     found = release.existing(name, github)
-    if found is None:
+    if not out and found is None:
         # As a draft first: when `gh release create` loses the answer to its last step, it deletes
         # the release, even one that went live.
         github("release", "create", name, "--repo", REPO, "--draft",
@@ -122,12 +97,6 @@ def offer(folder, meta, channel, notes, github=release.gh):
         raise different(name)
     if found["isDraft"]:
         github("release", "edit", name, "--repo", REPO, "--draft=false", "--latest=false")
-    content = json.dumps(entry, sort_keys=True).encode()
-    body = dict(message=f"Offer {name}", branch="main", content=base64.b64encode(content).decode())
-    if sha:
-        body["sha"] = sha
-    github("api", f"repos/{REPO}/contents/omarchy/{channel}.json",
-           "--method", "PUT", "--input", "-", payload=body)
 
 
 def git(*args):
@@ -154,8 +123,8 @@ def plan(requested):
         return requested, commit
     if not release.beta_run():
         raise ValueError("Expected a request or a checked merge on main")
-    _, stable = feed("stable", release.gh)
-    return (release.platform_version(Path("."), PREFIX, fields(stable["beta"])[0] if stable else None),
+    _, stables = published(release.gh)
+    return (release.platform_version(Path("."), PREFIX, max(stables, key=release.parse_version, default=None)),
             git("rev-parse", "HEAD"))
 
 
@@ -195,8 +164,8 @@ def main():
         print(f"beta={release.platform_version(Path('.'), PREFIX)}")
         return
     if mode == "newest":
-        _, current = feed("beta", release.gh)
-        print(fields(current["beta"])[1] if current else "")
+        betas, _ = published(release.gh)
+        print(max((build for _, build in betas), default=""))
         return
     beta, commit = plan(requested)
     if mode == "plan":

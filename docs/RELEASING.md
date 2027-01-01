@@ -44,15 +44,13 @@ restricted to main. Keep it separate from Apple's signing environment.
 
 Each versioned release contains a signed x86_64 Arch package, a signed `morse.db`
 repository snapshot and a signed source manifest. Its download directory is a pinned
-pacman repository. `omarchy/beta.json` and `omarchy/stable.json` in the releases repo
-identify the current snapshots. These JSON pointers are discovery metadata. Verify
-the signatures before trusting assets. A rolling pacman mirror is a separate deployment.
-A retry can re-use an already published, matching snapshot if the pointer update failed.
-For a different package, build a new commit. If promotion published the stable release but
-failed before its pointer or source tag, new betas of that version stop until you run the
-same `just omarchy-stable` again. Files upload to a draft, which goes public once they all
-match. If an interrupted upload left an incomplete draft, the run says so: delete that draft,
-never a published release, and run it again.
+pacman repository. Verify the signatures before trusting assets. A rolling pacman mirror is
+a separate deployment.
+
+The `omarchy-v` tags in the releases repo are the only record of what's out. Files upload to
+a draft, which goes public once they all match. If a run stops partway, run it again: it
+finishes what's left, including the source tag. If it reports an incomplete draft, delete
+that draft first, never a published release. For a different package, build a new commit.
 
 ## Mac
 

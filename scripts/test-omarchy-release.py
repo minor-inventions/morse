@@ -1,5 +1,4 @@
 """Exercise release selection, staging and retries with an in-memory release repo."""
-import base64
 import hashlib
 import json
 import os
@@ -31,7 +30,6 @@ class Releases(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.version = "0.4.1-beta.695"
         self.commit = "a" * 40
-        self.feeds = {}
         self.uploads = {}
         self.drafts = set()
         self.lost = None  # a command GitHub carries out, but whose answer never arrives
@@ -65,20 +63,11 @@ class Releases(unittest.TestCase):
                 assets=[dict(name=k, digest="sha256:" + hashlib.sha256(v).hexdigest())
                         for k, v in self.uploads[args[2]].items()])).encode()
         self.assertEqual(args[0], "api")
-        if "/git/matching-refs/tags/" in args[1]:
-            if self.lost == "refs":
-                raise subprocess.CalledProcessError(1, "gh", stderr=b"HTTP 502")
-            prefix = args[1].split("/tags/")[1]
-            return json.dumps([{"ref": "refs/tags/" + t} for t in self.uploads
-                               if t.startswith(prefix) and t not in self.drafts]).encode()
-        if "/git/trees/" in args[1]:
-            return json.dumps({"tree": [{"path": p, "sha": p} for p in self.feeds]}).encode()
-        if "/git/blobs/" in args[1]:
-            return self.feeds[args[1].split("/blobs/")[1]]
-        path = args[1].split("/contents/")[1]
-        self.assertIn(path, ("omarchy/beta.json", "omarchy/stable.json"))
-        self.assertEqual(payload.get("sha"), path if path in self.feeds else None)
-        self.feeds[path] = base64.b64decode(payload["content"])
+        if self.lost == "refs":
+            raise subprocess.CalledProcessError(1, "gh", stderr=b"HTTP 502")
+        prefix = args[1].split("/git/matching-refs/tags/")[1]
+        return json.dumps([{"ref": "refs/tags/" + t} for t in self.uploads
+                           if t.startswith(prefix) and t not in self.drafts]).encode()
 
     def offer(self, channel):
         linux.offer(self.folder, self.meta, channel, "Changes", self.github)
@@ -88,18 +77,13 @@ class Releases(unittest.TestCase):
         self.offer("stable")
         self.offer("stable")
         self.assertEqual(self.uploads["omarchy-v0.4.1"], self.uploads["omarchy-v" + self.version])
-        self.assertEqual(len(self.feeds), 2)
-        self.assertEqual(json.loads(self.feeds["omarchy/stable.json"])["commit"], self.commit)
+        self.assertEqual(linux.published(self.github), ({("0.4.1", 695)}, {"0.4.1"}))
 
-    def test_resume_after_feed_failure_and_refuse_replacement(self):
+    def test_refuse_replacement(self):
         self.offer("beta")
-        self.feeds.clear()
-        self.offer("beta")
-        self.feeds.clear()
         self.uploads["omarchy-v" + self.version]["manifest.json"] = b"other"
         with self.assertRaises(ValueError):
             self.offer("beta")
-        self.assertFalse(self.feeds)
 
     def build(self, version):
         tmp = tempfile.TemporaryDirectory()
@@ -113,31 +97,24 @@ class Releases(unittest.TestCase):
             (self.folder / (name + ".sig")).write_bytes(b"sig")
         return self.folder, self.meta
 
-    def test_interrupted_stable_blocks_new_betas_until_its_retry(self):
-        promoted = self.folder, self.meta
+    def test_stable_closes_its_version_to_later_betas(self):
         self.offer("beta")
         self.offer("stable")
-        del self.feeds["omarchy/stable.json"]  # the release went out, its pointer didn't
-        later = self.build("0.4.1-beta.699")
-        with self.assertRaisesRegex(ValueError, "promotion again"):
+        self.build("0.4.1-beta.699")
+        with self.assertRaisesRegex(ValueError, "or newer"):
             self.offer("beta")
         self.lost = "refs"  # a failed read isn't a free version
         with self.assertRaises(subprocess.CalledProcessError):
             self.offer("beta")
         self.assertNotIn("omarchy-v0.4.1-beta.699", self.uploads)
-        self.lost = None
-        self.folder, self.meta = promoted
-        self.offer("stable")
-        self.assertIn("omarchy/stable.json", self.feeds)
 
     def test_lost_publish_answer_keeps_the_release(self):
         for channel in ("beta", "stable"):
             self.lost = "edit"
             with self.assertRaises(subprocess.CalledProcessError):
                 self.offer(channel)
-            self.assertNotIn(f"omarchy/{channel}.json", self.feeds)
             self.offer(channel)
-            self.assertIn(f"omarchy/{channel}.json", self.feeds)
+        self.assertFalse(self.drafts)
 
     def test_draft_resumes_only_with_every_file(self):
         self.offer("beta")
@@ -169,7 +146,7 @@ class Releases(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.offer("stable")
 
-    def test_old_promotion_rerun_keeps_the_newer_pointer(self):
+    def test_old_promotion_can_run_again(self):
         # So its workflow can still add a source tag that failed.
         first = self.folder, self.meta
         self.offer("beta")
@@ -177,10 +154,8 @@ class Releases(unittest.TestCase):
         self.build("0.4.2-beta.701")
         self.offer("beta")
         self.offer("stable")
-        pointer = self.feeds["omarchy/stable.json"]
         self.folder, self.meta = first
         self.offer("stable")
-        self.assertEqual(self.feeds["omarchy/stable.json"], pointer)
         self.uploads["omarchy-v0.4.1"]["morse.db"] = b"other"
         with self.assertRaises(ValueError):
             self.offer("stable")
@@ -232,10 +207,13 @@ class Releases(unittest.TestCase):
         self.assertFalse(self.uploads)
 
     def test_stale_build_does_not_publish(self):
-        self.feeds["omarchy/beta.json"] = b'{"tag":"omarchy-v0.4.1-beta.696","beta":"0.4.1-beta.696"}'
+        first = self.folder, self.meta
+        self.build("0.4.1-beta.696")
+        self.offer("beta")
+        self.folder, self.meta = first
         with self.assertRaises(ValueError):
             self.offer("beta")
-        self.assertFalse(self.uploads)
+        self.assertEqual(len(self.uploads), 1)
 
 
 if __name__ == "__main__":
