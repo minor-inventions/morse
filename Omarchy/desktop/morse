@@ -11,7 +11,7 @@ meeting)
     home=${MORSE_HOME:-$HOME/.local/share/morse}
     transcribe() {
         LD_LIBRARY_PATH="$home/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-            MORSE_MODEL="${MORSE_MODEL:-$home/cohere-nano.gguf}" "$home/morse" --meeting
+            MORSE_MODEL="${MORSE_MODEL:-${MORSE_MODELS:-$home}/cohere-nano.gguf}" "$home/morse" --meeting
     }
     if [[ $2 == *.pcm ]]; then
         transcribe <"$2"

@@ -1,7 +1,60 @@
 # Releasing Morse
 
-Every release builds, signs and publishes on GitHub. No Mac, keychain or password is
-involved, and an agent can run both steps:
+## Shared version, independent releases
+
+`VERSION` sets the minimum product version. Each platform independently moves past its own
+latest stable patch. Both count the full history of the source commit with
+`git rev-list --count`. The same commit always has the same build number, even if one
+platform has already moved to its next patch.
+
+| Platform | Beta tag in morse-releases | Stable tag in both repos |
+| --- | --- | --- |
+| Mac | `v0.4.1-beta.695` | `v0.4.1` |
+| Omarchy | `omarchy-v0.4.1-beta.695` | `omarchy-v0.4.1` |
+
+These are examples. Only stable releases tag source in `minor-inventions/morse`, always at
+the tested commit. Downloads live in `minor-inventions/morse-releases`. Never move a published
+tag or replace its files. Only Mac stable can set GitHub Latest. Existing Sparkle and
+Homebrew clients depend on it.
+
+Each workflow runs independently. `scripts/release-paths.sh` selects inputs for both.
+Changes to Core, Cleaner, starter dictionaries and VERSION affect both platforms.
+Each compares against its own published beta, so a skipped build can catch up later.
+Preview the generated sections with `scripts/release-notes.sh mac HEAD` or
+`scripts/release-notes.sh omarchy HEAD`. A mixed commit appears once under Shared.
+Explicit Mac stable notes override the generated text.
+
+## Omarchy
+
+Pull requests rehearse packaging and verification with a disposable key. No release is
+published. For a live release, configure a GitHub environment called `omarchy-release`
+restricted to main. Keep it separate from Apple's signing environment.
+
+- Set the environment secret `RELEASES_TOKEN` with contents write access to
+  `minor-inventions/morse-releases` only. Use a dedicated ASCII-armored OpenPGP signing
+  key in `OMARCHY_SIGNING_KEY` suitable for unattended signing.
+- Set environment variables `OMARCHY_PUBLIC_KEY` to the armored public key and
+  `OMARCHY_FINGERPRINT` to its uppercase 40-character primary fingerprint. Publish
+  the public key and fingerprint through a trusted channel before inviting testers.
+- Run `just omarchy-beta` to publish the first beta from main. Set the repository variable
+  `MORSE_AUTO_OMARCHY` to `enabled` for subsequent automatic betas. Other values pause them.
+- After testing a beta, run e.g. `just omarchy-stable 0.4.1-beta.695`. It checks the
+  original main commit and its CI result, verifies the signatures and signed manifest,
+  and publishes the identical package and database. The stable job needs no private key.
+
+Each versioned release contains a signed x86_64 Arch package, a signed `morse.db`
+repository snapshot and a signed source manifest. Its download directory is a pinned
+pacman repository. Verify the signatures before trusting assets. A rolling pacman mirror is
+a separate deployment.
+
+The `omarchy-v` tags in the releases repo are the only record of what's out. Files upload to
+a draft, which goes public once they all match. If a run stops partway, run it again: it
+finishes what's left, including the source tag. If it reports an incomplete draft, delete
+that draft first, never a published release. For a different package, build a new commit.
+
+## Mac
+
+GitHub runs both steps.
 
 - Every merge to `main` that changes the app ships a beta (the merge queue checked it first): GitHub's
   hosted Mac builds it, signs it with Developer ID, notarizes it and publishes it. `just beta`
@@ -73,16 +126,11 @@ Actions → Variables); set it to `disabled` to pause them. Asking still works. 
 builds also publishes: there is no run that signs without publishing.
 
 The workflow names each prerelease `<version>-beta.N`, where N is the full commit count.
-The version is `MARKETING_VERSION` in `project.yml` until that version is out as stable
-(a `v` tag here or the stable feed says so); after that, betas take the next patch by themselves (`scripts/beta_publish.py
-beta-version`). Raise `MARKETING_VERSION` to start a new minor. The public DMG and signed appcast go to
-a prerelease on `minor-inventions/morse-releases`. Once uploaded, the signed appcast
-replaces `beta/appcast.xml` on that repository's main branch. A stale job refuses to
-overwrite a newer feed. If the feed write fails after upload, the run deletes the prerelease
-it just made (testers never saw it), so running it again publishes cleanly. If GitHub reports
-an error but the feed offers this beta, or can't be read, the prerelease stays up: publish a
-later beta, or delete it by hand once the feed is known not to offer it. Never replace a
-DMG testers were offered with a rebuild.
+Mac reads `VERSION`, the stable Mac tags and the stable Sparkle feed. The beta DMG
+and signed appcast go to a prerelease on `minor-inventions/morse-releases`. Once uploaded,
+the signed appcast replaces `beta/appcast.xml` on that repository's main branch.
+A stale job refuses to overwrite a newer feed. If the feed write fails, leave the tag in
+place and publish a newer build from a later commit.
 
 **Trying the first beta.** Install the first prerelease DMG manually or wait for a
 stable build containing the setting. Pick **Beta** in **Settings → Updates**.
@@ -105,15 +153,17 @@ directly without republishing Morse.
 
 ## Each stable release
 
-1. Pick the beta: one testers have been running. The list is
-   `gh release list --repo minor-inventions/morse-releases`. Each version is released once,
+1. Pick the beta: one testers have been running. The newest is in
+   `beta/appcast.xml` in `minor-inventions/morse-releases`; its release list also has
+   Omarchy's `omarchy-v` betas, which this can't promote. Each version is released once,
    so pick the newest beta of the version you're releasing.
 2. Score it (optional, any Mac). `just scoreboard --live --cleanup --version 0.4.0` on the
    beta's commit takes over the keyboard for about six minutes and fails if a number is
    over its budget in `docs/quality/budgets.json` ("Running it" in
    `docs/quality/scoreboard.md`). Add the rows to the scoreboard in a small PR.
 3. Write the notes in a file, one `- ` line per change a user would notice, in plain words,
-   from the PRs since the last stable tag (`git log --format=%s v<last>..<beta's commit>`).
+   starting from `scripts/release-notes.sh mac <beta's commit>`, which leaves out Omarchy-only
+   changes. Keep its Shared and Mac headings; the update window shows them in order.
    Compare the notes and the beta with the [README](../README.md). Verify the install
    steps, shortcuts, examples, screenshots and privacy claims. Remove stale preview
    labels and retired features, and link to the guide for details.
@@ -133,7 +183,7 @@ directly without republishing Morse.
    anything but these files.
 
 The next betas take the next patch (`0.4.1`) by themselves. For a new feature release,
-raise `MARKETING_VERSION` in `project.yml` (`0.5.0`) in a PR.
+raise `VERSION` (`0.5.0`) in a PR.
 
 The stable release keeps the beta's build number. Beta testers already have it, so Sparkle
 offers them nothing, and the beta feed needs no change.

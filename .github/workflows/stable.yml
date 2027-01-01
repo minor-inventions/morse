@@ -58,7 +58,7 @@ jobs:
           BETA: ${{ inputs.beta }}
           VERSION: ${{ steps.check.outputs.version }}
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: python3 scripts/beta_publish.py promote ".build/stable/$VERSION" "$BETA" "$RUNNER_TEMP/notes.md"
+        run: python3 scripts/beta_publish.py promote ".build/stable/$VERSION" "$BETA" ".build/stable/$VERSION/notes.md"
 
   homebrew:
     needs: stable
@@ -97,6 +97,7 @@ jobs:
           COMMIT: ${{ needs.stable.outputs.commit }}
         run: |
           if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            [[ "$(git rev-parse "v$VERSION^{commit}")" == "$COMMIT" ]] || exit 1
             echo "v$VERSION is already tagged"
           else
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$COMMIT" >/dev/null

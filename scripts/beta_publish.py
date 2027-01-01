@@ -8,6 +8,7 @@ checks passed on that commit (exit status)."""
 import base64
 from datetime import datetime, timezone
 import html
+import itertools
 import json
 import os
 from pathlib import Path
@@ -121,10 +122,13 @@ def parse_version(text):
     return tuple(map(int, text.split(".")))
 
 
-def next_version(marketing, tags):
-    """MARKETING_VERSION from project.yml, unless a stable release of it or later is out:
+def next_version(marketing, tags, prefix="v"):
+    """Shared VERSION, unless a stable release of it or later is out:
     then the patch after the newest, so betas never need a manual bump."""
-    released = [parse_version(t[1:]) for t in tags if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", t)]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", marketing):
+        raise ValueError("Expected a three-part VERSION")
+    released = [parse_version(t[len(prefix):]) for t in tags
+                if re.fullmatch(re.escape(prefix) + r"[0-9]+\.[0-9]+\.[0-9]+", t)]
     wanted = parse_version(marketing)
     if not released or max(released) < wanted:
         return marketing
@@ -143,18 +147,26 @@ def released_version(stable):
 def beta_version(root=Path("."), stable=None):
     """The next beta of HEAD. Past both this repository's tags and the stable feed, so a
     stable release whose tag step failed still moves betas on."""
-    text = (root / "project.yml").read_text()
-    marketing, = re.findall(r'^ *MARKETING_VERSION: *"([0-9]+\.[0-9]+\.[0-9]+)"$', text, re.M)
-    git = lambda *args: subprocess.check_output(["git", "-C", str(root), *args], text=True)
-    count = git("rev-list", "--count", "HEAD").strip()
     if stable is None:
         stable = urllib.request.urlopen(f"https://github.com/{REPO}/releases/latest/download/appcast.xml",
                                         timeout=60).read()
-    tags = git("tag", "-l", "v*").split() + [f"v{released_version(stable)}"]
-    return f"{next_version(marketing, tags)}-beta.{count}"
+    return platform_version(root, "v", released_version(stable))
 
 
-def publish(folder, version, build, github=gh, track="beta"):
+def platform_version(root, prefix, stable=None):
+    """Both targets count the same history. Each advances past its own stable releases."""
+    marketing = (root / "VERSION").read_text().strip()
+    git = lambda *args: subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+    if git("rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("Need full history for release numbering")
+    count = git("rev-list", "--count", "HEAD")
+    tags = git("tag", "-l", prefix + "*").split()
+    if stable:
+        tags.append(prefix + stable)
+    return f"{next_version(marketing, tags, prefix)}-beta.{count}"
+
+
+def publish(folder, version, build, github=gh, track="beta", notes=""):
     path = DEVELOPMENT_FEED if track == "development" else FEED
     if track == "development":
         require_requested_run()
@@ -171,15 +183,9 @@ def publish(folder, version, build, github=gh, track="beta"):
     if parse_version(released) >= parse_version(version.split("-")[0]):
         raise ValueError(f"Morse {released} is already out, so this beta can't become it")
     github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}",
-           "--prerelease", "--latest=false", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
-    try:
-        advance_feed(github, xml, version, sha, path)
-    except Exception:
-        # Take it down so a rerun can publish this version again, but only once the feed is
-        # known not to offer it. A failed read raises here and leaves it up.
-        if beta_feed(github, path)[1] != xml:
-            github("release", "delete", f"v{version}", "--repo", REPO, "--cleanup-tag", "--yes")
-        raise
+           "--prerelease", "--latest=false", "--notes", notes or f"Morse {version}", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
+    # A feed outage must never free a published tag for a different binary.
+    advance_feed(github, xml, version, sha, path)
 
 
 def previous_sha(github, xml, path):
@@ -223,16 +229,15 @@ def beta_fields(name):
 
 
 def describe(notes):
-    """Notes for Sparkle's update window: "- " lines become a list and other lines
-    paragraphs, all escaped so the notes can't add markup of their own."""
-    items, paras = [], []
-    for line in notes.splitlines():
-        line = line.strip()
-        if line.startswith("- "):
-            items.append(f"<li>{html.escape(line[2:].strip())}</li>")
-        elif line:
-            paras.append(f"<p>{html.escape(line)}</p>")
-    body = "".join(paras) + (f"<ul>{''.join(items)}</ul>" if items else "")
+    """Notes for Sparkle's update window, in order: runs of "- " lines become lists and other
+    lines paragraphs, all escaped so the notes can't add markup of their own."""
+    lines = filter(None, map(str.strip, notes.splitlines()))
+    body = ""
+    for listed, group in itertools.groupby(lines, lambda line: line.startswith("- ")):
+        if listed:
+            body += "<ul>" + "".join(f"<li>{html.escape(x[2:].strip())}</li>" for x in group) + "</ul>"
+        else:
+            body += "".join(f"<p>{html.escape(x)}</p>" for x in group)
     return f"<description><![CDATA[{body}]]></description>" if body else ""
 
 
@@ -286,19 +291,23 @@ def download(item):
             enclosure.get("length"), enclosure.get(SPARKLE + "edSignature"))
 
 
+def existing(tag, github=gh):
+    """The release at this tag, or None. A failed read raises; it never looks like "not there"."""
+    try:
+        return json.loads(github("release", "view", tag, "--repo", REPO, "--json", "isDraft,isPrerelease,assets"))
+    except subprocess.CalledProcessError as error:
+        if b"release not found" not in (error.stderr or b""):
+            raise
+        return None
+
+
 def promote(folder, version, build, notes, github=gh):
     """Publish the checked stable files as the latest release. A rerun after this
     succeeded finds the same release complete and leaves it alone; anything else
     already at that version stops it."""
     require_requested_run()
     xml = validate_stable(folder, version, build)
-    try:
-        release = json.loads(github("release", "view", f"v{version}", "--repo", REPO,
-                                    "--json", "isDraft,isPrerelease,assets"))
-    except subprocess.CalledProcessError as error:
-        if b"release not found" not in (error.stderr or b""):
-            raise
-        release = None
+    release = existing(f"v{version}", github)
     if release is not None:
         assets = {asset["name"]: asset["size"] for asset in release["assets"]}
         published = github("release", "download", f"v{version}", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
@@ -333,7 +342,12 @@ if __name__ == "__main__":
         if track not in ("development", "beta") or not name.endswith(f"-{track}.{count}"):
             sys.exit("Expected a prerelease for this commit and track")
         build = f"{count}.2" if track == "development" else f"{count}.1"
-        (publish if mode == "publish" else validate)(Path(".build/release") / name, name, build, track=track)
+        folder = Path(".build/release") / name
+        if mode == "publish":
+            notes = subprocess.check_output(["scripts/release-notes.sh", "mac", "HEAD"], text=True)
+            publish(folder, name, build, track=track, notes=notes)
+        else:
+            validate(folder, name, build, track=track)
     elif mode == "check-beta":  # check-beta <folder> <beta>: the downloaded beta's files
         folder, name = args
         item = ET.fromstring(validate(Path(folder), name, beta_fields(name)[1])).find("./channel/item")

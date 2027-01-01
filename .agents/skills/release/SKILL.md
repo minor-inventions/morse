@@ -12,8 +12,8 @@ and every installed Morse picks it up within a day, so publish only the version 
 asked for.
 
 Argument: the beta to release, e.g. `/release 0.4.0-beta.264`. If none was given, propose the
-newest beta
-(`gh release list --repo minor-inventions/morse-releases -L 5`) and say which one.
+newest Mac beta from `beta/appcast.xml` in `minor-inventions/morse-releases`.
+Skip `omarchy-v` and development tags.
 
 ## 1. Before publishing
 
@@ -28,10 +28,11 @@ newest beta
 ## 2. Notes
 
 Write a notes file outside the repo: one `- ` line per change a user would notice, plain
-words, from the PRs merged since the last stable tag (one commit per PR on `main`):
+words. Start from the Mac changes since the last stable tag and keep the Shared and Mac
+headings:
 
 ```bash
-git log --format=%s v<last>..<beta's commit>
+scripts/release-notes.sh mac <beta's commit>
 ```
 
 `gh pr view <N>` has the "What changes for you" section to write from. Leave out research,
@@ -50,7 +51,7 @@ again.
 
 Then check:
 
-- `gh release list --repo minor-inventions/morse-releases -L 1` shows `Morse <version>` as
+- `gh release view --repo minor-inventions/morse-releases` shows `Morse <version>` as
   Latest, and `git fetch --tags && git tag -l v<version>` shows the tag.
 - `gh release download v<version> --repo minor-inventions/morse-releases -p appcast.xml -O -`
   has the version, the notes and the right download URL.
@@ -58,4 +59,4 @@ Then check:
 ## 4. After
 
 Report the release URL and the scoreboard row. The next betas take the next patch by
-themselves; raise `MARKETING_VERSION` in `project.yml` only when asked for a new minor.
+themselves. Raise `VERSION` only when asked for a new minor.

@@ -1,5 +1,6 @@
 """Exercise the actual socket and process lifetime, without downloading weights."""
 import ctypes
+import os
 from pathlib import Path
 import tempfile
 import time
@@ -41,4 +42,11 @@ done
     assert request(home, b"stall") is None
     assert time.monotonic() - started < 7
     assert request(home, b"recovered").endswith(b" recovered")
+    assert request(home, b"exit") is None
+    models = home / "models"
+    models.mkdir()
+    (home / "openwhispr-small.gguf").rename(models / "openwhispr-small.gguf")
+    assert request(home, b"missing") is None
+    os.environ["MORSE_MODELS"] = str(models)
+    assert request(home, b"packaged").endswith(b" packaged")
     assert request(home, b"exit") is None

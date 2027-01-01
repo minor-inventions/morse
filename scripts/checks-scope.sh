@@ -43,6 +43,7 @@ pull_request)
     elif unchanged "${standalone[@]}" ':(exclude)scripts/live-test' \
         ':(exclude)scripts/release.sh' ':(exclude)scripts/beta_publish.py' ':(exclude)scripts/test-beta-publish.py' \
         ':(exclude).github/workflows/beta.yml' ':(exclude).github/workflows/stable.yml' \
+        ':(exclude)scripts/omarchy_release.py' ':(exclude)scripts/test-omarchy-release.py' ':(exclude).github/workflows/omarchy.yml' \
         ':(exclude).github/workflows/auto-merge.yml' ':(exclude).github/workflows/pr-ready.yml'; then
         scope false "only release, automation or live harness files changed; static still runs script tests"
     else

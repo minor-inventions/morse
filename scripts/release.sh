@@ -141,7 +141,7 @@ fi
 if [[ "$phase" != sign ]]; then
     step "Building Release"
     scripts/core.sh build
-    xcodegen generate --quiet
+    MORSE_VERSION="$(cat VERSION)" xcodegen generate --quiet
     # Hosted Macs have no Apple Development identity, so Xcode signs nothing; every piece
     # is signed inside-out below. project.yml makes every build Morse Dev unless told
     # otherwise: this is the one place that says Morse (ADR 0088).

@@ -491,7 +491,8 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
     let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
     new_page(mut b)
-    let gemma = "$app/gemma.gguf"
+    let models = std.sys.Env.var("MORSE_MODELS") ?? app
+    let gemma = "$models/gemma.gguf"
     let checked: u64 = 0
     let scanned: u64 = std.sys.Clock.now()
     loop {

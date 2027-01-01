@@ -131,6 +131,7 @@ if wants static || wants portable; then
     run adrs adr_summary "" scripts/adr-check.sh
     run package-resolved ok "" scripts/resolved-guard.sh
     run core ok "" scripts/core.sh test
+    run omarchy-release ok "" python3 scripts/test-omarchy-release.py
     [[ $(uname -sm) != "Linux x86_64" ]] || run omarchy ok "" Omarchy/build.sh test
 fi
 if wants static || wants mac-static; then

@@ -204,10 +204,10 @@ class Publication(unittest.TestCase):
                 self.run_beta(previous="219.1", concurrent=current)
             self.assertEqual(sum("PUT" in args for args in self.calls), 1)
 
-    def test_a_failed_feed_update_takes_the_new_release_down(self):
+    def test_a_failed_feed_update_preserves_the_published_tag(self):
         with self.assertRaises(subprocess.CalledProcessError):
             self.run_beta(previous="219.1", concurrent="219.1")
-        self.assertEqual(self.calls[-1][:3], ("release", "delete", "v0.4.0-beta.221"))
+        self.assertFalse(any("delete" in call for call in self.calls))
         self.calls.clear()
         self.run_beta()
         self.assertFalse(any("delete" in call for call in self.calls))
@@ -235,7 +235,7 @@ class Publication(unittest.TestCase):
     def test_next_beta_moves_past_the_stable_feed_without_its_tag(self):
         with tempfile.TemporaryDirectory() as root:
             root = Path(root)
-            (root / "project.yml").write_text('    MARKETING_VERSION: "0.4.0"\n')
+            (root / "VERSION").write_text('0.4.0\n')
             git = lambda *args: subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
             git("init", "-q")
             git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "x")
@@ -302,6 +302,9 @@ class Stable(unittest.TestCase):
         self.assertEqual(item.findtext(beta.SPARKLE + "minimumSystemVersion"), "15.0")
         # Notes are escaped, never markup.
         self.assertIn("<li>Fixes &lt;b&gt;paste&lt;/b&gt;</li>", item.findtext("description"))
+        self.assertEqual(beta.describe("Shared\n- both\n\nMac\n- one\n- two"),
+                         "<description><![CDATA[<p>Shared</p><ul><li>both</li></ul>"
+                         "<p>Mac</p><ul><li>one</li><li>two</li></ul>]]></description>")
         self.assertNotIn("<description>", beta.stable_feed(BETA, "0.4.0", "\n").decode())
 
     def test_feed_for_another_version_or_build_fails(self):

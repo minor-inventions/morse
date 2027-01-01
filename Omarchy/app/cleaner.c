@@ -9,6 +9,7 @@
 #include <spawn.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
@@ -23,7 +24,9 @@ static int start(const char *home, size_t size) {
     if (!size || size > PATH_MAX - 64) return -1;
     char exe[PATH_MAX], model[PATH_MAX], lib[PATH_MAX], backends[PATH_MAX];
     snprintf(exe, sizeof exe, "%.*s/cleaner/morse-cleaner", (int)size, home);
-    snprintf(model, sizeof model, "%.*s/openwhispr-small.gguf", (int)size, home);
+    const char *models = getenv("MORSE_MODELS");
+    if (models && strlen(models) > PATH_MAX - 64) return -1;
+    snprintf(model, sizeof model, "%.*s/openwhispr-small.gguf", models ? PATH_MAX : (int)size, models ? models : home);
     snprintf(lib, sizeof lib, "LD_LIBRARY_PATH=%.*s/cleaner/lib", (int)size, home);
     snprintf(backends, sizeof backends, "MORSE_LLAMA_LIB=%.*s/cleaner/lib", (int)size, home);
     if (access(model, R_OK) || access(exe, X_OK)) return -1;

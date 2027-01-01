@@ -1,0 +1,31 @@
+# Package the already-tested build. The build number is preserved at promotion.
+pkgname=morse
+pkgver=${MORSE_PKGVER:?}
+pkgrel=1
+pkgdesc='Local dictation and meeting notes for Omarchy'
+arch=(x86_64)
+url='https://github.com/minor-inventions/morse'
+license=(MIT)
+depends=(bash curl python libpulse pipewire-audio wl-clipboard vulkan-icd-loader
+         libxkbcommon wayland libxcb harfbuzz freetype2 fontconfig gcc-libs systemd)
+optdepends=('ffmpeg: import compressed recordings')
+options=(!strip !debug !lto)
+
+package() {
+    local app="$pkgdir/usr/lib/morse"
+    cd "$MORSE_SOURCE/Omarchy"
+    install -dm755 "$app" "$pkgdir/usr/bin"
+    cp -r .build/out/{morse,lib,cleaner,meetings.py,morse-model} "$app/"
+    install -m644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{words,code-only}.txt "$app/"
+    install -m755 desktop/morse "$app/cli"
+    install -m755 packaging/morse desktop/omarchy-dictation-morse "$pkgdir/usr/bin/"
+    install -m755 packaging/setup "$pkgdir/usr/bin/omarchy-install-dictation-morse"
+    install -m755 desktop/omarchy-install-dictation-morse "$app/enable"
+    install -m644 desktop/shortcuts.lua "$app/"
+    install -Dm644 -t "$pkgdir/usr/share/applications" desktop/morse-{settings,meetings}.desktop
+    install -Dm644 ../LICENSE "$pkgdir/usr/share/licenses/morse/LICENSE"
+    local unit="$pkgdir/usr/lib/systemd/user/morse-dictation.service"
+    install -Dm644 desktop/morse-dictation.service "$unit"
+    sed -i -e 's|%h/.local/share/morse|/usr/lib/morse|g' \
+           -e '/^\[Service\]/a Environment=MORSE_HOME=/usr/lib/morse MORSE_MODELS=%h/.local/share/morse' "$unit"
+}

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -eu
+export MORSE_HOME
+MORSE_HOME=$(realpath "$(dirname "$0")/../lib/morse")
+export MORSE_MODELS="$HOME/.local/share/morse"
+exec "$MORSE_HOME/cli" "$@"
