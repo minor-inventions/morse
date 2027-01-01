@@ -2,29 +2,36 @@ namespace morse_omarchy
 
 priv fn tone(seconds: u64, loud: f32) -> Vec<f32> { Vec.filled<f32>(seconds * RATE, loud) }
 
-/// How a take ends after these keys, each with its time in milliseconds.
-priv fn ended(keys: [(u64, Key)]) -> Option<End> {
-    let rules = morse.key.Machine { layout: .One { lone: false } }
-    for pair in keys {
-        if tell(mut rules, event(pair.1, rules), pair.0 * 1_000_000) is .Some(end) { return .Some(end.by) }
-    }
-    .None
+/// How takes end after these lines, each with its time in milliseconds, all read at once and late.
+priv fn ends(lines: [(u64, str)]) -> (Vec<End>, bool) {
+    let raw = "4242\n"
+    for line in lines { raw.push("${line.1} ${1_000_000 + line.0 * 1000}\n") }
+    let (keys, seen) = presses(std.bytes.of_str(raw), 5, 50_000_000_000, 1_000_000_000 + 1_900_000_000)
+    assert seen == raw.len()
+    let out: Vec<End> = []
+    let machine = rules()
+    for p in keys { if tell(mut machine, event(p.key), p.at_ns) is .Some(end) { out.push(end.by) } }
+    (out, machine.listening())
 }
 
-test "keys mean what they mean on the Mac" {
-    assert ended([(0, .Down), (299, .Up)]) is .None
-    assert ended([(0, .Down), (300, .Up)]) == .Some(.Finished)
-    assert ended([(0, .Down), (100, .Up), (5000, .Down)]) is .None
-    assert ended([(0, .Down), (100, .Up), (5000, .Down), (5100, .Up)]) == .Some(.Finished)
-    assert ended([(0, .Toggle), (5000, .Toggle)]) == .Some(.Finished)
-    assert ended([(0, .Down), (1000, .Cancel)]) == .Some(.Cancelled)
+test "keys mean what they mean on the Mac, even when they're read late" {
+    assert ends([(0, "down"), (299, "up")]) == ([], true)
+    assert ends([(0, "down"), (300, "up")]) == ([End.Finished], false)
+    assert ends([(0, "down"), (100, "up"), (900, "down")]) == ([], true)
+    assert ends([(0, "down"), (100, "up"), (900, "down"), (1000, "up")]) == ([End.Finished], false)
+    assert ends([(0, "toggle"), (900, "toggle")]) == ([End.Finished], false)
+    assert ends([(0, "down"), (900, "cancel")]) == ([End.Cancelled], false)
+    // Releases that got lost.
+    assert ends([(0, "down"), (1500, "down"), (1600, "up")]) == ([End.Finished], false)
+    assert ends([(0, "down"), (1500, "toggle")]) == ([End.Finished], false)
 }
 
-test "a release that got lost never leaves the microphone open" {
-    let rules = morse.key.Machine { layout: .One { lone: false } }
-    assert tell(mut rules, event(.Down, rules), 0) is .None
-    assert tell(mut rules, .Tick, 400_000_000) is .None
-    assert tell(mut rules, event(.Down, rules), 5_000_000_000) is .Some(_)
+test "old presses and broken lines are skipped, and half a line waits" {
+    let raw = std.bytes.of_str("4242\ndown 1000000\nup 1000000\nnonsense\ndown x\ntoggle 9000000\nca")
+    let (keys, seen) = presses(raw, 5, 50_000_000_000, 9_500_000_000)
+    assert keys.len() == 2 && keys[0].key == .Up && keys[1].key == .Toggle
+    assert keys[1].at_ns == 49_500_000_000
+    assert seen == raw.len() - 2
 }
 
 test "the quiet after the last words goes, and the words stay" {
@@ -34,6 +41,10 @@ test "the quiet after the last words goes, and the words stay" {
     assert kept.len() == 3 * RATE
     assert without_quiet_end(tone(2, 0.2)).len() == 2 * RATE
     assert without_quiet_end(tone(2, 0.0)).len() == 2 * RATE
+    // Soft last words, wherever they fall.
+    let soft = tone(1, 0.05)
+    for i in 0..3 * RATE { soft.push(if i >= RATE + 700 && i < RATE + 700 + RATE / 5 { 0.004 } else { 0.0 }) }
+    assert without_quiet_end(move soft).len() > 3 * RATE
 }
 
 test "silence and very short takes aren't heard" {

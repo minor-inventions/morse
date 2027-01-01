@@ -131,7 +131,7 @@ extension AppModel {
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled, let self else { return }
-            handle(handsFree ? .sound(loud: dictation.loudness(lastSeconds: 1) > Audio.quiet) : .tick)
+            handle(handsFree ? .sound(loud: dictation.loudness(lastSeconds: 1) > Trigger.loud) : .tick)
         }
     }
 

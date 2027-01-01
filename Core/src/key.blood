@@ -2,7 +2,7 @@ namespace morse.key
 
 // The dictation key, for every Morse. Each app reports what happened and when, and does what comes
 // back: open the microphone, finish, or throw it away. Nothing here reads a clock or a device, so
-// the same events always give the same answer.
+// the same events always give the same answer. Times are nanoseconds on any clock that only goes forward.
 //
 // With one key, a short press is a tap (hands-free until the next tap) and a longer one a hold
 // (until it comes up). With two, one only holds and the other only taps.
@@ -12,11 +12,13 @@ namespace morse.key
 // waiting, the press is dropped.
 
 /// Presses shorter than this are taps.
-pub const TAP_MS: u64 = 300
+pub const TAP_NS: u64 = 300000000
 /// Hands-free finishes by itself after this long without sound.
-pub const SILENCE_MS: u64 = 120000
+pub const SILENCE_NS: u64 = 120000000000
+/// A second louder than this (root mean square) has someone talking in it: above a quiet room, below soft speech.
+pub const LOUD: f32 = 0.01
 /// A hold this long is meant, so a mouse click no longer cancels it.
-priv const DELIBERATE_MS: u64 = 1000
+pub const DELIBERATE_NS: u64 = 1000000000
 
 @derive(Copy, Eq)
 pub enum Layout { One { lone: bool }, Two { hold_lone: bool, tap_lone: bool } }
@@ -28,6 +30,8 @@ pub enum Key { Main, Hold, Tap }
 @derive(Copy, Eq)
 pub enum Event {
     Down { key: Key }
+    /// The same where a held key never repeats. If it was still down, its release got lost.
+    Press { key: Key }
     Up { key: Key }
     /// Another key joined in, so this was a shortcut.
     Interrupted { key: Key }
@@ -37,8 +41,10 @@ pub enum Event {
     Sound { loud: bool }
     /// Time passed. Sent at `deadline`.
     Tick
-    /// A click on the pill, or one shortcut for both starting and finishing.
+    /// A click on the pill. Does nothing while a key is held.
     Click
+    /// One shortcut for starting and finishing. It finishes whatever is being said, held or not.
+    Toggle
     PracticeDown
     PracticeUp
 }
@@ -74,9 +80,9 @@ pub fn Machine.hands_free(m: Machine) -> bool { m.state is .HandsFree { .. } | .
 /// When to send `Tick`, if time alone could decide something.
 pub fn Machine.deadline(m: Machine) -> Option<u64> {
     match m.state {
-        .Pressing { key, since, .. } => if m.can_hold(key) { .Some(since + TAP_MS) } else { .None }
-        .HandsFree { heard } => .Some(heard + SILENCE_MS)
-        .Stopping { heard, .. } => .Some(heard + SILENCE_MS)
+        .Pressing { key, since, .. } => if m.can_hold(key) { .Some(since + TAP_NS) } else { .None }
+        .HandsFree { heard } => .Some(heard + SILENCE_NS)
+        .Stopping { heard, .. } => .Some(heard + SILENCE_NS)
         _ => .None
     }
 }
@@ -85,7 +91,7 @@ pub fn Machine.deadline(m: Machine) -> Option<u64> {
 pub fn Machine.asks_app(m: Machine, event: Event) -> bool {
     if m.state is .Pressing { app: .Some(_), .. } { return true }
     // Not only when idle: hands-free may have run out just before this press.
-    if event is .Down { key } { m.lone(key) } else { false }
+    if event is .Down { key } | .Press { key } { m.lone(key) } else { false }
 }
 
 /// What to do about `event`, in order. Never more than two things.
@@ -123,6 +129,11 @@ priv fn Machine.step(mut m: Machine, event: Event, at: u64, app: Option<i32>) ->
         m.state = .Idle
         return if heard { .Some(.Discard) } else { .None }
     }
+    if event is .Press { key } { return m.press(key, at, app) }
+    if event is .Toggle && m.listening() {
+        m.state = .Idle
+        return .Some(.Finish)
+    }
     match m.state {
         .Idle => match event {
             .Down { key } => {
@@ -138,13 +149,18 @@ priv fn Machine.step(mut m: Machine, event: Event, at: u64, app: Option<i32>) ->
                 m.state = .Practice
                 .Some(.Listen)
             }
-            .Click => {
+            .Click | .Toggle => {
                 m.state = .HandsFree { heard: at }
                 .Some(.Listen)
             }
             _ => .None
         }
         .Pressing { key, app: waiting, .. } => match event {
+            // Only a lone key still waiting gets here.
+            .Toggle => {
+                m.state = .HandsFree { heard: at }
+                .Some(.Listen)
+            }
             .Up { key: other } if other == key => {
                 if m.can_tap(key) {
                     m.state = .HandsFree { heard: at }
@@ -171,7 +187,7 @@ priv fn Machine.step(mut m: Machine, event: Event, at: u64, app: Option<i32>) ->
                 .Some(.Finish)
             }
             // A click can move to another field without losing what was said.
-            .MouseDown { .. } if at >= since + DELIBERATE_MS => .None
+            .MouseDown { .. } if at >= since + DELIBERATE_NS => .None
             .Interrupted { key: other } | .MouseDown { key: other } if other == key => {
                 m.state = .Idle
                 .Some(.Discard)
@@ -209,6 +225,19 @@ priv fn Machine.step(mut m: Machine, event: Event, at: u64, app: Option<i32>) ->
             _ => .None
         }
     }
+}
+
+/// The release that got lost happened before this press. A hold or a stop ends there; after what was
+/// still a tap, this press is the one that ends it.
+priv fn Machine.press(mut m: Machine, key: Key, at: u64, app: Option<i32>) -> Option<Command> {
+    let held = match m.state {
+        .Pressing { key: was, .. } | .Holding { key: was, .. } | .Stopping { key: was, .. } => was == key
+        _ => false
+    }
+    if !held { return m.step(.Down { key }, at, app) }
+    let out = m.step(.Up { key }, at, app)
+    if m.hands_free() { let _ = m.step(.Down { key }, at, app) }
+    out
 }
 
 pub fn Machine.lone(m: Machine, key: Key) -> bool {

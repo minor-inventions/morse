@@ -266,13 +266,13 @@ pub fn c_key_asks(kind: u32, key: u32, state: [u64]) -> u64 {
 
 /// What to do, first thing in the lowest two bits: 1 listen, 2 finish, 3 discard. `app` is 0 for none.
 @export("morse_text_key")
-pub fn c_key(kind: u32, key: u32, at_ms: u64, app: i32, mut state: [u64]) -> u64 {
+pub fn c_key(kind: u32, key: u32, at_ns: u64, app: i32, mut state: [u64]) -> u64 {
     if state.len < 5 { return 0 }
     let .Some(event) = key_event(kind, key) else { return 0 }
     let m = key_machine(state)
     let out: u64 = 0
     let shift: u64 = 0
-    for command in m.handle(event, at_ms, if app > 0 { .Some(app) } else { .None }) {
+    for command in m.handle(event, at_ns, if app > 0 { .Some(app) } else { .None }) {
         let code: u64 = match command { .Listen => 1, .Finish => 2, .Discard => 3 }
         out = out | code << shift
         shift = shift + 2
@@ -281,12 +281,16 @@ pub fn c_key(kind: u32, key: u32, at_ms: u64, app: i32, mut state: [u64]) -> u64
     out
 }
 
-/// When to send a tick, or 0. Nothing waits on the very first millisecond.
+/// When to send a tick, or 0.
 @export("morse_text_key_deadline")
 pub fn c_key_deadline(state: [u64]) -> u64 {
     if state.len < 5 { return 0 }
     key_machine(state).deadline() ?? 0
 }
+
+/// A second louder than this counts as sound.
+@export("morse_text_key_loud")
+pub fn c_key_loud() -> f32 { morse.key.LOUD }
 
 @export("morse_text_key_listening")
 pub fn c_key_listening(state: [u64]) -> u64 {

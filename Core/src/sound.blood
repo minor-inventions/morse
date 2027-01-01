@@ -1,0 +1,22 @@
+namespace morse.sound
+
+/// Below this loudness (root mean square) there's no speech.
+priv const SILENCE: f32 = 0.002
+
+/// The last tenth of a second with sound in it, or nothing if none has. `levels` is how loud each was.
+/// Quiet last words count: they're still far louder than the room. The Mac's `Audio.trimmingQuietEnd`
+/// follows the same rule until it moves here.
+pub fn last(levels: [f32]) -> Option<u64> {
+    let loudest: f32 = 0.0
+    for l in levels { if l > loudest { loudest = l } }
+    if loudest < SILENCE { return .None }
+    let enough = loudest * 0.05
+    if enough < SILENCE { enough = SILENCE }
+    if enough > morse.key.LOUD { enough = morse.key.LOUD }
+    let i = levels.len
+    while i > 0 {
+        i = i - 1
+        if levels[i] >= enough { return .Some(i) }
+    }
+    .None
+}

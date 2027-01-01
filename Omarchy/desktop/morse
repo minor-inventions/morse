@@ -31,7 +31,7 @@ settings|meetings)
     export MORSE_HOME="$home"
     exec "$home/morse" "--$1"
     ;;
-down) s=USR1 ;; up) s=USR2 ;; toggle) s=QUIT ;; cancel) s=HUP ;;
+down|up|toggle|cancel) ;;
 words)
     file="${XDG_CONFIG_HOME:-$HOME/.config}/morse/words.txt"
     if [ ! -e "$file" ]; then
@@ -49,7 +49,16 @@ WORDS
     ;;
 *) echo "usage: morse down|up|toggle|cancel|words|settings|meetings|meetings-model|meeting RECORDING" >&2; exit 2 ;;
 esac
+# In order, with the time, for the Morse that reads this file (keys.blood). Its first line is its process.
+keys=${XDG_RUNTIME_DIR:-/nonexistent}/morse-keys
+if { read -r pid <"$keys"; } 2>/dev/null && [[ $pid =~ ^[0-9]+$ && $(cat "/proc/$pid/comm" 2>/dev/null) == morse ]]; then
+    printf '%s %s\n' "$1" "${EPOCHREALTIME//[!0-9]/}" >>"$keys"
+    kill -USR1 "$pid"
+    exit
+fi
 if systemctl --user is-active --quiet morse-dictation; then
+    # Still the version from before an update, which takes a signal for each.
+    case "$1" in up) s=USR2 ;; cancel) s=HUP ;; *) s=USR1 ;; esac
     exec systemctl --user kill --kill-whom=main --signal="$s" morse-dictation
 fi
 [[ $1 != down && $1 != toggle ]] || exec systemctl --user start morse-dictation

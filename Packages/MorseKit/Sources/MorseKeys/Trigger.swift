@@ -69,6 +69,9 @@ public struct Trigger: Sendable {
         case stopping
     }
 
+    /// How loud a second has to be to count as sound.
+    public static var loud: Float { morse_text_key_loud() }
+
     public let layout: Layout
     /// Blood's, kept here between events.
     private var machine: [UInt64]
@@ -92,7 +95,7 @@ public struct Trigger: Sendable {
     /// When the app should next send `.tick`, if anything is waiting on time.
     public var deadline: Double? {
         let due = morse_text_key_deadline(machine, machine.count)
-        return due == 0 ? nil : Double(due) / 1000
+        return due == 0 ? nil : Double(due) / 1e9
     }
 
     /// Back to idle without a command, for when the app couldn't do what was asked.
@@ -104,7 +107,7 @@ public struct Trigger: Sendable {
         let (kind, key) = event.code
         let asks = morse_text_key_asks(kind, key, machine, machine.count) == 1
         let front = asks ? frontPID() ?? 0 : 0
-        var said = morse_text_key(kind, key, UInt64(max(0, time * 1000).rounded()), front, &machine, machine.count)
+        var said = morse_text_key(kind, key, UInt64(max(0, time * 1e9).rounded()), front, &machine, machine.count)
         var commands: [Command] = []
         while said != 0 {
             guard let command = Command(rawValue: said & 3) else {
