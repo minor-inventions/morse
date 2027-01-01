@@ -18,6 +18,8 @@ pub enum Event {
     Ready { count: u64 }
     /// What there is to search isn't what it was, so nothing found still counts.
     Changed
+    /// The same meetings can now be searched differently. A line the user chose still counts.
+    Refresh
     Up
     Down
     Return
@@ -118,6 +120,17 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             f.show(0, .Nothing)
             // A Return still waiting gets its answer from what's there now.
             if f.text.is_empty() { [] } else { f.ask() }
+        }
+        .Refresh => {
+            if f.text.is_empty() || f.due is .Some(_) { return [] }
+            // While waiting, the visible rows may still answer the previous question.
+            if f.waiting { return f.ask() }
+            if f.holds() { f.early = false; return [] }
+            // Keep the current answer usable, just as when words beat the model.
+            f.number += 1
+            f.early = true
+            if f.found == 0 { f.says = .Looking }
+            [.Ask { number: f.number, text: f.text.clone() }]
         }
         .Up => { f.picks(); f.chosen = f.chosen.saturating_sub(1); [] }
         .Down => { f.picks(); if f.chosen + 1 < f.ready + f.found { f.chosen += 1 }; [] }

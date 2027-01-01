@@ -29,8 +29,14 @@ public final class MeetingPrints {
         func fits(_ other: Meeting) -> Bool { meeting.says(other) }
     }
 
-    /// Goes up when the model comes or goes, or what's kept is cleared: a search begun before that is over.
-    public private(set) var revision = 0
+    public struct Revision: Equatable, Sendable {
+        /// Changes when the model comes or goes, or what's kept is cleared.
+        var model = 0
+        /// A batch of meetings finished loading or indexing.
+        fileprivate var indexed = 0
+    }
+
+    public private(set) var revision = Revision()
     /// Some are on disk, for **Clear index…** to delete.
     public private(set) var kept: Bool
     @ObservationIgnored private let library: MeetingLibrary
@@ -51,7 +57,7 @@ public final class MeetingPrints {
         stop()
         made = [:]
         self.encoder = encoder
-        revision += 1
+        revision.model += 1
         next()
     }
 
@@ -68,8 +74,13 @@ public final class MeetingPrints {
     /// Forgets them all, on disk too. Throws if any is still there.
     func clear() throws {
         use(nil as MeetingEncoder?)
-        defer { kept = library.hasPrints }
-        try library.deletePrints()
+        do {
+            try library.deletePrints()
+            kept = false
+        } catch {
+            kept = true
+            throw error
+        }
     }
 
     /// Nil for a meeting that has none yet.
@@ -104,6 +115,8 @@ public final class MeetingPrints {
             made[meeting.id] = Made(meeting: meeting, print: found?.print)
             (work, reading) = (nil, nil)
             self.next()
+            // Refresh an open question once per batch, not once per meeting at launch.
+            if work == nil { revision.indexed += 1 }
         }
     }
 
@@ -128,17 +141,19 @@ public final class MeetingPrints {
 
 extension MeetingLibrary {
     /// By folder, not by meeting: one whose record can't be read can still have a print.
-    private var folders: [MeetingFolder] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
-        return names.compactMap(UUID.init).map(folder)
+    private func folders() throws -> [MeetingFolder] {
+        do {
+            let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
+            return names.filter { UUID(uuidString: $0) != nil }.map { MeetingFolder(url: root.appending(path: $0)) }
+        } catch CocoaError.fileReadNoSuchFile { return [] }
     }
 
-    var hasPrints: Bool { folders.contains(where: \.hasPrint) }
+    var hasPrints: Bool { (try? folders().contains(where: \.hasPrint)) ?? true }
 
     /// Deletes what it can before it throws.
     func deletePrints() throws {
         var failure: (any Error)?
-        for folder in folders where folder.hasPrint {
+        for folder in try folders() {
             do { try folder.deletePrint() } catch { failure = error }
         }
         if let failure { throw failure }

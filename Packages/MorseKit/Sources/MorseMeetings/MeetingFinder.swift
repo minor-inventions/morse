@@ -38,11 +38,12 @@ public final class MeetingFinder {
     @ObservationIgnored private var meetings: [Meeting] = []
     @ObservationIgnored private var prints: MeetingPrints?
     /// Of `prints`, when it was last looked at.
-    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private var revision: MeetingPrints.Revision?
     @ObservationIgnored private let sleeper: any Sleeper
     @ObservationIgnored private let start: ContinuousClock.Instant
     @ObservationIgnored private var tick: Task<Void, Never>?
-    @ObservationIgnored private var search: Task<Void, Never>?
+    @ObservationIgnored private var warmUp: Task<Void, Never>?
+    @ObservationIgnored private(set) var search: Task<Void, Never>?
 
     public init(sleeper: any Sleeper = .real) {
         self.sleeper = sleeper
@@ -60,6 +61,7 @@ public final class MeetingFinder {
 
     public func handle(_ event: Finder.Event) {
         let commands = finder.handle(event, at: now)
+        if case .typed = event, !finder.looking || finder.wakes != nil { search?.cancel() }
         if finder.found == 0 { lines = [] }
         for command in commands {
             switch command {
@@ -78,16 +80,28 @@ public final class MeetingFinder {
 
     /// What to search. Lines from before it changed go at once: their meeting may be deleted or written up again.
     public func use(_ meetings: [Meeting], prints: MeetingPrints? = nil) {
-        let revision = prints?.revision ?? 0
-        if revision != self.revision, let encoder = prints?.encoder {
-            // So the model has loaded by the time there's a question. As a passage, it lets dictation go first.
-            Task { _ = try? await encoder.passages(["meeting"]) }
+        let revision = prints?.revision
+        let modelChanged = revision?.model != self.revision?.model || prints !== self.prints
+        if modelChanged {
+            warmUp?.cancel()
+            if let encoder = prints?.encoder {
+                // As a passage, it lets dictation go first.
+                warmUp = Task { [weak prints] in
+                    guard !Task.isCancelled, prints?.revision.model == revision?.model else { return }
+                    _ = try? await encoder.passages(["meeting"])
+                }
+            }
         }
-        let same = meetings == self.meetings && revision == self.revision
+        let changed = meetings != self.meetings
+        let refresh = modelChanged || revision != self.revision
         (self.prints, self.revision) = (prints, revision)
-        guard !same else { return }
-        self.meetings = meetings
-        handle(.changed)
+        if changed {
+            self.meetings = meetings
+            handle(.changed)
+        } else if refresh && MeetingSearch.hasMeaning(finder.text) {
+            search?.cancel()
+            handle(.refresh)
+        }
     }
 
     /// Starts over with what's typed, as when what was chosen didn't open. Say again what's ready.
@@ -103,6 +117,7 @@ public final class MeetingFinder {
     /// Call it when the window closes.
     public func stop() {
         tick?.cancel()
+        warmUp?.cancel()
         search?.cancel()
     }
 
@@ -120,16 +135,24 @@ public final class MeetingFinder {
     /// Words answer at once. What was meant takes the model, which may have to load first.
     private func ask(_ number: UInt64) {
         let (question, meetings) = (finder.text, meetings)
-        let (prints, revision) = (prints, prints?.revision)
+        let (prints, model) = (prints, prints?.revision.model)
+        let refreshing = finder.early
         let kept = MeetingSearch.hasMeaning(question) ? prints?.prints(of: meetings) ?? [] : []
         let encoder = kept.contains { $0 != nil } ? prints?.encoder : nil
         search?.cancel()
         search = Task { [weak self] in
-            let worded = await Task.detached(priority: .userInitiated) {
-                Self.find(question, in: meetings, id: [number, 0])
-            }.value
-            guard !Task.isCancelled, self?.take(worded, for: number, early: encoder != nil) == true, let encoder
-            else { return }
+            if !refreshing || encoder == nil {
+                let worded = await Task.detached(priority: .userInitiated) {
+                    Self.find(question, in: meetings, id: [number, 0])
+                }.value
+                guard !Task.isCancelled else { return }
+                self?.take(worded, for: number, early: encoder != nil)
+            }
+            guard let encoder, !Task.isCancelled else { return }
+            guard self?.finder.awaits(number) == true, prints?.revision.model == model else {
+                self?.take(nil, for: number)
+                return
+            }
             let asked = try? await encoder.question(question)
             guard !Task.isCancelled else { return }
             let meant = await Task.detached(priority: .userInitiated) {
@@ -137,16 +160,13 @@ public final class MeetingFinder {
             }.value
             guard !Task.isCancelled else { return }
             // Cleared or turned off meanwhile: what the words found stays.
-            self?.take(prints?.revision == revision ? meant : nil, for: number)
+            self?.take(prints?.revision.model == model ? meant : nil, for: number)
         }
     }
 
-    /// Whether there's more to look for.
-    @discardableResult
-    private func take(_ found: [Line]?, for number: UInt64, early: Bool = false) -> Bool {
+    private func take(_ found: [Line]?, for number: UInt64, early: Bool = false) {
         if finder.awaits(number), early || found != nil || !finder.early { lines = found ?? [] }
         handle(early ? .early(search: number, found?.count ?? 0) : .found(search: number, found?.count))
-        return early && outcome == nil
     }
 
     private nonisolated static func find(

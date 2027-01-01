@@ -17,6 +17,8 @@ public struct Finder: Sendable {
         case escape
         /// There's something else to search than before.
         case changed
+        /// The results still count, but the search can give a better answer now.
+        case refresh
     }
 
     public enum Command: Equatable, Sendable {
@@ -65,6 +67,7 @@ public struct Finder: Sendable {
         case .click(let index): (kind, number) = (8, UInt64(index))
         case .escape: kind = 10
         case .changed: kind = 11
+        case .refresh: kind = 13
         }
         var said = Core.with(before) { old, oldCount in
             Core.with(text) { new, newCount in

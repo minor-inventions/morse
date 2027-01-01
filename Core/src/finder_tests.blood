@@ -150,6 +150,20 @@ test "when there's something else to search, it asks again and a Return still co
     assert empty.handle(.Changed, 0).is_empty()
 }
 
+test "refresh keeps a pick before or during the search, but a changed meeting list drops it" {
+    let f = answered()
+    let _ = f.handle(.Down, 150)
+    assert f.handle(.Refresh, 160).is_empty() && f.chosen == 1
+    assert f.handle(.Return, 170) == [Command.Open { index: 1 }, .Close]
+    let g = answered()
+    assert g.handle(.Refresh, 160) == [Command.Ask { number: 2, text: "price" }]
+    let _ = g.handle(.Down, 170)
+    let _ = g.handle(.Found { number: 2, count: .Some(1) }, 180)
+    assert g.found == 2 && g.chosen == 1
+    let _ = g.handle(.Changed, 190)
+    assert g.found == 0 && !g.picked
+}
+
 test "whatever happens in whatever order, what's chosen is there, and an app that matches opens first" {
     let seed: u64 = 7
     for round in 0u64..400 {
@@ -160,7 +174,8 @@ test "whatever happens in whatever order, what's chosen is there, and an app tha
             let n = seed / 16 % 4
             let typed = f.text.clone()
             let before = (f.chosen, f.picked, f.ready)
-            let event: Event = match seed % 10 {
+            let event: Event = match seed % 11 {
+                10 => .Refresh
                 8 => .Early { number: asked, count: n }
                 0 => .Typed { text: "$n" }
                 1 => .Tick

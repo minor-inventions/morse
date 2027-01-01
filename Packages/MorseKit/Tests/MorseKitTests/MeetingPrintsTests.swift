@@ -10,6 +10,7 @@ struct MeetingPrintsTests {
     /// Knows money from travel, and counts what it's asked to read.
     actor Model {
         var read = 0
+        var cancelled: Bool?
         var asked = 0
         var works = true
         private var held = false
@@ -37,6 +38,7 @@ struct MeetingPrintsTests {
         func passages(_ texts: [String]) async throws -> [[Float]] {
             read += texts.count
             await wait()
+            cancelled = Task.isCancelled
             return try texts.map(numbers)
         }
     }
@@ -206,6 +208,124 @@ struct MeetingPrintsTests {
         try await search(finder, "burn")
         #expect(finder.lines.count == 1)
         #expect(await model.asked == 0)
+    }
+
+    @Test(arguments: [true, false])
+    func clearingReportsAnInaccessibleFolderAndCanRetry(root: Bool) throws {
+        let files = FileManager.default
+        defer { try? files.removeItem(at: library.root) }
+        let one = library.folder(try meeting("Porto").id)
+        let other = library.folder(try meeting("Paris").id)
+        try one.save(print: [1])
+        try other.save(print: [2])
+        let path = root ? library.root.path : one.url.path
+        try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path) }
+        let prints = MeetingPrints(library: library)
+        #expect(prints.kept)
+        #expect(throws: (any Error).self) { try prints.clear() }
+        #expect(prints.kept)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path)
+        #expect(one.loadPrint() == [1])
+        if !root { #expect(other.loadPrint() == nil) }
+        try prints.clear()
+        #expect(!prints.kept)
+        #expect(one.loadPrint() == nil)
+        #expect(other.loadPrint() == nil)
+    }
+
+    @Test func clearingAnEmptyLibraryOrAMeetingWithoutAPrintSucceeds() throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let prints = MeetingPrints(library: library)
+        #expect(!prints.kept)
+        try prints.clear()
+        _ = try meeting("Porto")
+        #expect(!MeetingPrints(library: library).kept)
+        try prints.clear()
+        #expect(!prints.kept)
+    }
+
+    @Test func modelReadinessDoesntChangeWhichMeetingReturnOpens() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let all = [try meeting("Paris travel costs"), try meeting("Porto travel costs")]
+        let prints = MeetingPrints(library: library)
+        let finder = MeetingFinder(sleeper: clock)
+        finder.use(all, prints: prints)
+        try await search(finder, "travel costs")
+        finder.handle(.down)
+        let picked = try #require(finder.chosenLine)
+        #expect(finder.chosen == 1)
+        prints.use(encoder)
+        finder.use(all, prints: prints)
+        finder.handle(.submit)
+        #expect(finder.outcome == .line(picked))
+    }
+
+    @Test(arguments: [true, false])
+    func clearingBeforeWordsArriveDoesntAskTheModel(erase: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let all = [try meeting("Eleven months at the current burn.")]
+        let prints = MeetingPrints(library: library)
+        prints.use(all)
+        prints.use(encoder)
+        await made(prints)
+        let finder = MeetingFinder(sleeper: clock)
+        finder.use(all, prints: prints)
+        finder.handle(.typed("when are we out of cash"))
+        finder.handle(.submit)
+        let search = try #require(finder.search)
+        if erase { finder.handle(.typed("")) }
+        try prints.clear()
+        // The view may not have delivered the revision change yet.
+        if erase { finder.use(all, prints: prints) }
+        await search.value
+        #expect(await model.asked == 0)
+        #expect(!finder.searching)
+        #expect(finder.lines.isEmpty)
+    }
+
+    @Test func aQuestionFindsAMeetingOnceItsPrintIsReady() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let all = [try meeting("Eleven months at the current burn.")]
+        let prints = MeetingPrints(library: library)
+        prints.use(all)
+        let finder = MeetingFinder(sleeper: clock)
+        finder.use(all, prints: prints)
+        try await search(finder, "when are we out of cash")
+        #expect(finder.lines.isEmpty)
+        await model.hold()
+        prints.use(encoder)
+        finder.use(all, prints: prints)
+        await finder.search?.value
+        let before = prints.revision
+        await model.letGo()
+        await made(prints)
+        #expect(prints.revision != before)
+        finder.use(all, prints: prints)
+        await finder.search?.value
+        #expect(finder.lines.map(\.meeting) == [all[0].id])
+        #expect(await model.asked == 1)
+        #expect(await model.read == 2)
+    }
+
+    @Test(arguments: [true, false])
+    func warmUpStopsWhenTheWindowClosesOrSearchIsDisabled(close: Bool) async throws {
+        let prints = MeetingPrints(library: library)
+        let finder = MeetingFinder(sleeper: clock)
+        await model.hold()
+        prints.use(encoder)
+        finder.use([], prints: prints)
+        try await stuck()
+        if close {
+            finder.stop()
+        } else {
+            prints.use(nil as MeetingEncoder?)
+            finder.use([], prints: prints)
+        }
+        await model.letGo()
+        // timing-ok: a capped poll for the held warm-up to resume.
+        for _ in 0..<1000 where await model.cancelled == nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(await model.cancelled == true)
     }
 
     @Test func aClearEndsASearchByMeaning() async throws {

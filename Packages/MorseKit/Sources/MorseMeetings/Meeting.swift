@@ -125,8 +125,16 @@ struct MeetingFolder: Sendable {
 
     func loadPrint() -> [UInt8]? { (try? Data(contentsOf: print)).map { [UInt8]($0) } }
     func save(print bytes: [UInt8]) throws { try write(Data(bytes), to: print) }
-    var hasPrint: Bool { FileManager.default.fileExists(atPath: print.path) }
-    func deletePrint() throws { try FileManager.default.removeItem(at: print) }
+    var hasPrint: Bool {
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: print.path)
+            return true
+        } catch CocoaError.fileReadNoSuchFile { return false } catch { return true }
+    }
+
+    func deletePrint() throws {
+        do { try FileManager.default.removeItem(at: print) } catch CocoaError.fileNoSuchFile {}
+    }
 
     func deleteAudio() {
         for file in [mic, call] { try? FileManager.default.removeItem(at: file) }

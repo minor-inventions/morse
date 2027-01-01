@@ -600,7 +600,8 @@ priv fn finder(s: [u64], text: str) -> morse.finder.Finder {
 
 /// What the search panel does about an event (0 typed, 1 tick, 2 found `count`, 3 a search failed, 4 `count` ready,
 /// 5 up, 6 down, 7 Return, 8 click, 9 show, 10 Escape, 11 there's something else to search,
-/// 12 found `count` and still looking), first thing in the lowest two bits: 1 ask, 2 open, 3 close.
+/// 12 found `count` and still looking, 13 refresh the same results), first thing in the lowest two bits:
+/// 1 ask, 2 open, 3 close.
 /// `number` is which search, or which result for 8 and 9. `text` is what's in the field, and `before` what it was.
 /// The caller keeps `state`: how many are ready, how many found, the chosen one (also the one to open), what to say
 /// (1 looking, 2 no match, 3 failed), the last search, when to tick plus 1 or 0 for never, then flags.
@@ -623,6 +624,7 @@ pub fn c_finder(kind: u32, number: u64, count: u64, before: [u8], text: [u8], no
         10 => .Escape
         11 => .Changed
         12 => .Early { number, count }
+        13 => .Refresh
         _ => return 0
     }
     let f = finder(state, was)
