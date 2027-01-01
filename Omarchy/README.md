@@ -141,7 +141,8 @@ Or start by hand:
    for you to choose whether to transcribe or discard the recording.
    Transcription runs locally. **You** means microphone, **Them** means app audio.
    Track times are approximate. Morse estimates the start of each track from its first audio buffer.
-   Unlike the Mac, Omarchy cannot identify speakers from call windows or filter out echoes.
+   What the microphone hears of the call through your speakers is left out, unless it's only a word or two.
+   Unlike the Mac, Omarchy cannot identify speakers from call windows.
 4. Open a saved meeting by date. Add a note and choose **Save**. **Copy transcript** leaves
    notes and summaries out. **Delete** asks for confirmation.
 5. For offline summaries, download Gemma 4 E2B (2.84 GB) in **Morse Settings → Models** or run

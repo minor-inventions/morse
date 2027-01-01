@@ -1,0 +1,89 @@
+namespace morse.meeting
+
+// Puts both sides of a call together. Without headphones the microphone hears the call too, so what
+// it has of the other side goes.
+
+/// Something one side said. Times are milliseconds from the start of the recording.
+pub struct Said { start: u64, end: u64, speaker: str, text: str }
+
+/// How far apart the two copies of a line can be.
+pub const ECHO_MS: u64 = 1500
+/// The same speaker goes on after a shorter pause than this, for no longer than a minute.
+pub const PAUSE_MS: u64 = 2_000
+pub const LINE_MS: u64 = 60_000
+
+/// The lines to show, in order. Each is the items it joins, as indices into `call`, then `mic`. With
+/// `alone`, only the user's notes to themselves are wanted: what the microphone heard without the call.
+pub fn together(call: [Said], mic: [Said], alone: bool) -> Vec<Vec<u64>> {
+    let order: Vec<u64> = []
+    if !alone { for i in 0..call.len { order.push(i) } }
+    let heard: Vec<Vec<str>> = []
+    for line in call { heard.push(words(line.text)) }
+    for i in 0..mic.len { if !echo(mic[i], call, heard, alone) { order.push(call.len + i) } }
+    order.sort_by({ (a: u64, b: u64) -> std.Ordering =>
+        let first = item(call, mic, a).start
+        let second = item(call, mic, b).start
+        if first == second { a.cmp(b) } else { first.cmp(second) }
+    })
+    let lines: Vec<Vec<u64>> = []
+    let start: u64 = 0
+    let end: u64 = 0
+    for i in order {
+        let next = item(call, mic, i)
+        if next.text.trim().is_empty() { continue }
+        if !lines.is_empty() {
+            let last = lines.len() - 1
+            if item(call, mic, lines[last][0]).speaker == next.speaker && next.start < end + PAUSE_MS && next.end < start + LINE_MS {
+                lines[last].push(i)
+                end = std.num.max<u64>(end, next.end)
+                continue
+            }
+        }
+        lines.push([i])
+        start = next.start
+        end = next.end
+    }
+    lines
+}
+
+priv fn item(call: [Said], mic: [Said], i: u64) -> view Said from { call, mic } {
+    if i < call.len { call[i] } else { mic[i - call.len] }
+}
+
+/// Whether the microphone heard `line` from the call. `heard` has the words of each of its lines.
+priv fn echo(line: Said, call: [Said], heard: [Vec<str>], even_short: bool) -> bool {
+    let mine = words(line.text)
+    if mine.is_empty() { return true }
+    // "Yeah" is on both sides of every call. Too short to tell, so it stays.
+    if mine.len() < 3 && !even_short { return false }
+    let near: Vec<str> = []
+    for i in 0..call.len {
+        if call[i].start <= line.end + ECHO_MS && call[i].end + ECHO_MS >= line.start {
+            for word in heard[i] { near.push(word.clone()) }
+        }
+    }
+    let shared: u64 = 0
+    for word in mine {
+        for i in 0..near.len() {
+            if near[i] == word {
+                let _ = std.mem.replace(mut near[i], "")
+                shared += 1
+                break
+            }
+        }
+    }
+    // Three in five: a speech model hears the two copies a little differently.
+    shared * 5 >= mine.len() * 3
+}
+
+priv fn words(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let word = ""
+    for c in morse.text.canonical(morse.text.lower(text)).chars() {
+        // Either apostrophe is part of a word.
+        if c == 39 || c == 8217 { word.push("'") } else if c != 95 && morse.text.is_word(c) { std.text.push_char(mut word, c) }
+        else if !word.is_empty() { out.push(std.mem.replace(mut word, "")) }
+    }
+    if !word.is_empty() { out.push(word) }
+    out
+}

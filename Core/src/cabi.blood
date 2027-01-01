@@ -91,6 +91,33 @@ pub fn c_spell(text: [u8], entries: [u8], mut out: [u8]) -> u64 {
     deliver(made, mut out)
 }
 
+/// `lines` is how many the call has, then those and the microphone's to the end: when each starts and ends in
+/// milliseconds, its speaker and its text. `alone` isn't 0 for the user's notes to themselves. Result: a
+/// list of the lines to show, each a list of the ones it joins.
+@export("morse_text_together")
+pub fn c_together(lines: [u8], alone: u64, mut out: [u8]) -> u64 {
+    let call: Vec<morse.meeting.Said> = []
+    let mic: Vec<morse.meeting.Said> = []
+    let reader = std.bytes.Reader.new(lines)
+    let .Some(count) = reader.u32_le() else { return 0 }
+    while reader.remaining() > 0 {
+        let .Some(start) = reader.u32_le() else { return 0 }
+        let .Some(end) = reader.u32_le() else { return 0 }
+        let .Some(speaker) = take_str(mut reader) else { return 0 }
+        let .Some(text) = take_str(mut reader) else { return 0 }
+        let said = morse.meeting.Said { start: start.to_u64(), end: end.to_u64(), speaker, text }
+        if call.len() < count.to_u64() { call.push(said) } else { mic.push(said) }
+    }
+    let made = std.bytes.Bytes.new()
+    let shown = morse.meeting.together(call, mic, alone != 0)
+    made.push_u32_le(shown.len().to_u32())
+    for line in shown {
+        made.push_u32_le(line.len().to_u32())
+        for i in line { made.push_u32_le(i.to_u32()) }
+    }
+    deliver(made, mut out)
+}
+
 /// `changes` is three numbers each: a span, and 1 if edits must stay out of it. `edits` is a span
 /// and a string each, to the end. Result: the string, a list of where the changes are now, and
 /// a list of what the edits that were applied wrote.

@@ -135,13 +135,16 @@ struct MeetingTranscriptTests {
         #expect(!meeting.markdown.contains("discount"))
     }
 
+    /// The rule itself is tested in Core.
     @Test func theCallHeardThroughTheMicIsDropped() {
         let call = [said(0, 3, "Let's ship the new build on Friday")]
-        #expect(MeetingTranscript.isEcho(said(0.2, 3.1, "let's ship the new bill on Friday", "You"), of: call))
-        #expect(!MeetingTranscript.isEcho(said(3, 5, "I can't do Friday, Monday works", "You"), of: call))
-        // The same words much later are someone repeating them.
-        #expect(!MeetingTranscript.isEcho(said(30, 33, "let's ship the new build on Friday", "You"), of: call))
-        #expect(!MeetingTranscript.isEcho(said(1, 2, "Friday?", "You"), of: call))
+        func kept(_ line: Said) -> Bool {
+            MeetingTranscript.merge(mic: [line], call: call, who: SpeakerTimeline()).contains { $0.speaker == "You" }
+        }
+        #expect(!kept(said(0.2, 3.1, "let's ship the new bill on Friday", "You")))
+        #expect(kept(said(3, 5, "I can't do Friday, Monday works", "You")))
+        #expect(kept(said(30, 33, "let's ship the new build on Friday", "You")))
+        #expect(kept(said(1, 2, "Friday?", "You")))
     }
 
     func pieces(_ levels: [Float]) -> [Range<Int>] {

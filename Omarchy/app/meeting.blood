@@ -27,11 +27,9 @@ priv fn Meeting.next(mut m: Meeting, sound: [f32]) -> Option<Vec<f32>> {
     .Some(piece)
 }
 
-priv fn stamp(samples: u64) -> str {
-    let seconds = samples / RATE
-    let tail = seconds % 60
-    let pad = if tail < 10 { "0" } else { "" }
-    "[${seconds / 60}:$pad$tail.${samples % RATE / (RATE / 10)}]"
+/// When something started and ended, as `morse.meeting.timeline` reads it.
+priv fn span(from: u64, to: u64) -> str {
+    "[${morse.meeting.stamp(from * 1000 / RATE)}-${morse.meeting.stamp(to * 1000 / RATE)}]"
 }
 
 /// A local recording, converted to mono s16le. Keep its transcript separate from dictation.
@@ -52,7 +50,7 @@ pub fn meeting(ears: Ears) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio,
             if m.next(sound) is .Some(piece) {
                 let text = hear(ears, piece, listen) catch { _ => return 8 }
                 if !text.is_empty() {
-                    let line = "${stamp(m.state[3])} ${morse.text.spell(text, words).text}\n"
+                    let line = "${span(m.state[3], m.state[3] + piece.len())} ${morse.text.spell(text, words).text}\n"
                     std.sys.Stdio.write_out(std.bytes.of_str(line)) catch { _ => return 9 }
                 }
             }
@@ -75,6 +73,6 @@ test "meeting retains onset across wrap, flushes a partial last frame and timest
     let .Some(piece) = m.next([]) else { assert false; return }
     assert piece.len() == morse.meeting.FRAME * 3 + 1
     assert piece[0] == 0.0 && piece[morse.meeting.FRAME * 2] == 0.5 && piece[piece.len() - 1] == 0.25
-    assert stamp(m.state[3]) == "[0:23.8]"
-    assert stamp(61 * RATE) == "[1:01.0]"
+    assert span(m.state[3], m.state[4]) == "[0:23.8-0:24.2]"
+    assert span(61 * RATE, 3_600 * RATE) == "[1:01.0-60:00.0]"
 }
