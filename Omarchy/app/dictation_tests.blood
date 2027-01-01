@@ -387,13 +387,32 @@ test "a microphone that never woke isn't silence, but a quick tap is" {
     assert !never_woke(.Some(80_000_000), true, 5_000_000_000)
 }
 
-test "each failure has its own word in the log" {
+test "a microphone that broke off leaves a hole, and a slow start or a full pipe doesn't" {
+    let second: u64 = 1_000_000_000
+    assert hole(.Some(second / 10), 320, 5 * second, 3 * RATE)
+    assert !hole(.Some(2 * second), 320, 5 * second, 3 * RATE + 320)
+    assert !hole(.Some(second / 10), 320, 5 * second, 5 * RATE) && !hole(.None, 0, 5 * second, 0)
+    // The first of it was said before it came: 20 ms at 120 ms, then half a second missing by 2.6 s.
+    assert hole(.Some(120_000_000), 320, 2_600_000_000, 2 * RATE - 320)
+    assert hole(.Some(120_000_000), 320, 2_620_000_000, 2 * RATE + 320)
+    // A Bluetooth one may take a while to wake, but not to go on.
+    assert !gone(.None, false, 9 * second) && gone(.None, false, 10 * second)
+    assert !gone(.Some(second), false, 2 * second) && gone(.Some(second), false, 3 * second) && gone(.Some(second), true, 0)
+}
+
+test "each failure has its own word in the log and on the pill" {
     let words = Set.new<str>()
-    for mode in [Mode.Stuck, Mode.Problem, Mode.NoMic, Mode.NoEngine] {
+    for end in [morse.take.End.NoMic, .NoSound, .Quiet, .NoWords, .Failed, .LostMic] {
+        let .Some(mode) = shown_for(end) else { return assert false }
         assert mode.failed()
         words.insert(mode.logged())
     }
-    assert words.len() == 4 && !Mode.Done.failed() && !Mode.Copied.failed()
+    for mode in [Mode.Stuck, .Partial] {
+        assert mode.failed()
+        words.insert(mode.logged())
+    }
+    assert words.len() == 8 && !Mode.Done.failed() && !Mode.Copied.failed()
+    assert shown_for(.Cancelled) is .None && shown_for(.Landed) is .None
 }
 
 test "a cancel still counts when another late press moved the start" {
@@ -405,4 +424,31 @@ test "a cancel still counts when another late press moved the start" {
     story.add(event(.Cancel), 11_500_000_000)
     story.add(event(.Toggle), 10_000_000_000)
     assert story.cancelled()
+}
+
+test "a cancel while it's being written calls off that take, not the next" {
+    let story = Story {}
+    story.add(event(.Down), 10_000_000_000)
+    assert story.opens(10_000_000_000)
+    story.add(event(.Up), 11_000_000_000)
+    assert story.ended() is .Some(end) && end.by == .Finished && !story.cancelled()
+    let next = story.lately.clone()
+    story.add(event(.Cancel), 11_050_000_000)
+    assert story.cancelled()
+    // Talking again already: the cancel is for that.
+    story.lately = move next
+    // Even when its press gets here last.
+    story.add(event(.Cancel), 12_000_000_000)
+    assert story.cancelled()
+    story.add(event(.Down), 11_500_000_000)
+    assert !story.cancelled()
+    // Nor when it gets here together with the release.
+    let quick = Story {}
+    quick.add(event(.Down), 10_000_000_000)
+    assert quick.opens(10_000_000_000)
+    quick.add(event(.Up), 11_000_000_000)
+    quick.add(event(.Cancel), 11_100_000_000)
+    assert quick.ended() is .Some(first) && first.by == .Finished && quick.cancelled()
+    quick.add(event(.Down), 11_050_000_000)
+    assert !quick.cancelled()
 }

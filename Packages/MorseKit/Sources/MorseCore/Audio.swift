@@ -17,6 +17,12 @@ public enum Audio {
     /// Clips shorter than this are a mis-press, not speech.
     public static let shortest = sampleRate / 5
 
+    /// With this many seconds missing, there may be a hole in what was said. In Core (take.blood), for Omarchy too.
+    public static let gap = Double(morse_text_take_gap()) / 1e9
+
+    /// Seconds without any sound, even silence, before the microphone counts as gone.
+    public static let stalledAfter = Double(morse_text_take_stalled()) / 1e9
+
     /// Root mean square of the clip. A blocked microphone gives exact zeros.
     public static func loudness(_ samples: [Float]) -> Float {
         guard !samples.isEmpty else { return 0 }

@@ -3,8 +3,8 @@ namespace morse.land
 priv fn everything_seen() -> Vec<Seen> {
     let out: Vec<Seen> = []
     for front in [Front.Same, Front.Other, Front.Unknown] {
-        for n in 0u32..32 {
-            out.push(Seen { front, allowed: n & 1 != 0, secret: n & 2 != 0, no_field: n & 4 != 0, cancelled: n & 8 != 0, copy_only: n & 16 != 0 })
+        for n in 0u32..64 {
+            out.push(Seen { front, allowed: n & 1 != 0, secret: n & 2 != 0, no_field: n & 4 != 0, cancelled: n & 8 != 0, copy_only: n & 16 != 0, partial: n & 32 != 0 })
         }
     }
     out
@@ -31,7 +31,7 @@ priv struct World {
 
 /// Not by asking the rules.
 priv fn may_paste(seen: Seen) -> bool {
-    seen.front == .Same && seen.allowed && !seen.no_field && !seen.cancelled && !seen.copy_only
+    seen.front == .Same && seen.allowed && !seen.no_field && !seen.cancelled && !seen.copy_only && !seen.partial
 }
 
 /// What has to come of `event`, whatever the rules are made of.
@@ -53,7 +53,7 @@ priv fn check(w: World, event: Event, out: [Command]) -> World {
             .Put { hidden } => {
                 // Only a copy the user asked for, where they asked for it, goes in clipboard history.
                 assert !world.asked && event is .Looked { seen } && !seen.cancelled && (!seen.secret || may_paste(seen))
-                assert event is .Looked { seen: at } && hidden == !(at.copy_only && at.front == .Same && at.allowed)
+                assert event is .Looked { seen: at } && hidden == !(at.copy_only && at.front == .Same && at.allowed && !at.partial)
                 world.asked = true
                 if event is .Looked { seen: first } { world.copy_only = first.copy_only }
                 world.hidden = hidden
@@ -125,6 +125,7 @@ test "where words go" {
     assert place(Seen { secret: true, ..same }) == .Paste
     assert place(Seen { front: .Other, secret: true }) == .Discard { why: .Other }
     assert place(Seen { front: .Other }) == .Copy { why: .Other }
+    assert place(Seen { partial: true, ..same }) == .Copy { why: .Partial } && place(Seen { partial: true, secret: true, ..same }) == .Discard { why: .Partial }
     assert place(Seen { copy_only: true, ..same }) == .Copy { why: .CopyOnly }
     assert front(41, 41) == .Same && front(41, 72) == .Other && front(0, 0) == .Unknown && front(-1, -1) == .Unknown
 }

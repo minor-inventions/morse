@@ -231,7 +231,7 @@ milliseconds, never text.
   first time download the pinned compiler, about 140 MB (`scripts/blood.sh`). After a fresh clone, run a recipe
   before opening the package in Xcode. `just core-test` runs its tests, on a Mac or Linux.
   A feature there is a state machine: a state, an event and a time give the next state and what to do.
-  `key.blood`, the dictation key, is the one to copy. `land.blood` decides where finished words go, and `hear.blood` what counts as speech. Its tests try every event from every kind of valid state, on
+  `key.blood`, the dictation key, is the one to copy. `land.blood` decides where finished words go, `hear.blood` what counts as speech, and `take.blood` runs one dictation from microphone to words. Its tests try every event from every kind of valid state, on
   and around every time limit, so its promises hold for any order of events. Each app reports events and does
   what comes back. `scripts/shared-rules.py` fails on a new Swift file unless `Core/swift.txt` says why it has
   to be on the Mac. It can't see a decision added to a file already listed there: reviewers look for those.

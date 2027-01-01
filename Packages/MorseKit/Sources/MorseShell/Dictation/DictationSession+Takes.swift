@@ -72,16 +72,16 @@ extension DictationSession {
     struct Recording: Sendable {
         let take: ReleasedTake
         let samples: [Float]
-        let interrupted: Bool
         let levels: TakeLevels?
     }
 
     func processNext() {
+        let partial = takes.isPartial
         guard let recording = takes.next() else { return }
         clearCleanupNotice()
         processingTask = Task {
             let job = recording.take
-            if recording.interrupted {
+            if partial {
                 job.result = .interrupted
                 await recoverInterrupted(recording.samples, job: job)
             } else {

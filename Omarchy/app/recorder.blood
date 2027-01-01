@@ -7,6 +7,8 @@ pub struct Recorder {
     began_ns: u64
     /// How long the microphone took to wake.
     ready_ns: Option<u64> = .None
+    /// How much sound came with the first of it.
+    first: u64 = 0
     sound: Vec<f32> = []
     ended: bool = false
 }
@@ -18,6 +20,21 @@ priv const WAKE_NS: u64 = 1_000_000_000
 /// Whether the microphone never worked, as opposed to you saying nothing.
 pub fn never_woke(ready_ns: Option<u64>, ended: bool, held_ns: u64) -> bool {
     ready_ns is .None && (ended || held_ns >= WAKE_NS)
+}
+
+/// A Bluetooth one can take seconds to wake. After this it won't.
+priv const WAIT_NS: u64 = 10_000_000_000
+
+/// Whether the microphone went away: it ended, or nothing came for too long, `quiet_ns` by now.
+pub fn gone(ready_ns: Option<u64>, ended: bool, quiet_ns: u64) -> bool {
+    ended || quiet_ns >= (if ready_ns is .Some(_) { morse.take.STALLED_NS } else { WAIT_NS })
+}
+
+/// Whether some of what was said is missing: the `first` of it came `ready_ns` after it opened, and it stayed
+/// open `held_ns`.
+pub fn hole(ready_ns: Option<u64>, first: u64, held_ns: u64, samples: u64) -> bool {
+    let .Some(ready) = ready_ns else { return false }
+    held_ns.saturating_sub(ready) >= samples.saturating_sub(first) * 1_000_000_000 / RATE + morse.take.GAP_NS
 }
 
 pub fn Recorder.start(now_ns: u64, device: str) -> Recorder needs { std.sys.Process } fails { std.sys.IoError } {
@@ -43,9 +60,12 @@ pub fn Recorder.listen(mut r: Recorder, wait_ns: u64, now_ns: u64) -> Option<f32
         r.ended = true
         return .None
     }
-    if r.ready_ns is .None { r.ready_ns = .Some(now_ns - r.began_ns) }
     let raw = r.bytes.view_of()
     let whole = raw.len / 4
+    if r.ready_ns is .None {
+        r.ready_ns = .Some(now_ns - r.began_ns)
+        r.first = whole
+    }
     let from = r.sound.len()
     for i in 0..whole {
         let bits = raw[i * 4].to_u32() | raw[i * 4 + 1].to_u32() << 8 | raw[i * 4 + 2].to_u32() << 16 | raw[i * 4 + 3].to_u32() << 24

@@ -20,17 +20,20 @@ pub struct Seen {
     cancelled: bool = false
     /// The user only ever wants a copy.
     copy_only: bool = false
+    /// The microphone broke off, so the words are only part of what was said.
+    partial: bool = false
 }
 
 @derive(Copy, Eq)
-pub enum Why { CopyOnly, NotAllowed, Other, Unknown, NoField }
+pub enum Why { Partial, CopyOnly, NotAllowed, Other, Unknown, NoField }
 
 @derive(Copy, Eq)
 pub enum Place { Paste, Copy { why: Why }, Discard { why: Why } }
 
 /// Secret words go where they were meant for, or nowhere.
 pub fn place(seen: Seen) -> Place {
-    let why: Option<Why> = if !seen.allowed { .Some(.NotAllowed) }
+    let why: Option<Why> = if seen.partial { .Some(.Partial) }
+        else if !seen.allowed { .Some(.NotAllowed) }
         else if seen.front == .Unknown { .Some(.Unknown) }
         else if seen.front == .Other { .Some(.Other) }
         else if seen.copy_only { .Some(.CopyOnly) }

@@ -214,25 +214,19 @@ public final class DictationSession {
         startingField = nil
         practiceTake = nil
         let trace = job.trace
-        takes.release(take)
+        takes.release(take, stalled: stalled)
         preparedContext = nil
         host.phase = .working
         let recorder = recorder
         audio.async { [weak self] in
             let (heard, interrupted) = recorder.stopRecording(trace: trace)
-            let recording: Recording
-            if stalled || interrupted {
-                recording = Recording(
-                    take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true, levels: nil)
-            } else {
-                let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
-                recording = Recording(
-                    take: job, samples: samples, interrupted: false, levels: TakeLevels(heard))
-            }
+            let broken = stalled || interrupted
+            let samples = trimQuiet || broken ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
+            let recording = Recording(take: job, samples: samples, levels: broken ? nil : TakeLevels(heard))
             let hop = ContinuousClock.now
             DispatchQueue.main.async {
                 trace.add("to main", from: hop)
-                self?.takes.supply(recording, for: take)
+                self?.takes.supply(recording, for: take, hole: interrupted)
                 self?.processNext()
             }
         }
