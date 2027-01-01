@@ -51,13 +51,14 @@ priv fn shows(windows: [Client], user: User, app: u64) -> bool {
 }
 
 /// A microphone stream, and whose it is. That's settled once: by the page that was in front when it opened.
-@derive(Copy)
 pub struct Heard {
     mic: i64
     /// Which of `APPS`, if any.
     app: Option<u64> = .None
     /// Until when its page can still show up. A page can get its title after it opens the microphone.
     until_ms: u64
+    /// What began to play with it: PipeWire numbers streams as they open. Anything older was there before.
+    plays: Vec<i64> = []
 }
 
 /// How a call goes on: by its own streams, even when another tab hides its page. `started` is whether it was
@@ -82,7 +83,12 @@ pub fn sighting(users: Users, windows: [Client], app: u64, heard: [Heard], playe
         best = now
         // Its sound is what started with it, or in its place while its page is in front. What played before isn't.
         let new: Vec<i64> = []
-        if before.pid != user.pid || shows(windows, user, app) { for p in user.plays { if !has(played, p) { new.push(p) } } }
+        if shows(windows, user, app) { for p in user.plays { if !has(played, p) { new.push(p) } } }
+        if before.pid != user.pid {
+            let first: Vec<i64> = []
+            for h in heard { if has(mic, h.mic) { for p in h.plays { if !has(first, p) { first.push(p) } } } }
+            if new.is_empty() || still(first, user.plays) { new = move first }
+        }
         let keep = before.pid == user.pid && (new.is_empty() || plays)
         own = Own {
             pid: user.pid
@@ -152,16 +158,20 @@ priv fn Watch.hear(mut w: Watch, users: Users, windows: [Client], now_ms: u64) {
         for m in u.mic {
             let known = false
             for h in w.heard { if h.mic == m { known = true } }
-            if !known { w.heard.push(Heard { mic: m, until_ms: now_ms + TITLE_MS }) }
+            if !known {
+                let plays: Vec<i64> = []
+                for p in u.plays { if p > m { plays.push(p) } else if !has(w.played, p) { w.played.push(p) } }
+                w.heard.push(Heard { mic: m, until_ms: now_ms + TITLE_MS, plays: move plays })
+            }
             for h in w.heard { if h.mic == m && h.app is .None && h.until_ms > newest { newest = h.until_ms } }
         }
         let page: Option<u64> = .None
         for app in 0u64..3 { if page is .None && shows(windows, u, app) { page = .Some(app) } }
         for i in 0..w.heard.len() {
-            let h = w.heard[i]
-            if !has(u.mic, h.mic) || h.app is .Some(_) || now_ms >= h.until_ms { continue }
+            let until = w.heard[i].until_ms
+            if !has(u.mic, w.heard[i].mic) || w.heard[i].app is .Some(_) || now_ms >= until { continue }
             // Of two that could be the page's, it's the one that opened last.
-            if beside || page is .Some(_) && h.until_ms < newest { w.heard[i].until_ms = 0 } else { w.heard[i].app = page }
+            if beside || page is .Some(_) && until < newest { w.heard[i].until_ms = 0 } else { w.heard[i].app = page }
         }
     }
 }
@@ -170,6 +180,17 @@ priv fn Watch.hear(mut w: Watch, users: Users, windows: [Client], now_ms: u64) {
 pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) -> Vec<morse.call.Command> {
     let recording = users.recording
     let before = w.meeting.state
+    for u in users.users {
+        // Nobody looked while nothing listened. When a microphone resumes, what began since can be anyone's.
+        let resumed = !u.mic.is_empty()
+        for b in w.habits { if b.pid == u.pid { resumed = false } }
+        for m in u.mic {
+            let known = false
+            for h in w.heard { if h.mic == m { known = true } }
+            if !known { resumed = false }
+        }
+        if resumed { for p in u.plays { if !has(w.played, p) { w.played.push(p) } } }
+    }
     let habits: Vec<Habit> = []
     for u in users.users { if !u.mic.is_empty() { habits.push(habit(w.habits, u)) } }
     w.habits = habits

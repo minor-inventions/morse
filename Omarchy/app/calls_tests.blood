@@ -232,6 +232,38 @@ test "a microphone that pauses or changes hands before it asks" {
     assert device.accept(2, true) == .Some("12:0:0")
 }
 
+test "only what began with the call is recorded by itself" {
+    // Music was there when it woke up.
+    let w = Watch {}
+    for t in [1_000u64, 6_000] { let _ = w.look(Users { users: [user(12, [7], [5])] }, [meet(12)], t) }
+    assert w.accept(2, true) == .Some("12:0:0")
+    // Both paused, and the microphone came back behind the tab that plays music.
+    let back = Watch {}
+    let _ = back.look(in_meet(), [meet(12)], 1_000)
+    let _ = back.look(Users {}, [], 3_000)
+    for t in [5_000u64, 10_000] { let _ = back.look(Users { users: [user(12, [7], [30])] }, [], t) }
+    assert back.accept(2, true) == .Some("12:0:0")
+    // Its title came late. It's still the sound that came with the microphone, and keeps a muted call going.
+    let late = Watch {}
+    let _ = late.look(in_meet(), [], 1_000)
+    for t in [3_000u64, 8_000] { let _ = late.look(in_meet(), [meet(12)], t) }
+    assert late.accept(2, true) == .Some("12:8:7")
+    let _ = late.tell(.No, 9_000)
+    assert lasts(mut late, user(12, [], [8]), false)
+    // Alone in a call, and music started while nobody looked.
+    let slept = Watch {}
+    let _ = slept.look(Users { users: [user(12, [7], [])] }, [meet(12)], 1_000)
+    let _ = slept.look(Users {}, [meet(12)], 3_000)
+    for t in [60_000u64, 65_000] { let _ = slept.look(Users { users: [user(12, [7], [30])] }, [meet(12)], t) }
+    assert slept.accept(2, true) == .Some("12:0:0")
+    // It changed its sound while it was being set up, and paused. That sound still keeps the muted call going.
+    let setup = Watch {}
+    for (t, now) in [(1_000u64, user(12, [7], [8])), (3_000, user(12, [7], [9])), (5_000, user(12, [], [9])), (7_000, user(12, [7], [9])), (12_000, user(12, [7], [9]))] {
+        let _ = setup.look(Users { users: [now.clone()] }, [meet(12)], t)
+    }
+    assert lasts(mut setup, user(12, [], [9]), false)
+}
+
 test "a browser with both Meet and Teams open is asked about once" {
     let teams = Client { class: "chromium", title: "Calendar | Microsoft Teams", pid: 112 }
     let both = Watch {}
@@ -381,11 +413,15 @@ priv fn trouble(seed: u64) -> str {
     let t = Tabs { seed }
     let w = Watch {}
     let offers: u64 = 0
+    let idle: u64 = 0
     let story: Vec<str> = []
     for i in 1u64..400 {
         t.step()
         if t.joined == 0 { offers = 0 }
         let now = i * 2_000
+        // It sleeps while no app listens, whatever plays.
+        idle = if t.mic == 0 && t.recorder == 0 && !w.busy() { idle + 1 } else { 0 }
+        if idle > 5 { continue }
         let windows: Vec<Client> = if t.front { [meet(12)] } else { [] }
         let wrong = ""
         for c in w.look(t.users(), windows, now) {
