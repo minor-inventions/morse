@@ -73,7 +73,13 @@ nonisolated struct NotchForm: Equatable, Sendable {
             self.init(
                 width: strip, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
                 shoulder: housing.shoulder)
-        case .meeting: self = words(Self.cardWidth, 40)
+        case .meeting(let meet):
+            if case .recording = meet.state {
+                // A clock and up to four icons, even on screens where Morse draws the notch.
+                self = words(max(strip, 264), 40)
+            } else {
+                self = words(Self.cardWidth, 40)
+            }
         case .copied:
             self.init(
                 width: Self.cardWidth, height: top + 90, corner: Look.Radius.xl, solid: top + 32,

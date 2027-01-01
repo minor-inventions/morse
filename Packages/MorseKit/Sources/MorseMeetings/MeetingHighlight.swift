@@ -37,6 +37,21 @@ struct HighlightSession {
         return line == 0 ? nil : Int(line - 1)
     }
 
+    static func weights(_ highlights: [MeetingHighlight], count: Int) -> [UInt64] {
+        var pairs: [UInt64] = []
+        for mark in highlights {
+            guard let line = mark.line, (0..<count).contains(line), mark.emphasis.isFinite, mark.emphasis > 0 else {
+                continue
+            }
+            pairs.append(UInt64(line + 1))
+            pairs.append(UInt64((min(mark.emphasis, 1) * 1_000).rounded()))
+        }
+        guard !pairs.isEmpty else { return [] }
+        var weights = Array(repeating: UInt64(0), count: count)
+        _ = morse_text_highlight_weights(pairs, pairs.count, &weights, count)
+        return weights.contains { $0 > 0 } ? weights : []
+    }
+
     @discardableResult
     mutating func apply(_ event: Event, at seconds: Double, to marks: inout [MeetingHighlight]) -> MeetingHighlight? {
         let action = morse_text_highlight(event.rawValue, Self.milliseconds(seconds), &state, state.count)
@@ -48,7 +63,9 @@ struct HighlightSession {
             draft = ""
             guard !text.isEmpty else { return nil }
         }
-        if let index = marks.lastIndex(where: { $0.time == time }) {
+        let times = marks.map { UInt64(($0.time * 1000).rounded()) }
+        let index = Int(morse_text_highlight_slot(times, times.count, state[5]))
+        if index < marks.count, times[index] == state[5] {
             if action == 1 {
                 if !marks[index].note.isEmpty { marks[index].note += "\n" }
                 marks[index].note += text
@@ -58,7 +75,7 @@ struct HighlightSession {
             return marks[index]
         }
         let mark = MeetingHighlight(time: time, note: text, emphasis: strength)
-        marks.insert(mark, at: marks.firstIndex { $0.time > time } ?? marks.endIndex)
+        marks.insert(mark, at: index)
         return mark
     }
 }

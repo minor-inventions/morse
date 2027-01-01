@@ -1,0 +1,50 @@
+namespace morse.highlight
+
+/// A 0–1000 signal, never the number of taps.
+pub fn prefix(strength: u64) -> str {
+    if strength == 0 { return "" }
+    if strength <= 250 { return "[highlight +] " }
+    if strength <= 500 { return "[highlight ++] " }
+    if strength <= 750 { return "[highlight +++] " }
+    "[highlight ++++] "
+}
+
+pub fn guidance(keep: bool) -> str {
+    let signal = " [highlight +] signals interest. More + means more interest. Weigh in context. It implies no agreement or decision."
+    if keep { "$signal Keep the markers beside their points." } else { "$signal Omit the markers from the notes." }
+}
+
+/// The model sometimes copies a marker despite the final instructions.
+pub fn strip_markers(reply: str) -> str {
+    let text = reply.clone()
+    if !text.contains("[highlight +") { return text }
+    for strength in [250u64, 500, 750, 1000] {
+        let marker = prefix(strength)
+        text = text.replace(marker, "").replace(marker.trim(), "")
+    }
+    text
+}
+
+namespace morse.cabi
+
+@export("morse_text_highlight_prefix")
+pub fn c_highlight_prefix(strength: u64, mut out: [u8]) -> u64 {
+    let made = std.bytes.Bytes.new()
+    put_str(mut made, morse.highlight.prefix(strength))
+    deliver(made, mut out)
+}
+
+@export("morse_text_highlight_guidance")
+pub fn c_highlight_guidance(keep: u64, mut out: [u8]) -> u64 {
+    let made = std.bytes.Bytes.new()
+    put_str(mut made, morse.highlight.guidance(keep != 0))
+    deliver(made, mut out)
+}
+
+@export("morse_text_highlight_strip")
+pub fn c_highlight_strip(reply: [u8], mut out: [u8]) -> u64 {
+    let .Some(text) = utf8(reply) else { return 0 }
+    let made = std.bytes.Bytes.new()
+    put_str(mut made, morse.highlight.strip_markers(text))
+    deliver(made, mut out)
+}

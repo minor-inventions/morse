@@ -61,10 +61,11 @@ struct MeetingNotesTests {
         #expect(sent.instructions.contains("agreement"))
     }
 
-    @Test func unmappedHighlightsLeaveThePromptAlone() async throws {
+    @Test func unmappedAndZeroWeightHighlightsLeaveThePromptAlone() async throws {
         let model = Model { _ in Self.reply }
         let marks = [
             MeetingHighlight(time: 0, note: "PRIVATE"),
+            MeetingHighlight(time: 0.5, note: "PRIVATE", emphasis: 0, line: 0),
             MeetingHighlight(time: 22, note: "PRIVATE", line: 1),
         ]
         _ = try await MeetingNotes(engine: model).write(said(1), highlights: marks)

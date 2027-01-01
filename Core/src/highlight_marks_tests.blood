@@ -1,0 +1,33 @@
+namespace morse.highlight
+
+test "a draft and a burst share one highlight, then resolve the speaker before the interruption" {
+    let m = Machine {}
+    let marks: Vec<Mark> = []
+    let draft = ""
+    m.record(.Tap, 15_000, mut draft, mut marks)
+    m.record(.Tap, 15_200, mut draft, mut marks)
+    m.record(.Quick, 15_300, mut draft, mut marks)
+    draft = "  Ask Sam  "
+    m.record(.Quick, 16_000, mut draft, mut marks)
+    m.record(.Tap, 40_000, mut draft, mut marks)
+    m.record(.Save, 42_000, mut draft, mut marks)
+    assert draft.is_empty() && m.editor == .Pad && marks.len() == 2
+    assert marks[0].note == "Ask Sam" && marks[0].strength > 250 && marks[1].at == 40_000
+    let turns = morse.meeting.timeline("[0:02.0-0:14.0] Ship on Friday.", "[0:14.0-0:16.0] Next question.", true)
+    resolve(mut marks, turns)
+    assert marks[0].line == 1 && marks[1].line == 0
+    assert !add(mut marks, 1, 2_000)
+    assert edit(mut marks, 0, 2, " Private ")
+    assert add(mut marks, 1, 2_000)
+    assert marks[1].note == "Private" && marks[1].line == 2 && marks[1].strength > 250
+    assert remove(mut marks, 0) && !remove(mut marks, 9) && marks.len() == 2
+}
+
+test "unmapped moments stay private and the strongest emphasis wins on the same line" {
+    let weights = Vec.filled<u64>(3, 0)
+    weights_for([0, 900, 2, 520, 2, 250, 3, 900, 8, 1000], mut weights)
+    assert weights[0] == 0 && weights[1] == 520 && weights[2] == 900
+    assert slot([2000, 5000], 2000) == 0
+    assert slot([2000, 5000], 4000) == 1
+    assert slot([2000, 5000], 6000) == 2
+}

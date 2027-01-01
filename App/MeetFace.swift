@@ -2,7 +2,7 @@ import MorseCompanion
 import MorseShell
 import SwiftUI
 
-/// Meeting notes in the bottom pill: his dot or a mark in its place, the words and what to press, and
+/// Meeting notes in the bottom pill: his dot or a mark in its place, the controls, and
 /// him. In the notch the first and last sit beside the camera, with only `MeetRow` below it.
 struct MeetFace: View {
     let meet: Pill.Meet
@@ -97,13 +97,24 @@ struct MeetActions: ViewModifier {
     func body(content: Content) -> some View {
         content.accessibilityActions {
             if let meet, !meet.opened {
-                ForEach(meet.actions, id: \.self) { action in Button(action.title) { model.meet(action) } }
+                ForEach(meet.actions, id: \.self) { action in Button(action.spoken) { model.meet(action) } }
             }
         }
     }
 }
 
-/// The words, and what to press.
+private extension Pill.MeetAction {
+    var spoken: String {
+        switch self {
+        case .stop: "Stop recording the meeting"
+        case .addNote: "Record a voice note"
+        case .endNote: "Finish voice note"
+        default: title
+        }
+    }
+}
+
+/// The same controls in the bottom pill and under the camera.
 struct MeetRow: View {
     let meet: Pill.Meet
     let model: PillPanel.Model
@@ -111,14 +122,12 @@ struct MeetRow: View {
     var body: some View {
         HStack(spacing: Look.Space.x6) {
             if case .recording(let since, _) = meet.state {
-                // As without a meeting, a click on him starts dictation.
                 Button(action: model.click) {
-                    VStack(spacing: 0) {
-                        Text(meet.words).font(Look.callout).lineLimit(1)
-                        MeetClock(since: since)
-                    }
-                    .contentShape(Rectangle())
+                    MeetClock(since: since)
+                        .frame(height: Look.Space.x32)
+                        .contentShape(Rectangle())
                 }
+                .help("\(meet.words). Talk to Morse")
                 .accessibilityHint("Talk to Morse")
             } else {
                 Text(verbatim: meet.words).font(Look.bodyMedium).lineLimit(2)
@@ -130,7 +139,8 @@ struct MeetRow: View {
                 } label: {
                     label(action).contentShape(Capsule())
                 }
-                .accessibilityLabel(action.title)
+                .accessibilityLabel(action.spoken)
+                .help(action.spoken)
             }
         }
         .buttonStyle(.plain)
@@ -139,31 +149,40 @@ struct MeetRow: View {
     @ViewBuilder private func label(_ action: Pill.MeetAction) -> some View {
         switch action {
         case .highlight:
-            // Reserve the confirmation's width. A second tap should land on exactly the same control.
-            Text("Highlighted").hidden().overlay {
-                if case .highlighted = meet.feedback { Text("Highlighted") } else { Text(action.title) }
-            }
-            .font(Look.label).fixedSize()
-            .foregroundStyle(Look.capsule)
-            .padding(.horizontal, Look.Space.x8).padding(.vertical, Look.Space.x6)
-            .background {
-                Capsule().fill(Look.capsuleInk)
-                if case .highlighted(let emphasis) = meet.feedback {
-                    Capsule().fill(Look.setupGold.opacity(0.35 + 0.65 * emphasis))
-                }
+            // A burst of taps keeps the target still as its ink deepens.
+            if case .highlighted(let emphasis) = meet.feedback {
+                icon("checkmark").foregroundStyle(Look.capsule)
+                    .background {
+                        Circle().fill(Look.capsuleInk)
+                        Circle().fill(Look.setupGold.opacity(0.35 + 0.65 * emphasis))
+                    }
+            } else {
+                control("highlighter", primary: meet.primary == .highlight)
             }
         case .quickNote:
-            Text("Saved").hidden().overlay { Text(meet.feedback == .saved ? "Saved" : "Note") }
-                .font(Look.label).fixedSize().litButton()
-        case .addNote, .endNote:
-            Text(Pill.MeetAction.addNote.title).hidden().overlay { Text(action.title) }
-                .font(Look.label).fixedSize().litButton(action == meet.primary ? .ready : .press)
+            control(meet.feedback == .saved ? "checkmark.square" : "square.and.pencil")
+        case .addNote: control("waveform")
+        case .endNote: control("checkmark", primary: true)
         case .stop:
-            Text(action.title).font(Look.label).fixedSize()
-                .padding(.horizontal, Look.Space.x8).padding(.vertical, Look.Space.x6)
+            icon("stop.fill").foregroundStyle(Look.recordingDot)
+                .background(Circle().fill(Look.capsuleInk.opacity(0.1)))
         default:
             Text(action.title).font(Look.bodyMedium).fixedSize()
                 .litButton(action == meet.primary ? .ready : meet.primary == nil ? .press : .still)
+        }
+    }
+
+    private func icon(_ name: String) -> some View {
+        Image(systemName: name).font(Look.bodyMedium)
+            .frame(width: Look.Space.x32, height: Look.Space.x32)
+    }
+
+    @ViewBuilder private func control(_ name: String, primary: Bool = false) -> some View {
+        if primary {
+            icon(name).foregroundStyle(Look.capsule).background(Circle().fill(Look.capsuleInk))
+        } else {
+            icon(name).litInk(.press, else: Look.capsuleInk)
+                .litGlass(Look.Space.x16, .press) { Circle().fill(Look.capsuleInk.opacity(0.16)) }
         }
     }
 }
@@ -176,16 +195,15 @@ private struct MeetClock: View {
         TimelineView(.periodic(from: since, by: 1)) { context in
             let seconds = max(0, Int(context.date.timeIntervalSince(since)))
             let tail = String(format: "%02d", seconds % 60), minutes = seconds / 60
-            Text(
+            let duration =
                 minutes < 60
-                    ? "\(minutes):\(tail)" : "\(minutes / 60):\(String(format: "%02d", minutes % 60)):\(tail)"
-            )
-            .fixedSize()
+                ? "\(minutes):\(tail)" : "\(minutes / 60):\(String(format: "%02d", minutes % 60)):\(tail)"
+            Text(duration).fixedSize()
+                .accessibilityLabel("Recording duration")
+                .accessibilityValue(Text(duration))
         }
         .font(Look.callout, tabular: true)
         .opacity(0.84)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Recording duration")
     }
 }
 
