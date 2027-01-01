@@ -99,6 +99,11 @@ class Recording(unittest.TestCase):
         self.assertFalse(loud.due(100))
         loud.hear("mic", talk[1601:])
         self.assertTrue(loud.due(100))
+        # It pauses just before a piece is whole, and quietly fills it up much later.
+        loud.hear("mic", talk[:3072])
+        self.assertTrue(loud.due(200))
+        loud.hear("mic", quiet)
+        self.assertFalse(loud.due(300))
         off = meetings.Loud(0)
         off.hear("mic", talk)
         self.assertFalse(off.due(1))

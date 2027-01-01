@@ -241,11 +241,15 @@ class Loud:
         sound = self.rest.get(side, b"") + chunk
         whole = len(sound) // self.FRAME * self.FRAME
         self.rest[side] = sound[whole:]
-        for at in range(0, whole, self.FRAME):
+        for at in range(0, len(sound), self.FRAME):
             # Once is enough until it's told.
             if self.heard or not self.floor:
                 return
-            self.heard = sum(s * s for s in array.array("h", sound[at:at + self.FRAME])) >= self.floor
+            frame = sound[at:at + self.FRAME]
+            self.heard = sum(s * s for s in array.array("h", frame[:len(frame) // 2 * 2])) >= self.floor
+            # Loud enough before it's whole, and more may not come. What does come isn't judged with it again.
+            if self.heard and at == whole:
+                self.rest[side] = bytes(len(frame))
 
     def due(self, now):
         if not self.heard or now - self.told < self.EVERY:

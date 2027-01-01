@@ -482,6 +482,7 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
             scene.invalidate()
         } else if b.stage == .Connecting && messages.contains("ready\n") {
             b.stage = .Recording
+            loud_ms = std.sys.Clock.now() / 1_000_000
             scene.invalidate()
         }
         // The user said yes to this call, so its end is the end of the notes, as on the Mac.
