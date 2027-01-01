@@ -40,8 +40,8 @@ telling voices apart, other meeting apps and sharing notes wait.
 
 Find files, photos, recordings and apps on this computer, by name or by description. It's in the Mac app
 today, in its own window. The `morse` command finds what was said in past meetings on the Mac and Omarchy, for
-people, scripts and agents over MCP. It only reads. Next is a small launcher panel on a shortcut that also finds
-past meetings, with matching lines, and opens one at that moment.
+people, scripts and agents over MCP. It only reads. On Omarchy a small panel on Ctrl+Shift+Space does the same and
+opens a meeting at that moment. Next, the Mac's search window finds meetings too.
 Clipboard history, a calculator, window snapping and plugins are not part of it.
 
 ## Omarchy

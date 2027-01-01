@@ -469,12 +469,14 @@ pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { std.task
     p.buddy.tick(std.sys.Clock.now() / 1_000_000)
     p.buddy.quiet = p.buddy.now
     let take = std.sys.Env.var("MORSE_TAKE") ?? ""
+    let shown = std.sys.Env.var("MORSE_SHOW") ?? ""
     let checked: u64 = 0
     let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     loop {
         if p.page == MEETINGS {
-            let .Some(index) = meetings_page(home, mut win, p.theme, mut p.buddy, take) else { break }
+            let .Some(index) = meetings_page(home, mut win, p.theme, mut p.buddy, take, shown) else { break }
             take = ""
+            shown = ""
             if index == 0 { p.devices = microphones() }
             p.action = .Page { index }
             apply(mut p, dir)
