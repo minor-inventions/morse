@@ -65,6 +65,13 @@ test "a search that failed can be tried again, a click opens, and Escape closes"
     let _ = f.handle(.Tick, 320)
     assert f.handle(.Found { number: 2, places: .None }, 330).is_empty() && f.says == .Failed && f.places.is_empty()
     assert f.handle(.Return, 340) == [Command.Ask { number: 3, text: "launch" }] && f.says == .Looking
+    // Return tried again, and that's all it did.
+    let r = answered()
+    let _ = r.handle(.Typed { text: "launch" }, 200)
+    let _ = r.handle(.Return, 210)
+    let _ = r.handle(.Found { number: 2, places: .None }, 220)
+    let _ = r.handle(.Return, 230)
+    assert r.handle(.Found { number: 3, places: .Some(two()) }, 240).is_empty() && r.places.len() == 2
     let g = answered()
     assert g.handle(.Click { index: 2 }, 150).is_empty()
     assert g.handle(.Click { index: 0 }, 150) == [Command.Open { place: two()[0].clone() }, .Close]

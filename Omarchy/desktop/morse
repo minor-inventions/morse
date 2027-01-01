@@ -2,6 +2,7 @@
 set -o pipefail
 # morse down|up|cancel   the shortcut going down, coming up, or cancel. The first press starts Morse.
 # morse toggle           one shortcut that starts and finishes
+# morse find             the search panel, or closes it
 # morse words            opens your words
 # morse search|show|mcp  saved meetings, from a terminal or an agent (Command/)
 case "$1" in
@@ -34,6 +35,22 @@ settings|meetings)
     export MORSE_HOME="$home"
     exec "$home/morse" "--$1"
     ;;
+find)
+    # Pressed again, the shortcut closes the panel that's open.
+    open=${XDG_RUNTIME_DIR:?}/morse-find
+    exec 9<>"$open"
+    if ! flock -n 9; then
+        read -r pid <"$open"
+        [[ $pid =~ ^[0-9]+$ && $(cat "/proc/$pid/comm" 2>/dev/null) == morse ]] && kill "$pid"
+        exit
+    fi
+    echo $$ >"$open"
+    ulimit -c 0
+    home=${MORSE_HOME:-$HOME/.local/share/morse}
+    export LD_LIBRARY_PATH="$home/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export MORSE_HOME="$home"
+    exec "$home/morse" --find
+    ;;
 down|up|toggle|cancel) ;;
 search|show|mcp)
     exec "${MORSE_HOME:-$HOME/.local/share/morse}/morse-command" "$@"
@@ -53,7 +70,7 @@ WORDS
     fi
     exec omarchy-launch-editor "$file"
     ;;
-*) echo "usage: morse down|up|toggle|cancel|words|settings|meetings|meetings-model|meeting RECORDING|search QUESTION|show ID|mcp" >&2; exit 2 ;;
+*) echo "usage: morse down|up|toggle|cancel|find|words|settings|meetings|meetings-model|meeting RECORDING|search QUESTION|show ID|mcp" >&2; exit 2 ;;
 esac
 # In order, with the time, for the Morse that reads this file (keys.blood). Its first line is its process.
 keys=${XDG_RUNTIME_DIR:-/nonexistent}/morse-keys

@@ -40,6 +40,8 @@ struct Book {
     draft: str = ""
     turns: Vec<morse.meeting.Turn> = []
     page: u64 = 0
+    /// The line someone searched for.
+    here: Option<u64> = .None
     confirm: bool = false
     sources: Vec<AudioSource> = []
     chosen: Sources = Sources {}
@@ -207,20 +209,21 @@ priv fn detail(mut v: ui.View<BookAction>, b: Book) {
         if !b.turns.is_empty() { control(mut v, "generate", if b.doc.summary.is_empty() { "Summarize locally" } else { "Regenerate" }, t, false, .Summary) }
     }
     v.scroll("lines${b.selected}${b.page}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
-        if b.page == 0 && !b.doc.summary.is_empty() {
+        if b.page == 0 && b.here is .None && !b.doc.summary.is_empty() {
             book_text(mut v, "generated", "AI SUMMARY  ·  GEMMA", t.accent, 13.0)
             book_text(mut v, "summary", b.doc.summary, t.ink, 14.0)
         }
         if b.turns.is_empty() { book_text(mut v, "empty", "No speech detected.", t.ink, 14.0) }
         for i in b.page..std.num.min<u64>(b.page + 40, b.turns.len()) {
             let line = b.turns[i]
-            book_text(mut v, "by$i", "${line.stamp}   ${line.speaker}", if line.speaker == "You" { t.good } else { t.accent }, 13.0)
+            let point = if b.here == .Some(i) { "› " } else { "" }
+            book_text(mut v, "by$i", "$point${line.stamp}   ${line.speaker}", if line.speaker == "You" { t.good } else { t.accent }, 13.0)
             book_text(mut v, "text$i", line.text, t.ink, 15.0)
         }
     }
-    if b.turns.len() > 40 {
+    if b.turns.len() > 40 || b.page > 0 {
         v.row("paging", ui.Box { gap: 8.0 }) { mut v =>
-            if b.page >= 40 { control(mut v, "prev", "Previous", t, false, .Jump { page: b.page - 40 }) }
+            if b.page > 0 { control(mut v, "prev", "Previous", t, false, .Jump { page: b.page.saturating_sub(40) }) }
             if b.page + 40 < b.turns.len() { control(mut v, "next", "Next", t, false, .Jump { page: b.page + 40 }) }
         }
     }
@@ -298,6 +301,7 @@ priv fn show_meeting(mut b: Book, name: str) needs { std.sys.Fs } {
     b.doc = move doc
     b.draft = b.doc.note.clone()
     b.page = 0
+    b.here = .None
     b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic, true)
 }
 
@@ -332,7 +336,7 @@ priv fn change(mut b: Book) needs { std.sys.Process, std.sys.Fs } {
             if index < b.names.len() { show_meeting(mut b, b.names[index].clone()) }
         }
         .Shelf { offset } => b.offset = offset
-        .Jump { page } => b.page = page
+        .Jump { page } => { b.page = page; b.here = .None }
         .Copy => {
             let lines: Vec<str> = []
             for turn in b.turns { lines.push("[${turn.stamp}] ${turn.speaker}: ${turn.text}") }
@@ -555,8 +559,28 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
     0
 }
 
-/// `take` is a call to record right away, as its process and streams (`Watch.accept`), or empty.
-pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, take: str) -> Option<u64>
+/// Shows the meeting whose name ends in `wanted`, as the `morse` command gives it, such as "ab12cd34@1122": a line or
+/// so before that second.
+fn Book.go(mut b: Book, wanted: str) needs { std.sys.Fs } {
+    let parts = wanted.split("@")
+    for name in b.names.clone() {
+        if name.len() != 33 || name[20..28] != parts[0] { continue }
+        show_meeting(mut b, name)
+        // No need to look for audio to record.
+        b.action = .None
+        if parts.len() != 2 || b.turns.is_empty() { return }
+        let at = std.num.parse_u64(parts[1]) catch { _ => return }
+        let here = morse.meeting.moment(b.turns, at)
+        b.here = .Some(here)
+        b.page = here.saturating_sub(1)
+        return
+    }
+    b.notice = "That meeting isn’t here any more."
+}
+
+/// `take` is a call to record right away, as its process and streams (`Watch.accept`), or empty. `shown` is a
+/// meeting to open (`Book.go`), or empty.
+pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, take: str, shown: str) -> Option<u64>
     needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let state = std.sys.Env.var("XDG_STATE_HOME") ?? "$home/.local/state"
     let dir = "$state/morse/meetings"
@@ -564,6 +588,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
     let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
     new_page(mut b)
+    if !shown.is_empty() { b.go(shown) }
     let wanted = take.split(":")
     if wanted.len() == 3 {
         b.take = std.num.parse_i64(wanted[0]) catch { _ => 0i64 }

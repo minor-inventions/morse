@@ -1,0 +1,176 @@
+namespace morse_omarchy
+
+// The search panel: ask, choose a moment with the arrows, Return opens it. Core's `morse.finder` decides
+// what each key does, and the `morse` command finds.
+
+@derive(std.Json)
+pub struct FoundLine { at: Option<str> = .None, seconds: Option<u64> = .None, speaker: str = "", text: str = "" }
+
+@derive(std.Json)
+pub struct FoundMeeting { id: str, started: str = "", minutes: u64 = 0, excerpts: Vec<FoundLine> = [] }
+
+pub enum FindAction { Key { event: morse.finder.Event } }
+
+pub struct Search {
+    theme: Look
+    finder: morse.finder.Finder = morse.finder.Finder {}
+    text: str = ""
+    found: Vec<FoundMeeting> = []
+    events: Vec<morse.finder.Event> = []
+}
+
+const FIND_W: f32 = 720.0
+const FIND_H: f32 = 520.0
+
+/// What can be opened, in the order it's drawn.
+pub fn places(found: [FoundMeeting]) -> Vec<morse.finder.Place> {
+    let out: Vec<morse.finder.Place> = []
+    for m in found {
+        for e in m.excerpts { out.push(morse.finder.Place { meeting: m.id.clone(), at: e.seconds.clone() }) }
+        if m.excerpts.is_empty() { out.push(morse.finder.Place { meeting: m.id.clone() }) }
+    }
+    out
+}
+
+priv fn hit(mut v: ui.View<FindAction>, s: Search, index: u64, label: str) {
+    let t = s.theme
+    let on = index == s.finder.chosen
+    let style = v.style(ui.Style {
+        color: .Some(t.ink), bg: .Some(if on { t.accent.with_alpha(0.14) } else { t.bg.with_alpha(0.0) }),
+        hover_bg: .Some(t.ink.with_alpha(0.08)), pad: ui.Insets.xy(12.0, 8.0), radius: t.radius,
+        font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO },
+    })
+    v.row("hit$index", ui.Box { style, gap: 12.0 }) { mut v => v.text_box("said", label, .Fill, .Hug, v.style(ui.Style { color: .Some(t.ink), font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO } })) }
+    v.on_click(.Key { event: .Click { index } })
+}
+
+priv fn line(mut v: ui.View<FindAction>, key: str, text: str, ink: ui.Color, size: f32) {
+    v.text_box(key, text, .Fill, .Hug, v.style(ui.Style { color: .Some(ink), font: ui.Font { size_pt: size, face: ui.FACE_MONO } }))
+}
+
+pub fn draw_find(s: Search, mut v: ui.View<FindAction>) {
+    let t = s.theme
+    let base = v.style(ui.Style { bg: .Some(t.bg), border: .Some(t.accent.with_alpha(0.5)), border_w: 1.0, radius: t.radius })
+    v.col("find", ui.Box { h: .Fill, gap: 12.0, pad: ui.Insets.all(18.0), style: base }) { mut v =>
+        let field = v.style(ui.Style { bg: .Some(t.ink.with_alpha(0.08)), color: .Some(t.ink), font: ui.Font { size_pt: 17.0, face: ui.FACE_MONO }, pad: ui.Insets.all(10.0), radius: t.radius })
+        v.field("ask", "Search your meetings", s.text, ui.FieldSpec { h: .Fixed { pt: 44.0 }, style: field }, |move text| .Key { event: .Typed { text: move text } })
+        v.on_key(.Up, ui.Mods {}, .Key { event: .Up })
+        v.on_key(.Down, ui.Mods {}, .Key { event: .Down })
+        v.on_key(.Enter, ui.Mods {}, .Key { event: .Return })
+        v.on_key(.Escape, ui.Mods {}, .Key { event: .Escape })
+        v.scroll("found${s.finder.chosen / 6}", ui.Box { h: .Fill, gap: 4.0 }) { mut v =>
+            let index: u64 = 0
+            // Six at a time, so what the arrows reach is always on screen.
+            let from = s.finder.chosen / 6 * 6
+            for m in s.found {
+                let rows = std.num.max<u64>(m.excerpts.len(), 1)
+                if index + rows > from {
+                    line(mut v, "m${m.id}", "${m.started}  ·  ${m.minutes} min", t.accent, 13.0)
+                    if m.excerpts.is_empty() { hit(mut v, s, index, "Open this meeting") }
+                    for i in 0..m.excerpts.len() {
+                        if index + i < from { continue }
+                        let e = m.excerpts[i]
+                        let at = if e.at is .Some(time) { "$time  " } else { "" }
+                        hit(mut v, s, index + i, "$at${e.speaker}: ${e.text}")
+                    }
+                }
+                index += rows
+            }
+            let says = match s.finder.says {
+                .Nothing => if s.text.trim().is_empty() { "Ask what was said, such as “What did we decide about pricing?”" } else { "" }
+                .Looking => "Searching…"
+                .NoMatch => "No meetings match."
+                .Failed => "Couldn’t search your meetings. Press Return to try again."
+            }
+            if !says.is_empty() { line(mut v, "says", says, t.ink.with_alpha(0.8), 14.0) }
+        }
+        line(mut v, "keys", "↑ ↓ Choose    Return Open at that moment    Esc Close", t.ink.with_alpha(0.7), 12.0)
+    }
+}
+
+/// Keys wait for the loop, which has the clock.
+pub fn find_act(mut s: Search, move msg: FindAction, move cmds: ui.Cmds<FindAction>) -> ui.Cmds<FindAction> {
+    let .Key { event } = move msg
+    if event is .Typed { text } { s.text = text.clone() }
+    s.events.push(move event)
+    move cmds
+}
+
+/// Hands the rules what was typed and pressed, then the time.
+pub fn Search.settle(mut s: Search, now_ms: u64) -> Vec<morse.finder.Command> {
+    let out: Vec<morse.finder.Command> = []
+    let events = std.mem.replace(mut s.events, [])
+    events.push(.Tick)
+    for event in events { for command in s.finder.handle(event.clone(), now_ms) { out.push(command.clone()) } }
+    if s.finder.places.is_empty() { s.found = [] }
+    out
+}
+
+/// What search `number` found, or nothing if it failed. Shown only if the rules want it.
+pub fn Search.answer(mut s: Search, number: u64, found: Option<Vec<FoundMeeting>>, now_ms: u64) -> Vec<morse.finder.Command> {
+    let list: Option<Vec<morse.finder.Place>> = if found is .Some(f) { .Some(places(f)) } else { .None }
+    let awaited = s.finder.awaits(number)
+    let out = s.finder.handle(.Found { number, places: list }, now_ms)
+    if awaited { s.found = if found is .Some(f) { f.clone() } else { [] } }
+    out
+}
+
+priv fn find(app: str, text: str) -> Option<Vec<FoundMeeting>> needs { std.sys.Process } {
+    try std.json.decode<Vec<FoundMeeting>>(out_text("$app/morse-command", ["search", "--json", "--limit", "5", "--width", "120", "--", text.clone()]))
+}
+
+priv fn find_step(mut win: ui.Window, mut scene: ui.Scene<FindAction>, mut s: Search) -> bool needs { ui.WindowHost } {
+    let frame = scene.step_host_with(s, mut win, draw_find)
+    let _ = win.present(mut scene, frame, scene.wants_frame())
+    let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
+    win.poll_inputs_with(if s.finder.wakes() is .Some(_) || !s.events.is_empty() { 16 } else { 100 }, mut into, mut scene, mut s, ui.OutlineText { advance: 8.4 }, draw_find, find_act)
+}
+
+/// Does what the rules say. Whether to go on, and what to search for next.
+priv fn obey(app: str, commands: [morse.finder.Command], mut ask: Option<(u64, str)>) -> bool needs { std.sys.Process, std.sys.Env } {
+    for command in commands {
+        match command {
+            .Ask { number, text } => ask = .Some((number, text.clone()))
+            .Open { place } => {
+                let at = if place.at is .Some(seconds) { "@$seconds" } else { "" }
+                open_meetings("MORSE_SHOW=${place.meeting}$at")
+            }
+            .Close => return false
+        }
+    }
+    true
+}
+
+pub fn find_window(home: str) -> u8 needs { std.tasks.Tasks, ui.WindowHost, ui.WaylandHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+    let .Some(theme) = read_look(home, .None) else { return 2 }
+    let app = app_dir()
+    let s = Search { theme }
+    let win = ui.Window.open_layer(FIND_W, FIND_H, "morse-find", .Dark, .FloatingPanel { focus: .Activating }, ui.WaylandOptions { layer: .Some(.Overlay), top: .Some(160), keyboard: .Exclusive })
+    if !win.is_open() { return 2 }
+    defer win.close()
+    let scene = ui.Scene.open<FindAction>(256, FIND_W, FIND_H)
+    let _ = scene.step_host_with(s, mut win, draw_find)
+    scene.input_with(mut s, .Focus { id: ui.key("find").child("ask") }, draw_find, find_act)
+    let ask: Option<(u64, str)> = .None
+    loop {
+        if !find_step(mut win, mut scene, mut s) { return 0 }
+        if s.events.is_empty() && s.finder.wakes() is .None { continue }
+        if !obey(app, s.settle(std.sys.Clock.now() / 1_000_000), mut ask) { return 0 }
+        scene.invalidate()
+        let .Some(now) = std.mem.replace(mut ask, .None) else { continue }
+        let open = true
+        let found: Option<Vec<FoundMeeting>> = .None
+        let (number, text) = move now
+        scope {
+            let pending = fork { find(app.clone(), text.clone()) }
+            while open && !pending.is_finished() {
+                open = find_step(mut win, mut scene, mut s) && obey(app, s.settle(std.sys.Clock.now() / 1_000_000), mut ask)
+                scene.invalidate()
+            }
+            found = pending.join_ok().clone()
+        }
+        if !open || !obey(app, s.answer(number, found, std.sys.Clock.now() / 1_000_000), mut ask) { return 0 }
+        scene.invalidate()
+    }
+}

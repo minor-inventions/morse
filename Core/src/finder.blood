@@ -70,7 +70,7 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
         }
         .Tick => if f.due is .Some(due) { if now >= due { f.ask() } else { [] } } else { [] }
         .Found { number, places } => {
-            if !f.waiting || number != f.number { return [] }
+            if !f.awaits(number) { return [] }
             f.waiting = false
             if places is .Some(found) {
                 f.show(found.clone(), if found.is_empty() { .NoMatch } else { .Nothing })
@@ -116,3 +116,6 @@ priv fn Finder.open(mut f: Finder, index: u64) -> Vec<Command> {
 
 /// When it next has something to do by itself.
 pub fn Finder.wakes(f: Finder) -> Option<u64> { f.due.clone() }
+
+/// Whether the answer to search `number` is still wanted.
+pub fn Finder.awaits(f: Finder, number: u64) -> bool { f.waiting && f.number == number && !f.over }

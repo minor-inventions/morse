@@ -160,13 +160,20 @@ This uses the same meeting library as the installed app.
 
 ## Search your meetings
 
+Press Ctrl+Shift+Space and ask, such as “What did we decide about Stripe pricing?”. Choose a line with ↑ and ↓, and
+Return opens that meeting at that moment. Esc or the shortcut closes the panel. The shortcut is there while Morse is
+Omarchy's dictation app, and apps that use the same one, such as VS Code for parameter hints, don't get it then.
+`morse find` opens the panel too, for a shortcut of your own.
+
+From a terminal:
+
 ```sh
 morse search "What did we decide about Stripe pricing?"
 morse show ab12cd34 --at 18:42          # the minutes around a moment
 morse search "Stripe pricing" --json    # for scripts
 ```
 
-It matches words rather than meaning, in transcripts, notes and summaries. Each result has the meeting's ID and up to three
+Both match words rather than meaning, in transcripts, notes and summaries. Each result has the meeting's ID and up to three
 lines that matched, with their times. Notes and summaries have no time. `morse show` with the ID alone prints the whole meeting. To let an
 agent search, and read the minutes around a moment, add it once over MCP:
 

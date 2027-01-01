@@ -343,10 +343,10 @@ priv fn show(mut offer: Option<Offer>, move next: Option<Offer>) needs { std.sys
     if move old is .Some(o) { o.withdraw() }
 }
 
-/// Opens the Meetings window on `target`. Apart from this process, so a restart here doesn't end it.
-priv fn open_window(target: str) needs { std.sys.Process, std.sys.Env } {
+/// Opens the Meetings window with `asked` in its environment. Apart from this process, so its end doesn't end it.
+pub fn open_meetings(asked: str) needs { std.sys.Process, std.sys.Env } {
     let app = app_dir()
-    let args: Vec<str> = ["--user", "--quiet", "--collect", "--setenv=MORSE_TAKE=$target"]
+    let args: Vec<str> = ["--user", "--quiet", "--collect", "--setenv=$asked"]
     for name in ["MORSE_HOME", "MORSE_MODELS", "MORSE_MODEL", "LD_LIBRARY_PATH"] {
         if std.sys.Env.var(name) is .Some(value) { args.push("--setenv=$name=$value") }
     }
@@ -432,7 +432,7 @@ pub fn watch_calls() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Clock }
             match command {
                 .Offer { id } => show(mut offer, Offer.ask(APPS[id - 1]))
                 .Withdraw => show(mut offer, .None)
-                .Open => open_window(target)
+                .Open => open_meetings("MORSE_TAKE=$target")
                 // The window closes its own recording.
                 .Join { .. } | .Drop | .Finish => {}
             }
