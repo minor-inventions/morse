@@ -118,22 +118,24 @@ private extension Pill.MeetAction {
 struct MeetRow: View {
     let meet: Pill.Meet
     let model: PillPanel.Model
+    var inNotch = false
 
     var body: some View {
-        HStack(spacing: Look.Space.x6) {
+        HStack(spacing: inNotch ? Look.Space.x8 : Look.Space.x6) {
             if case .recording(let since, _) = meet.state {
-                Button(action: model.click) {
-                    MeetClock(since: since)
-                        .frame(height: Look.Space.x32)
-                        .contentShape(Rectangle())
-                }
-                .help("\(meet.words). Talk to Morse")
-                .accessibilityHint("Talk to Morse")
+                if !inNotch { clock(since) }
             } else {
                 Text(verbatim: meet.words).font(Look.bodyMedium).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: inNotch && !meet.actions.isEmpty ? .infinity : nil, alignment: .leading)
             }
             ForEach(meet.actions, id: \.self) { action in
+                // Pin capture tools to the left and Stop to the right. Mute and elapsed time
+                // can change the space between them without moving the user's next target.
+                if inNotch, action == .stop, case .recording(let since, _) = meet.state {
+                    Spacer(minLength: 0)
+                    clock(since)
+                }
                 Button {
                     model.meet(action)
                 } label: {
@@ -144,6 +146,16 @@ struct MeetRow: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    private func clock(_ since: Date) -> some View {
+        Button(action: model.click) {
+            MeetClock(since: since)
+                .frame(height: Look.Space.x32)
+                .contentShape(Rectangle())
+        }
+        .help("\(meet.words). Talk to Morse")
+        .accessibilityHint("Talk to Morse")
     }
 
     @ViewBuilder private func label(_ action: Pill.MeetAction) -> some View {

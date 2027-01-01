@@ -30,12 +30,15 @@ struct NotchWords: View {
             case .problem(let problem):
                 below {
                     ProblemFace(problem: problem, model: model)
-                        .padding(.horizontal, Look.Space.x8).frame(height: 40)
+                        .padding(.horizontal, Look.Space.x8).frame(height: NotchForm.controls)
                 }
             case .copied(let text, let revision): below { copied(text, revision: revision) }
             case .meeting(let meet) where !meet.opened: EmptyView()
             case .meeting(let meet):
-                below { MeetRow(meet: meet, model: model).padding(.horizontal, Look.Space.x16).frame(height: 40) }
+                below {
+                    MeetRow(meet: meet, model: model, inNotch: true)
+                        .padding(.horizontal, Look.Space.x16).frame(height: NotchForm.controls)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
