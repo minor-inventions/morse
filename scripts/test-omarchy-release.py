@@ -227,6 +227,7 @@ class Repository(unittest.TestCase):
     def setUp(self):
         self.packages = None  # {name: bytes}, once the release exists
         self.databases = {}
+        self.release = {}
         self.calls = []
         self.lost = False
 
@@ -247,7 +248,7 @@ class Repository(unittest.TestCase):
         if "/releases?" in args[1]:
             if self.packages is None:
                 return b""
-            return json.dumps(dict(id=1, tag_name=linux.PACKAGES, draft=False, prerelease=True, assets=[
+            return json.dumps(dict(id=1, tag_name=linux.PACKAGES, **{"draft": False, "prerelease": True} | self.release, assets=[
                 dict(name=k, state="uploaded" if v else "starter", digest="sha256:" + hashlib.sha256(v).hexdigest())
                 for k, v in self.packages.items()])).encode()
         if "/git/trees/" in args[1]:
@@ -322,9 +323,55 @@ class Repository(unittest.TestCase):
             self.deliver("0.4.1-beta.98", "stable")
             for build in range(99, 103):
                 self.deliver(f"0.4.1-beta.{build}")
-            self.deliver("0.4.1-beta.99", "stable")  # let go of earlier, so it goes back up
-        self.assertEqual({linux.order(n.removesuffix(".sig"))[3] for n in self.packages}, {99, 101, 102})
+            builds = lambda: sorted(linux.order(n)[3] for n in self.packages if not n.endswith(".sig"))
+            self.assertEqual(builds(), [98, 101, 102])
+            # 99 was let go of, so it goes back up. Some still read the database that offers 98.
+            self.deliver("0.4.1-beta.99", "stable")
+            self.assertEqual(builds(), [98, 99, 101, 102])
+            self.deliver("0.4.1-beta.103")
+            self.assertEqual(builds(), [99, 102, 103])
         self.assertEqual(len(self.packages), 6)
+
+    def test_retry_finishes_cleanup(self):
+        github = self.github
+
+        def refuses(*args, **kwargs):
+            if "delete-asset" in args:
+                raise subprocess.CalledProcessError(1, "gh")
+            return github(*args, **kwargs)
+
+        with patch.object(linux, "KEEP", 1):
+            for build in (98, 99):
+                self.deliver(f"0.4.1-beta.{build}")
+            self.github = refuses
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.deliver("0.4.1-beta.100")
+            self.github = github
+            self.deliver("0.4.1-beta.100")
+        self.assertEqual(len(self.packages), 2)
+
+    def test_a_beta_pacman_never_got_is_not_the_newest(self):
+        self.assertIsNone(linux.newest(self.github))
+        self.deliver("0.4.1-beta.99")
+        github = self.github
+
+        def refuses(*args, **kwargs):
+            if "PUT" in args:
+                raise subprocess.CalledProcessError(1, "gh")
+            return github(*args, **kwargs)
+
+        self.github = refuses
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.deliver("0.4.1-beta.100")
+        self.assertEqual(linux.newest(github), 99)
+
+    def test_refuses_a_package_release_nobody_can_reach(self):
+        self.packages = {}
+        for wrong in ({"draft": True}, {"prerelease": False}):
+            self.release = wrong
+            with self.assertRaisesRegex(ValueError, "published prerelease"):
+                self.deliver("0.4.1-beta.99")
+        self.assertFalse(self.databases)
 
     def test_first_publish_before_github_lists_the_release(self):
         github = self.github

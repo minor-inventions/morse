@@ -97,6 +97,13 @@ def database_path(channel):
     return f"omarchy/{channel}/morse.db"
 
 
+def newest(github=release.gh):
+    """The beta pacman offers, or None. Not the newest tag: a beta that was published but never
+    reached pacman must ship when its run is tried again."""
+    _, database = release.beta_feed(github, database_path("beta"))
+    return order(offered(database))[3] if database else None
+
+
 def stock(folder, beta, github):
     """Put the package where pacman downloads it. Never replaces one that's there."""
     package = filenames(beta)[0]
@@ -105,6 +112,8 @@ def stock(folder, beta, github):
     if not found:
         github("release", "create", PACKAGES, "--repo", REPO, "--prerelease", "--title", "Morse packages for pacman",
                "--notes", "Omarchy's updates download from here. To get Morse, pick a version from the other releases.")
+    elif found["draft"] or not found["prerelease"]:
+        raise ValueError(f"{PACKAGES} must be a published prerelease, or nobody can download from it")
     assets = {a["name"]: a for a in found["assets"]} if found else {}
     for file in files:
         there = assets.get(file.name)
@@ -117,14 +126,15 @@ def stock(folder, beta, github):
         github("release", "upload", PACKAGES, str(file), "--repo", REPO)
 
 
-def tidy(github, offering):
-    """GitHub allows 1,000 files in a release, so let go of old packages no channel offers."""
+def tidy(github, keep):
+    """GitHub allows 1,000 files in a release, so let go of old packages no channel offers.
+    Computers can read a channel's last database for a few minutes more, so `keep` has its package."""
     found = release.existing(PACKAGES, github)
     if not found:
         return  # only just created, and not listed yet
     names = {a["name"] for a in found["assets"]}
     databases = [release.beta_feed(github, database_path(channel))[1] for channel in ("beta", "stable")]
-    wanted = {offering} | {offered(database) for database in databases if database}
+    wanted = keep | {offered(database) for database in databases if database}
     packages = sorted({name.removesuffix(".sig") for name in names}, key=order)
     for package in packages[:-KEEP]:
         if package not in wanted:
@@ -141,10 +151,17 @@ def deliver(folder, beta, channel, github=release.gh):
         raise ValueError("The database offers a different package")
     path = database_path(channel)
     sha, current = release.beta_feed(github, path)
-    if current and order(offered(current)) >= order(package):
-        return  # an old run again: this channel has it, or has moved on
+    previous = offered(current) if current else None
+    if previous and order(previous) > order(package):
+        return  # an old run again: this channel has moved on
     stock(folder, beta, github)
-    payload = dict(message=f"Offer Morse {beta} to Omarchy {channel}", branch="main",
+    if previous != package:
+        advance(path, database, sha, f"Offer Morse {beta} to Omarchy {channel}", github)
+    tidy(github, {package, previous})
+
+
+def advance(path, database, sha, message, github):
+    payload = dict(message=message, branch="main",
                    content=base64.b64encode(database).decode(), **({"sha": sha} if sha else {}))
     try:
         github("api", f"repos/{REPO}/contents/{path}", "--method", "PUT", "--input", "-", payload=payload)
@@ -152,7 +169,6 @@ def deliver(folder, beta, channel, github=release.gh):
         # It may have landed with only GitHub's answer lost. Otherwise run this again.
         if release.beta_feed(github, path)[1] != database:
             raise
-    tidy(github, package)
 
 
 def git(*args):
@@ -220,8 +236,7 @@ def main():
         print(f"beta={release.platform_version(Path('.'), PREFIX)}")
         return
     if mode == "newest":
-        betas, _ = published(release.gh)
-        print(max((build for _, build in betas), default=""))
+        print(newest() or "")
         return
     beta, commit = plan(requested)
     if mode == "plan":

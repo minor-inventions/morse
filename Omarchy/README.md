@@ -10,15 +10,18 @@ which runs Cohere Transcribe 2 Nano on the graphics chip, or on the processor wi
 
 ## Install
 
-These commands trust Morse's package key, add its repository and install the beta. The last
-one downloads 530 MB for speech and 529 MB for cleanup, and gives Morse Omarchy's dictation
+These commands trust Morse's package key, add its repository, update Omarchy and install the
+beta. Omarchy updates first because Arch doesn't support installing a new package onto an older
+system. The last one downloads 530 MB for speech and 529 MB for cleanup, and gives Morse Omarchy's dictation
 keys: Alt+Space to start and stop, or hold Right Alt.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/minor-inventions/morse/main/Omarchy/packaging/signing-key.asc | sudo pacman-key --add -
 sudo pacman-key --lsign-key 36ED39798A7943FB14C81CE0342BBF095D7F5BAD
 
-sudo tee /etc/pacman.d/custom-repos.conf >/dev/null <<'EOF'
+grep -qsx '\[morse\]' /etc/pacman.d/custom-repos.conf ||
+  sudo tee -a /etc/pacman.d/custom-repos.conf >/dev/null <<'EOF'
+
 [morse]
 SigLevel = Required DatabaseOptional
 CacheServer = https://github.com/minor-inventions/morse-releases/releases/download/omarchy-packages
@@ -27,11 +30,10 @@ EOF
 grep -qx 'Include = /etc/pacman.d/custom-repos.conf' /etc/pacman.conf ||
   echo 'Include = /etc/pacman.d/custom-repos.conf' | sudo tee -a /etc/pacman.conf
 
-sudo pacman -Syu morse
-omarchy default dictation morse
+omarchy update
+sudo pacman -S morse && omarchy default dictation morse
 ```
 
-If you already have a `custom-repos.conf`, add the `[morse]` lines to it instead of replacing it.
 If Morse came from a source build, [move that aside](#test-an-arch-package) first.
 
 From then on `omarchy update` brings new betas. The running Morse keeps the old version until
