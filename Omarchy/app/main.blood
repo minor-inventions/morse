@@ -15,9 +15,11 @@ pub fn heard(m: morse.key.Machine, sound: [f32], mut checked: u64, now_ns: u64) 
     let .Some(due) = m.deadline() else { return .None }
     let late = now_ns >= due
     if !m.hands_free() || !(late || sound.len - checked >= RATE) { return .None }
+    // A microphone that sends nothing isn't someone talking.
+    let fresh = sound.len > checked
     checked = sound.len
     let from = if sound.len > RATE { sound.len - RATE } else { 0 }
-    if loudness(sound[from..sound.len]) > morse.key.LOUD { return .Some(.Sound { loud: true }) }
+    if fresh && loudness(sound[from..sound.len]) > morse.key.LOUD { return .Some(.Sound { loud: true }) }
     if late { .Some(.Tick) } else { .None }
 }
 
@@ -241,12 +243,26 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
         }
         screen.show(.Working)
         let written = if worth_hearing(sound) { write_down(mut screen, ears, sound, owed, prefs) } else { Written { take: Transcript {}, origin: "", clip: .None } }
+        let quit = false
+        while keys.next() is .Some(pressed) {
+            if pressed.key == .Quit {
+                quit = true
+                break
+            }
+            story.add(event(pressed.key), pressed.at_ns)
+        }
+        if story.cancelled() {
+            screen.hide()
+            if quit { break }
+            continue
+        }
         let heard_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
         let (result, done_ns): (Mode, u64) = if written.take.raw.is_empty() { (.Problem, std.sys.Clock.now()) } else { deliver(mut screen, move written, mut owed, prefs) }
         screen.show(result, .Some(if result == .Problem || result == .Stuck { 1_800_000_000 } else { 1_200_000_000 }))
         let paste_ms = (done_ns - ended_ns) / 1_000_000
         let word = match result { .Done => "pasted", .Copied => "copied", .Stuck => "couldn't copy", _ => "heard nothing" }
         std.sys.Stdio.eprintln("$word: ${sound.len() * 10 / RATE} tenths of a second, microphone ready in $ready_ms ms and closed in $stop_ms ms, key to text $heard_ms ms, to paste $paste_ms ms")
+        if quit { break }
     }
     put_back(mut owed)
     0

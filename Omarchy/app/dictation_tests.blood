@@ -227,6 +227,63 @@ test "and a tap that got here late still starts it" {
     assert next
 }
 
+test "one dictation after another" {
+    // Held for long, then finished with the other shortcut.
+    let (held, a) = mic([(0, .Down), (8000, .Toggle), (8200, .Up)])
+    assert held == [End.Finished] && !a
+    let (two, b) = mic([(0, .Toggle), (8000, .Toggle), (10000, .Toggle), (14000, .Toggle)])
+    assert two == [End.Finished, End.Finished] && !b
+}
+
+test "the microphone follows the shared rules through any presses, late or not" {
+    let seed: u64 = 7
+    for _ in 0..400 {
+        let happened: Vec<(u64, Key)> = []
+        let arrives: Vec<u64> = []
+        let at: u64 = 0
+        for _ in 0..12 {
+            seed = (seed * 48271) % 2147483647
+            at = at + [30u64, 90, 250, 300, 700, 2000, 6100, 9000][seed / 8 % 8]
+            happened.push((at, [Key.Down, .Up, .Down, .Up, .Toggle, .Cancel][seed / 64 % 6]))
+            arrives.push(at + [0u64, 0, 20, 400, 900][seed / 512 % 5])
+        }
+        let plain = morse.key.Machine { layout: .One { lone: false } }
+        let so_far: Vec<(u64, Key)> = []
+        for h in happened {
+            let _ = plain.handle(event(h.1), 50_000_000_000 + h.0 * 1_000_000, .None)
+            so_far.push(h)
+            let (_, open) = mic(so_far)
+            assert open == plain.listening()
+        }
+        // Late ones may end a take early, but never leave it open.
+        let late: Vec<(u64, Key)> = []
+        for t in 0..happened.len() {
+            let next: u64 = 0
+            let best: u64 = 0xffff_ffff
+            for i in 0..happened.len() { if arrives[i] < best { best = arrives[i]; next = i } }
+            arrives[next] = 0xffff_ffff
+            late.push(happened[next])
+        }
+        let (_, open) = mic(late)
+        assert !open || plain.listening()
+    }
+}
+
+test "a cancel that gets here after the release still cancels" {
+    let story = Story {}
+    story.add(event(.Down), 10_000_000_000)
+    assert story.opens(10_000_000_000)
+    story.add(event(.Up), 11_000_000_000)
+    assert story.ended() is .Some(end) && end.by == .Finished && !story.cancelled()
+    // The next one isn't this take's.
+    let next = story.clone()
+    next.add(event(.Down), 11_500_000_000)
+    next.add(event(.Cancel), 11_600_000_000)
+    assert !next.cancelled()
+    story.add(event(.Cancel), 10_970_000_000)
+    assert story.cancelled() && !story.opens(11_700_000_000)
+}
+
 test "only a recent press opens the microphone after Morse was busy" {
     let story = Story {}
     // A tap is as old as its press.
@@ -257,6 +314,8 @@ test "talking or cancelling as the time runs out counts" {
     // A bump in a quiet second isn't talking, however little of it is new.
     let sound = tone(2, 0.0)
     for _ in 0..RATE / 50 { sound.push(0.02) }
+    // Nothing new since.
+    assert heard(m, tone(1, 0.05), mut checked, due + 1) == .Some(.Tick)
     checked = 2 * RATE
     assert heard(m, sound, mut checked, due - 1) is .None
     assert heard(m, sound, mut checked, due + 1) == .Some(.Tick)

@@ -52,6 +52,15 @@ pub struct Story {
 }
 
 pub fn Story.add(mut s: Story, event: morse.key.Event, at_ns: u64) {
+    // A press got lost for good, and the take it would have ended is long over.
+    if at_ns > s.latest_ns + LATE_NS {
+        let (m, takes) = s.told()
+        let last: Option<Take> = try takes.pop()
+        if m.listening() && last is .Some(t) && t.began_ns <= s.over_ns {
+            s.base.state = .Idle
+            s.lately = []
+        }
+    }
     let keep: Vec<Happened> = []
     for h in s.lately {
         if h.at_ns + LATE_NS >= at_ns {
@@ -60,8 +69,6 @@ pub fn Story.add(mut s: Story, event: morse.key.Event, at_ns: u64) {
         }
         for command in s.base.handle(h.event, h.at_ns, .None) { if command == .Listen { s.base_ns = h.at_ns } }
     }
-    // Something got lost for good, and that take is long over.
-    if s.base.listening() && s.base_ns <= s.over_ns { s.base.state = .Idle }
     let sorted: Vec<Happened> = []
     let placed = false
     for h in keep {
@@ -129,6 +136,15 @@ pub fn Story.ended(mut s: Story) -> Option<Ended> {
     s.over_ns = s.open_ns
     if last is .Some(t) && t.end is .Some(end) { return .Some(end) }
     .Some(Ended { by: .Cancelled, hands_free: false })
+}
+
+/// Whether the last take, already over, turns out to have been cancelled: that press got here late.
+pub fn Story.cancelled(s: Story) -> bool {
+    let (_, takes) = s.told()
+    for t in takes {
+        if t.began_ns == s.over_ns && t.end is .Some(end) { return end.by == .Cancelled }
+    }
+    false
 }
 
 /// The take is over for a reason the rules don't know. A press that's still on its way counts as a new one.

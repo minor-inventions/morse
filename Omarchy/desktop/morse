@@ -63,7 +63,7 @@ if { read -r pid <"$keys"; } 2>/dev/null && [[ $pid =~ ^[0-9]+$ && $(cat "/proc/
         read -ra f <<<"${stat##*) }"
         up=${f[1]} at=${f[19]}
         mapfile -d '' -t argv 2>/dev/null <"/proc/$up/cmdline"
-        [[ ${argv[*]} == *omarchy-dictation* ]] || break
+        [[ ${argv[0]##*/} == omarchy-dictation || ${argv[1]##*/} == omarchy-dictation ]] || break
     done
     printf '%s %s\n' "$1" "$at" >>"$keys"
     kill -USR1 "$pid"
