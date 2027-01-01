@@ -291,8 +291,8 @@ public final class Meetings {
     }
 
     public func stop() {
-        guard recording != nil, live != nil, tell(.stop).contains(.finish) else { return }
-        finish()
+        // While the sound is still opening, `record` lets go of it.
+        if tell(.stop).contains(.finish) { finish() }
     }
 
     private func finish() {
