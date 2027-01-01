@@ -100,7 +100,7 @@ priv fn omarchy(name: str, raw: [u8]) -> Option<Meeting> {
     let file = std.json.decode_bytes<OmarchyFile>(raw) catch { _ => return .None }
     let lines: Vec<morse.search.Line> = []
     let last: u64 = 0
-    for turn in morse.meeting.timeline(file.call, file.mic) {
+    for turn in morse.meeting.timeline(file.call, file.mic, false) {
         let at = seconds(turn.stamp) ?? last
         last = at
         lines.push(morse.search.Line { at: .Some(at), speaker: turn.speaker.clone(), text: turn.text.clone() })

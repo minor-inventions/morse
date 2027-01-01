@@ -183,6 +183,22 @@ priv fn Heard.in_word(h: Heard, at: u64) -> bool {
     std.text.is_alphabetic(std.text.Char(c)) || in_ranges(NUMERIC, c) || h.is(at, "_") || h.is(at, "'")
 }
 
+/// The words of `text` in small letters, without what's between them. Only a straight apostrophe is part of one.
+pub fn bare_words(text: str) -> Vec<str> {
+    let small = canonical(lower(text))
+    let marks = characters(small)
+    let out: Vec<str> = []
+    let word = ""
+    for i in 0..marks.len() - 1 {
+        let c = first_scalar(small, marks[i])
+        let one = small[marks[i]..marks[i + 1]]
+        if std.text.is_alphabetic(std.text.Char(c)) || in_ranges(NUMERIC, c) || one == "'" { word.push(one) }
+        else if !word.is_empty() { out.push(std.mem.replace(mut word, "")) }
+    }
+    if !word.is_empty() { out.push(word) }
+    out
+}
+
 priv fn Heard.is_gap_space(h: Heard, at: u64) -> bool { at < h.size() && is_space(first_scalar(h.text, h.marks[at])) }
 
 priv fn Heard.capital_inside(h: Heard, start: u64, end: u64) -> bool {

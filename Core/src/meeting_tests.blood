@@ -40,10 +40,90 @@ test "a pause at the forced cut never emits an extra empty piece" {
 }
 
 test "the library keeps both tracks in time order, including overlapping speech" {
-    let lines = timeline("[0:02.0] Hello\n[10:00.0] Later\n", "[0:02.0] Yes\n[9:59.9] Ready\n")
+    let lines = timeline("[0:02.0] Hello\n[10:00.0] Later\n", "[0:02.0] Yes\n[9:59.9] Ready\n", true)
     assert lines.len() == 4
     assert lines[0].speaker == "Them" && lines[0].text == "Hello"
     assert lines[1].speaker == "You" && lines[1].text == "Yes"
     assert lines[2].stamp == "9:59.9" && lines[3].text == "Later"
-    assert timeline("", "").is_empty()
+    assert timeline("", "", true).is_empty()
+}
+
+priv fn one(start: u64, end: u64, text: str, speaker: str = "You") -> Said { Said { start, end, speaker: speaker.clone(), text: text.clone() } }
+
+priv fn heard(call: [Said], line: Said) -> bool { together(call, [line.clone()], false).len() == 1 }
+
+test "what the microphone heard of the call goes, and what the user said stays" {
+    let call = [one(0, 3_000, "Let’s ship the new build on Friday", "Them")]
+    assert heard(call, one(200, 3_100, "let's ship the new bill on Friday"))
+    assert !heard(call, one(3_000, 5_000, "I can't do Friday, Monday works"))
+    // The same words much later are someone repeating them.
+    assert !heard(call, one(30_000, 33_000, "let's ship the new build on Friday"))
+    assert heard(call, one(4_500, 7_000, "let's ship the new build on Friday")) && !heard(call, one(4_501, 7_000, "let's ship the new build on Friday"))
+    // The microphone can be first.
+    let later = [one(5_000, 8_000, "Let's ship the new build on Friday", "Them")]
+    assert heard(later, one(500, 3_500, "let's ship the new build on Friday")) && !heard(later, one(500, 3_499, "let's ship the new build on Friday"))
+    // Too short to tell, unless it's a note: that one is for the user alone.
+    assert !heard(call, one(1_000, 2_000, "Friday?"))
+    assert together(call, [one(1_000, 2_000, "Friday?")], true).is_empty()
+    // A word said twice needs to be there twice.
+    assert !heard(call, one(1_000, 2_000, "ship ship ship friday no"))
+    assert heard(call, one(1_000, 2_000, "ship friday build no no")) && !heard(call, one(1_000, 2_000, "ship friday yes no no"))
+    assert heard(call, one(1_000, 2_000, "…"))
+    // A correction isn't an echo.
+    for (said, corrected) in [("Ship today", "Don’t ship today"), ("Add one cup", "Add ½ cup instead"), ("", "½")] {
+        for alone in [false, true] {
+            let sides = [one(0, 3_000, said, "Them")]
+            let shown = together(sides, [one(3_100, 4_000, corrected)], alone)
+            assert !shown.is_empty() && shown[shown.len() - 1] == [1u64]
+        }
+    }
+}
+
+test "a speaker's lines join over a short pause, up to a minute" {
+    let call = [one(0, 1_000, "Let's ship", "Them"), one(1_500, 3_000, "on Friday.", "Them"), one(6_000, 7_000, "Great.", "Them")]
+    let mic = [one(4_000, 5_000, "Sounds good to me"), one(6_999, 8_000, "")]
+    assert together(call, mic, false) == [[0u64, 1], [3u64], [2u64]]
+    assert together(call, mic, true) == [[3u64]]
+    let long = [one(0, 30_000, "One", "Priya"), one(31_999, 59_999, "two", "Priya"), one(60_000, 61_000, "three", "Priya"), one(63_000, 64_000, "four", "Priya"), one(64_000, 65_000, "five", "Sam")]
+    assert together(long, [], false) == [[0u64, 1], [2u64], [3u64], [4u64]]
+}
+
+test "the library leaves out the call in the microphone, with and without ends" {
+    let call = "[0:10.0-0:14.0] We should move the launch to March\n"
+    let lines = timeline(call, "[0:10.3-0:14.2] we should move the lunch to March\n[0:15.0-0:16.5] March works for me\n", true)
+    assert lines.len() == 2 && lines[0].stamp == "0:10.0" && lines[1].text == "March works for me" && lines[1].stamp == "0:15.0"
+    let old = timeline("[0:10.0] We should move the launch to March\n", "[0:10.3] we should move the lunch to March\n[0:15.0] March works for me\n", true)
+    assert old.len() == 2 && old[1].text == "March works for me"
+    // Repeated after the call's line: lost if that seems longer than it was.
+    let again = "[0:07.7] We should move the launch to March\n"
+    assert timeline("[0:03.0] We should move the launch to March\n", again, true).len() == 2
+    assert timeline("[0:04.2] We should move the launch to March\n", again, true).len() == 1
+    assert timeline("[0:04.2-0:06.0] We should move the launch to March\n", again, true).len() == 2
+    assert timeline("[0:03.0-0:07.0] We should move the launch to March\n", again, true).len() == 1
+    // A guess ends where the next line begins.
+    let fast = "[0:00.0] We should all move the launch date to the first week of March next year\n"
+    let repeat = "[0:05.9] We should all move the launch date to the first week of March next year\n"
+    assert timeline(fast, repeat, true).len() == 1
+    assert timeline("$fast[0:04.0] Or April\n", repeat, false).len() == 3
+    // Brackets in what was said, and lines that aren't any.
+    assert timeline("[1:05.2-1:06.0] See [1] there\nnonsense\n[x] no\n[0:1.0] no\n[0:05.0] \n", "", true)[0].text == "See [1] there"
+    assert timeline("nonsense\n[x] no\n[0:1.0] no\n[0:05.0] \n[:05.0] a\n", "", true).is_empty()
+    for ms in [0u64, 900, 59_900, 60_000, 4_510_400] { assert milliseconds(stamp(ms)) == .Some(ms) }
+}
+
+test "each piece keeps its own time, for who asks about one" {
+    let call = "[0:55.0-1:00.5] About the launch\n[1:01.0-1:04.0] It's delayed until next Friday.\n"
+    let mic = "[1:01.2-1:04.2] it's delayed until next friday\n"
+    let read = timeline(call, mic, true)
+    assert read.len() == 1 && read[0].stamp == "0:55.0" && read[0].text == "About the launch It's delayed until next Friday."
+    let pieces = timeline(call, mic, false)
+    assert pieces.len() == 2 && pieces[1].stamp == "1:01.0" && pieces[1].text == "It's delayed until next Friday."
+}
+
+test "an end that can't be is as good as none" {
+    for end in ["0:99.0", "0:01.0", "x", ""] {
+        let call = "[0:02.0-$end] We should move the launch to March\n"
+        assert timeline(call, "[1:30.0-1:33.0] We should move the launch to March\n", true).len() == 2
+        assert timeline(call, "[0:03.0-0:05.0] We should move the launch to March\n", true).len() == 1
+    }
 }

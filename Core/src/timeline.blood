@@ -1,42 +1,87 @@
 namespace morse.meeting
 
 pub struct Turn {
+    /// When it began, such as "1:02.3".
     pub stamp: str
     pub speaker: str
     pub text: str
 }
 
-/// Each track is already chronological. Longer minute fields sort later.
-pub fn timeline(call: str, mic: str) -> Vec<Turn> {
-    let them = turns(call, "Them")
-    let you = turns(mic, "You")
+/// Both sides of a recording in order, without what the microphone heard of the call. Each track is lines such as
+/// "[1:02.3-1:05.0] Hello". Older ones don't say when a line ended. `whole` joins what a speaker said in one go,
+/// to read. Otherwise each piece keeps its own time.
+pub fn timeline(call: str, mic: str, whole: bool) -> Vec<Turn> {
+    let them = said(call, "Them")
+    let you = said(mic, "You")
     let result: Vec<Turn> = []
-    let i: u64 = 0
-    let j: u64 = 0
-    while i < them.len() || j < you.len() {
-        if j == you.len() || i < them.len() && earlier(them[i].stamp, you[j].stamp) {
-            result.push(them[i].clone())
-            i += 1
-        } else {
-            result.push(you[j].clone())
-            j += 1
+    for line in together(them, you, false) {
+        if !whole {
+            for i in line {
+                let piece = item(them, you, i)
+                result.push(Turn { stamp: stamp(piece.start), speaker: piece.speaker.clone(), text: piece.text.clone() })
+            }
+            continue
         }
+        let text = ""
+        for i in line {
+            if !text.is_empty() { text.push(" ") }
+            text.push(item(them, you, i).text)
+        }
+        let first = item(them, you, line[0])
+        result.push(Turn { stamp: stamp(first.start), speaker: first.speaker.clone(), text })
     }
     result
 }
 
-priv fn earlier(a: str, b: str) -> bool {
-    if a.len() != b.len() { return a.len() < b.len() }
-    a <= b
-}
-
-priv fn turns(track: str, speaker: str) -> Vec<Turn> {
-    let result: Vec<Turn> = []
+priv fn said(track: str, speaker: str) -> Vec<Said> {
+    let result: Vec<Said> = []
+    let guessed = false
     for line in track.lines() {
-        let end = line.find("] ") ?? 0
-        if end > 1 && line.starts_with("[") && end + 2 < line.len() {
-            result.push(Turn { stamp: line[1..end].clone(), speaker: speaker.clone(), text: line[end + 2..line.len()].clone() })
+        let close = line.find("] ") ?? 0
+        if close < 2 || !line.starts_with("[") || close + 2 >= line.len() { continue }
+        let times = line[1..close].clone()
+        let dash = times.find("-") ?? times.len()
+        let text = line[close + 2..line.len()].clone()
+        let .Some(start) = milliseconds(times[0..dash]) else { continue }
+        // About what it takes to say that much, if nobody noted the end. Too long would lose what the user said next.
+        let end = start + morse.text.bare_words(text).len() * 300
+        let sure = false
+        if dash < times.len() { if milliseconds(times[dash + 1..times.len()]) is .Some(noted) { if noted >= start { end = noted; sure = true } } }
+        if guessed {
+            // It was over when the next one began.
+            let last = result.len() - 1
+            result[last].end = std.num.max<u64>(result[last].start, std.num.min<u64>(result[last].end, start))
         }
+        guessed = !sure
+        result.push(Said { start, end, speaker: speaker.clone(), text })
     }
     result
+}
+
+/// A time as the recorder writes it: minutes, seconds and tenths.
+pub fn stamp(ms: u64) -> str {
+    let tail = ms / 1000 % 60
+    let pad = if tail < 10 { "0" } else { "" }
+    "${ms / 60_000}:$pad$tail.${ms % 1000 / 100}"
+}
+
+priv fn milliseconds(stamp: str) -> Option<u64> {
+    let colon = stamp.find(":") ?? stamp.len()
+    if colon + 5 != stamp.len() || stamp.byte(colon + 3) != 46 { return .None }
+    let minutes = number(stamp[0..colon])?
+    let seconds = number(stamp[colon + 1..colon + 3])?
+    let tenths = number(stamp[colon + 4..colon + 5])?
+    if seconds > 59 { return .None }
+    .Some(minutes * 60_000 + seconds * 1000 + tenths * 100)
+}
+
+priv fn number(digits: str) -> Option<u64> {
+    if digits.is_empty() || digits.len() > 9 { return .None }
+    let n: u64 = 0
+    for i in 0..digits.len() {
+        let d = digits.byte(i)
+        if d < 48 || d > 57 { return .None }
+        n = n * 10 + (d - 48).to_u64()
+    }
+    .Some(n)
 }

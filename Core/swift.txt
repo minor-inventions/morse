@@ -1,4 +1,5 @@
 # Only on the Mac
+Packages/MorseKit/Sources/MorseText/CallLines.swift: hands a call's lines to Core and reads back which to show
 Packages/MorseKit/Sources/MorseKeys/Trigger.swift: carries key events to Core and its commands back
 # Written before the rule
 Packages/MorseKit/Sources/MorseAgentWaiting/AgentSignal.swift
