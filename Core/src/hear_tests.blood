@@ -15,7 +15,7 @@ test "a few quiet words in a long silence are speech" {
 test "what isn't speech" {
     assert heard(sound([(30, 0.0)])).holds == .Nothing
     assert heard(sound([(30, 0.0015)])).holds == .Silence
-    assert heard(sound([(2, 0.1)])).holds == .TooShort
+    assert heard(sound([(2, 0.1)])[0..3000]).holds == .TooShort
     assert heard([]).holds == .TooShort
     let quiet = sound([(30, 0.0015)])
     assert heard(quiet).keep == quiet.len()
@@ -47,7 +47,11 @@ test "a fan that stops or starts changes nothing" {
     let stops = heard(sound([(200, 0.02), (200, 0.003), (15, 0.0003), (8, 0.004), (5, 0.0003)]))
     assert stops.to == 423 * PART
     let starts = heard(sound([(200, 0.0004), (20, 0.02), (1200, 0.0014)]))
-    assert starts.to == 220 * PART
+    // It takes a few seconds to tell a new fan from talking.
+    assert starts.to >= 220 * PART && starts.to < 320 * PART
+    // Right after soft last words, which stood out while they were said.
+    let after = heard(sound([(20, 0.02), (20, 0.0003), (8, 0.0029), (5, 0.0003), (1200, 0.0019)]))
+    assert after.to >= 48 * PART && after.to < 160 * PART
 }
 
 test "a click at the very end isn't speech" {
@@ -60,6 +64,12 @@ test "soft last words count wherever they fall" {
     let take = sound([(10, 0.05), (30, 0.0)])
     for i in 0..2 * PART { take[26700 + i] = 0.004 }
     assert heard(take).keep >= 26700 + 2 * PART + RATE
+}
+
+test "faint speech in a silent room, and one short word" {
+    assert heard(sound([(10, 0.0003), (8, 0.0018), (10, 0.0003)])).holds == .Speech
+    assert heard(sound([(10, 0.0012), (8, 0.0018), (10, 0.0012)])).holds == .Silence
+    assert heard(sound([(3, 0.05)])[0..3840]).holds == .Speech
 }
 
 priv enum Gain { Close, Far, Faint }

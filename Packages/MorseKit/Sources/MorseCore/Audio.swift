@@ -15,7 +15,7 @@ public enum Audio {
     public static let quiet: Float = 0.01
 
     /// Clips shorter than this are a mis-press, not speech.
-    public static let shortest = sampleRate / 4
+    public static let shortest = sampleRate / 5
 
     /// Root mean square of the clip. A blocked microphone gives exact zeros.
     public static func loudness(_ samples: [Float]) -> Float {
