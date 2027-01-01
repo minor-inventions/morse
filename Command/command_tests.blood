@@ -162,6 +162,8 @@ test "a moment holds only what was said around it" {
     m.lines.push(morse.search.Line { at: .Some(2000), speaker: "You", text: "Approve the budget." })
     let together = moment(m, .Some(2000), 600)
     assert together.excerpts.len() == 2 && together.excerpts[1].text == "Approve the budget."
+    let fits = moment(m, .Some(2000), 2100)
+    assert fits.excerpts[0].text.len() == 2000 && fits.excerpts[1].text == "Approve the budget."
     let early = moment(m, .Some(700), 1000)
     assert early.excerpts.len() == 3 && early.excerpts[0].here is .None
 }

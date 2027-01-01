@@ -108,6 +108,18 @@ test "deciding something else doesn't answer a question about the budget" {
     assert find("What did we decide?", docs, 20, 3).len() == 3
 }
 
+test "what comes after about is the subject, however plain the word" {
+    let docs = [
+        Document { title: "", lines: [said(1, "You", "We are using Go for the server.")] },
+        Document { title: "", lines: [said(1, "You", "We decided on blue.")] },
+        Document { title: "", lines: [said(1, "You", "Reach is down, and Make builds it.")] },
+    ]
+    for pair in [("What did we decide about Go?", 0u64), ("What did we decide about reach?", 2u64), ("Did we make a decision about Make?", 2u64)] {
+        let hits = find(pair.0, docs, 10, 3)
+        assert hits.len() == 1 && hits[0].document == pair.1
+    }
+}
+
 test "equal documents keep their order and the limits hold" {
     let docs: Vec<Document> = []
     for _ in 0..5 { docs.push(Document { title: "", lines: [said(1, "You", "launch"), said(2, "You", "launch"), said(3, "You", "launch")] }) }

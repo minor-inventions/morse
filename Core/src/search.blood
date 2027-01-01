@@ -23,7 +23,10 @@ pub struct Hit {
 }
 
 /// Words that carry a question rather than its subject.
-priv const ASKING: str = " a about an and any are as at be been by came can come could did discuss discussed do does ended ever far finally for from go going got had has have he her his how i if in is it its made make making me meeting meetings mention mentioned my of on or our reach reached said say says she should so some take taken talk talked tell that the their them there they this to told took up us was we were what when where which who whom whose why will with would yet you your "
+priv const ASKING: str = " a about an and any are as at be been by can could did discuss discussed do does for from had has have he her his how i if in is it its me meeting meetings mention mentioned my of on or our said say says she should so some talk talked tell that the their them there they this to told us was we were what when where which who whom whose why will with would you your "
+
+/// Words that fill out a question ("did we make a decision"), unless they come after "about": Go is a subject too.
+priv const FILLING: str = " came come ended ever far finally go going got made make making reach reached take taken took up yet "
 
 /// People rarely say "decide" when they do. These say as much, a little less surely.
 priv const DECIDING: str = " agr agreement decid decision settl "
@@ -197,8 +200,10 @@ priv fn subject(question: str) -> Vec<Term> {
     let asked = words(question)
     let out: Vec<Term> = []
     for pass in 0..2 {
+        let about = false
         for word in asked {
-            if pass == 0 && listed(ASKING, word.written) { continue }
+            if word.written == "about" { about = true }
+            if pass == 0 && (listed(ASKING, word.written) || !about && listed(FILLING, word.written)) { continue }
             let worth = if listed(DECIDING, word.root()) { DECISION } else { 1.0 }
             let known = false
             for term in out { if term.stem == word.root() || worth < 1.0 && term.worth < 1.0 { known = true } }
