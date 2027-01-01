@@ -103,7 +103,7 @@ priv fn setup(mut v: ui.View<BookAction>, b: Book) {
         book_text(mut v, "heading", page_title(MEETINGS), t.ink, 25.0)
         control(mut v, "refresh", "Refresh", t, false, .Refresh)
     }
-    book_text(mut v, "intro", "Choose an app, a microphone, or both. Get everyone’s permission before recording.", t.ink, 14.0)
+    book_text(mut v, "intro", "Choose an app, a mic, or both. Get everyone’s permission to record.", t.ink, 14.0)
     v.scroll("choices", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
         for mic in [false, true] {
             book_text(mut v, if mic { "mic" } else { "app" }, if mic { "MICROPHONE" } else { "CALL AUDIO" }, t.accent, 13.0)
@@ -139,7 +139,7 @@ priv fn setup(mut v: ui.View<BookAction>, b: Book) {
             else { "Independent microphone. Muting the call app won’t mute Morse." }
         book_text(mut v, "warning", warning, if follows { t.ink } else { t.urgent }, 14.0)
     }
-    book_text(mut v, "privacy", "Only the transcript, notes and optional summary are kept.", t.ink.with_alpha(0.8), 13.0)
+    book_text(mut v, "privacy", "Audio is temporary. Morse saves transcripts and notes locally. Summaries and the local search index are optional.", t.ink.with_alpha(0.8), 13.0)
     control(mut v, "start", "Start recording", t, b.chosen.ready(), .Start)
 }
 

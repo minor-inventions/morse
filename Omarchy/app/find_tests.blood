@@ -133,3 +133,21 @@ test "index progress cannot reopen a settled Return or retry an unsupported ques
     let _ = s.answer(4, .None, 32)
     assert s.finder.says == .NoMatch && s.refresh(40).is_empty()
 }
+
+test "a model change in the same poll as Down keeps the chosen line" {
+    let c = ui.Color.srgb(10, 20, 30, 1.0)
+    let s = Search { theme: Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false } }
+    s.events.push(.Typed { text: "flat pricing" })
+    s.events.push(.Return)
+    s.events.push(.Changed)
+    assert s.settle(0) == [morse.finder.Command.Ask { number: 1, text: "flat pricing" }]
+    let _ = s.answer(1, .Some([]), 210)
+    s.events.push(.Changed)
+    assert s.settle(215) == [morse.finder.Command.Ask { number: 2, text: "flat pricing" }]
+    let _ = s.answer(2, .Some(found()), 217)
+    s.events.push(.Down)
+    s.events.push(.Changed)
+    assert s.settle(220).is_empty() && s.found.len() == 2
+    s.events.push(.Return)
+    assert s.settle(230) == [morse.finder.Command.Open { index: 1 }, .Close]
+}

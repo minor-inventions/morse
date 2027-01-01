@@ -159,7 +159,10 @@ pub fn Search.settle(mut s: Search, now_ms: u64) -> Vec<morse.finder.Command> {
     let out: Vec<morse.finder.Command> = []
     let events = std.mem.replace(mut s.events, [])
     events.push(.Tick)
-    for event in events { for command in s.finder.handle(event.clone(), now_ms) { out.push(command.clone()) } }
+    for event in events {
+        if event is .Changed && (s.finder.picked || !out.is_empty()) { continue }
+        for command in s.finder.handle(event.clone(), now_ms) { out.push(command.clone()) }
+    }
     if s.finder.found == 0 { s.found = [] }
     out
 }
@@ -284,7 +287,7 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
             if next != revision {
                 instead(mut indexer, .None)
                 if next is .Some(_) { instead(mut indexer, start(app, .Index, 0, "")) }
-                if check_ms != 0 && !s.finder.picked { s.events.push(.Changed) }
+                if check_ms != 0 { s.events.push(.Changed) }
                 revision = next
                 refresh = false
                 s.indexing = false
