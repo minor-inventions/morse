@@ -58,6 +58,9 @@ pub struct Heard {
     app: Option<u64> = .None
     /// Until when its page can still show up. A page can get its title after it opens the microphone.
     until_ms: u64
+    /// The first stream that played beside it, and whether anything else ever did. Both outlast a pause.
+    plays: i64 = 0
+    doubt: bool = false
 }
 
 /// How a call goes on: by its own streams, even when another tab hides its page. `started` is whether it was
@@ -83,7 +86,8 @@ pub fn sighting(users: Users, app: u64, heard: [Heard], started: bool, mut own: 
         own = Own {
             pid: user.pid
             mic: if mic.is_empty() { before.mic.clone() } else { move mic }
-            plays: if plays || started && !before.plays.is_empty() { before.plays.clone() } else { user.plays.clone() }
+            // While its microphone is on, what plays is as good a sign as what played before.
+            plays: if plays || started && now.mic == false { before.plays.clone() } else { user.plays.clone() }
         }
     }
     best
@@ -105,9 +109,14 @@ pub struct Certain { plays: i64 = 0, mic: i64 = 0 }
 @derive(Copy)
 pub struct Habit { pid: i64, first: Certain, sure: bool = true }
 
-pub fn habit(before: [Habit], user: User) -> Habit {
+pub fn habit(before: [Habit], heard: [Heard], user: User) -> Habit {
     let now = Certain { plays: only(user.plays), mic: only(user.mic) }
     let e = Habit { pid: user.pid, first: now }
+    for h in heard {
+        if !has(user.mic, h.mic) { continue }
+        if h.doubt { e.sure = false }
+        if h.plays != 0 { e.first.plays = h.plays }
+    }
     for b in before { if b.pid == user.pid { e = b } }
     // Nobody else may have made a sound yet.
     if e.first.plays == 0 { e.first.plays = now.plays }
@@ -139,9 +148,9 @@ pub fn Watch.busy(w: Watch) -> bool {
 /// Settles whose the microphones are that opened lately.
 priv fn Watch.hear(mut w: Watch, users: Users, windows: [Client], now_ms: u64) {
     for u in users.users {
-        // What opens beside a call's own microphone isn't the call's.
+        // What opens beside a call's own microphone isn't the call's. While a call is still being set up, it can be.
         let beside = false
-        for o in w.own { if o.pid == u.pid { for m in o.mic { if has(u.mic, m) { beside = true } } } }
+        for a in 0u64..3 { let o = w.own[a]; if o.pid == u.pid && w.calls[a] is .On { .. } { for m in o.mic { if has(u.mic, m) { beside = true } } } }
         let newest: u64 = 0
         for m in u.mic {
             let known = false
@@ -165,9 +174,19 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
     let recording = users.recording
     let before = w.meeting.state
     let habits: Vec<Habit> = []
-    for u in users.users { if !u.mic.is_empty() { habits.push(habit(w.habits, u)) } }
+    for u in users.users { if !u.mic.is_empty() { habits.push(habit(w.habits, w.heard, u)) } }
     w.habits = habits
     w.hear(users, windows, now_ms)
+    for u in users.users {
+        for e in w.habits {
+            if e.pid != u.pid { continue }
+            for i in 0..w.heard.len() {
+                if !has(u.mic, w.heard[i].mic) { continue }
+                w.heard[i].plays = e.first.plays
+                if !e.sure { w.heard[i].doubt = true }
+            }
+        }
+    }
     let out: Vec<morse.call.Command> = []
     let news: Vec<morse.call.Event> = []
     for app in 0u64..3 {
@@ -185,7 +204,7 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
         if said is .Some(n) { news.push(if n == .Started { .Started { id: app + 1, by_itself: false } } else { .Ended { id: app + 1 } }) }
         // Once it's over, none of its streams starts another.
         if said == .Some(.Ended) {
-            for i in 0..w.heard.len() { if has(w.own[app].mic, w.heard[i].mic) { w.heard[i] = Heard { mic: w.heard[i].mic, until_ms: 0 } } }
+            for i in 0..w.heard.len() { if has(w.own[app].mic, w.heard[i].mic) { w.heard[i] = Heard { mic: w.heard[i].mic, until_ms: 0, doubt: true } } }
         }
         if call == .None && !seen.mic { w.own[app] = Own {} }
     }

@@ -198,6 +198,22 @@ test "another tab's microphone stays another tab's when the call reopens its own
     assert w.calls[MEET] == .None
 }
 
+test "a microphone that pauses or changes hands before it asks" {
+    // It had music beside it once, so after a pause the music alone isn't certain.
+    let w = Watch {}
+    let _ = w.look(Users { users: [user(12, [7], [8, 30])] }, [meet(12)], 1_000)
+    let _ = w.look(Users { users: [user(12, [], [30])] }, [meet(12)], 3_000)
+    for t in [5_000u64, 10_000] { let _ = w.look(Users { users: [user(12, [7], [30])] }, [meet(12)], t) }
+    assert w.accept(2, true) == .Some("12:0:0")
+    // Another device: the new one opens before the old one closes.
+    let device = Watch {}
+    let _ = device.look(in_meet(), [meet(12)], 1_000)
+    let _ = device.look(Users { users: [user(12, [7, 71], [8])] }, [meet(12)], 3_000)
+    let _ = device.look(Users { users: [user(12, [71], [8])] }, [meet(12)], 5_000)
+    assert device.look(Users { users: [user(12, [71], [8])] }, [meet(12)], 10_000) == [morse.call.Command.Offer { id: 2 }]
+    assert device.accept(2, true) == .Some("12:0:0")
+}
+
 test "a browser with both Meet and Teams open is asked about once" {
     let teams = Client { class: "chromium", title: "Calendar | Microsoft Teams", pid: 112 }
     let both = Watch {}
@@ -251,8 +267,16 @@ struct Tabs {
     recorder: i64 = 0
     music: i64 = 0
     front: bool = false
-    /// Whether the call changed its streams.
-    reopened: bool = false
+    /// The call's microphone while it's paused.
+    paused: i64 = 0
+    /// Whether the call's page was in front when its microphone opened.
+    mine: bool = false
+    /// Whether the call changed its streams in a way nothing could follow.
+    lost: bool = false
+    /// How long its own microphone has been on.
+    steady: u64 = 0
+    /// How long after the last call it began.
+    gap: u64 = 0
     /// Looks since these last happened. `left` is 0 during the call.
     joined: u64 = 0
     left: u64 = 99
@@ -271,6 +295,7 @@ priv fn Tabs.within(t: Tabs) -> bool { t.left == 0 }
 priv fn Tabs.step(mut t: Tabs) {
     if t.within() { t.joined += 1 } else { t.left += 1 }
     t.recorded += 1
+    t.steady = if t.within() && t.mic != 0 && t.mine { t.steady + 1 } else { 0 }
     match t.roll(24) {
         0 | 1 => if t.within() {
             t.mic = 0
@@ -280,18 +305,32 @@ priv fn Tabs.step(mut t: Tabs) {
             t.front = true
             t.mic = t.new()
             t.plays = t.new()
+            t.gap = t.left
             t.left = 0
             t.joined = 0
-            t.reopened = false
+            t.paused = 0
+            t.mine = true
+            t.lost = false
         }
         // Mute that lets go of the microphone, and back.
-        2 => if t.within() { t.mic = if t.mic == 0 { t.new() } else { 0 }; t.reopened = true }
-        3 => if t.within() && t.mic != 0 { t.front = true; t.mic = t.new(); t.plays = t.new(); t.reopened = true }
-        4 => if t.within() { t.plays = t.new(); t.reopened = true }
+        2 => if t.within() {
+            if t.mic == 0 { t.mine = t.front; t.mic = t.new() } else { t.mic = 0 }
+            t.paused = 0
+        }
+        // Or that pauses it.
+        8 => if t.within() && (t.mic != 0 || t.paused != 0) { let on = t.mic; t.mic = t.paused; t.paused = on }
+        3 => if t.within() && t.mic != 0 { t.front = true; t.mine = true; t.mic = t.new(); t.plays = t.new() }
+        4 => if t.within() { t.plays = t.new(); if t.mic == 0 || !t.mine { t.lost = true } }
         // Another tab records or plays, which takes a look at it.
-        // Beside a call it can be in another window. If the call has just changed its own, nothing could tell them apart.
-        5 => { if t.mic == 0 || t.reopened || t.roll(2) == 0 { t.front = false }; t.recorder = if t.recorder == 0 { t.new() } else { 0 }; t.recorded = 0 }
-        6 => { t.front = false; t.music = if t.music == 0 { t.new() } else { 0 } }
+        // Beside a call it can be in another window. If the call is only just
+        // setting up or has changed its own, nothing could tell them apart.
+        5 => { if t.mic == 0 || !t.mine || t.lost || t.steady < 8 || t.roll(2) == 0 { t.front = false }; t.recorder = if t.recorder == 0 { t.new() } else { 0 }; t.recorded = 0 }
+        6 => {
+            // Without a microphone known to be the call's, which of them stopped can't be told.
+            if t.music != 0 && (t.mic == 0 || !t.mine) { t.lost = true }
+            t.front = false
+            t.music = if t.music == 0 { t.new() } else { 0 }
+        }
         // A page that comes to the front right after a microphone opened is taken for its own.
         7 => if t.recorder == 0 || t.recorded > 5 { t.front = !t.front }
         _ => {}
@@ -323,7 +362,7 @@ priv fn trouble(seed: u64) -> str {
             if c is .Offer { .. } {
                 offers += 1
                 if !t.within() { wrong = "an offer without a call" }
-                if offers > 1 && !t.reopened { wrong = "a second offer for a call" }
+                if offers > 1 && !t.lost { wrong = "a second offer for a call" }
             }
         }
         let to = w.accept(2, true) ?? ""
@@ -332,7 +371,8 @@ priv fn trouble(seed: u64) -> str {
             if t.roll(6) == 0 { let _ = w.tell(.No, now) }
         }
         if t.left > 12 && w.calls[MEET] != .None { wrong = "a finished call goes on" }
-        if t.within() && t.joined > 16 && !t.reopened && !(w.calls[MEET] is .On { .. }) { wrong = "a call goes unnoticed" }
+        // With a microphone and sound on for long enough, it's been asked about. Right after another, it's the same call.
+        if t.steady > 17 && offers == 0 && t.gap > 12 { wrong = "a call goes unnoticed" }
         let front = if t.front { " front" } else { "" }
         let state = if w.calls[MEET] is .On { .. } { "on" } else { "" }
         story.push("$i: call ${t.mic}/${t.plays} other ${t.recorder}/${t.music}$front; own ${w.own[MEET].mic.len()} $state $to")
