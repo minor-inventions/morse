@@ -79,34 +79,46 @@ class Recording(unittest.TestCase):
     def test_someone_to_hear_is_said_now_and_then(self):
         quiet, talk = (meetings.array.array("h", [level] * 1600).tobytes() for level in (150, -250))
         loud = meetings.Loud(0.006)
-        loud.hear("mic", quiet)
+        loud.hear("mic", quiet, 1)
         self.assertFalse(loud.due(1))
         # A short word in a long read, which arrives in odd pieces.
         sound = quiet * 2 + talk + quiet * 9
-        loud.hear("mic", sound[:7001])
-        loud.hear("call", quiet)
-        loud.hear("mic", sound[7001:])
+        loud.hear("mic", sound[:7001], 2)
+        loud.hear("call", quiet, 2)
+        loud.hear("mic", sound[7001:], 2)
         self.assertTrue(loud.due(2))
         self.assertFalse(loud.due(3))
         # Said too soon to tell again, and then nothing more comes.
-        loud.hear("call", talk)
+        loud.hear("call", talk, 4)
         self.assertFalse(loud.due(31.9))
         self.assertTrue(loud.due(32))
         self.assertFalse(loud.due(90))
         # In pieces shorter than what's judged, and never one side's with the other's.
-        loud.hear("mic", talk[:1600])
-        loud.hear("call", talk[:1600])
+        loud.hear("mic", talk[:1600], 100)
+        loud.hear("call", talk[:1600], 100)
         self.assertFalse(loud.due(100))
-        loud.hear("mic", talk[1600:])
-        self.assertTrue(loud.due(100))
-        # It pauses just before a piece is whole, and quietly fills it up much later.
-        loud.hear("mic", talk[:3072])
-        self.assertTrue(loud.due(200))
-        loud.hear("mic", quiet)
-        self.assertFalse(loud.due(300))
+        loud.hear("mic", talk[1600:], 100.1)
+        self.assertTrue(loud.due(100.1))
         off = meetings.Loud(0)
-        off.hear("mic", talk)
+        off.hear("mic", talk, 1)
         self.assertFalse(off.due(1))
+
+    def test_what_was_heard_before_a_pause_counts_once(self):
+        quiet, talk = (meetings.array.array("h", [level] * 1600).tobytes() for level in (150, -250))
+        # It pauses just before a frame is whole, just after, or halfway, and goes on quietly much later.
+        for sound, heard in ((talk[:3072], True), (talk + talk[:1000], True), (talk * 2 + talk[:3072], True),
+                             (talk[:1600], False), (talk[:1801], False)):
+            loud = meetings.Loud(0.006)
+            loud.hear("mic", sound, 0)
+            self.assertEqual(loud.due(0), heard)
+            loud.hear("mic", (talk if len(sound) % 2 else b"")[1:2] + quiet * 3, 590)
+            self.assertFalse(loud.due(590))
+        # Nor does the rest of a frame that was loud already, without a pause.
+        loud = meetings.Loud(0.006)
+        loud.hear("mic", talk[:3072], 0)
+        self.assertTrue(loud.due(0))
+        loud.hear("mic", quiet, 0.1)
+        self.assertFalse(loud.due(40))
 
     def test_an_accepted_call_must_still_be_the_same_app(self):
         def nodes(*streams, state="running"):

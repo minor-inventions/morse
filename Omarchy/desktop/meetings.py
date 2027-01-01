@@ -228,28 +228,37 @@ class CallSound:
 class Loud:
     """Says that someone could be heard, once in a while, so a recording nobody is in can end. Never what was heard."""
     EVERY = 30
-    # 100 ms of 16 kHz mono, two bytes a sample.
-    FRAME = 3200
+    # 100 ms of 16 kHz mono.
+    FRAME = 1600
 
     def __init__(self, level):
-        self.floor = (level * 32768) ** 2 * self.FRAME / 2
-        self.rest = {}
+        self.floor = (level * 32768) ** 2 * self.FRAME
+        self.sides = {}
         self.heard = False
         self.told = -self.EVERY
 
-    def hear(self, side, chunk):
-        sound = self.rest.get(side, b"") + chunk
-        whole = len(sound) // self.FRAME * self.FRAME
-        self.rest[side] = sound[whole:]
-        for at in range(0, len(sound), self.FRAME):
-            # Once is enough until it's told.
-            if self.heard or not self.floor:
-                return
-            frame = sound[at:at + self.FRAME]
-            self.heard = sum(s * s for s in array.array("h", frame[:len(frame) // 2 * 2])) >= self.floor
-            # Loud enough before it's whole, and more may not come. What does come isn't judged with it again.
-            if self.heard and at == whole:
-                self.rest[side] = bytes(len(frame))
+    def hear(self, side, chunk, now):
+        if not self.floor:
+            return
+        # Half a sample, how loud this frame is so far, how much of it is left, and when it was last added to.
+        half, energy, left, last = self.sides.get(side, (b"", 0, self.FRAME, now))
+        if now - last > 1:
+            # It paused. What came before has had its say.
+            energy, left = 0, self.FRAME
+        sound = half + chunk
+        whole = len(sound) // 2 * 2
+        samples = array.array("h", sound[:whole])
+        at = 0
+        while at < len(samples):
+            part = samples[at:at + left]
+            at += len(part)
+            left -= len(part)
+            energy += sum(s * s for s in part)
+            loud = energy >= self.floor
+            self.heard = self.heard or loud
+            if loud or not left:
+                energy, left = 0, self.FRAME
+        self.sides[side] = sound[whole:], energy, left, now
 
     def due(self, now):
         if not self.heard or now - self.told < self.EVERY:
@@ -346,7 +355,7 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
                         raise OSError("Audio unavailable")
                     return ended()
                 # Before the mute: someone who talks to others in the room is still there.
-                loud.hear(key.data, chunk)
+                loud.hear(key.data, chunk, time.monotonic())
                 if len(audio) > 1 and not audio[key.data].tell():
                     audio[key.data].write(bytes(leading_silence(time.monotonic() - start, len(chunk))))
                 audio[key.data].write(gate.filter(chunk) if key.data == "mic" else chunk)
