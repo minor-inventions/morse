@@ -18,37 +18,78 @@ priv fn user(pid: i64, move mic: Vec<i64>, move plays: Vec<i64>) -> User {
 priv fn meet(pid: i64) -> Client { Client { class: "chromium", title: "Meet – abc-defg-hij", pid: pid + 100 } }
 priv const MEET: u64 = 1
 
-test "a call goes on by its own sound, whatever else its browser does" {
-    let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":[7],\"plays\":[8],\"pids\":[12,112]},{\"pid\":50,\"mic\":[9],\"plays\":[],\"pids\":[50]}]}")?
-    let own = Own {}
-    let seen = sighting(users, [meet(12)], MEET, [7, 9], mut own)
-    assert seen.mic && seen.plays && own.pid == 12 && own.plays == [8]
-    let zoom = Own {}
-    assert sighting(users, [meet(12)], 0, [7, 9], mut zoom).pid == 0 && zoom.pid == 0
-    // Behind another tab, with music on. Then the call is over, and the music isn't it.
-    assert sighting(Users { users: [user(12, [7], [30])] }, [], MEET, [], mut own).mic
-    let over = sighting(Users { users: [user(12, [], [30])] }, [meet(12)], MEET, [], mut own)
-    assert !over.mic && !over.plays
-    // It reopened its sound: only its page can say so.
-    assert !sighting(Users { users: [user(12, [70], [80])] }, [], MEET, [70], mut own).mic
-    assert sighting(Users { users: [user(12, [70], [80])] }, [meet(12)], MEET, [70], mut own).mic && own.plays == [80]
+/// A call in Meet with these streams, taken for one at 6 s.
+priv fn going(move mic: Vec<i64>, move plays: Vec<i64>) -> Watch {
+    let w = Watch {}
+    let users = Users { users: [user(12, move mic, move plays)] }
+    for t in [1_000u64, 6_000] { let _ = w.look(users, [meet(12)], t) }
+    assert w.calls[MEET] is .On { .. }
+    w
 }
 
-test "with several streams, only all of them together are the call" {
-    let own = Own {}
-    let _ = sighting(Users { users: [user(12, [7, 70], [8, 30])] }, [meet(12)], MEET, [7, 70], mut own)
-    // Muted, which can let go of the microphone, or the other tab's is off.
-    assert sighting(Users { users: [user(12, [], [8, 30])] }, [], MEET, [], mut own).plays
-    // The page can still be there once it's over.
-    let over = sighting(Users { users: [user(12, [70], [30])] }, [meet(12)], MEET, [], mut own)
-    assert !over.mic && !over.plays
+/// Whether the call is still going after a minute of `now`.
+priv fn lasts(mut w: Watch, now: User, front: bool) -> bool {
+    let windows: Vec<Client> = if front { [meet(12)] } else { [] }
+    for i in 4u64..40 { let _ = w.look(Users { users: [now.clone()] }, windows, i * 2_000) }
+    w.calls[MEET] is .On { .. }
+}
+
+test "a call goes on by its own sound, whatever else its browser does" {
+    let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":[7],\"plays\":[8],\"pids\":[12,112]},{\"pid\":50,\"mic\":[9],\"plays\":[],\"pids\":[50]}]}")?
+    let w = Watch {}
+    let _ = w.look(users, [meet(12)], 1_000)
+    assert w.calls[MEET] is .Maybe { .. } && w.own[MEET].pid == 12 && w.calls[0] == .None && w.calls[2] == .None
+    for (now, front, on) in [
+        // Behind another tab, with music on. Then the call is over, and the music isn't it, even if its page is there.
+        (user(12, [7], [30]), false, true), (user(12, [], [30]), false, false), (user(12, [], [30]), true, false),
+        // It let go of the microphone on mute.
+        (user(12, [], [8]), false, true),
+        // It reopened its sound: only its page can say so.
+        (user(12, [71], [80]), true, true), (user(12, [71], [80]), false, false),
+    ] {
+        let call = going([7], [8])
+        assert lasts(mut call, now.clone(), front) == on
+    }
+    // With several streams, only all of them together are the call.
+    let muted = going([7, 70], [8, 30])
+    assert lasts(mut muted, user(12, [], [8, 30]), false)
+    let over = going([7, 70], [8, 30])
+    assert !lasts(mut over, user(12, [70], [30]), true)
 }
 
 test "with a call in each of two browsers, an offer stays with its own" {
     let calls = [meet(10), meet(11)]
-    let own = Own {}
-    assert sighting(Users { users: [user(11, [], [3]), user(10, [1], [2])] }, calls, MEET, [1], mut own).pid == 10
-    assert sighting(Users { users: [user(11, [4], [3]), user(10, [1], [2])] }, calls, MEET, [1, 4], mut own).pid == 10 && own.plays == [2]
+    let w = Watch {}
+    let _ = w.look(Users { users: [user(11, [4], []), user(10, [1], [2])] }, calls, 1_000)
+    assert w.own[MEET].pid == 10
+    assert w.look(Users { users: [user(11, [4], []), user(10, [1], [2])] }, calls, 6_000) == [morse.call.Command.Offer { id: 2 }]
+    let _ = w.look(Users { users: [user(11, [4], [3]), user(10, [1], [2])] }, calls, 8_000)
+    assert w.own[MEET].pid == 10 && w.own[MEET].plays == [2]
+}
+
+test "meetings back to back are each asked about" {
+    let teams = Client { class: "chromium", title: "Standup | Microsoft Teams", pid: 112 }
+    let firefox = Client { class: "firefox", title: "Meet – xyz", pid: 150 }
+    for (next, page, id) in [(user(12, [90], [91]), teams, 3u64), (user(50, [90], [91]), firefox, 2)] {
+        let w = going([7], [8])
+        let _ = w.tell(.No, 7_000)
+        let _ = w.look(Users {}, [], 8_000)
+        let asked: Vec<morse.call.Command> = []
+        for i in 6u64..25 { for c in w.look(Users { users: [next.clone()] }, [page.clone()], i * 2_000) { asked.push(c) } }
+        assert asked == [morse.call.Command.Offer { id }]
+    }
+}
+
+test "a pause or another tab's microphone before it's sure doesn't lose the call" {
+    let pause = Watch {}
+    let _ = pause.look(in_meet(), [meet(12)], 1_000)
+    let _ = pause.look(Users {}, [meet(12)], 3_000)
+    let _ = pause.look(in_meet(), [meet(12)], 20_000)
+    assert pause.look(in_meet(), [meet(12)], 25_000) == [morse.call.Command.Offer { id: 2 }]
+    let two = Watch {}
+    let _ = two.look(Users { users: [user(12, [7, 70], [8])] }, [meet(12)], 1_000)
+    let _ = two.look(in_meet(), [meet(12)], 3_000)
+    assert two.look(in_meet(), [meet(12)], 8_000) == [morse.call.Command.Offer { id: 2 }] && two.accept(2, true) == .Some("12:0:0")
 }
 
 test "the window starts only with the right sound and microphone" {
@@ -199,6 +240,114 @@ test "a yes records by itself only what was certain all along" {
     assert alone.accept(2, true) == .Some("12:8:7")
     // It couldn't be told, or it was asked about Meet and Zoom came on meanwhile.
     assert sure.accept(2, false) == .Some("12:0:0") && sure.accept(1, true) is .None
+}
+
+/// One browser with a meeting tab and another tab, and what's true of them. 0 is off.
+struct Tabs {
+    seed: u64
+    serial: i64 = 100
+    mic: i64 = 0
+    plays: i64 = 0
+    recorder: i64 = 0
+    music: i64 = 0
+    front: bool = false
+    /// Whether the call changed its streams.
+    reopened: bool = false
+    /// Looks since these last happened. `left` is 0 during the call.
+    joined: u64 = 0
+    left: u64 = 99
+    recorded: u64 = 99
+}
+
+priv fn Tabs.roll(mut t: Tabs, n: u64) -> u64 {
+    t.seed = (t.seed * 1_103_515_245 + 12_345) % 2_147_483_648
+    t.seed / 65_536 % n
+}
+
+priv fn Tabs.new(mut t: Tabs) -> i64 { t.serial += 1; t.serial }
+
+priv fn Tabs.within(t: Tabs) -> bool { t.left == 0 }
+
+priv fn Tabs.step(mut t: Tabs) {
+    if t.within() { t.joined += 1 } else { t.left += 1 }
+    t.recorded += 1
+    match t.roll(24) {
+        0 | 1 => if t.within() {
+            t.mic = 0
+            t.plays = 0
+            t.left = 1
+        } else {
+            t.front = true
+            t.mic = t.new()
+            t.plays = t.new()
+            t.left = 0
+            t.joined = 0
+            t.reopened = false
+        }
+        // Mute that lets go of the microphone, and back.
+        2 => if t.within() { t.mic = if t.mic == 0 { t.new() } else { 0 }; t.reopened = true }
+        3 => if t.within() && t.mic != 0 { t.front = true; t.mic = t.new(); t.plays = t.new(); t.reopened = true }
+        4 => if t.within() { t.plays = t.new(); t.reopened = true }
+        // Another tab records or plays, which takes a look at it.
+        // Beside a call it can be in another window. If the call has just changed its own, nothing could tell them apart.
+        5 => { if t.mic == 0 || t.reopened || t.roll(2) == 0 { t.front = false }; t.recorder = if t.recorder == 0 { t.new() } else { 0 }; t.recorded = 0 }
+        6 => { t.front = false; t.music = if t.music == 0 { t.new() } else { 0 } }
+        // A page that comes to the front right after a microphone opened is taken for its own.
+        7 => if t.recorder == 0 || t.recorded > 5 { t.front = !t.front }
+        _ => {}
+    }
+}
+
+priv fn Tabs.users(t: Tabs) -> Users {
+    let mic: Vec<i64> = []
+    let plays: Vec<i64> = []
+    for m in [t.recorder, t.mic] { if m != 0 { mic.push(m) } }
+    for p in [t.music, t.plays] { if p != 0 { plays.push(p) } }
+    if mic.is_empty() && plays.is_empty() { return Users {} }
+    Users { users: [user(12, move mic, move plays)] }
+}
+
+/// What went wrong while the tabs did as `seed` says, and the looks before it. Nothing if all went well.
+priv fn trouble(seed: u64) -> str {
+    let t = Tabs { seed }
+    let w = Watch {}
+    let offers: u64 = 0
+    let story: Vec<str> = []
+    for i in 1u64..400 {
+        t.step()
+        if t.joined == 0 { offers = 0 }
+        let now = i * 2_000
+        let windows: Vec<Client> = if t.front { [meet(12)] } else { [] }
+        let wrong = ""
+        for c in w.look(t.users(), windows, now) {
+            if c is .Offer { .. } {
+                offers += 1
+                if !t.within() { wrong = "an offer without a call" }
+                if offers > 1 && !t.reopened { wrong = "a second offer for a call" }
+            }
+        }
+        let to = w.accept(2, true) ?? ""
+        if !to.is_empty() {
+            if to != "12:0:0" && !(to == "12:${t.plays}:${t.mic}" && t.within()) { wrong = "the wrong sound, $to" }
+            if t.roll(6) == 0 { let _ = w.tell(.No, now) }
+        }
+        if t.left > 12 && w.calls[MEET] != .None { wrong = "a finished call goes on" }
+        if t.within() && t.joined > 16 && !t.reopened && !(w.calls[MEET] is .On { .. }) { wrong = "a call goes unnoticed" }
+        let front = if t.front { " front" } else { "" }
+        let state = if w.calls[MEET] is .On { .. } { "on" } else { "" }
+        story.push("$i: call ${t.mic}/${t.plays} other ${t.recorder}/${t.music}$front; own ${w.own[MEET].mic.len()} $state $to")
+        if !wrong.is_empty() {
+            let last = "$wrong"
+            for at in story.len().saturating_sub(40)..story.len() { last = "$last\n${story[at]}" }
+            return last
+        }
+    }
+    ""
+}
+
+@tag("native")
+test "whatever the tabs do, an offer is for a real call and a yes records only that" {
+    for seed in 1u64..1_000 { assert trouble(seed) == "" }
 }
 
 test "an answer is read whenever it comes" {

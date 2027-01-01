@@ -72,12 +72,15 @@ if [[ ${1:-} != test ]]; then
     ln -sfn "$(dirname "$("$clang" -print-resource-dir)")" "$work/cc/lib/clang"
     ln -sfn "$work/wgpu/include" "$work/cc/include"
     plain="--no-default-config --gcc-toolchain=/usr"
+    # Blood runs tests that touch nothing outside without LD_LIBRARY_PATH.
+    libs=
+    [[ ${1:-} != test-settings ]] || libs="-Wno-unused-command-line-argument -Wl,--disable-new-dtags,-rpath,$vendor/lib,-rpath,$work/wgpu/lib"
     cat >"$work/cc/bin/clang" <<CC
 #!/bin/sh
 if [ "\$1" = -v ] && [ \$# -le 2 ]; then exec "$clang" $plain "\$@"; fi
 linker=--ld-path=/usr/bin/ld
 for arg; do case "\$arg" in -fuse-ld=*|--ld-path=*) linker= ;; esac; done
-exec "$clang" $plain \$linker -DUI_LINUX_HAS_WGPU=1 -I"$work/cc/include" -L"$work/wgpu/lib" "\$@"
+exec "$clang" $plain \$linker -DUI_LINUX_HAS_WGPU=1 -I"$work/cc/include" -L"$work/wgpu/lib" $libs "\$@"
 CC
     chmod +x "$work/cc/bin/clang"
     export BLOOD_CC=$work/cc/bin/clang
