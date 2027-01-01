@@ -115,7 +115,7 @@ page directly. It needs Python 3, PipeWire’s `pw-dump` and
 `pw-record`, and the installed speech model. The window works without the dictation service.
 
 1. Start audio in the call app. The Meetings page checks PipeWire every four seconds.
-   A communication stream or an app with a single pair of audio streams appears as a **Possible call**.
+   A communication stream, or an app that plays sound while it uses a microphone, appears as a **Possible call**.
    Check the app before recording. Select its playback stream, a microphone,
    or both. Neither is selected by default. A number distinguishes streams with the same name.
    A stream can include more than one tab. Use headphones to keep the call out of the mic.
