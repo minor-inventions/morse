@@ -45,7 +45,7 @@ if [[ $live == 1 ]] && pgrep -x Morse >/dev/null; then
     exit 1
 fi
 if [[ -z "$version" ]]; then
-    tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "untagged")
+    tag=$(git describe --tags --match "v[0-9]*" --abbrev=0 2>/dev/null || echo "untagged")
     version="${tag#v}"
     [[ "$(git rev-list -n1 "$tag" 2>/dev/null)" == "$(git rev-parse HEAD)" ]] || version="$version+"
 fi

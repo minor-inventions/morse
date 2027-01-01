@@ -8,9 +8,17 @@ on:
       - 'Core/**'
       - 'Cleaner/**'
       - 'Packages/MorseKit/Sources/MorseDictation/Resources/starter-*.txt'
-      - 'scripts/**'
+      - 'scripts/blood.sh'
+      - 'scripts/llama.sh'
+      - 'scripts/build-cleaner.sh'
+      - 'scripts/release-paths.sh'
+      - 'scripts/release-notes.sh'
+      - 'scripts/beta-ship.sh'
+      - 'scripts/omarchy_release.py'
+      - 'scripts/beta_publish.py'
       - 'VERSION'
       - '.github/workflows/omarchy.yml'
+      - '!**/*.md'
   workflow_dispatch:
     inputs:
       beta:
@@ -22,9 +30,12 @@ permissions:
   contents: read
   actions: read
 
-# A pending beta must not displace a requested promotion.
+# A pending beta must not displace a requested promotion, nor a push that won't ship a pending
+# beta someone asked for.
 concurrency:
-  group: omarchy-${{ inputs.beta && 'stable' || 'beta' }}-${{ github.ref }}
+  group: >-
+    ${{ github.event_name == 'push' && vars.MORSE_AUTO_OMARCHY != 'enabled' && format('omarchy-skip-{0}', github.run_id)
+        || format('omarchy-{0}-{1}', inputs.beta && 'stable' || 'beta', github.ref) }}
   cancel-in-progress: false
 
 env:

@@ -17,9 +17,12 @@ mac=(. ':(exclude)docs' ':(exclude)research' ':(exclude).agents' ':(exclude).cla
      ':(exclude)scripts/test-ci-trim-packages.sh' ':(exclude)scripts/test-guardrails.sh'
      ':(exclude)scripts/check_readme.py' ':(exclude)scripts/test_check_readme.py'
      ':(exclude)scripts/live-test' ':(exclude)scripts/relaunch.sh'
-     ':(exclude)scripts/app-lock.sh')
+     ':(exclude)scripts/app-lock.sh'
+     # Deciding what ships, and describing it, changes neither app.
+     ':(exclude)scripts/release-paths.sh' ':(exclude)scripts/beta-ship.sh' ':(exclude)scripts/test-beta-ship.sh'
+     ':(exclude)scripts/release-notes.sh')
 
 omarchy=(Omarchy Core Cleaner VERSION scripts/blood.sh scripts/llama.sh scripts/build-cleaner.sh
-         scripts/omarchy_release.py scripts/beta-ship.sh scripts/release-paths.sh .github/workflows/omarchy.yml
+         .github/workflows/omarchy.yml
          'Packages/MorseKit/Sources/MorseDictation/Resources/starter-*.txt'
          ':(exclude,glob)**/*.md' ':(exclude)Omarchy/tests')

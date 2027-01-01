@@ -58,29 +58,10 @@ def assets(beta):
         yield name + ".sig"
 
 
-def existing(name, github):
-    try:
-        return json.loads(github("release", "view", name, "--repo", REPO,
-                                 "--json", "isDraft,isPrerelease,assets"))
-    except subprocess.CalledProcessError as error:
-        if b"release not found" not in (error.stderr or b""):
-            raise
-        return None
-
-
-def matches(found, name, files, prerelease, github):
-    if not found or found["isDraft"] or found["isPrerelease"] != prerelease:
-        return False
-    hashes = {a["name"]: a.get("digest") for a in found["assets"]}
-    if set(hashes) != {p.name for p in files}:
-        return False
-    for path in files:
-        if hashes[path.name]:
-            if hashes[path.name] != "sha256:" + digest(path):
-                return False
-        elif github("release", "download", name, "--repo", REPO, "--pattern", path.name, "-O", "-") != path.read_bytes():
-            return False
-    return True
+def matches(found, files, prerelease):
+    return (bool(found) and not found["isDraft"] and found["isPrerelease"] == prerelease
+            and {a["name"]: a.get("digest") for a in found["assets"]}
+            == {p.name: "sha256:" + digest(p) for p in files})
 
 
 def offer(folder, meta, channel, notes, github=release.gh):
@@ -93,10 +74,10 @@ def offer(folder, meta, channel, notes, github=release.gh):
     files = [folder / f for f in assets(beta)]
     if channel == "stable":
         source = tag(beta, "beta")
-        if not matches(existing(source, github), source, files, True, github):
+        if not matches(release.existing(source, github), files, True):
             raise ValueError("Promotion requires the exact files of a published beta")
     if current == entry:
-        if not matches(existing(name, github), name, files, channel == "beta", github):
+        if not matches(release.existing(name, github), files, channel == "beta"):
             raise ValueError("Omarchy feed and release disagree")
         return
     if current:
@@ -110,13 +91,17 @@ def offer(folder, meta, channel, notes, github=release.gh):
             old, number = fields(stable["beta"])
             if number >= build or release.parse_version(old) >= release.parse_version(version):
                 raise ValueError("Omarchy stable already supersedes this beta")
-    found = existing(name, github)
+        # The stable release goes out before its pointer and source tag, so it alone says a version is taken.
+        taken = tag(beta, "stable")
+        if release.existing(taken, github):
+            raise ValueError(f"{taken} is already published. Run its promotion again to finish it")
+    found = release.existing(name, github)
     if found is None:
         github("release", "create", name, "--repo", REPO, "--latest=false",
                *(["--prerelease"] if channel == "beta" else []),
                "--title", "Morse for Omarchy " + name[len(PREFIX):], "--notes", notes or name,
                *map(str, files))
-    elif not matches(found, name, files, channel == "beta", github):
+    elif not matches(found, files, channel == "beta"):
         raise ValueError("Refusing to replace an existing Omarchy release")
     content = json.dumps(entry, sort_keys=True).encode()
     body = dict(message=f"Offer {name}", branch="main", content=base64.b64encode(content).decode())
@@ -184,6 +169,9 @@ def signatures(folder, beta, commit, signing, key, fingerprint):
 def main():
     mode = sys.argv[1]
     requested = os.getenv("PROMOTE", "")
+    # Out of the environment before anything runs, so only what needs a secret gets it.
+    publisher = os.environ.pop("RELEASES_TOKEN", "")
+    secret = os.environ.pop("SIGNING_KEY", "")
     if mode == "preview":
         print(f"beta={release.platform_version(Path('.'), PREFIX)}")
         return
@@ -198,15 +186,13 @@ def main():
     if mode != "publish" or os.environ["BETA"] != beta or os.environ["COMMIT"] != commit:
         raise ValueError("Release plan changed")
     folder = Path(os.environ["RUNNER_TEMP"]) / "packages"
-    publisher = os.environ.pop("RELEASES_TOKEN")
-    secret = os.environ.pop("SIGNING_KEY", "")
     public = os.environ["SIGNING_PUBLIC_KEY"].encode()
     fingerprint = os.environ["SIGNING_FINGERPRINT"]
     channel = "stable" if requested else "beta"
     # A retry after a partial publish must verify and reuse the first signed package.
     github = lambda *args, **kwargs: release.gh(*args, token=publisher, **kwargs)
     source = tag(beta, "beta")
-    if requested or existing(source, github):
+    if requested or release.existing(source, github):
         folder = Path(os.environ["RUNNER_TEMP"]) / "published"
         github("release", "download", source, "--repo", REPO, "--dir", str(folder),
                *(flag for name in assets(beta) for flag in ("--pattern", name)))

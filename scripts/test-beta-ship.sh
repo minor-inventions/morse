@@ -79,6 +79,11 @@ expect true "$version" "$version" 9
 starter=$(commit Packages/MorseKit/Sources/MorseDictation/Resources/starter-words.txt)
 expect true "$starter" "$starter" 10 omarchy
 expect true "$starter" "$starter" 10
+for file in beta-ship.sh release-paths.sh release-notes.sh test-beta-ship.sh; do
+    routing=$(commit "scripts/$file")     # deciding what ships doesn't change either app
+done
+expect false "$routing" "$routing" 11
+expect false "$routing" "$routing" 11 omarchy
 notes=$(dirname "$ship")/release-notes.sh
 "$notes" omarchy HEAD > notes
 grep -q '^Shared$' notes

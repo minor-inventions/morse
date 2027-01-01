@@ -28,10 +28,11 @@ Skip `omarchy-v` and development tags.
 ## 2. Notes
 
 Write a notes file outside the repo: one `- ` line per change a user would notice, plain
-words, from the PRs merged since the last stable tag (one commit per PR on `main`):
+words. Start from the Mac changes since the last stable tag and keep the Shared and Mac
+headings:
 
 ```bash
-git log --format=%s v<last>..<beta's commit>
+scripts/release-notes.sh mac <beta's commit>
 ```
 
 `gh pr view <N>` has the "What changes for you" section to write from. Leave out research,

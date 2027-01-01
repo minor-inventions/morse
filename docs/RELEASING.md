@@ -48,7 +48,9 @@ pacman repository. `omarchy/beta.json` and `omarchy/stable.json` in the releases
 identify the current snapshots. These JSON pointers are discovery metadata. Verify
 the signatures before trusting assets. A rolling pacman mirror is a separate deployment.
 A retry can re-use an already published, matching snapshot if the pointer update failed.
-For a different package, build a new commit.
+For a different package, build a new commit. If promotion published the stable release but
+failed before its pointer or source tag, new betas of that version stop until you run the
+same `just omarchy-stable` again.
 
 ## Mac
 
@@ -151,15 +153,17 @@ directly without republishing Morse.
 
 ## Each stable release
 
-1. Pick the beta: one testers have been running. The list is
-   `gh release list --repo minor-inventions/morse-releases`. Each version is released once,
+1. Pick the beta: one testers have been running. The newest is in
+   `beta/appcast.xml` in `minor-inventions/morse-releases`; its release list also has
+   Omarchy's `omarchy-v` betas, which this can't promote. Each version is released once,
    so pick the newest beta of the version you're releasing.
 2. Score it (optional, any Mac). `just scoreboard --live --cleanup --version 0.4.0` on the
    beta's commit takes over the keyboard for about six minutes and fails if a number is
    over its budget in `docs/quality/budgets.json` ("Running it" in
    `docs/quality/scoreboard.md`). Add the rows to the scoreboard in a small PR.
 3. Write the notes in a file, one `- ` line per change a user would notice, in plain words,
-   from the PRs since the last stable tag (`git log --format=%s v<last>..<beta's commit>`).
+   starting from `scripts/release-notes.sh mac <beta's commit>`, which leaves out Omarchy-only
+   changes. Keep its Shared and Mac headings; the update window shows them in order.
    Compare the notes and the beta with the [README](../README.md). Verify the install
    steps, shortcuts, examples, screenshots and privacy claims. Remove stale preview
    labels and retired features, and link to the guide for details.

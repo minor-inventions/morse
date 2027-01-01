@@ -44,4 +44,4 @@ Your user decides scope; update `SCOPE.md`.
 - On shared Macs use separate worktrees. Start only via
   `just run`, `install`, `snapshots` or `live-test`: they take a lock.
 - Lost mic or Accessibility grants? Check signing first. Release keys live only
-  in GitHub's `beta-release` environment: never read, print or set its secrets.
+  in GitHub's `*-release` environments: never read, print or set their secrets.

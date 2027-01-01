@@ -8,6 +8,7 @@ checks passed on that commit (exit status)."""
 import base64
 from datetime import datetime, timezone
 import html
+import itertools
 import json
 import os
 from pathlib import Path
@@ -228,16 +229,15 @@ def beta_fields(name):
 
 
 def describe(notes):
-    """Notes for Sparkle's update window: "- " lines become a list and other lines
-    paragraphs, all escaped so the notes can't add markup of their own."""
-    items, paras = [], []
-    for line in notes.splitlines():
-        line = line.strip()
-        if line.startswith("- "):
-            items.append(f"<li>{html.escape(line[2:].strip())}</li>")
-        elif line:
-            paras.append(f"<p>{html.escape(line)}</p>")
-    body = "".join(paras) + (f"<ul>{''.join(items)}</ul>" if items else "")
+    """Notes for Sparkle's update window, in order: runs of "- " lines become lists and other
+    lines paragraphs, all escaped so the notes can't add markup of their own."""
+    lines = filter(None, map(str.strip, notes.splitlines()))
+    body = ""
+    for listed, group in itertools.groupby(lines, lambda line: line.startswith("- ")):
+        if listed:
+            body += "<ul>" + "".join(f"<li>{html.escape(x[2:].strip())}</li>" for x in group) + "</ul>"
+        else:
+            body += "".join(f"<p>{html.escape(x)}</p>" for x in group)
     return f"<description><![CDATA[{body}]]></description>" if body else ""
 
 
@@ -291,19 +291,23 @@ def download(item):
             enclosure.get("length"), enclosure.get(SPARKLE + "edSignature"))
 
 
+def existing(tag, github=gh):
+    """The release at this tag, or None. A failed read raises; it never looks like "not there"."""
+    try:
+        return json.loads(github("release", "view", tag, "--repo", REPO, "--json", "isDraft,isPrerelease,assets"))
+    except subprocess.CalledProcessError as error:
+        if b"release not found" not in (error.stderr or b""):
+            raise
+        return None
+
+
 def promote(folder, version, build, notes, github=gh):
     """Publish the checked stable files as the latest release. A rerun after this
     succeeded finds the same release complete and leaves it alone; anything else
     already at that version stops it."""
     require_requested_run()
     xml = validate_stable(folder, version, build)
-    try:
-        release = json.loads(github("release", "view", f"v{version}", "--repo", REPO,
-                                    "--json", "isDraft,isPrerelease,assets"))
-    except subprocess.CalledProcessError as error:
-        if b"release not found" not in (error.stderr or b""):
-            raise
-        release = None
+    release = existing(f"v{version}", github)
     if release is not None:
         assets = {asset["name"]: asset["size"] for asset in release["assets"]}
         published = github("release", "download", f"v{version}", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")

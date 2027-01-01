@@ -84,6 +84,41 @@ class Releases(unittest.TestCase):
             self.offer("beta")
         self.assertFalse(self.feeds)
 
+    def test_interrupted_stable_blocks_new_betas_until_its_retry(self):
+        self.offer("beta")
+        self.offer("stable")
+        del self.feeds["omarchy/stable.json"]  # the release went out, its pointer didn't
+        promoted = self.folder, self.meta
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        self.folder = Path(other.name)
+        later = "0.4.1-beta.699"
+        for name in linux.filenames(later):
+            (self.folder / name).write_bytes(name.encode())
+        self.meta = linux.manifest(self.folder, later, "b" * 40)
+        (self.folder / "manifest.json").write_text(json.dumps(self.meta))
+        for name in [*linux.filenames(later), "manifest.json"]:
+            (self.folder / (name + ".sig")).write_bytes(b"sig")
+        with self.assertRaisesRegex(ValueError, "promotion again"):
+            self.offer("beta")
+        self.assertNotIn("omarchy-v" + later, self.uploads)
+        self.folder, self.meta = promoted
+        self.offer("stable")
+        self.assertIn("omarchy/stable.json", self.feeds)
+
+    def test_planning_never_sees_the_publishing_secrets(self):
+        seen = []
+
+        def plan(requested):
+            seen.append({"RELEASES_TOKEN", "SIGNING_KEY"} & set(os.environ))
+            return self.version, self.commit
+
+        env = dict(RELEASES_TOKEN="token", SIGNING_KEY="key", BETA="0.4.1-beta.1", COMMIT=self.commit)
+        with patch.dict(os.environ, env), patch.object(linux, "plan", plan), \
+                patch("sys.argv", ["omarchy_release.py", "publish"]), self.assertRaises(ValueError):
+            linux.main()
+        self.assertEqual(seen, [set()])
+
     def test_promotion_checks_the_original_commit_and_source_tag(self):
         # Use a real history with two different commits and a Mac tag on the newer one.
         git = lambda *args: subprocess.check_output(["git", "-C", str(self.folder), *args], text=True).strip()

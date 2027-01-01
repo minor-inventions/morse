@@ -302,6 +302,9 @@ class Stable(unittest.TestCase):
         self.assertEqual(item.findtext(beta.SPARKLE + "minimumSystemVersion"), "15.0")
         # Notes are escaped, never markup.
         self.assertIn("<li>Fixes &lt;b&gt;paste&lt;/b&gt;</li>", item.findtext("description"))
+        self.assertEqual(beta.describe("Shared\n- both\n\nMac\n- one\n- two"),
+                         "<description><![CDATA[<p>Shared</p><ul><li>both</li></ul>"
+                         "<p>Mac</p><ul><li>one</li><li>two</li></ul>]]></description>")
         self.assertNotIn("<description>", beta.stable_feed(BETA, "0.4.0", "\n").decode())
 
     def test_feed_for_another_version_or_build_fails(self):
