@@ -23,7 +23,7 @@ pub struct Hit {
 }
 
 /// Words that carry a question rather than its subject.
-priv const ASKING: str = " a about an and any are as at be been by can could did discuss discussed do does for from had has have he her his how i if in is it its me meeting meetings mention mentioned my of on or our said say says she should so some talk talked tell that the their them there they this to told us was we were what when where which who whom whose why will with would you your "
+priv const ASKING: str = " a about an and any are as at be been by came can come could did discuss discussed do does ended ever far finally for from go going got had has have he her his how i if in is it its made make making me meeting meetings mention mentioned my of on or our reach reached said say says she should so some take taken talk talked tell that the their them there they this to told took up us was we were what when where which who whom whose why will with would yet you your "
 
 /// People rarely say "decide" when they do. These say as much, a little less surely.
 priv const DECIDING: str = " agr agreement decid decision settl "

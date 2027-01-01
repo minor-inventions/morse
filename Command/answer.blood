@@ -47,6 +47,9 @@ pub fn moment(m: Meeting, at: Option<u64>, most: u64) -> Answer {
             if line.at is .Some(began) { if began <= t && began + 60 >= t { here = .Some(began) } }
         }
     }
+    // People who spoke in the same second share what's left.
+    let sharing: u64 = 0
+    if here is .Some(h) { for line in m.lines { if line.at == .Some(h) { sharing = sharing + 1 } } }
     let excerpts: Vec<Quote> = []
     let size: u64 = 0
     for i in 0..m.lines.len() {
@@ -61,10 +64,14 @@ pub fn moment(m: Meeting, at: Option<u64>, most: u64) -> Answer {
         let room = if early { most / 3 } else { most }
         let left = room - std.num.min<u64>(size, room)
         if left == 0 { if early { continue } else { break } }
+        if asked {
+            left = left / sharing
+            sharing = sharing - 1
+        }
         let text = plain(line.text)
         if text.len() > left { text = "${text[0..text.floor_char_boundary(left)]}…" }
-        size = size + text.len() + line.speaker.len() + 12
         let one = quote(line, text)
+        size = size + text.len() + one.speaker.len() + 12
         if asked { one.here = .Some(true) }
         excerpts.push(one)
     }

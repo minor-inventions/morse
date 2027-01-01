@@ -98,8 +98,14 @@ test "deciding something else doesn't answer a question about the budget" {
     assert hits.len() == 9
     assert hits[0].document == 9
     for hit in hits { assert hit.document != 8 }
+    docs.push(Document { title: "", lines: [said(1, "You", "We decided to make coffee at ten.")] })
+    for question in ["What decisions did we make about budget?", "Did we come to a decision on the budget yet?"] {
+        let same = find(question, docs, 20, 3)
+        assert same.len() == 9 && same[0].document == 9
+    }
+    assert find("What have we decided so far?", docs, 20, 3).len() == 3
     assert find("What did we decide about kubernetes?", docs, 20, 3).is_empty()
-    assert find("What did we decide?", docs, 20, 3).len() == 2
+    assert find("What did we decide?", docs, 20, 3).len() == 3
 }
 
 test "equal documents keep their order and the limits hold" {

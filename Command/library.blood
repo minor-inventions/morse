@@ -116,8 +116,14 @@ priv fn omarchy(name: str, raw: [u8]) -> Option<Meeting> {
 priv fn untimed(mut lines: Vec<morse.search.Line>, speaker: str, text: str) {
     for line in text.lines() {
         // Markdown's own marks aren't words.
-        let bare = line.trim()
-        while bare.starts_with("#") || bare.starts_with("- ") || bare.starts_with("* ") { bare = bare[1..bare.len()].trim() }
+        let from: u64 = 0
+        while from < line.len() {
+            let b = line.byte(from)
+            let bullet = (b == 45 || b == 42) && from + 1 < line.len() && line.byte(from + 1) == 32
+            if b != 32 && b != 9 && b != 35 && !bullet { break }
+            from = from + 1
+        }
+        let bare = line[from..line.len()].trim()
         if !bare.is_empty() { lines.push(morse.search.Line { at: .None, speaker: speaker.clone(), text: bare.clone() }) }
     }
 }

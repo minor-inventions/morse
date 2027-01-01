@@ -19,6 +19,7 @@ for page in settings meetings; do
     MORSE_SETTINGS_PREVIEW="$root/settings" MORSE_MEETINGS_PREVIEW="$root/meetings" usr/bin/morse "$page"
     test -s "$page/0.png"
 done
+unset MORSE_MEETINGS
 mkdir -p "$XDG_STATE_HOME/morse/meetings"
 echo '{"call":"[18:42.0] Absorb the Stripe fee.","mic":""}' >"$XDG_STATE_HOME/morse/meetings/2026-12-16 14.00.00-ab12cd34.json"
 usr/bin/morse search stripe fees | grep -q '18:42  Them: Absorb the Stripe fee.'
