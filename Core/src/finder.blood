@@ -1,0 +1,118 @@
+namespace morse.finder
+
+// The search panel: what it asks, what's chosen, and what Return opens. The desktop draws it, runs
+// the searches and tells it the time, in milliseconds.
+
+/// Typing settles for this long before a search.
+pub const SETTLE_MS: u64 = 120
+
+/// Something that can be opened: a meeting, at a moment if words were found there.
+@derive(Eq)
+pub struct Place { meeting: str, at: Option<u64> = .None }
+
+@derive(Eq)
+pub enum Event {
+    Typed { text: str }
+    Tick
+    /// What search `number` found, best first. Nothing if it failed.
+    Found { number: u64, places: Option<Vec<Place>> }
+    Up
+    Down
+    Return
+    Click { index: u64 }
+    Escape
+}
+
+@derive(Eq)
+pub enum Command {
+    /// Search for `text`, and say `Found` with this number.
+    Ask { number: u64, text: str }
+    Open { place: Place }
+    Close
+}
+
+/// What the panel has to say when it has nothing to show.
+@derive(Copy, Eq)
+pub enum Says { Nothing, Looking, NoMatch, Failed }
+
+pub struct Finder {
+    /// What's typed, without spaces around it.
+    pub text: str = ""
+    pub places: Vec<Place> = []
+    pub chosen: u64 = 0
+    pub says: Says = .Nothing
+    /// When to search for what was typed.
+    due: Option<u64> = .None
+    /// The last search asked for, and whether its answer is still to come.
+    number: u64 = 0
+    waiting: bool = false
+    /// Return was pressed before the answer to what's typed came.
+    eager: bool = false
+    over: bool = false
+}
+
+pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
+    // It opens one thing, once.
+    if f.over { return [] }
+    match event {
+        .Typed { text } => {
+            let text = text.trim()
+            if text == f.text { return [] }
+            f.text = text.clone()
+            // An answer to what was typed before is no answer to this.
+            f.waiting = false
+            f.eager = false
+            if text.is_empty() {
+                f.due = .None
+                f.show([], .Nothing)
+            } else { f.due = .Some(now + SETTLE_MS) }
+            []
+        }
+        .Tick => if f.due is .Some(due) { if now >= due { f.ask() } else { [] } } else { [] }
+        .Found { number, places } => {
+            if !f.waiting || number != f.number { return [] }
+            f.waiting = false
+            if places is .Some(found) {
+                f.show(found.clone(), if found.is_empty() { .NoMatch } else { .Nothing })
+            } else { f.show([], .Failed) }
+            if f.eager && !f.places.is_empty() { return f.open(0) }
+            f.eager = false
+            []
+        }
+        .Up => { f.chosen = f.chosen.saturating_sub(1); [] }
+        .Down => { if f.chosen + 1 < f.places.len() { f.chosen += 1 }; [] }
+        .Return => {
+            // What's on screen answers something typed before: wait for the answer to this.
+            if f.due is .Some(_) { f.eager = true; return f.ask() }
+            if f.waiting { f.eager = true; return [] }
+            if f.says == .Failed { return f.ask() }
+            f.open(f.chosen)
+        }
+        .Click { index } => f.open(index)
+        .Escape => { f.over = true; [.Close] }
+    }
+}
+
+priv fn Finder.show(mut f: Finder, places: Vec<Place>, says: Says) {
+    f.places = places.clone()
+    f.chosen = 0
+    f.says = says
+}
+
+priv fn Finder.ask(mut f: Finder) -> Vec<Command> {
+    f.due = .None
+    f.waiting = true
+    f.number += 1
+    // What was found stays until the next answer, so typing doesn't flicker.
+    if f.places.is_empty() { f.says = .Looking }
+    [.Ask { number: f.number, text: f.text.clone() }]
+}
+
+priv fn Finder.open(mut f: Finder, index: u64) -> Vec<Command> {
+    if index >= f.places.len() { return [] }
+    f.over = true
+    [.Open { place: f.places[index].clone() }, .Close]
+}
+
+/// When it next has something to do by itself.
+pub fn Finder.wakes(f: Finder) -> Option<u64> { f.due.clone() }
