@@ -7,6 +7,8 @@ After=graphical-session.target
 Environment=LD_LIBRARY_PATH=%h/.local/share/morse/lib
 ExecStart=%h/.local/share/morse/morse --waking
 Restart=on-failure
+# A crash is still logged. Its memory, which can hold what was said, is not kept.
+LimitCORE=0
 RestartSec=2
 
 [Install]

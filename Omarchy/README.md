@@ -188,6 +188,28 @@ This command prints the transcript without adding a meeting to the library.
 - Set `MORSE_CLEANUP=off` when running `./install.sh` to skip the cleanup download.
   A service override of `MORSE_CLEANUP=off` takes precedence over the switch in Settings.
 
+## Logs
+
+Dictation writes one line per take to the system journal, and nowhere else. A cancelled take leaves none.
+
+```sh
+journalctl --user -u morse-dictation --since -7d
+```
+
+- **Kept:** how the take ended (pasted, copied, couldn't copy, heard nothing, no microphone, speech engine
+  failed), its length and how long each step took. Also starts, stops, crashes and a speech model that's missing
+  or won't load.
+- **Never kept:** sound, what you said, your words, the clipboard, window names or the microphone's name.
+- **How long:** as long as the rest of your journal, which the system limits by size. A service can't set its
+  own limit there. To keep a month at most, for every app, set `MaxRetentionSec=1month` in
+  `/etc/systemd/journald.conf`, then run `sudo systemctl restart systemd-journald`.
+- **Crashes:** the journal records them, but Morse turns off memory dumps, which could hold what you said.
+  To debug a crash with made-up speech, run `systemctl --user edit morse-dictation`, add `LimitCORE=infinity`
+  under `[Service]`, then run `systemctl --user restart morse-dictation`. Afterwards, edit it again to remove
+  that line and restart again. Until you restart, a crash still saves what you said.
+
+Nothing is sent anywhere. Read the lines before you share them: they show when you dictated.
+
 ## Not here yet
 
 Project names, the Mac's other code rules and transcribing while you talk: a take of

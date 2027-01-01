@@ -9,7 +9,22 @@ priv const HOP_NS: u64 = 900_000_000
 priv const THEME_NS: u64 = 250_000_000
 
 @derive(Copy, Eq)
-pub enum Mode { Loading, Listening, Working, Done, Copied, Stuck, Problem }
+pub enum Mode { Loading, Listening, Working, Done, Copied, Stuck, Problem, NoMic, NoEngine }
+
+/// Whether the take came to nothing you can paste.
+pub fn Mode.failed(m: Mode) -> bool { m == .Stuck || m == .Problem || m == .NoMic || m == .NoEngine }
+
+/// How a take ended, for the log: never what was said.
+pub fn Mode.logged(m: Mode) -> str {
+    match m {
+        .Done => "pasted"
+        .Copied => "copied"
+        .Stuck => "couldn't copy"
+        .NoMic => "no microphone"
+        .NoEngine => "speech engine failed"
+        _ => "heard nothing"
+    }
+}
 
 @derive(Copy, Eq)
 priv enum Msg { None }
@@ -91,7 +106,7 @@ priv fn shown(p: Pill) -> f32 {
 
 priv fn draw(p: Pill, mut v: ui.View<Msg>) {
     let ink = match p.mode {
-        .Stuck | .Problem => p.look.urgent
+        .Stuck | .Problem | .NoMic | .NoEngine => p.look.urgent
         .Done | .Copied => p.look.good
         _ => p.look.accent
     }
@@ -100,7 +115,7 @@ priv fn draw(p: Pill, mut v: ui.View<Msg>) {
         .Listening => Mood.Listening
         .Working => Mood.Writing
         .Done | .Copied => Mood.Done
-        .Stuck | .Problem => Mood.Rest
+        .Stuck | .Problem | .NoMic | .NoEngine => Mood.Rest
     }
     let since = ((p.now_ns - p.mode_ns) / 1_000_000 % 4000).to_f32() / 1000.0
     let t = if mood == .Rest { 0.0 } else if mood == .Done { since + 0.3 } else { since }
@@ -113,6 +128,8 @@ priv fn draw(p: Pill, mut v: ui.View<Msg>) {
         .Copied => "Copied"
         .Stuck => "Couldn’t copy"
         .Problem => "Didn’t catch that"
+        .NoMic => "Couldn’t start the mic"
+        .NoEngine => "Couldn’t transcribe that"
     }
     let at = shown(p)
     let body = v.style(ui.Style {
@@ -231,7 +248,7 @@ pub fn Screen.turn(mut s: Screen, most_ms: u64) -> bool needs { ui.WindowHost, s
     if s.still { return true }
     let settled = match s.pill.mode {
         .Done | .Copied => now - s.pill.mode_ns > HOP_NS
-        .Stuck | .Problem => true
+        .Stuck | .Problem | .NoMic | .NoEngine => true
         _ => false
     }
     s.still = (!s.pill.up || settled) && s.pill.now_ns - s.pill.moved_ns > MOVE_NS

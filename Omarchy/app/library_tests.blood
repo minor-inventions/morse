@@ -13,7 +13,7 @@ test "new meetings require a deliberate choice, changing sources leaves the mic 
 
 @tag("native")
 test "opening, annotating and deleting a meeting leaves dictation and unrelated files alone" {
-    provide { std.sys.Host, Engine } {
+    provide { std.sys.Host } {
         let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
         let folder = "$root/library"
         let name = "2026-01-10 09.20.30-abcdefgh.json"
