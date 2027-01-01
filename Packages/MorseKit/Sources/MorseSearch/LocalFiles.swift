@@ -14,6 +14,8 @@ public final class LocalFiles {
     }
 
     public private(set) var status: Status = .empty
+    public enum ClearFailure: Sendable { case settings, deletion }
+    public private(set) var clearFailure: ClearFailure?
     public var enabled: Bool { scope.enabled ?? configured }
     public var projects: [URL] { scope.projects ?? [] }
     @ObservationIgnored public var onEnabledChange: (@MainActor (Bool) -> Void)?
@@ -158,7 +160,14 @@ public final class LocalFiles {
         refresh()
     }
 
-    public func clear() { change(FileScope()) }
+    /// Other indexes would be rebuilt on launch if search were still enabled on disk.
+    public func clear(also remove: () throws -> Void = {}) {
+        guard change(FileScope()) else { clearFailure = .settings; return }
+        do {
+            try remove()
+            clearFailure = nil
+        } catch { clearFailure = .deletion }
+    }
 
     public func togglePause() {
         var next = scope
@@ -166,11 +175,12 @@ public final class LocalFiles {
         change(next)
     }
 
-    private func change(_ selection: FileScope) {
+    @discardableResult
+    private func change(_ selection: FileScope) -> Bool {
         var next = selection
         let wasEnabled = enabled
         next.projects?.removeAll { !selection.folders.contains($0) }
-        guard next.bindVolumes() else { invalidFolder = true; return }
+        guard next.bindVolumes() else { invalidFolder = true; return false }
         invalidFolder = false
         do {
             let manager = FileManager.default
@@ -197,7 +207,11 @@ public final class LocalFiles {
             if wasEnabled != enabled { onEnabledChange?(enabled) }
             watch()
             refresh()
-        } catch { status = .failed }
+            return true
+        } catch {
+            status = .failed
+            return false
+        }
     }
 
     public func startWatching() {

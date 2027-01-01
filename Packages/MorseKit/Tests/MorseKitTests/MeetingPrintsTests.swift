@@ -3,6 +3,7 @@ import MorseText
 import Testing
 
 @testable import MorseMeetings
+@testable import MorseSearch
 
 /// Finding meetings by what was meant. How they're ranked is tested in Core.
 @MainActor
@@ -232,6 +233,41 @@ struct MeetingPrintsTests {
         #expect(!prints.kept)
         #expect(one.loadPrint() == nil)
         #expect(other.loadPrint() == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func clearCanRetryAfterEitherFolderIsLocked(lockSettings: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let settings = TestFolder()
+        let files = LocalFiles(directory: settings.url)
+        try #require(files.setEnabled(true))
+        await files.wait()
+        #expect(!files.configured)
+        let one = library.folder(try meeting("Porto").id)
+        try one.save(print: [1])
+        let prints = MeetingPrints(library: library)
+        let manager = FileManager.default
+        let path = lockSettings ? settings.url.path : one.url.path
+        try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path) }
+        files.clear { try prints.clear() }
+        await files.wait()
+        #expect(files.clearFailure == (lockSettings ? .settings : .deletion))
+        #expect(files.enabled == lockSettings)
+        #expect(prints.kept)
+        #expect(one.loadPrint() == [1])
+        let reopened = LocalFiles(directory: settings.url)
+        await reopened.wait()
+        #expect(reopened.enabled == lockSettings)
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path)
+        files.clear { try prints.clear() }
+        #expect(files.clearFailure == nil)
+        await files.wait()
+        let afterRetry = LocalFiles(directory: settings.url)
+        await afterRetry.wait()
+        #expect(!afterRetry.enabled)
+        #expect(!prints.kept)
+        #expect(one.loadPrint() == nil)
     }
 
     @Test func clearingAnEmptyLibraryOrAMeetingWithoutAPrintSucceeds() throws {

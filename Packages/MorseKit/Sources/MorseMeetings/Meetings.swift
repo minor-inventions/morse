@@ -125,13 +125,6 @@ public final class Meetings {
 
     /// The model that finds meetings by what was meant. Nil while there's none, or search is off.
     public func useEncoder(_ encoder: MeetingEncoder?) { prints.use(encoder) }
-    /// Forgets what search keeps about meetings. They stay.
-    public func clearPrints() {
-        do { try prints.clear() } catch {
-            log(error)
-            problem = "Morse couldn’t delete everything search keeps about your meetings. Try Clear index again."
-        }
-    }
 
     private func readForSearch() { prints.use(all, waiting: Set(pending.keys)) }
 

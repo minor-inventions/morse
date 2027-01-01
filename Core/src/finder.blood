@@ -134,7 +134,7 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
         }
         .Up => { f.picks(); f.chosen = f.chosen.saturating_sub(1); [] }
         .Down => { f.picks(); if f.chosen + 1 < f.ready + f.found { f.chosen += 1 }; [] }
-        .Show { index } => { if index < f.ready + f.found { f.chosen = index; f.picked = true }; [] }
+        .Show { index } => { if index < f.ready + f.found { f.chosen = index; f.picks() }; [] }
         .Return => {
             // What's ready is for what's typed now.
             if f.chosen < f.ready { return f.open(f.chosen) }
@@ -152,8 +152,10 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
 /// Whether the user picked one that was found, rather than one that was ready.
 priv fn Finder.holds(f: Finder) -> bool { f.picked && f.chosen >= f.ready }
 
-/// With nothing there, a key picks nothing.
-priv fn Finder.picks(mut f: Finder) { if f.ready + f.found != 0 { f.picked = true } }
+/// An explicit pick supersedes a pending Return. With nothing there, a key picks nothing.
+priv fn Finder.picks(mut f: Finder) {
+    if f.ready + f.found != 0 { f.picked = true; f.eager = false }
+}
 
 priv fn Finder.show(mut f: Finder, found: u64, says: Says) {
     f.found = found

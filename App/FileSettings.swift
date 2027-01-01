@@ -62,17 +62,26 @@ struct FileSettings: View {
                     .accessibilityLabel("Manage EmbeddingGemma 2 in Local models")
             }
         }
+        switch files.clearFailure {
+        case .settings:
+            Text(
+                "Morse couldn’t save your search settings. The index is unchanged. Check folder access and free space, then try Clear index again."
+            ).settingsNote()
+        case .deletion:
+            Text("Morse couldn’t delete all meeting search data. Check folder access, then try Clear index again.")
+                .settingsNote()
+        case nil: EmptyView()
+        }
         HStack(spacing: Look.Space.x12) {
             SearchPrivacyLink()
             Spacer()
-            if files.configured || model.meetings.notes.prints.kept {
+            if files.configured || model.meetings.notes.prints.kept || files.clearFailure != nil {
                 Button("Clear index…", role: .destructive) { confirming = true }.settingsLink()
                     .confirmationDialog(
                         "Clear the index and turn off search?", isPresented: $confirming, titleVisibility: .visible
                     ) {
                         Button("Clear index", role: .destructive) {
-                            files.clear()
-                            model.meetings.notes.clearPrints()
+                            files.clear { try model.meetings.notes.prints.clear() }
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: {

@@ -72,7 +72,7 @@ public final class MeetingPrints {
     }
 
     /// Forgets them all, on disk too. Throws if any is still there.
-    func clear() throws {
+    public func clear() throws {
         use(nil as MeetingEncoder?)
         do {
             try library.deletePrints()
