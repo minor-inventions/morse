@@ -1,5 +1,6 @@
 import Foundation
 import MorseMeetings
+import MorseTextCore
 
 extension Pill {
     /// What meeting notes say in the pill. A call can last hours, so each state opens for a moment, then
@@ -22,14 +23,29 @@ extension Pill {
 
         /// Safe to show on a shared screen. A note's contents stay in its editor.
         public enum Feedback: Equatable, Sendable {
-            case highlighted(Double)
+            /// The time distinguishes taps even after the mark reaches maximum emphasis.
+            case highlighted(Double, at: Date = .now)
             case saved
 
             public var words: String {
                 switch self {
-                case .highlighted: "Highlighted"
+                case .highlighted: "Marked"
                 case .saved: "Note saved"
                 }
+            }
+        }
+
+        public struct MarkReaction: Sendable {
+            public let scale, dy, lean, spark, radius: Double
+            public let duration: TimeInterval
+
+            public init(emphasis: Double, elapsed: TimeInterval, reduced: Bool) {
+                var pose = [Double](repeating: 0, count: 5)
+                let strength = UInt64((min(1, max(0, emphasis)) * 1000).rounded())
+                let ms = UInt64(min(60, max(0, elapsed)) * 1000)
+                duration =
+                    Double(morse_text_highlight_reaction(strength, ms, reduced ? 1 : 0, &pose, pose.count)) / 1000
+                (scale, dy, lean, spark, radius) = (pose[0], pose[1], pose[2], pose[3], pose[4])
             }
         }
 
@@ -114,7 +130,7 @@ extension Pill {
             case .take: "Take notes"
             case .decline: "Not now"
             case .stop: "Stop"
-            case .highlight: "Highlight"
+            case .highlight: "Mark"
             case .quickNote: "Quick note"
             case .addNote: "Voice note"
             case .endNote: "Done"

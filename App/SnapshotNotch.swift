@@ -158,6 +158,18 @@
                     Log.make("snapshots").error("snapshot failed for recording notch target")
                 }
             }
+            // Real successive presses including two at the same maximum emphasis.
+            for (i, emphasis) in [0.25, 0.60, 0.82, 1.0, 1.0].enumerated() {
+                let meet = Pill.Meet(
+                    .recording(since: since, .muted), opened: true, feedback: .highlighted(emphasis))
+                _ = model.stage.show(.meeting(meet), landed: false)
+                try? await Task.sleep(for: .milliseconds(140))
+                save(panel.window, "notch-mark-\(i)\(look)")
+                if panel.clickArea != target {
+                    Log.make("snapshots").error("snapshot failed for repeated mark target")
+                }
+            }
+            await capture("mark-settled", on: tab)
             let long = Pill.Meet(.recording(since: .now.addingTimeInterval(-37_200), .muted), opened: true)
             _ = model.stage.show(.meeting(long), landed: false)
             await capture("long-no-camera", on: drawn.presented(fullScreen: false))

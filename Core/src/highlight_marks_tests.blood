@@ -31,3 +31,14 @@ test "unmapped moments stay private and the strongest emphasis wins on the same 
     assert slot([2000, 5000], 4000) == 1
     assert slot([2000, 5000], 6000) == 2
 }
+
+test "a mark lands, bounces higher on rapid taps and settles even at full strength" {
+    let single = reaction(250, 130, false)
+    let many = reaction(990, 130, false)
+    assert reaction(250, 0, false).dy < 0.0
+    assert single.scale > 1.0 && many.scale > single.scale
+    assert many.spark > single.spark && many.lean > single.lean
+    assert reaction(1000, 500, false) == Reaction {}
+    assert reaction(1000, 130, true) == Reaction {}
+    assert reaction(0, 130, false) == Reaction {}
+}

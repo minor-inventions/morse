@@ -210,9 +210,12 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 - The row beside the camera is Morse: his dot, level bars or a result mark on the left, the face on the
   right. He's the dash, so at rest and on hover it's one dot beside him. The bars open from
   the middle, where the newest sound is. Words and buttons come down below.
-- During recording, the open notch adds a 50 pt row below the menu bar. Highlight and Quick note stay
+- During recording, the open notch adds a 50 pt row below the menu bar. Mark and Quick note stay
   on the left. The voice note button appears next to them when muted. The timer and Stop stay on the
   right. The space between the groups absorbs changes so repeat clicks land on the same button.
+- On both desktops the bookmark turns gold when pressed. A quick tap restarts the bounce with more
+  tilt and longer rays as emphasis grows. Only the symbol moves. It settles within 480 ms, and
+  Reduce Motion keeps the change of color without the bounce.
 - At rest he's tucked behind the camera. When the pointer comes within 80 pt right below it he slides out
   to his side, the face on the right and the dot on the left, as deep as the menu bar on that screen, so
   he never covers an app. The menu bar reaches 1 pt below a notch. The strip keeps the notch's own

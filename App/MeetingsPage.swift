@@ -26,7 +26,7 @@ struct MeetingsPage: View {
                 if meeting == nil {
                     Picker("Show", selection: $highlightsOnly) {
                         Text("All meetings").tag(false)
-                        Text("All highlights").tag(true)
+                        Text("All marks").tag(true)
                     }
                     .labelsHidden().pickerStyle(.segmented).fixedSize()
                     .padding(.horizontal, inset)
@@ -37,7 +37,7 @@ struct MeetingsPage: View {
                         if let meeting {
                             MeetingDetail(
                                 model: model, meeting: meeting, notes: notes,
-                                backTitle: highlightsOnly ? "All highlights" : "All meetings",
+                                backTitle: highlightsOnly ? "All marks" : "All meetings",
                                 back: { notes.shown = nil }, delete: { deleting = meeting })
                         } else if highlightsOnly {
                             AllMeetingHighlights(notes: notes, query: $query)

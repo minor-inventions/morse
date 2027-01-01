@@ -25,9 +25,9 @@ struct AllMeetingHighlights: View {
 
     var body: some View {
         let matches = results
-        TextField("Search meeting titles and highlighted words", text: $query).textFieldStyle(.roundedBorder)
+        TextField("Search meeting titles and marked words", text: $query).textFieldStyle(.roundedBorder)
         if matches.isEmpty {
-            Text(query.isEmpty ? "No highlights yet." : "No matching highlights.").foregroundStyle(Look.quiet)
+            Text(query.isEmpty ? "No marks yet." : "No matching marks.").foregroundStyle(Look.quiet)
         }
         LazyVStack(alignment: .leading, spacing: Look.Space.x20) {
             ForEach(matches) { group in
@@ -68,7 +68,7 @@ struct MeetingHighlights: View {
     var body: some View {
         if !meeting.highlights.isEmpty {
             Hairline()
-            Text("Your highlights").font(Look.section).accessibilityAddTraits(.isHeader)
+            Text("Your marks").font(Look.section).accessibilityAddTraits(.isHeader)
             ForEach(meeting.highlights) { mark in
                 VStack(alignment: .leading, spacing: Look.Space.x6) {
                     if meeting.excerpt(mark) != nil {
@@ -181,7 +181,7 @@ private struct HighlightNoteButton: View {
 
     @ViewBuilder private var passage: some View {
         HStack(spacing: Look.Space.x8) {
-            Text("Highlighted speech").font(Look.section)
+            Text("Marked speech").font(Look.section)
             Spacer()
             if let line, meeting.transcript.indices.contains(line) {
                 Button("Previous") { self.line = line - 1 }.morseButton().disabled(line == 0)
@@ -238,7 +238,7 @@ private struct HighlightNoteButton: View {
                                 Button("Delete note", role: .destructive) { save("") }
                                 Button("Cancel", role: .cancel) {}
                             } message: {
-                                Text("The highlight stays in the meeting.")
+                                Text("The mark stays in the meeting.")
                             }
                     }
                     Spacer(minLength: 0)
@@ -266,7 +266,7 @@ private struct RemoveHighlight: View {
     @State private var confirming = false
 
     var body: some View {
-        Button("Remove highlight") {
+        Button("Remove mark") {
             if mark.note.isEmpty {
                 notes.removeHighlight(meeting.id, highlight: mark.id)
             } else {
@@ -274,7 +274,7 @@ private struct RemoveHighlight: View {
             }
         }
         .morseButton()
-        .confirmationDialog("Remove highlight and private note?", isPresented: $confirming, titleVisibility: .visible) {
+        .confirmationDialog("Remove mark and private note?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Remove both", role: .destructive) {
                 notes.removeHighlight(meeting.id, highlight: mark.id)
             }
@@ -304,7 +304,7 @@ struct MeetingTranscriptRow: View {
                     Button {
                         notes.addHighlight(meeting.id, line: index)
                     } label: {
-                        Label("Highlight", systemImage: "highlighter")
+                        Label("Mark", systemImage: "bookmark.fill")
                             .frame(minHeight: Look.hitTarget)
                     }
                     .buttonStyle(.plain)

@@ -58,7 +58,7 @@ struct StatusView: View {
                 Hairline().padding(.vertical, 6)
             }
             if model.meetings.notes.recording != nil {
-                MenuItem("Highlight", shortcut: model.meetingKeys.highlight?.label) { model.meetings.highlight() }
+                MenuItem("Mark", shortcut: model.meetingKeys.highlight?.label) { model.meetings.highlight() }
                 MenuItem("Quick Note", shortcut: model.meetingKeys.quickNote?.label) { model.meetings.quickNote() }
                 if model.meetings.notes.muted || model.meetings.notes.noting {
                     MenuItem(model.meetings.notes.noting ? "Finish Voice Note" : "Voice Note") {

@@ -59,13 +59,13 @@ struct ShortcutsSettings: View {
                 }
             }
             Section {
-                meetingKey("Highlight", shortcut: $model.meetingKeys.highlight)
+                meetingKey("Mark", shortcut: $model.meetingKeys.highlight)
                 meetingKey("Quick note", shortcut: $model.meetingKeys.quickNote)
             } header: {
                 Text("Meetings")
             } footer: {
                 Text(
-                    "Only while recording. Press Highlight again for emphasis or Quick note again to open the notepad."
+                    "Only while recording. Press Mark again for emphasis or Quick note again to open the notepad."
                 )
                 .settingsNote()
             }

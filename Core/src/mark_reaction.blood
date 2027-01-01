@@ -1,0 +1,54 @@
+namespace morse.highlight
+
+pub const REACTION_MS: u64 = 480
+
+/// A 32-point button stays still. Only the bookmark and the glints around it move.
+@derive(Copy, Eq)
+pub struct Reaction {
+    pub scale: f64 = 1.0
+    pub dy: f64 = 0.0
+    pub lean: f64 = 0.0
+    pub spark: f64 = 0.0
+    pub radius: f64 = 0.0
+}
+
+priv fn ease(elapsed: u64, start: u64, end: u64) -> f64 {
+    if elapsed <= start { return 0.0 }
+    if elapsed >= end { return 1.0 }
+    let t = (elapsed - start).to_f64() / (end - start).to_f64()
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Sample from the latest press, even when another tap can't add any more emphasis.
+pub fn reaction(strength: u64, elapsed: u64, reduced: bool) -> Reaction {
+    if reduced || strength == 0 || elapsed >= REACTION_MS { return Reaction {} }
+    let energy = std.num.min<u64>(1000, strength).saturating_sub(250).to_f64() / 750.0
+    let drop = ease(elapsed, 0, 105)
+    let bounce = ease(elapsed, 105, 245)
+    let settle = ease(elapsed, 245, REACTION_MS)
+    let hit = drop - bounce
+    let back = bounce - settle
+    let burst = ease(elapsed, 45, 120) - ease(elapsed, 145, 425)
+    Reaction {
+        scale: 1.0 - 0.16 * (1.0 - drop) + (0.12 + 0.16 * energy) * hit - 0.06 * back,
+        dy: (2.5 + 1.5 * energy) * (drop - 1.0) + 1.3 * hit - (0.6 + 1.2 * energy) * back,
+        lean: (0.045 + 0.24 * energy) * (hit - 0.5 * back),
+        spark: burst * (0.52 + 0.48 * energy),
+        radius: 9.0 + 4.0 * ease(elapsed, 40, 320),
+    }
+}
+
+namespace morse.cabi
+
+@export("morse_text_highlight_reaction")
+pub fn c_highlight_reaction(strength: u64, elapsed: u64, reduced: u64, mut out: [f64]) -> u64 {
+    if out.len >= 5 {
+        let r = morse.highlight.reaction(strength, elapsed, reduced != 0)
+        out[0] = r.scale
+        out[1] = r.dy
+        out[2] = r.lean
+        out[3] = r.spark
+        out[4] = r.radius
+    }
+    morse.highlight.REACTION_MS
+}

@@ -106,6 +106,7 @@ struct MeetActions: ViewModifier {
 private extension Pill.MeetAction {
     var spoken: String {
         switch self {
+        case .highlight: "Mark this moment"
         case .stop: "Stop recording the meeting"
         case .addNote: "Record a voice note"
         case .endNote: "Finish voice note"
@@ -161,15 +162,10 @@ struct MeetRow: View {
     @ViewBuilder private func label(_ action: Pill.MeetAction) -> some View {
         switch action {
         case .highlight:
-            // A burst of taps keeps the target still as its ink deepens.
-            if case .highlighted(let emphasis) = meet.feedback {
-                icon("checkmark").foregroundStyle(Look.capsule)
-                    .background {
-                        Circle().fill(Look.capsuleInk)
-                        Circle().fill(Look.setupGold.opacity(0.35 + 0.65 * emphasis))
-                    }
+            if case .highlighted(let emphasis, let at) = meet.feedback {
+                MarkBurst(emphasis: emphasis, at: at)
             } else {
-                control("highlighter", primary: meet.primary == .highlight)
+                control("bookmark.fill", primary: meet.primary == .highlight)
             }
         case .quickNote:
             control(meet.feedback == .saved ? "checkmark.square" : "square.and.pencil")
@@ -195,6 +191,48 @@ struct MeetRow: View {
         } else {
             icon(name).litInk(.press, else: Look.capsuleInk)
                 .litGlass(Look.Space.x16, .press) { Circle().fill(Look.capsuleInk.opacity(0.16)) }
+        }
+    }
+}
+
+/// Each press replaces the previous bounce inside the same button.
+private struct MarkBurst: View {
+    let emphasis: Double
+    let at: Date
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var playing = false
+
+    var body: some View {
+        TimelineView(.animation(paused: reduced || !playing)) { frame in
+            let pose = Pill.Meet.MarkReaction(
+                emphasis: emphasis, elapsed: frame.date.timeIntervalSince(at), reduced: reduced || !playing)
+            ZStack {
+                Circle().fill(Look.capsuleInk)
+                Circle().fill(Look.setupGold.opacity(0.35 + 0.65 * emphasis))
+                Image(systemName: "bookmark.fill").font(Look.bodyMedium)
+                    .scaleEffect(pose.scale)
+                    .rotationEffect(.radians(pose.lean))
+                    .offset(y: pose.dy)
+                if pose.spark > 0 {
+                    ForEach(0..<6, id: \.self) { i in
+                        Capsule()
+                            .frame(width: 1.6, height: 4 * pose.spark)
+                            .offset(y: -pose.radius)
+                            .rotationEffect(.degrees(Double(i) * 60 + 30))
+                    }
+                    .opacity(pose.spark)
+                }
+            }
+            .foregroundStyle(Look.capsule)
+            .frame(width: Look.Space.x32, height: Look.Space.x32)
+        }
+        .task(id: at) {
+            let elapsed = Date.now.timeIntervalSince(at)
+            let pose = Pill.Meet.MarkReaction(emphasis: emphasis, elapsed: elapsed, reduced: reduced)
+            guard !reduced, elapsed < pose.duration else { playing = false; return }
+            playing = true
+            do { try await Task.sleep(for: .seconds(pose.duration - elapsed)) } catch { return }
+            playing = false
         }
     }
 }

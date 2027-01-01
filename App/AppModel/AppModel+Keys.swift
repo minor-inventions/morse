@@ -65,7 +65,7 @@ extension AppModel {
     }
 
     func takenByMeeting(_ key: Shortcut) -> String? {
-        if key == meetingKeys.highlight { return "That’s the meeting highlight key." }
+        if key == meetingKeys.highlight { return "That shortcut marks a moment in a meeting." }
         if key == meetingKeys.quickNote { return "That’s the quick note key." }
         return nil
     }

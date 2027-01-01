@@ -115,7 +115,7 @@ private struct NotepadView: View {
     private var expanded: Bool { notes.highlightEditor == .pad }
     private var highlights: [MeetingHighlight] { notes.recording?.highlights ?? [] }
     private var placeholder: String {
-        if let time = notes.draftTime, highlights.contains(where: { $0.time == time }) { return "Add to highlight…" }
+        if let time = notes.draftTime, highlights.contains(where: { $0.time == time }) { return "Add to mark…" }
         return "Add a note…"
     }
 
@@ -209,7 +209,7 @@ private struct NotepadView: View {
                                 if notes.recording?.hasVoiceNote(for: mark.id) == true {
                                     Label("Voice note", systemImage: "mic").foregroundStyle(Look.quiet)
                                 } else if mark.note.isEmpty {
-                                    Label("Highlighted", systemImage: "highlighter").foregroundStyle(Look.quiet)
+                                    Label("Marked", systemImage: "bookmark.fill").foregroundStyle(Look.quiet)
                                 }
                             }
                         }
@@ -222,7 +222,7 @@ private struct NotepadView: View {
             }
             .overlay {
                 if highlights.isEmpty {
-                    Text("Your notes and highlights will appear here.")
+                    Text("Your notes and marks will appear here.")
                         .font(Look.callout).foregroundStyle(Look.quiet).multilineTextAlignment(.center)
                 }
             }

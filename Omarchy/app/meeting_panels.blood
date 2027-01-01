@@ -5,6 +5,7 @@ struct MeetingPanel {
     scene: ui.Scene<BookAction>
     editor: morse.highlight.Editor
     passive: bool
+    bouncing: bool = false
     seconds: u64 = 0
     revision: u64 = 0
 }
@@ -37,7 +38,9 @@ priv fn open_panel(editor: morse.highlight.Editor, passive: bool) -> Option<Meet
 priv fn MeetingPanel.pump(mut p: MeetingPanel, mut b: Book) -> bool needs { ui.WindowHost } {
     let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
-    if b.live.revision != p.revision || b.seconds != p.seconds {
+    let bouncing = p.editor == .Closed && !b.buddy.reduced && b.live.ink > 0 && b.live.mark_age() < morse.highlight.REACTION_MS
+    if bouncing || p.bouncing || b.live.revision != p.revision || b.seconds != p.seconds {
+        p.bouncing = bouncing
         p.scene.invalidate()
         p.revision = b.live.revision
         p.seconds = b.seconds

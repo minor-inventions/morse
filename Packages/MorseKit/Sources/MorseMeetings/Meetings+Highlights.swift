@@ -83,7 +83,7 @@ extension Meetings {
             replace(meeting)
             return true
         } catch {
-            problem = "Morse couldn’t save that highlight. Check your free disk space."
+            problem = "Morse couldn’t save that mark. Check your free disk space."
             return false
         }
     }

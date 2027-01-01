@@ -115,7 +115,7 @@ priv fn setup(mut v: ui.View<BookAction>, b: Book) {
     let t = b.theme
     v.row("top", ui.Box { align: .Center }) { mut v =>
         book_text(mut v, "heading", page_title(MEETINGS), t.ink, 25.0)
-        control(mut v, "allHighlights", "All highlights", t, false, .Review { action: .All })
+        control(mut v, "allHighlights", "All marks", t, false, .Review { action: .All })
         control(mut v, "refresh", "Refresh", t, false, .Refresh)
     }
     book_text(mut v, "intro", "Choose an app, a mic, or both. Get everyone’s permission to record.", t.ink, 14.0)
@@ -593,11 +593,16 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
         let _ = win.present_offscreen(mut scene, frame, false)
         if !win.screenshot("$snapshot/$i.png") { return 3 }
     }
-    for name in ["recording", "highlight", "muted", "noting", "quick-note", "notepad"] {
+    for name in ["recording", "highlight", "mark-single", "mark-burst", "mark-still", "muted", "noting", "quick-note", "notepad"] {
         let pill = name != "quick-note" && name != "notepad"
         b.muted = name != "recording" && name != "highlight"
         b.live.voicing = name == "noting"
         b.live.ink = if name == "highlight" { 900 } else { 0 }
+        b.buddy.reduced = name == "mark-still"
+        if name.starts_with("mark-") {
+            b.live.ink = if name == "mark-single" { 250 } else { 990 }
+            b.live.machine.last = b.live.now - 130
+        }
         if name == "quick-note" {
             b.live.react(.Quick)
             b.live.react(.EditNote { value: "Ask Sam about the launch email." })

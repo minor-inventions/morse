@@ -8,17 +8,37 @@ priv enum MeetingIcon { Highlight, Note, Voice, Check, Stop }
 
 priv fn icon_pt(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x, y) }
 
-priv fn paint_meeting_icon(mut c: ui.canvas.Ctx, glyph: MeetingIcon, ink: ui.Color) {
+priv fn bookmark_point(pose: morse.highlight.Reaction, x: f32, y: f32) -> ui.canvas.Pt {
+    let scale = pose.scale.to_f32()
+    let cos = scale * std.f32.cos(pose.lean.to_f32())
+    let sin = scale * std.f32.sin(pose.lean.to_f32())
+    icon_pt(16.0 + cos * x - sin * y, 16.0 + pose.dy.to_f32() + sin * x + cos * y)
+}
+
+priv fn bookmark(mut c: ui.canvas.Ctx, ink: ui.Color, pose: morse.highlight.Reaction) {
+    let a = bookmark_point(pose, -5.5, -8.0)
+    let b = bookmark_point(pose, 5.5, -8.0)
+    let notch = bookmark_point(pose, 0.0, 4.0)
+    c.tri_solid(a, b, notch, ink, 0)
+    c.tri_solid(a, notch, bookmark_point(pose, -5.5, 8.0), ink, 0)
+    c.tri_solid(b, bookmark_point(pose, 5.5, 8.0), notch, ink, 0)
+    if pose.spark <= 0.0 { return }
+    let spark = pose.spark.to_f32()
+    let pen = ui.canvas.StrokeStyle { ink: ink.with_alpha(spark), width: 1.6, caps: ui.CAP_ROUND }
+    for i in 0u64..6 {
+        let angle = i.to_f32() * 1.04719755
+        let x = std.f32.cos(angle)
+        let y = std.f32.sin(angle)
+        let inner = pose.radius.to_f32() - 1.6 * spark
+        let outer = pose.radius.to_f32() + 1.6 * spark
+        c.line(icon_pt(16.0 + inner * x, 16.0 + inner * y), icon_pt(16.0 + outer * x, 16.0 + outer * y), pen)
+    }
+}
+
+priv fn paint_meeting_icon(mut c: ui.canvas.Ctx, glyph: MeetingIcon, ink: ui.Color, pose: morse.highlight.Reaction) {
     let pen = ui.canvas.StrokeStyle { ink, width: 1.8, caps: ui.CAP_ROUND }
     match glyph {
-        .Highlight => {
-            c.line(icon_pt(8.0, 24.0), icon_pt(24.0, 24.0), pen)
-            c.line(icon_pt(10.0, 17.0), icon_pt(20.0, 7.0), pen)
-            c.line(icon_pt(20.0, 7.0), icon_pt(25.0, 12.0), pen)
-            c.line(icon_pt(25.0, 12.0), icon_pt(15.0, 22.0), pen)
-            c.line(icon_pt(10.0, 17.0), icon_pt(15.0, 22.0), pen)
-            c.tri_solid(icon_pt(11.0, 17.0), icon_pt(15.0, 21.0), icon_pt(7.0, 22.0), ink, 0)
-        }
+        .Highlight => bookmark(mut c, ink, pose)
         .Note => {
             c.line(icon_pt(16.0, 9.0), icon_pt(8.0, 9.0), pen)
             c.line(icon_pt(8.0, 9.0), icon_pt(8.0, 24.0), pen)
@@ -43,12 +63,13 @@ priv fn paint_meeting_icon(mut c: ui.canvas.Ctx, glyph: MeetingIcon, ink: ui.Col
 }
 
 priv fn meeting_icon(mut v: ui.View<BookAction>, key: str, label: str, glyph: MeetingIcon, ink: ui.Color,
-                     fill: ui.Color, radius: f32, move action: BookAction) {
+                     fill: ui.Color, radius: f32, move action: BookAction,
+                     pose: morse.highlight.Reaction = morse.highlight.Reaction {}) {
     let over = v.is_hovered(ui.key("meeting").child(key))
     let style = v.style(ui.Style { bg: .Some(if over { fill.mix_srgb(ink, 0.17) } else { fill }), radius })
     v.row(key, ui.Box { style, w: .Hug, h: .Hug }) { mut v =>
         v.canvas_static("symbol", ui.Size { w: 32.0, h: 32.0 }) { mut c =>
-            paint_meeting_icon(mut c, glyph, ink)
+            paint_meeting_icon(mut c, glyph, ink, pose)
         }
     }
     v.on_click(move action)
@@ -71,7 +92,7 @@ pub fn draw_highlight_pill(b: Book, mut v: ui.View<BookAction>) {
     let pad = if seconds < 10 { "0" } else { "" }
     let clock = "${b.seconds / 60}:$pad$seconds"
     let row = ui.key("meeting")
-    let tip = if v.is_hovered(row.child("highlight")) { "Highlight" }
+    let tip = if v.is_hovered(row.child("highlight")) { "Mark" }
         else if v.is_hovered(row.child("quick")) { "Note" }
         else if v.is_hovered(row.child("voice")) { if b.live.voicing { "Finish" } else { "Voice" } }
         else if v.is_hovered(row.child("stop")) { "Stop" }
@@ -87,10 +108,12 @@ pub fn draw_highlight_pill(b: Book, mut v: ui.View<BookAction>) {
             }
         }
         let status = if b.live.voicing { "Recording a voice note" } else if b.muted { "Recording, microphone muted" } else { "Recording" }
-        v.describe_label(if b.live.saved { "Note saved. $status" } else if b.live.ink != 0 { "Highlighted. $status" } else { status })
+        v.describe_label(if b.live.saved { "Note saved. $status" } else if b.live.ink != 0 { "Marked. $status" } else { status })
         v.describe_live_polite()
         v.text_box("clock", if tip.is_empty() { clock.clone() } else { tip.clone() }, .Fill, .Hug, text)
-        meeting_icon(mut v, "highlight", "Highlight", if b.live.ink == 0 { .Highlight } else { .Check }, if b.live.ink == 0 { t.accent } else { t.bg }, fill, radius, .Highlight)
+        let pose = morse.highlight.reaction(b.live.ink, b.live.mark_age(), b.buddy.reduced)
+        meeting_icon(mut v, "highlight", "Mark this moment", .Highlight, if b.live.ink == 0 { t.accent } else { t.bg },
+            fill, radius, .Highlight, pose)
         meeting_icon(mut v, "quick", "Quick note", if b.live.saved { .Check } else { .Note }, if b.live.saved { t.good } else { t.ink }, soft, radius, .Quick)
         if voice {
             meeting_icon(mut v, "voice", if b.live.voicing { "Finish voice note" } else { "Voice note" },

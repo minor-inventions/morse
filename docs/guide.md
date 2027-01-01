@@ -138,7 +138,7 @@ different one for each. When switching layouts, Morse leaves a taken key’s fie
 
 **Settings → Shortcuts** has the Dictation shortcuts and the one that opens [Search this Mac](#search),
 ⌃⇧Space unless you change it. If Dictation is off, you can turn it on from that page.
-You can also change or clear **Highlight** (⌃⇧B) and **Quick note** (⌃⇧N).
+You can also change or clear **Mark** (⌃⇧B) and **Quick note** (⌃⇧N).
 They work across apps only while Morse records a meeting.
 
 ## Dictating
@@ -800,22 +800,22 @@ stays on the notch or the pill, and Morse leaves what you say to him out of the 
 still hear you unless you’re muted. If you share your whole screen, others may see him. Share one
 window to keep it private.
 
-**Highlight a moment.** Press ⌃⇧B or click the highlighter icon on the pill or notch to mark what someone
+**Mark a moment.** Press ⌃⇧B or click the filled bookmark on the pill or notch to mark what someone
 just said without leaving the call. Tap again quickly to give the same point more weight.
-The summary model weighs that interest alongside the conversation. A highlight alone doesn't mean
+The summary model weighs that interest alongside the conversation. A mark alone doesn't mean
 anyone agreed to something.
 
 **Quick note.** Press ⌃⇧N or click the pencil icon to type, muted or unmuted. Open it within five seconds
-of a highlight to add to that moment. Otherwise the note marks when you opened it.
+of a mark to add to that moment. Otherwise the note marks when you opened it.
 Press Return to save and go back to the call, or Shift-Return for a new line. Press ⌃⇧N again
 or choose **Expand** for a floating notepad that stays open after you save. Drag it by its title.
 Esc hides either view and keeps your draft. Morse saves an unfinished note when recording ends.
 
-**Review highlights.** After the call, open **Your highlights** in the meeting to see marked speech
+**Review marks.** After the call, open **Your marks** in the meeting to see marked speech
 and your private notes. Choose an excerpt to jump to the transcript. You can mark other lines,
-edit a note or remove a highlight. If Morse picked the wrong speaker, choose **Add note** or
-**Edit note**, then **Previous** or **Next** to move the highlight and its note. Choose **Write again with…** to use your changes in a new summary.
-In **Meetings → All highlights**, search meeting titles and highlighted speech across calls.
+edit a note or remove a mark. If Morse picked the wrong speaker, choose **Add note** or
+**Edit note**, then **Previous** or **Next** to move the mark and its note. Choose **Write again with…** to use your changes in a new summary.
+In **Meetings → All marks**, search meeting titles and marked speech across calls.
 Private notes stay out of search, **Copy**, Markdown and summaries.
 
 The first time, macOS asks to let Morse record your Mac's audio. If you don't allow it, Morse only
@@ -834,8 +834,8 @@ Morse says when they're ready: choose **Open** to read them, or find them in **M
 recommends GPT-6.1 Terra from ChatGPT or OpenAI and Claude Sonnet 5.6 from Anthropic. Models from other
 providers work too, but we haven't tested them on meetings. This choice is
 separate from the one for dictation. It applies to meetings that start after you make it, and Morse sends that
-provider what everyone said, their names and the emphasis on highlighted lines.
-If you picked the provider before Highlights was available, automatic summaries still send only the
+provider what everyone said, their names and the emphasis on marked lines.
+If you picked the provider before you could mark moments, automatic summaries still send only the
 transcript. Choose **Write again with…** to include emphasis for one meeting, or switch to this Mac
 and choose the provider again for future meetings. If you use an online model, tell people that too.
 
@@ -855,7 +855,7 @@ summaries, and Morse doesn't ask again. **Try again**, on a meeting without a su
 
 **While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
 for yourself, click the waveform on the notch or pill, speak, then click the checkmark or unmute.
-It appears beside the highlight after transcription and under **Your notes**. Removing the highlight
+It appears beside the mark after transcription and under **Your notes**. Removing the mark
 leaves the spoken note under **Your notes**. The transcript, summary, **Copy** and Markdown file leave it out.
 Morse says "You're muted" the first time, and his red dot shows a crossed-out microphone for as long as
 you are, or a pencil during a note. The menu bar has the same button. To skip the button, turn on **Add a note whenever I'm
@@ -931,7 +931,7 @@ and takes pictures of that window alone to see who is talking. Pictures stay in 
 away at once. A model on this Mac writes the transcript. One on this Mac writes the summary too, and nothing about
 a meeting leaves the Mac, unless you connect an agent (below) or choose a provider's model under **Meeting
 summaries** or **Write again with…**. Then Morse sends that provider its instructions and the transcript: what everyone said, with their
-names and emphasis on highlighted lines. It never sends the audio, the pictures, private notes you typed or spoke, other meetings or where files
+names and emphasis on marked lines. It never sends the audio, the pictures, private notes you typed or spoke, other meetings or where files
 are kept. Nothing said in a meeting goes into logs. Meetings stay until you delete them. **Clear all Morse
 history…** doesn't delete them.
 

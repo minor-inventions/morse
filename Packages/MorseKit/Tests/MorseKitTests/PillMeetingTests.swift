@@ -48,7 +48,8 @@ struct PillMeetingTests {
     @Test func feedbackLeavesTheVoiceStateAndActionsInPlace() {
         var meet = muted
         meet.feedback = .highlighted(0.25)
-        #expect(meet.feedback?.words == "Highlighted")
+        #expect(Pill.MeetAction.highlight.title == "Mark")
+        #expect(meet.feedback?.words == "Marked")
         let once = meet
         meet.feedback = .highlighted(0.75)
         #expect(meet != once)
@@ -59,6 +60,19 @@ struct PillMeetingTests {
         #expect(meet.actions == muted.actions)
         meet.feedback = nil
         #expect(meet == muted)
+    }
+
+    @Test func anotherTapAtFullEmphasisRestartsTheReaction() {
+        let at = Date.now
+        let first = Pill.Meet.Feedback.highlighted(1, at: at)
+        let next = Pill.Meet.Feedback.highlighted(1, at: at.addingTimeInterval(0.12))
+        #expect(first != next)
+        let peak = Pill.Meet.MarkReaction(emphasis: 1, elapsed: 0.13, reduced: false)
+        let still = Pill.Meet.MarkReaction(emphasis: 1, elapsed: 0.13, reduced: true)
+        #expect(peak.spark > 0.9 && peak.scale > 1)
+        #expect(still.spark == 0 && still.scale == 1 && still.lean == 0)
+        let end = Pill.Meet.MarkReaction(emphasis: 1, elapsed: peak.duration, reduced: false)
+        #expect(end.scale == 1 && end.dy == 0 && end.spark == 0)
     }
 
     @Test func mutingAgainAndAgainOpensThemOnce() {

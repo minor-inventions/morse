@@ -73,8 +73,8 @@ priv fn keep_highlights(mut b: Book, marks: [morse.highlight.Mark], removed: Opt
         b.review.editing = .None
         b.review.removing = .None
         b.review.draft = ""
-        b.notice = "Highlights saved"
-    } else { b.notice = "Couldn’t save the highlight. Reopen this meeting to check for changes." }
+        b.notice = "Marks saved"
+    } else { b.notice = "Couldn’t save the mark. Reopen this meeting to check for changes." }
 }
 
 pub fn review_action(mut b: Book, move action: ReviewAction) needs { std.sys.Fs } {
@@ -157,13 +157,13 @@ priv fn all_highlights(mut v: ui.View<BookAction>, b: Book) {
     let found = r.matches(r.query)
     v.row("heading", ui.Box { align: .Center, gap: 12.0 }) { mut v =>
         control(mut v, "back", "‹ Meetings", t, false, .New)
-        book_text(mut v, "title", "All highlights", t.ink, 22.0)
+        book_text(mut v, "title", "All marks", t.ink, 22.0)
     }
     let field = review_field(mut v, t)
-    v.field("filter", "Search highlighted speech or meeting date", r.query, field, |move value| .Review { action: .Search { value: move value } })
+    v.field("filter", "Search marked speech or meeting date", r.query, field, |move value| .Review { action: .Search { value: move value } })
     v.scroll("matches${r.offset}", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
         if found.is_empty() {
-            book_text(mut v, "empty", if r.query.is_empty() { "No highlights yet." } else { "No matching highlights." }, t.ink, 15.0)
+            book_text(mut v, "empty", if r.query.is_empty() { "No marks yet." } else { "No matching marks." }, t.ink, 15.0)
         }
         for i in r.offset..std.num.min<u64>(r.offset + 20, found.len()) {
             let j = found[i]
@@ -190,7 +190,7 @@ priv fn edit_highlight(mut v: ui.View<BookAction>, b: Book, i: u64) {
     let mark = b.doc.highlights[i]
     v.key(.Escape, ui.Mods {}, .Review { action: .Cancel })
     v.row("passage", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-        book_text(mut v, "title", "Edit highlight", t.ink, 21.0)
+        book_text(mut v, "title", "Edit mark", t.ink, 21.0)
         if n > 1 { review_button(mut v, "prev", "Previous", t, .Move { line: n - 1 }) }
         if n == 0 && !b.turns.is_empty() {
             let closest = morse.meeting.moment(b.turns, mark.at / 1000, "") + 1
@@ -222,12 +222,12 @@ priv fn mark_controls(mut v: ui.View<BookAction>, b: Book, i: u64) {
     if !mark.voice.is_empty() { book_text(mut v, "voice$i", "Voice note   ${mark.voice}", t.ink, 14.0) }
     v.row("mark$i", ui.Box { gap: 8.0, align: .Center }) { mut v =>
         if b.review.removing == .Some(i) {
-            book_text(mut v, "ask", if mark.voice.is_empty() { "Remove highlight and typed note?" } else { "Remove highlight and typed note? Voice note stays." }, t.urgent, 14.0)
+            book_text(mut v, "ask", if mark.voice.is_empty() { "Remove mark and typed note?" } else { "Remove mark and typed note? Voice note stays." }, t.urgent, 14.0)
             review_button(mut v, "keep", "Keep", t, .Cancel)
             review_button(mut v, "yes", "Remove", t, .Confirm)
         } else {
             review_button(mut v, "edit", if mark.note.is_empty() { "Add note" } else { "Edit note" }, t, .Edit { index: i })
-            review_button(mut v, "remove", "Remove highlight", t, .Remove { index: i })
+            review_button(mut v, "remove", "Remove mark", t, .Remove { index: i })
         }
     }
 }
@@ -240,7 +240,7 @@ priv fn marked_turn(mut v: ui.View<BookAction>, b: Book, i: u64) {
     for mark in b.doc.highlights { if mark.line == i + 1 { ink = std.num.max<u64>(ink, mark.strength) } }
     v.row("by$i", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
         book_text(mut v, "who", "$point${turn.stamp}   ${turn.speaker}", if turn.speaker == "You" { t.good } else { t.accent }, 13.0)
-        if ink == 0 { review_button(mut v, "highlight", "Highlight", t, .Mark { line: i + 1 }) }
+        if ink == 0 { review_button(mut v, "highlight", "Mark", t, .Mark { line: i + 1 }) }
     }
     if ink == 0 { book_text(mut v, "text$i", turn.text, t.ink, 15.0); return }
     marked_words(mut v, "text$i", turn.text, t, ink)
@@ -272,7 +272,7 @@ pub fn review_view(mut v: ui.View<BookAction>, b: Book) {
         control(mut v, "save", "Save", t, b.draft != b.doc.note, .Save)
     }
     v.row("summary", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-        review_button(mut v, "all", "All highlights", t, .All)
+        review_button(mut v, "all", "All marks", t, .All)
         if !b.turns.is_empty() { control(mut v, "generate", if b.doc.summary.is_empty() { "Summarize locally" } else { "Regenerate" }, t, false, .Summary) }
     }
     v.scroll("lines${b.selected}${b.page}${if b.here is .Some(_) { "here" } else { "" }}", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
@@ -287,7 +287,7 @@ pub fn review_view(mut v: ui.View<BookAction>, b: Book) {
                     book_text(mut v, "voiceNote$j", b.doc.private_voice_notes[j], t.ink, 14.0)
                 }
             }
-            if !b.doc.highlights.is_empty() { book_text(mut v, "yours", "YOUR HIGHLIGHTS", t.accent, 13.0) }
+            if !b.doc.highlights.is_empty() { book_text(mut v, "yours", "YOUR MARKS", t.accent, 13.0) }
             for j in b.review.offset..std.num.min<u64>(b.review.offset + 12, b.doc.highlights.len()) {
                 let m = b.doc.highlights[j]
                 if m.line > 0 && m.line <= b.turns.len() {
@@ -301,8 +301,8 @@ pub fn review_view(mut v: ui.View<BookAction>, b: Book) {
             }
             if b.doc.highlights.len() > 12 {
                 v.row("marks", ui.Box { gap: 8.0 }) { mut v =>
-                    if b.review.offset >= 12 { review_button(mut v, "back", "Earlier highlights", t, .Page { offset: b.review.offset - 12 }) }
-                    if b.review.offset + 12 < b.doc.highlights.len() { review_button(mut v, "more", "Later highlights", t, .Page { offset: b.review.offset + 12 }) }
+                    if b.review.offset >= 12 { review_button(mut v, "back", "Earlier marks", t, .Page { offset: b.review.offset - 12 }) }
+                    if b.review.offset + 12 < b.doc.highlights.len() { review_button(mut v, "more", "Later marks", t, .Page { offset: b.review.offset + 12 }) }
                 }
             }
         }
@@ -370,7 +370,7 @@ test "a marked passage opens in context and moving a private note leaves the tra
 }
 
 @tag("native")
-test "a transcript row offers Highlight and a saved mark offers Edit note" {
+test "a transcript row offers Mark and a saved mark offers Edit note" {
     provide { std.sys.Host, ui.WindowHost } {
         let c = ui.Color.srgb(10, 20, 30, 1.0)
         let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }

@@ -18,6 +18,10 @@ struct LiveHighlights {
     revision: u64 = 0
 }
 
+fn LiveHighlights.mark_age(h: LiveHighlights) -> u64 {
+    h.now.saturating_sub(h.machine.last)
+}
+
 fn LiveHighlights.react(mut h: LiveHighlights, move action: BookAction) {
     let event: morse.highlight.Event = match move action {
         .Highlight => .Tap
@@ -112,7 +116,7 @@ fn summary_lines(turns: [morse.meeting.Turn], marks: [morse.highlight.Mark]) -> 
 fn recording_controls(mut v: ui.View<BookAction>, b: Book) {
     let t = b.theme
     v.row("moments", ui.Box { gap: 10.0 }) { mut v =>
-        control(mut v, "highlight", if b.live.ink > 0 { "Highlighted" } else { "Highlight" }, t, b.live.ink > 0, .Highlight)
+        control(mut v, "highlight", if b.live.ink > 0 { "Marked" } else { "Mark" }, t, b.live.ink > 0, .Highlight)
         control(mut v, "quick", if b.live.saved { "Note saved" } else { "Quick note" }, t, b.live.saved, .Quick)
         if b.muted && !b.chosen.mic.is_empty() {
             control(mut v, "voice", if b.live.voicing { "Finish voice note" } else { "Voice note" }, t, b.live.voicing, .Voice)
@@ -122,7 +126,7 @@ fn recording_controls(mut v: ui.View<BookAction>, b: Book) {
         book_text(mut v, "careful", "Mute in your call app before speaking. Morse only mutes its own recording.", t.ink, 13.0)
     }
     if b.live.bound != 3 {
-        let missing = if b.live.bound == 1 { "Quick note" } else if b.live.bound == 2 { "Highlight" } else { "Meeting" }
+        let missing = if b.live.bound == 1 { "Quick note" } else if b.live.bound == 2 { "Mark" } else { "Meeting" }
         book_text(mut v, "keys", "$missing shortcuts unavailable. Use the buttons here.", t.ink.with_alpha(0.75), 13.0)
     }
 }
@@ -146,10 +150,10 @@ fn draw_notepad(b: Book, mut v: ui.View<BookAction>) {
         }
         if pad {
             v.scroll("history", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
-                if live.marks.is_empty() { book_text(mut v, "empty", "Your highlights and notes will appear here.", t.ink.with_alpha(0.75), 14.0) }
+                if live.marks.is_empty() { book_text(mut v, "empty", "Your marks and notes will appear here.", t.ink.with_alpha(0.75), 14.0) }
                 for i in 0..live.marks.len() {
                     let mark = live.marks[live.marks.len() - 1 - i]
-                    let label = if live.voices.contains(mark.at) { "Voice note" } else if mark.note.is_empty() { "Highlighted" } else { "" }
+                    let label = if live.voices.contains(mark.at) { "Voice note" } else if mark.note.is_empty() { "Marked" } else { "" }
                     book_text(mut v, "at$i", "${morse.meeting.stamp(mark.at)}  $label", t.accent, 13.0)
                     if !mark.note.is_empty() { book_text(mut v, "note$i", mark.note, t.ink, 14.0) }
                 }
