@@ -141,7 +141,7 @@ priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Ow
     let dir = if code || origin.is_empty() || !prefs.cleanup { "" } else { cleaner_dir() }
     scope {
         let heard = fork { dictate(ears, sound, listen, dir)? }
-        let clip = before(owed)
+        let clip: Option<Clip> = if prefs.paste { before(owed) } else { .None }
         while !heard.is_finished() {
             if !screen.turn(5) { break }
         }
@@ -173,13 +173,14 @@ priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Wr
     let said = take.for_window(origin, front)
     let text = morse.text.spell(said, my_words(code)).text
     let same = same_destination(origin, front)
-    // Each step asks another program, so a cancel may come in between.
+    // Each step asks another program, so a cancel may come in between. When you only want a copy, making it is
+    // the end: it goes in your clipboard history, which can't be taken back.
     if called_off(mut keys, mut story) { return .None }
     owed = .None
     // Without the copy, pasting would paste whatever was there before.
     let copied = copy(text_clip(text, prefs.paste || !same))
     let now_front: Option<Front> = if prefs.paste && same { active() } else { .None }
-    if called_off(mut keys, mut story) {
+    if prefs.paste && called_off(mut keys, mut story) {
         take_back(text, clip)
         return .None
     }
