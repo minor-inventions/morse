@@ -80,7 +80,8 @@ it was said. Neither needs setup.
 
 To find files, photos and recordings too, choose **Set up search…** and pick
 the folders Morse may look in. After a one-time model download, you can also
-describe what you want, like “invoice from last month” or “photo of a red bicycle”.
+describe what you want, like “invoice from last month” or “photo of a red bicycle”,
+and find meetings by what was meant, not only the words.
 The search runs on your Mac. [How search works](docs/guide.md#search)
 
 Morse 0.4.1-beta.666 and earlier used this shortcut for the Assistant, which

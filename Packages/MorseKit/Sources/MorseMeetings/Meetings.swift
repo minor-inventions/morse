@@ -55,7 +55,8 @@ public final class Meetings {
         visit += 1
     }
     /// Newest first.
-    public internal(set) var all: [Meeting] = []
+    public internal(set) var all: [Meeting] = [] { didSet { prints.use(all) } }
+    @ObservationIgnored public let prints: MeetingPrints
     /// The last thing that went wrong, for the page and the pill.
     public internal(set) var problem: String?
 
@@ -110,6 +111,7 @@ public final class Meetings {
         writers: @escaping @MainActor (UUID?) -> [NotesWriter]
     ) {
         self.library = library
+        prints = MeetingPrints(library: library)
         self.defaults = defaults
         self.transcriber = transcriber
         self.grant = grant
@@ -118,7 +120,13 @@ public final class Meetings {
         automatic = defaults.bool(forKey: Self.automaticKey)
         notesWhenMuted = defaults.bool(forKey: Self.notesWhenMutedKey)
         all = library.all()
+        prints.use(all)
     }
+
+    /// The model that finds meetings by what was meant. Nil while there's none, or search is off.
+    public func useEncoder(_ encoder: MeetingEncoder?) { prints.use(encoder) }
+    /// Forgets what search keeps about meetings. They stay.
+    public func clearPrints() { prints.clear() }
 
     /// Starts looking out for calls, if that's on. Never in snapshots or tests.
     public func start() {

@@ -241,7 +241,9 @@ private struct SearchResults: View {
         .padding(Look.Space.x20)
         .frame(minWidth: Look.formWidth * 0.7, minHeight: Look.settingsHeight / 2)
         .onExitCommand { close(false) }
-        .onChange(of: meetings.notes.all, initial: true) { finder.use(meetings.notes.all) }
+        .onChange(of: meetings.notes.all, initial: true) {
+            finder.use(meetings.notes.all, prints: meetings.notes.prints)
+        }
         .onChange(of: finder.outcome) { act() }
         .onDisappear { finder.stop() }
         .task {

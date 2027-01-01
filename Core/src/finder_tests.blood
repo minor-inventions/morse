@@ -160,7 +160,8 @@ test "whatever happens in whatever order, what's chosen is there, and an app tha
             let n = seed / 16 % 4
             let typed = f.text.clone()
             let before = (f.chosen, f.picked, f.ready)
-            let event: Event = match seed % 9 {
+            let event: Event = match seed % 10 {
+                8 => .Early { number: asked, count: n }
                 0 => .Typed { text: "$n" }
                 1 => .Tick
                 2 => .Found { number: asked, count: .Some(n) }
@@ -182,4 +183,42 @@ test "whatever happens in whatever order, what's chosen is there, and an app tha
             if f.over { break }
         }
     }
+}
+
+priv fn early(count: u64) -> Finder {
+    let f = Finder {}
+    let _ = f.handle(.Typed { text: "cash" }, 0)
+    let _ = f.handle(.Tick, 120)
+    let _ = f.handle(.Early { number: 1, count }, 130)
+    f
+}
+
+test "a slower, better answer takes over unless the user picked one" {
+    let f = early(2)
+    assert f.found == 2 && f.awaits(1) && f.handle(.Early { number: 1, count: 3 }, 135).is_empty() && f.found == 2
+    let _ = f.handle(.Found { number: 1, count: .Some(5) }, 140)
+    assert f.found == 5 && !f.awaits(1)
+    let g = early(2)
+    let _ = g.handle(.Down, 135)
+    assert !g.awaits(1)
+    let _ = g.handle(.Found { number: 1, count: .Some(5) }, 140)
+    assert g.found == 2 && g.chosen == 1 && g.handle(.Return, 150) == [Command.Open { index: 1 }, .Close]
+    // It couldn't: what the words found stays.
+    let h = early(2)
+    let _ = h.handle(.Found { number: 1, count: .None }, 140)
+    assert h.found == 2 && h.says == .Nothing
+    let none = early(0)
+    assert none.says == .Looking
+    let _ = none.handle(.Found { number: 1, count: .None }, 140)
+    assert none.says == .NoMatch
+    // Return with nothing yet waits for it, and with something doesn't.
+    let w = early(0)
+    assert w.handle(.Return, 135).is_empty() && w.handle(.Found { number: 1, count: .Some(1) }, 140) == [Command.Open { index: 0 }, .Close]
+    assert early(1).says == .Nothing
+    let r = early(1)
+    assert r.handle(.Return, 135) == [Command.Open { index: 0 }, .Close]
+    // Typing on drops it.
+    let t = early(2)
+    let _ = t.handle(.Typed { text: "cash flow" }, 135)
+    assert !t.awaits(1) && t.handle(.Found { number: 1, count: .Some(5) }, 140).is_empty() && t.found == 2
 }

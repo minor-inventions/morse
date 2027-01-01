@@ -17,6 +17,7 @@ public final class LocalFiles {
     public var enabled: Bool { scope.enabled ?? configured }
     public var projects: [URL] { scope.projects ?? [] }
     @ObservationIgnored public var onEnabledChange: (@MainActor (Bool) -> Void)?
+    @ObservationIgnored public var onEncoderChange: (@MainActor (Bool) -> Void)?
     /// An explicit switch with no file sources is the saved apps-only choice.
     public var hasSetup: Bool { configured || scope.enabled != nil }
     public func canResume(hasModel: Bool) -> Bool { configured || (hasSetup && hasModel) }
@@ -32,7 +33,6 @@ public final class LocalFiles {
     public private(set) var resultsRevision = 0
     private var nextResultsUpdate = ContinuousClock.now
     public private(set) var invalidFolder = false
-
     public private(set) var monitoring = false
     private var observeChanges = false
     private var pending: Set<URL> = []
@@ -94,6 +94,7 @@ public final class LocalFiles {
     public func useEncoder(_ encoder: FileEncoder?) {
         guard encoder == nil || !Task.isCancelled else { return }
         self.encoder = encoder
+        onEncoderChange?(encoder != nil)
         if enabled && configured && !paused { refresh() }
     }
 

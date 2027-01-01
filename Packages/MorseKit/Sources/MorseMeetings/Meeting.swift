@@ -97,8 +97,8 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// One meeting's folder: `meeting.json`, `notes.md` to read or copy, and the two recordings until
-/// they've been written up.
+/// One meeting's folder: `meeting.json`, `notes.md` to read or copy, `meaning.bin` to find it by what was meant,
+/// and the two recordings until they've been written up.
 struct MeetingFolder: Sendable {
     let url: URL
 
@@ -106,6 +106,7 @@ struct MeetingFolder: Sendable {
     var call: URL { url.appending(path: "call.pcm") }
     var notes: URL { url.appending(path: "notes.md") }
     private var record: URL { url.appending(path: "meeting.json") }
+    private var print: URL { url.appending(path: "meaning.bin") }
 
     func load() -> Meeting? {
         (try? Data(contentsOf: record)).flatMap { try? JSONDecoder().decode(Meeting.self, from: $0) }
@@ -121,6 +122,10 @@ struct MeetingFolder: Sendable {
         try data.write(to: file, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
+
+    func loadPrint() -> [UInt8]? { (try? Data(contentsOf: print)).map { [UInt8]($0) } }
+    func save(print bytes: [UInt8]) throws { try write(Data(bytes), to: print) }
+    func deletePrint() { try? FileManager.default.removeItem(at: print) }
 
     func deleteAudio() {
         for file in [mic, call] { try? FileManager.default.removeItem(at: file) }

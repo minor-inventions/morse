@@ -70,11 +70,14 @@ struct FileSettings: View {
                     .confirmationDialog(
                         "Clear the index and turn off search?", isPresented: $confirming, titleVisibility: .visible
                     ) {
-                        Button("Clear index", role: .destructive) { files.clear() }
+                        Button("Clear index", role: .destructive) {
+                            files.clear()
+                            model.meetings.notes.clearPrints()
+                        }
                         Button("Cancel", role: .cancel) {}
                     } message: {
                         Text(
-                            "Morse will forget your locations. Your files, photos and downloaded model stay on this Mac."
+                            "Morse will forget your locations. Your files, photos, meetings and downloaded model stay on this Mac."
                         )
                     }
             }

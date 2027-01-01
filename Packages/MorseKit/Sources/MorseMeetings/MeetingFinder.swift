@@ -36,6 +36,7 @@ public final class MeetingFinder {
     public private(set) var outcome: Outcome?
     private var finder = Finder()
     @ObservationIgnored private var meetings: [Meeting] = []
+    @ObservationIgnored private var prints: MeetingPrints?
     @ObservationIgnored private let sleeper: any Sleeper
     @ObservationIgnored private let start: ContinuousClock.Instant
     @ObservationIgnored private var tick: Task<Void, Never>?
@@ -74,7 +75,12 @@ public final class MeetingFinder {
     }
 
     /// What to search. Lines from before it changed go at once: their meeting may be deleted or written up again.
-    public func use(_ meetings: [Meeting]) {
+    public func use(_ meetings: [Meeting], prints: MeetingPrints? = nil) {
+        if self.prints == nil, let encoder = prints?.encoder {
+            // So the model has loaded by the time there's a question.
+            Task { _ = try? await encoder.question("meeting") }
+        }
+        self.prints = prints
         guard meetings != self.meetings else { return }
         self.meetings = meetings
         handle(.changed)
@@ -107,30 +113,45 @@ public final class MeetingFinder {
         }
     }
 
+    /// Words answer at once. What was meant takes the model, which may have to load first.
     private func ask(_ number: UInt64) {
         let (question, meetings) = (finder.text, meetings)
+        let kept = prints?.prints(of: meetings) ?? []
+        let encoder = kept.contains { $0 != nil } ? prints?.encoder : nil
         search?.cancel()
         search = Task { [weak self] in
-            let found = await Task.detached(priority: .userInitiated) { Self.find(question, in: meetings, number) }
-                .value
-            guard !Task.isCancelled, let self, finder.awaits(number) else { return }
-            lines = found ?? []
-            handle(.found(search: number, found?.count))
+            let worded = await Task.detached(priority: .userInitiated) {
+                Self.find(question, in: meetings, id: [number, 0])
+            }.value
+            guard !Task.isCancelled, self?.take(worded, for: number, early: encoder != nil) == true, let encoder
+            else { return }
+            let asked = try? await encoder.question(question)
+            guard !Task.isCancelled else { return }
+            let meant = await Task.detached(priority: .userInitiated) {
+                asked.flatMap { Self.find(question, in: meetings, id: [number, 1], asked: $0, prints: kept) }
+            }.value
+            guard !Task.isCancelled else { return }
+            self?.take(meant, for: number)
         }
     }
 
-    /// Notes said while muted stay out, as they do from everything that gets shared.
-    private nonisolated static func find(_ question: String, in meetings: [Meeting], _ search: UInt64) -> [Line]? {
-        let documents = meetings.map { meeting in
-            MeetingSearch.Document(
-                title: meeting.title, lines: meeting.transcript.map { ($0.speaker, $0.text) },
-                notes: meeting.notes ?? "")
-        }
-        guard let all = MeetingSearch.find(question, in: documents) else { return nil }
+    /// Whether there's more to look for.
+    @discardableResult
+    private func take(_ found: [Line]?, for number: UInt64, early: Bool = false) -> Bool {
+        if finder.awaits(number), early || found != nil || !finder.early { lines = found ?? [] }
+        handle(early ? .early(search: number, found?.count ?? 0) : .found(search: number, found?.count))
+        return early && outcome == nil
+    }
+
+    private nonisolated static func find(
+        _ question: String, in meetings: [Meeting], id: [UInt64], asked: [Float] = [], prints: [[UInt8]?] = []
+    ) -> [Line]? {
+        let documents = meetings.map(\.searched)
+        guard let all = MeetingSearch.find(question, in: documents, asked: asked, prints: prints) else { return nil }
         return all.enumerated().map { index, found in
             let meeting = meetings[found.document]
             return Line(
-                id: [search, UInt64(index)], leads: index == 0 || all[index - 1].document != found.document,
+                id: id + [UInt64(index)], leads: index == 0 || all[index - 1].document != found.document,
                 meeting: meeting.id,
                 title: meeting.title, started: meeting.started, line: found.line,
                 at: found.line.map { meeting.transcript[$0].start }, speaker: found.speaker, text: found.text)

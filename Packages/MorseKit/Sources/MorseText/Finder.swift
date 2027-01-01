@@ -8,6 +8,8 @@ public struct Finder: Sendable {
         case tick
         /// How many results a search has, or nil if it failed.
         case found(search: UInt64, Int?)
+        /// The same, with a slower answer still to come as `found`.
+        case early(search: UInt64, Int)
         /// How many are there without a search. They come before what's found.
         case ready(Int)
         case up, down, submit
@@ -35,8 +37,10 @@ public struct Finder: Sendable {
     public var picked: Bool { machine[6] & 8 != 0 }
     public var chosen: Int { Int(machine[2]) }
     public var failed: Bool { machine[3] == 3 }
+    /// Words have answered, and a better answer is still to come.
+    public var early: Bool { machine[6] & 16 != 0 }
     /// An answer to what's typed is still to come.
-    public var looking: Bool { wakes != nil || machine[6] & 1 == 1 }
+    public var looking: Bool { wakes != nil || machine[6] & 17 != 0 }
     /// When to send a tick.
     public var wakes: UInt64? { machine[5] == 0 ? nil : machine[5] - 1 }
 
@@ -53,6 +57,7 @@ public struct Finder: Sendable {
         case .tick: kind = 1
         case .found(let search, let results):
             (kind, number, count) = (results == nil ? 3 : 2, search, UInt64(results ?? 0))
+        case .early(let search, let results): (kind, number, count) = (12, search, UInt64(results))
         case .ready(let results): (kind, count) = (4, UInt64(results))
         case .up: kind = 5
         case .down: kind = 6

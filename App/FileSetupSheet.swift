@@ -161,7 +161,7 @@ struct FileSearchDetails: View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
             detail(
                 "On this Mac",
-                "Morse indexes selected folders, projects, document text and screenshot words. Apple Photos needs separate permission. EmbeddingGemma 2 searches images, video frames and recorded sound locally."
+                "Morse indexes selected folders, projects, document text and screenshot words. Apple Photos needs separate permission. EmbeddingGemma 2 searches images, video frames, recorded sound and your saved meetings locally."
             )
             detail(
                 "What Morse skips",

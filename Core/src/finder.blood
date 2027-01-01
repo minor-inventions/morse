@@ -12,6 +12,8 @@ pub enum Event {
     Tick
     /// How many results search `number` has, best first. Nothing if it failed.
     Found { number: u64, count: Option<u64> }
+    /// The same, and it's still looking: a slower answer, such as by meaning, comes as `Found`.
+    Early { number: u64, count: u64 }
     /// How many results are there without a search, such as apps by name. They come before what's found.
     Ready { count: u64 }
     /// What there is to search isn't what it was, so nothing found still counts.
@@ -50,6 +52,8 @@ pub struct Finder {
     /// The last search asked for, and whether its answer is still to come.
     number: u64 = 0
     waiting: bool = false
+    /// It came, and a better one may follow.
+    early: bool = false
     /// Return was pressed before the answer to what's typed came.
     eager: bool = false
     /// The user picked `chosen`, rather than it being the first.
@@ -67,6 +71,7 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             f.text = text.clone()
             // An answer to what was typed before is no answer to this.
             f.waiting = false
+            f.early = false
             f.eager = false
             f.picked = false
             // What was found stays as it is until the answer to this.
@@ -79,12 +84,27 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
         }
         .Tick => if f.due is .Some(due) { if now >= due { f.ask() } else { [] } } else { [] }
         .Found { number, count } => {
-            if !f.awaits(number) { return [] }
+            if f.number != number || !f.waiting && !f.early { return [] }
+            let better = f.early
             f.waiting = false
+            f.early = false
+            if better && (f.picked || count is .None) {
+                // Nothing moves under what the user picked, and what there was stays.
+                if f.found == 0 { f.says = .NoMatch }
+                f.eager = false
+                return []
+            }
             if count is .Some(n) { f.show(n, if n == 0 { .NoMatch } else { .Nothing }) } else { f.show(0, .Failed) }
             if f.eager && f.found != 0 { return f.open(f.ready) }
             f.eager = false
             []
+        }
+        .Early { number, count } => {
+            if f.number != number || !f.waiting { return [] }
+            f.waiting = false
+            f.early = true
+            f.show(count, if count == 0 { .Looking } else { .Nothing })
+            if f.eager && f.found != 0 { f.open(f.ready) } else { [] }
         }
         .Ready { count } => {
             // What the user picked stays chosen. Otherwise these come first.
@@ -107,7 +127,7 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             if f.chosen < f.ready { return f.open(f.chosen) }
             // What's on screen answers something typed before: wait for the answer to this.
             if f.due is .Some(_) { f.eager = true; return f.ask() }
-            if f.waiting { f.eager = true; return [] }
+            if f.waiting || f.early && f.found == 0 { f.eager = true; return [] }
             if f.says == .Failed { return f.ask() }
             f.open(f.chosen)
         }
@@ -128,6 +148,7 @@ priv fn Finder.show(mut f: Finder, found: u64, says: Says) {
 priv fn Finder.ask(mut f: Finder) -> Vec<Command> {
     f.due = .None
     f.waiting = true
+    f.early = false
     f.number += 1
     // What was found stays until the next answer, so typing doesn't flicker.
     if f.found == 0 { f.says = .Looking }
@@ -145,4 +166,6 @@ priv fn Finder.open(mut f: Finder, index: u64) -> Vec<Command> {
 pub fn Finder.wakes(f: Finder) -> Option<u64> { f.due.clone() }
 
 /// Whether the answer to search `number` is still wanted.
-pub fn Finder.awaits(f: Finder, number: u64) -> bool { f.waiting && f.number == number && !f.over }
+pub fn Finder.awaits(f: Finder, number: u64) -> bool {
+    (f.waiting || f.early && !f.picked) && f.number == number && !f.over
+}
