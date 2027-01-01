@@ -164,44 +164,72 @@ priv fn take_back(text: str, clip: Option<Clip>) needs { std.sys.Process } {
     if clip is .Some(c) { let _ = copy(c) } else { clear() }
 }
 
+/// What Core asks before pasting or copying (land.blood).
+priv fn look(mut keys: Keys, mut story: Story, w: Written, now: Option<Front>, code: bool, prefs: Preferences) -> morse.land.Seen
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Signals } {
+    // The same window can turn into something else, such as a browser showing another page.
+    let same = same_destination(w.origin, now) && now is .Some(window) && window.takes_code() == code
+    morse.land.Seen {
+        front: if w.origin.is_empty() || now is .None { .Unknown } else if same { .Same } else { .Other }
+        cancelled: called_off(mut keys, mut story)
+        copy_only: !prefs.paste
+    }
+}
+
 /// Nothing if it was called off.
 priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Written, mut owed: Option<Owed>, prefs: Preferences) -> Option<(Mode, u64)>
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     let front = active()
     let code = if front is .Some(window) { window.takes_code() } else { false }
-    let Written { take, origin, clip } = move w
-    let said = take.for_window(origin, front)
-    let text = morse.text.spell(said, my_words(code)).text
-    let same = same_destination(origin, front)
-    // Each step asks another program, so a cancel may come in between. When you only want a copy, making it is
-    // the end: it goes in your clipboard history, which can't be taken back.
-    if called_off(mut keys, mut story) { return .None }
-    owed = .None
-    // Without the copy, pasting would paste whatever was there before.
-    let copied = copy(text_clip(text, prefs.paste || !same))
-    let now_front: Option<Front> = if prefs.paste && same { active() } else { .None }
-    if prefs.paste && called_off(mut keys, mut story) {
-        take_back(text, clip)
-        return .None
-    }
-    let pressed = false
-    if copied && front is .Some(window) && now_front is .Some(current) && current.address == window.address && current.takes_code() == code {
-        pressed = press_v(window.paste_mods(), "down")
-        let done_ns = std.sys.Clock.now()
-        // If it failed, it may have been pressed all the same.
-        while pressed && std.sys.Clock.now() < done_ns + 30_000_000 {
-            if !screen.turn(5) { break }
+    let text = morse.text.spell(w.take.for_window(w.origin, front), my_words(code)).text
+    let landing = morse.land.Landing {}
+    let steps: Vec<morse.land.Command> = [.Look]
+    let looked = false
+    let pressed_ns: u64 = 0
+    loop {
+        let step: Option<morse.land.Command> = try steps.remove(0)
+        let .Some(command) = step else { return .None }
+        let event: Option<morse.land.Event> = match command {
+            .Look => {
+                // The first time, as it was just now. How the words are spelled and pasted depends on it too.
+                let now = if looked { active() } else { front.clone() }
+                looked = true
+                .Some(.Looked { seen: look(mut keys, mut story, w, now, code, prefs) })
+            }
+            .Put { hidden } => {
+                owed = .None
+                .Some(.Put { ok: copy(text_clip(text, hidden)) })
+            }
+            .Press => {
+                let mods = if front is .Some(window) { window.paste_mods() } else { "" }
+                let ok = press_v(mods, "down")
+                pressed_ns = std.sys.Clock.now()
+                while ok && std.sys.Clock.now() < pressed_ns + 30_000_000 {
+                    if !screen.turn(5) { break }
+                }
+                // If it failed, it may have been pressed all the same.
+                let _ = press_v(mods, "up")
+                .Some(.Pressed { ok })
+            }
+            .TakeBack => {
+                take_back(text, w.clip)
+                .None
+            }
+            .Done { end } => {
+                if end is .Cancelled | .Discarded { .. } { return .None }
+                let done_ns = if end == .Pasted { pressed_ns } else { std.sys.Clock.now() }
+                if prefs.history { remember(text) }
+                if end == .Pasted && w.clip is .Some(c) { owed = .Some(Owed { clip: c.clone(), text, at_ns: done_ns + RESTORE_NS }) }
+                let mode: Mode = match end {
+                    .Pasted => .Done
+                    .CopyFailed => .Stuck
+                    _ => .Copied
+                }
+                return .Some((mode, done_ns))
+            }
         }
-        let _ = press_v(window.paste_mods(), "up")
-        if pressed {
-            if prefs.history { remember(text) }
-            if move clip is .Some(c) { owed = .Some(Owed { clip: move c, text, at_ns: done_ns + RESTORE_NS }) }
-            return .Some((.Done, done_ns))
-        }
+        if event is .Some(e) { for next in landing.handle(e) { steps.push(next) } }
     }
-    let done_ns = std.sys.Clock.now()
-    if prefs.history { remember(text) }
-    .Some((if copied { .Copied } else { .Stuck }, done_ns))
 }
 
 priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
