@@ -1,7 +1,7 @@
 # Morse for Omarchy
 
 Local dictation and meeting notes on Omarchy. Hold the key to dictate into the front window. Choose Meetings in the sidebar to record a conversation.
-Public packages have not launched yet. See the [release process](../docs/RELEASING.md#omarchy).
+Signed beta packages install and update through pacman. There is no stable release yet.
 
 `app/` contains the Blood app, including settings, the pill, the microphone, pasting, the Meetings page and Morse's shared rules from
 `Core/`. `ears.c` passes sound to the speech engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp),
@@ -9,6 +9,45 @@ which runs Cohere Transcribe 2 Nano on the graphics chip, or on the processor wi
 `desktop/` is how it joins Omarchy.
 
 ## Install
+
+You need an x86_64 computer. These commands trust Morse's package key, add its repository, update Omarchy and install the
+beta. Omarchy updates first because Arch doesn't support installing a new package onto an older
+system. If that update fails, finish it before you install Morse. The last one downloads 530 MB for speech and 529 MB for cleanup, and gives Morse Omarchy's dictation
+keys: Alt+Space to start and stop, or hold Right Alt.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/minor-inventions/morse/main/Omarchy/packaging/signing-key.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 36ED39798A7943FB14C81CE0342BBF095D7F5BAD
+
+grep -qsx '\[morse\]' /etc/pacman.d/custom-repos.conf ||
+  sudo tee -a /etc/pacman.d/custom-repos.conf >/dev/null <<'EOF'
+
+[morse]
+SigLevel = Required DatabaseOptional
+CacheServer = https://github.com/minor-inventions/morse-releases/releases/download/omarchy-packages
+Server = https://raw.githubusercontent.com/minor-inventions/morse-releases/main/omarchy/beta
+EOF
+grep -qx 'Include = /etc/pacman.d/custom-repos.conf' /etc/pacman.conf ||
+  echo 'Include = /etc/pacman.d/custom-repos.conf' | sudo tee -a /etc/pacman.conf
+
+omarchy update &&
+  sudo pacman -S morse &&
+  omarchy default dictation morse
+```
+
+If Morse came from a source build, [move that aside](#test-an-arch-package) first.
+
+From then on `omarchy update` brings new betas. The running Morse keeps the old version until
+you log in again or run `systemctl --user restart morse-dictation`, so do that between recordings.
+`omarchy refresh pacman` writes a new `pacman.conf`. To keep the repository through that, turn
+on Omarchy's own hook for it by renaming
+`~/.config/omarchy/hooks/pre-refresh-pacman.d/add-custom-repo.sample` to drop `.sample`.
+
+`omarchy default dictation superwhisper` goes back. To remove Morse, run that, then
+`systemctl --user disable --now morse-dictation` and `sudo pacman -R morse`. Your settings,
+models and meetings stay.
+
+## Build from source
 
 Blood UI needs Clang 19 or newer for C23 `#embed`. Install it with `mise use -g conda:clang`
 or set `BLOOD_CC` to an existing compiler. CI uses `/usr/bin/clang-20`.

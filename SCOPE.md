@@ -43,7 +43,7 @@ Clipboard history, a calculator, window snapping and plugins are not part of it.
 
 ## Omarchy
 
-Dictation and its settings window are built in Blood and unreleased. Settings cover the microphone,
+Dictation and its settings window are built in Blood and in beta. Settings cover the microphone,
 launch at login, dictation, downloads, vocabulary and opt-in history for the last 20 texts.
 The Meetings page records a selected app stream, a microphone or both after an explicit start.
 It keeps timestamped transcripts and personal notes locally. A separate command transcribes existing files.
@@ -54,7 +54,7 @@ The Meetings page detects possible calls and can follow mute changes
 that the call app publishes to PipeWire. Users can mute Morse directly and request an offline
 summary from an optional Gemma download.
 Omarchy shares the Mac source build number. Arch packages have independent beta and stable
-tags and are still in testing.
+tags, and update through pacman.
 Search starts with names and exact words. Insights follows later. Apple Photos and Apple Intelligence stay Mac-only.
 
 ## Not now

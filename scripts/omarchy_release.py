@@ -1,16 +1,21 @@
 """Publish signed Arch packages separately from Sparkle and GitHub Latest."""
+import base64
+import io
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 
 import beta_publish as release
 
 PREFIX = "omarchy-v"
 REPO = release.REPO
+PACKAGES = "omarchy-packages"  # the release pacman downloads packages from, whatever their version
+KEEP = 40  # packages it holds. Each one also stays in its own release.
 
 
 def fields(beta):
@@ -69,6 +74,101 @@ def offer(folder, meta, channel, notes, github=release.gh):
                 or channel == "beta" and any(b >= build or release.parse_version(v) > number for v, b in betas)):
             raise ValueError("Omarchy already offers this version or newer")
     release.upload(github, name, "Morse for Omarchy " + name[len(PREFIX):], notes, files, prerelease=channel == "beta")
+
+
+def order(package):
+    """A package file's place in line, so nothing ever offers an older one."""
+    version = re.fullmatch(r"morse-(\d+)\.(\d+)\.(\d+)\.(\d+)-1-x86_64\.pkg\.tar\.zst", package)
+    if not version:
+        raise ValueError(f"Unexpected package {package}")
+    return tuple(map(int, version.groups()))
+
+
+def offered(database):
+    """The package a pacman database offers."""
+    with tarfile.open(fileobj=io.BytesIO(database)) as entries:
+        names = [entry.name.removesuffix("/desc") for entry in entries if entry.name.endswith("/desc")]
+    if len(names) != 1:
+        raise ValueError("Expected a database with one package")
+    return names[0] + "-x86_64.pkg.tar.zst"
+
+
+def database_path(channel):
+    return f"omarchy/{channel}/morse.db"
+
+
+def newest(github=release.gh):
+    """The beta pacman offers, or None. Not the newest tag: a beta that was published but never
+    reached pacman must ship when its run is tried again."""
+    _, database = release.beta_feed(github, database_path("beta"))
+    return order(offered(database))[3] if database else None
+
+
+def stock(folder, beta, github):
+    """Put the package where pacman downloads it. Never replaces one that's there."""
+    package = filenames(beta)[0]
+    files = [folder / package, folder / (package + ".sig")]
+    found = release.existing(PACKAGES, github)
+    if not found:
+        github("release", "create", PACKAGES, "--repo", REPO, "--prerelease", "--title", "Morse packages for pacman",
+               "--notes", "Omarchy's updates download from here. To get Morse, pick a version from the other releases.")
+    elif found["draft"] or not found["prerelease"]:
+        raise ValueError(f"{PACKAGES} must be a published prerelease, or nobody can download from it")
+    assets = {a["name"]: a for a in found["assets"]} if found else {}
+    for file in files:
+        there = assets.get(file.name)
+        if there and there["state"] == "uploaded":
+            if there["digest"] != "sha256:" + release.digest(file):
+                raise ValueError(f"{PACKAGES} already has a different {file.name}")
+            continue
+        if there:  # GitHub kept the name of an upload that failed
+            github("release", "delete-asset", PACKAGES, file.name, "--repo", REPO, "--yes")
+        github("release", "upload", PACKAGES, str(file), "--repo", REPO)
+
+
+def tidy(github, keep):
+    """GitHub allows 1,000 files in a release, so let go of old packages no channel offers.
+    Computers can read a channel's last database for a few minutes more, so `keep` has its package."""
+    found = release.existing(PACKAGES, github)
+    if not found:
+        return  # only just created, and not listed yet
+    names = {a["name"] for a in found["assets"]}
+    databases = [release.beta_feed(github, database_path(channel))[1] for channel in ("beta", "stable")]
+    wanted = keep | {offered(database) for database in databases if database}
+    packages = sorted({name.removesuffix(".sig") for name in names}, key=order)
+    for package in packages[:-KEEP]:
+        if package not in wanted:
+            for name in {package, package + ".sig"} & names:
+                github("release", "delete-asset", PACKAGES, name, "--repo", REPO, "--yes")
+
+
+def deliver(folder, beta, channel, github=release.gh):
+    """Offer a published package to everyone on this channel, through pacman. The package goes up
+    before the database that names it, and the database is one file, so no update sees half of it."""
+    package = filenames(beta)[0]
+    database = (folder / "morse.db").read_bytes()
+    if offered(database) != package:
+        raise ValueError("The database offers a different package")
+    path = database_path(channel)
+    sha, current = release.beta_feed(github, path)
+    previous = offered(current) if current else None
+    if previous and order(previous) > order(package):
+        return  # an old run again: this channel has moved on
+    stock(folder, beta, github)
+    if previous != package:
+        advance(path, database, sha, f"Offer Morse {beta} to Omarchy {channel}", github)
+    tidy(github, {package, previous})
+
+
+def advance(path, database, sha, message, github):
+    payload = dict(message=message, branch="main",
+                   content=base64.b64encode(database).decode(), **({"sha": sha} if sha else {}))
+    try:
+        github("api", f"repos/{REPO}/contents/{path}", "--method", "PUT", "--input", "-", payload=payload)
+    except subprocess.CalledProcessError:
+        # It may have landed with only GitHub's answer lost. Otherwise run this again.
+        if release.beta_feed(github, path)[1] != database:
+            raise
 
 
 def git(*args):
@@ -136,8 +236,7 @@ def main():
         print(f"beta={release.platform_version(Path('.'), PREFIX)}")
         return
     if mode == "newest":
-        betas, _ = published(release.gh)
-        print(max((build for _, build in betas), default=""))
+        print(newest() or "")
         return
     beta, commit = plan(requested)
     if mode == "plan":
@@ -165,6 +264,7 @@ def main():
     meta = signatures(folder, beta, commit, False, public, fingerprint)
     notes = subprocess.check_output(["scripts/release-notes.sh", "omarchy", commit], text=True)
     offer(folder, meta, channel, notes, github)
+    deliver(folder, beta, channel, github)
 
 
 if __name__ == "__main__":

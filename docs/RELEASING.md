@@ -19,7 +19,7 @@ Homebrew clients depend on it.
 
 Each workflow runs independently. `scripts/release-paths.sh` selects inputs for both.
 Changes to Core, Cleaner, starter dictionaries and VERSION affect both platforms.
-Each compares against its own published beta, so a skipped build can catch up later.
+Each compares against the beta its own users are offered, so a skipped build can catch up later.
 Preview the generated sections with `scripts/release-notes.sh mac HEAD` or
 `scripts/release-notes.sh omarchy HEAD`. A mixed commit appears once under Shared.
 Explicit Mac stable notes override the generated text.
@@ -44,11 +44,22 @@ restricted to main. Keep it separate from Apple's signing environment.
 
 Each versioned release contains a signed x86_64 Arch package, a signed `morse.db`
 repository snapshot and a signed source manifest. Its download directory is a pinned
-pacman repository. Verify the signatures before trusting assets. A rolling pacman mirror is
-a separate deployment.
+pacman repository. Verify the signatures before trusting assets.
 
-The `omarchy-v` tags in the releases repo are the only record of what's out. If a run stops
-partway, run it again: it finishes what's left, including the source tag. For a different
+Installed copies update through pacman, from two places in the releases repo:
+
+- `omarchy/beta/morse.db` and `omarchy/stable/morse.db` on its main branch say which package
+  each channel offers. They only move forward. GitHub can serve the previous one for about five minutes.
+- The `omarchy-packages` release holds the newest 40 packages, and any a channel still offers.
+  Files there are added and later removed, never replaced. It's a prerelease, so it can't become Latest.
+
+Each publish adds the package there before it moves the channel. To hold a bad beta back, ship
+a newer one: `omarchy update` doesn't downgrade, though `omarchy refresh pacman` can.
+Packages are signed; these databases aren't, as with Arch's own.
+`Omarchy/packaging/signing-key.asc` is the public key users trust. It must match the environment's.
+
+The `omarchy-v` tags in the releases repo are the record of what's published, and the two databases of what's offered. If a run stops
+partway, run it again: it finishes what's left, including the pacman channel and the source tag. For a different
 package, build a new commit.
 
 ## Mac
