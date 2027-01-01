@@ -572,7 +572,8 @@ fn Book.go(mut b: Book, wanted: str) needs { std.sys.Fs } {
         if parts[2].is_empty() || b.turns.is_empty() { return }
         let here = morse.meeting.moment(b.turns, std.num.parse_u64(parts[2]) catch { _ => return }, parts[3])
         b.here = .Some(here)
-        b.page = here.saturating_sub(1)
+        // With the line before it, unless that's so long that it pushes this one off the page.
+        b.page = if here > 0 && b.turns[here - 1].text.len() <= 300 { here - 1 } else { here }
         return
     }
     b.notice = "That meeting isn’t here any more."

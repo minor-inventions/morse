@@ -175,7 +175,7 @@ priv struct Looking {
     number: u64
     since_ms: u64
     said: std.bytes.Bytes
-    /// It said all it had to. What a search that never ends said counts for nothing.
+    /// It ended well. What any other said counts for nothing.
     whole: bool = false
 }
 
@@ -190,8 +190,15 @@ priv fn look_for(app: str, number: u64, text: str) -> Option<Looking> needs { st
 /// Whether it's finished, or never will be.
 priv fn Looking.done(mut l: Looking, now_ms: u64) -> bool {
     let got = try { l.child.read_stdout_within(mut l.said, 1_000_000)? } catch { std.sys.IoError { kind, .. } => if kind is .TimedOut { 1u64 } else { 0u64 } }
-    l.whole = got == 0
-    l.whole || now_ms > l.since_ms + GIVE_UP_MS
+    if got == 0 {
+        let ended: Option<Option<std.sys.Exit>> = try l.child.try_wait()
+        if ended is .None { return true }
+        if ended is .Some(.Some(exit)) {
+            l.whole = exit is .Code { code: 0 }
+            return true
+        }
+    }
+    now_ms > l.since_ms + GIVE_UP_MS
 }
 
 priv fn Looking.end(move l: Looking) -> Option<Vec<FoundMeeting>> needs { std.sys.Process } {

@@ -47,6 +47,12 @@ test "a search result opens its meeting just before the line" {
         assert b.selected == "2026-12-16 14.00.00-ab12cd34.json" && b.here == .Some(71) && b.page == 70 && b.turns[71].text == "Point 71"
         b.go("2026-12-16 14:00/ab12cd34/0/Them")
         assert b.here == .Some(0) && b.page == 0
+        let long = ""
+        for _ in 0..80 { long.push("word ") }
+        std.sys.write_text("/m/2026-12-19 14.00.00-cd34ef56.json", std.json.encode(MeetingFile { call: "[0:00.0-0:50.0] ${long}\n", mic: "[1:00.0-1:05.0] Yes\n" }))?
+        b.names = saved_meetings("/m")
+        b.go("2026-12-19 14:00/cd34ef56/60/You")
+        assert b.here == .Some(b.turns.len() - 1) && b.turns[b.page].text == "Yes"
         b.go("2026-12-16 14:00/ab12cd34//")
         assert b.here is .None && b.page == 0 && b.notice.is_empty()
         b.go("2026-12-17 14:00/ef56ab78/10/Note")
