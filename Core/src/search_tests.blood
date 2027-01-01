@@ -1,0 +1,172 @@
+namespace morse.search
+
+priv fn said(at: u64, speaker: str, text: str) -> Line { Line { at: .Some(at), speaker: speaker.clone(), text: text.clone() } }
+
+priv fn library() -> Vec<Document> {
+    [
+        Document { title: "Weekly sync", lines: [
+            said(12, "Them", "Morning. Shall we start with hiring?"),
+            said(435, "Priya", "Stripe takes a bigger cut on small plans, so pricing has to cover it."),
+            said(470, "You", "Right. Let's pick that up on Tuesday."),
+        ] },
+        Document { title: "Pricing review", lines: [
+            said(1100, "Them", "If we pass the fee on, the small plan looks expensive."),
+            said(1122, "You", "Let’s go with the flat monthly price and absorb the Stripe fee."),
+            said(1135, "Them", "Agreed. It's easier to explain too."),
+            said(1150, "You", "So that's decided. We revisit it after the first hundred customers."),
+            said(2000, "Them", "The office move is in March."),
+        ] },
+        Document { title: "Design crit", lines: [
+            said(30, "Them", "We decided on the darker blue."),
+            said(60, "You", "The stripes on the header feel heavy."),
+        ] },
+        Document { title: "Garden", lines: [said(5, "Them", "The tomatoes need water.")] },
+    ]
+}
+
+test "a question finds the meeting that answers it, then the one that mentions it" {
+    let hits = find("What did we decide about Stripe pricing?", library(), 10, 3)
+    assert hits[0].document == 1
+    assert hits[1].document == 0
+    for hit in hits { assert hit.document != 3 }
+    let lines: Vec<u64> = []
+    for e in hits[0].excerpts { lines.push(e.line) }
+    assert lines.contains(1)
+    assert !lines.contains(4)
+}
+
+test "matches are the words as they were said" {
+    let docs = library()
+    let hits = find("stripe prices", docs, 10, 3)
+    let words: Vec<str> = []
+    for e in hits[0].excerpts { for m in e.matches { words.push(docs[hits[0].document].lines[e.line].text[m.start..m.end].clone()) } }
+    assert words.contains("Stripe")
+}
+
+test "a name finds what that person said" {
+    let hits = find("what did Priya say", library(), 10, 3)
+    assert hits.len() == 1
+    assert hits[0].document == 0
+    assert hits[0].excerpts.len() == 1
+    assert hits[0].excerpts[0].line == 1
+    assert hits[0].excerpts[0].matches.is_empty()
+}
+
+test "any way of saying it was decided answers what was decided" {
+    for said_so in ["Only a decision.", "Two decisions.", "We all agreed.", "We agree.", "We have an agreement.", "That's settled.", "We decided."] {
+        for question in ["what did we decide?", "what did we agree?", "what was settled?", "any decisions?"] {
+            let hits = find(question, [Document { title: "", lines: [said(1, "You", said_so)] }], 1, 1)
+            assert hits.len() == 1 && hits[0].excerpts.len() == 1
+        }
+    }
+}
+
+test "the start of a word is enough, and capitals don't matter" {
+    assert find("TOMA", library(), 10, 3)[0].document == 3
+}
+
+test "forms of a word" {
+    for pair in [("price", "pricing"), ("prices", "price"), ("decide", "decided"), ("planning", "plans"), ("stories", "story"), ("bill", "billing"), ("process", "processes"), ("agree", "agreed"), ("guaranteed", "guarantee")] {
+        assert find(pair.0, [Document { title: "", lines: [said(1, "You", pair.1)] }], 1, 1).len() == 1
+    }
+    for pair in [("use", "us"), ("plan", "planet"), ("bus", "but")] {
+        let hits = find(pair.1, [Document { title: "", lines: [said(1, "You", pair.0)] }], 1, 1)
+        assert hits.is_empty()
+    }
+}
+
+test "nothing said about it finds nothing" {
+    assert find("kubernetes", library(), 10, 3).is_empty()
+    assert find("", library(), 10, 3).is_empty()
+    assert find("?!", library(), 10, 3).is_empty()
+    assert find("price", [], 10, 3).is_empty()
+}
+
+test "a title alone is enough, with no excerpts to show" {
+    let docs = [Document { title: "Budget", lines: [said(1, "You", "Hello.")] }]
+    let hits = find("budget", docs, 10, 3)
+    assert hits.len() == 1
+    assert hits[0].excerpts.is_empty()
+}
+
+test "deciding something else doesn't answer a question about the budget" {
+    let docs: Vec<Document> = []
+    for _ in 0..8 { docs.push(Document { title: "", lines: [said(1, "You", "The budget needs another look.")] }) }
+    docs.push(Document { title: "", lines: [said(1, "You", "We decided to paint the office blue.")] })
+    docs.push(Document { title: "", lines: [said(1, "You", "The budget is approved."), said(2, "Them", "So that's decided.")] })
+    let hits = find("What did we decide about budget?", docs, 20, 3)
+    assert hits.len() == 9
+    assert hits[0].document == 9
+    for hit in hits { assert hit.document != 8 }
+    docs.push(Document { title: "", lines: [said(1, "You", "We decided to make coffee at ten.")] })
+    for question in ["What decisions did we make about budget?", "Did we come to a decision on the budget yet?"] {
+        let same = find(question, docs, 20, 3)
+        assert same.len() == 9 && same[0].document == 9
+    }
+    assert find("What have we decided so far?", docs, 20, 3).len() == 3
+    assert find("What did we decide about kubernetes?", docs, 20, 3).is_empty()
+    assert find("What did we decide?", docs, 20, 3).len() == 3
+}
+
+test "what comes after about is the subject, however plain the word" {
+    let docs = [
+        Document { title: "", lines: [said(1, "You", "We are using Go for the server.")] },
+        Document { title: "", lines: [said(1, "You", "We decided on blue.")] },
+        Document { title: "", lines: [said(1, "You", "Reach is down, and Make builds it.")] },
+    ]
+    for pair in [("What did we decide about Go?", 0u64), ("What did we decide about reach?", 2u64), ("Did we make a decision about Make?", 2u64)] {
+        let hits = find(pair.0, docs, 10, 3)
+        assert hits.len() == 1 && hits[0].document == pair.1
+    }
+}
+
+test "equal documents keep their order and the limits hold" {
+    let docs: Vec<Document> = []
+    for _ in 0..5 { docs.push(Document { title: "", lines: [said(1, "You", "launch"), said(2, "You", "launch"), said(3, "You", "launch")] }) }
+    let hits = find("launch", docs, 2, 2)
+    assert hits.len() == 2
+    assert hits[0].document == 0 && hits[1].document == 1
+    assert hits[0].excerpts.len() == 2
+}
+
+test "languages without spaces, and accents written either way" {
+    let docs = [
+        Document { title: "", lines: [said(1, "Them", "料金はストライプの手数料を含みます。")] },
+        Document { title: "", lines: [said(1, "Them", "Le cafe\u{301} ferme tôt.")] },
+        Document { title: "", lines: [said(1, "Them", "Обсудим бюджет завтра.")] },
+    ]
+    assert find("手数料", docs, 10, 3)[0].document == 0
+    let hits = find("手数料", docs, 10, 3)
+    assert docs[0].lines[0].text[hits[0].excerpts[0].matches[0].start..hits[0].excerpts[0].matches[0].end] == "手数料"
+    assert find("café", docs, 10, 3)[0].document == 1
+    assert find("БЮДЖЕТ", docs, 10, 3)[0].document == 2
+}
+
+test "a question with only asking words still looks for them" {
+    assert find("what about it", [Document { title: "", lines: [said(1, "You", "What about it?")] }], 10, 3).len() == 1
+}
+
+test "a long line is cut around what matched" {
+    let text = ""
+    for _ in 0..40 { text.push("filler words here ") }
+    text.push("the Stripe fee é")
+    for _ in 0..40 { text.push(" more filler") }
+    let docs = [Document { title: "", lines: [said(1, "You", text)] }]
+    let (cut, marks) = snippet(text, find("stripe fee", docs, 1, 1)[0].excerpts[0].matches, 120)
+    assert cut.len() < 180
+    assert cut.starts_with("…") && cut.ends_with("…")
+    assert marks.len() == 2
+    assert cut[marks[0].start..marks[0].end] == "Stripe"
+    assert cut[marks[1].start..marks[1].end] == "fee"
+    let (whole, _) = snippet("short", [], 120)
+    assert whole == "short"
+    let crowded: Vec<morse.text.Span> = []
+    for i in 0..100000 { crowded.push(morse.text.Span { start: i * 2, end: i * 2 + 1 }) }
+    let (few, _) = snippet("a ".repeat(100000), crowded, 120)
+    assert few.len() < 180
+    let (clipped, mark) = snippet("é".repeat(20000), [morse.text.Span { start: 0, end: 40000 }], 120)
+    assert clipped.len() < 180
+    assert mark.len() == 1 && mark[0].end <= clipped.len()
+    let (run, _) = snippet("界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界", [], 20)
+    assert run.ends_with("…")
+}

@@ -736,6 +736,13 @@ window, in memory. Logs carry the platform's name and errors, never titles, name
 picks); **impact** medium. Open: no
 expiry for meetings the user forgets.
 
+**The `morse` command and agents (ADR 0099).** `morse mcp` lets an agent the user connected search every meeting
+and read about four minutes at a time. What it reads goes to that agent's model provider. The command has no
+network code, opens no socket, writes nothing and leaves out what was said while muted. It isn't a wall: any program running as
+the user can already read the files. So there's no switch in Settings that would suggest otherwise.
+Someone in a meeting could say words meant to steer an agent that reads them later. The server tells the agent
+to treat what it returns as information and its own tools only read, but the agent may have others that don't.
+
 ## The privacy promise, checked against the code
 
 The promise when this was written (2026-12-08): *what you say stays on your Mac; the only
