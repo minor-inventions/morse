@@ -460,6 +460,7 @@ The optional **EmbeddingGemma 2** download (about 839 MB) adds search by descrip
 When search is on and the model is installed, Morse indexes apps in the background at launch.
 **Manage…** there opens Local models at the search download. If indexing fails,
 choose **Retry**. Deleting EmbeddingGemma 2 turns off search and retains your index and locations.
+The same model finds meetings by what was meant (see [Search](#search)).
 
 You can open apps by name while indexing runs. A search by description waits for
 indexing to finish. Morse keeps the index in memory until you quit and releases the
@@ -557,8 +558,12 @@ subfolders, and running apps kept elsewhere.
 
 **Finding what was said.** Ask about a meeting in your own words, such as “What did we decide about pricing?”.
 Morse shows up to two lines from each of the three best meetings, from the transcript or the summary. Press **↓**
-and **↑** to choose one and **Return** to open its meeting, or click it. A line from the transcript opens there. It matches words, not
-meaning. **Your notes** from while you were muted are left out.
+and **↑** to choose one and **Return** to open its meeting, or click it. A line from the
+transcript opens there. **Your notes** from while you were muted are left out.
+
+It matches words at first. With search on and EmbeddingGemma 2 downloaded, it also finds what was meant:
+“when do we run out of money” finds “eleven months at the current burn”. Use two words or more. Morse reads each
+finished meeting for this in the background, once its summary is written and again if either changes, and waits while you dictate. Until it has, that meeting is found by its words.
 
 With search on and EmbeddingGemma 2 downloaded, you can also describe an app: “database manager” or
 “app for annotating PDFs”. Morse uses what each app tells macOS about itself, such as its
@@ -577,9 +582,9 @@ the same drive and open search or choose **Refresh index** to check for changes.
 Choose **Privacy & exclusions** to see what Morse skips.
 Choose **Continue**, then **Use basic search** or **Download and turn on**.
 If you already have the search model, choose **Turn on search**. You can uncheck
-all locations for apps only when the model is installed. macOS may ask for access to individual folders.
+all locations for apps and meetings only when the model is installed. macOS may ask for access to individual folders.
 **Apple Photos** is checked in new setups. Uncheck it to skip the Photos prompt.
-Existing setups keep their choices. Removing the last location keeps app search on
+Existing setups keep their choices. Removing the last location keeps app and meeting search on
 if its model is installed. Otherwise search turns off until you choose locations
 or download the model and turn it back on. To add or remove Photos later, use the
 **Apple Photos** switch in **Settings → Search this Mac**. You can
@@ -970,6 +975,12 @@ gets the model ready: after the download, when you turn search on and when Morse
 your words with the names and descriptions, on this Mac. The last-used date and whether an app is running only
 decide which of several matches comes first. All of it stays in memory, and Morse keeps no history of
 what you searched for or opened.
+
+**Finding meetings by meaning.** With search on and EmbeddingGemma 2 downloaded, the model reads each finished meeting's
+transcript and summary on this Mac. Morse keeps the numbers it makes of them as `meaning.bin` in that meeting's folder,
+readable by your account. They aren't words, but someone with the file could work out part of what was said.
+They're deleted with the meeting, and for every meeting with **Clear index…**. Turning search off or
+deleting the model stops their use and keeps them. **Your notes** from while you were muted are never read for this.
 
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside

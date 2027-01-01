@@ -8,6 +8,8 @@ public struct Finder: Sendable {
         case tick
         /// How many results a search has, or nil if it failed.
         case found(search: UInt64, Int?)
+        /// The same, with a slower answer still to come as `found`.
+        case early(search: UInt64, Int)
         /// How many are there without a search. They come before what's found.
         case ready(Int)
         case up, down, submit
@@ -15,6 +17,8 @@ public struct Finder: Sendable {
         case escape
         /// There's something else to search than before.
         case changed
+        /// The results still count, but the search can give a better answer now.
+        case refresh
     }
 
     public enum Command: Equatable, Sendable {
@@ -35,8 +39,10 @@ public struct Finder: Sendable {
     public var picked: Bool { machine[6] & 8 != 0 }
     public var chosen: Int { Int(machine[2]) }
     public var failed: Bool { machine[3] == 3 }
+    /// Words have answered, and a better answer is still to come.
+    public var early: Bool { machine[6] & 16 != 0 }
     /// An answer to what's typed is still to come.
-    public var looking: Bool { wakes != nil || machine[6] & 1 == 1 }
+    public var looking: Bool { wakes != nil || machine[6] & 17 != 0 }
     /// When to send a tick.
     public var wakes: UInt64? { machine[5] == 0 ? nil : machine[5] - 1 }
 
@@ -53,6 +59,7 @@ public struct Finder: Sendable {
         case .tick: kind = 1
         case .found(let search, let results):
             (kind, number, count) = (results == nil ? 3 : 2, search, UInt64(results ?? 0))
+        case .early(let search, let results): (kind, number, count) = (12, search, UInt64(results))
         case .ready(let results): (kind, count) = (4, UInt64(results))
         case .up: kind = 5
         case .down: kind = 6
@@ -60,6 +67,7 @@ public struct Finder: Sendable {
         case .click(let index): (kind, number) = (8, UInt64(index))
         case .escape: kind = 10
         case .changed: kind = 11
+        case .refresh: kind = 13
         }
         var said = Core.with(before) { old, oldCount in
             Core.with(text) { new, newCount in

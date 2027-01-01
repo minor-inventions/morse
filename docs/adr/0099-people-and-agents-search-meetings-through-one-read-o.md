@@ -8,9 +8,9 @@ People want answers from their meetings where they already work: a terminal, a s
 `morse` is one program with three doors (`search`, `show`, `mcp`), the same on the Mac and Omarchy, and
 ranking lives in Core so the launcher panel gives the same answers. It reads the saved files each
 time, with no index and no running app. 1,000 hours of meetings take under two seconds, a deleted
-meeting is gone at once, and no second copy of what people said exists.
+meeting is gone at once, and the command makes no second copy of what people said.
 
-It matches words, not meaning. That needs no model, works on both platforms and can show exactly why
+The command matches words, not meaning as the Mac's window can (ADR 0100). That needs no model, works on both platforms and can show exactly why
 a line matched. It returns what was said and never an answer of its own, which could invent a decision.
 
 Connecting an agent sends other people's words to that agent's provider. We say so where it's set up

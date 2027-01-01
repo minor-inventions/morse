@@ -27,7 +27,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .speech: "Speech to text"
         case .text: "Cleanup"
         case .gemma: "Meeting notes and revisions"
-        case .appSearch: "Find apps, files, photos, videos and audio"
+        case .appSearch: "Find apps, meetings, files, photos, videos and audio"
         }
     }
 

@@ -62,19 +62,31 @@ struct FileSettings: View {
                     .accessibilityLabel("Manage EmbeddingGemma 2 in Local models")
             }
         }
+        switch files.clearFailure {
+        case .settings:
+            Text(
+                "Morse couldn’t save your search settings. The index is unchanged. Check folder access and free space, then try Clear index again."
+            ).settingsNote()
+        case .deletion:
+            Text("Morse couldn’t delete all meeting search data. Check folder access, then try Clear index again.")
+                .settingsNote()
+        case nil: EmptyView()
+        }
         HStack(spacing: Look.Space.x12) {
             SearchPrivacyLink()
             Spacer()
-            if files.configured {
+            if files.configured || model.meetings.notes.prints.kept || files.clearFailure != nil {
                 Button("Clear index…", role: .destructive) { confirming = true }.settingsLink()
                     .confirmationDialog(
                         "Clear the index and turn off search?", isPresented: $confirming, titleVisibility: .visible
                     ) {
-                        Button("Clear index", role: .destructive) { files.clear() }
+                        Button("Clear index", role: .destructive) {
+                            files.clear { try model.meetings.notes.prints.clear() }
+                        }
                         Button("Cancel", role: .cancel) {}
                     } message: {
                         Text(
-                            "Morse will forget your locations. Your files, photos and downloaded model stay on this Mac."
+                            "Morse will forget your locations. Your files, photos, meetings and downloaded model stay on this Mac."
                         )
                     }
             }
@@ -84,8 +96,8 @@ struct FileSettings: View {
     private var offDetail: String {
         if files.configured { return "Search is off. Your index and locations are saved." }
         if !files.hasSetup { return "Turn on search to choose folders, developer projects and Apple Photos." }
-        if model.ready(.appSearch) { return "Search is off. Only apps are selected." }
-        return "Choose locations or download the model in Local models to search apps only."
+        if model.ready(.appSearch) { return "Search is off. Only apps and meetings are selected." }
+        return "Choose locations or download the model in Local models to search apps and meetings only."
     }
 
     private var modelDetail: String {

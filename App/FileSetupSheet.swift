@@ -108,7 +108,9 @@ struct FileSetupForm: View {
     }
 
     private var selectionSummary: String {
-        if setup.count == 0 { return setup.photos ? "Apple Photos" : hasModel ? "Apps only" : "No locations selected" }
+        if setup.count == 0 {
+            return setup.photos ? "Apple Photos" : hasModel ? "Apps and meetings only" : "No locations selected"
+        }
         let label = setup.count == 1 ? "1 folder" : "\(setup.count) folders"
         return label + (setup.photos ? " and Apple Photos" : " selected")
     }
@@ -161,7 +163,7 @@ struct FileSearchDetails: View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
             detail(
                 "On this Mac",
-                "Morse indexes selected folders, projects, document text and screenshot words. Apple Photos needs separate permission. EmbeddingGemma 2 searches images, video frames and recorded sound locally."
+                "Morse indexes selected folders, projects, document text and screenshot words. Apple Photos needs separate permission. EmbeddingGemma 2 searches images, video frames, recorded sound and your saved meetings locally."
             )
             detail(
                 "What Morse skips",

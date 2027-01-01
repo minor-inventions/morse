@@ -57,6 +57,24 @@ import Testing
         #expect(files.folders.isEmpty)
     }
 
+    @Test("Adding a covered folder clears a previous error without rescanning or bypassing an exclusion")
+    func coveredFolder() async throws {
+        let kept = try store.write("Home/Documents/Kept/note.txt").deletingLastPathComponent()
+        let skipped = try store.write("Home/Documents/Skipped/note.txt").deletingLastPathComponent()
+        let files = LocalFiles(directory: directory)
+        files.add(home.appending(path: "Documents"))
+        files.add(skipped, excluding: true)
+        await files.wait()
+        let revision = files.revision
+        files.add(skipped)
+        #expect(files.invalidFolder)
+        files.add(kept)
+        #expect(!files.invalidFolder)
+        #expect(files.revision == revision)
+        #expect(files.folders.count == 1)
+        #expect(files.exclusions.map(\.path) == [skipped.resolvingSymlinksInPath().path])
+    }
+
     @Test("A selected folder includes nested projects until excluded, including after a restart")
     func nested() async throws {
         _ = try store.write("Home/Documents/Notes.md", "lilac")

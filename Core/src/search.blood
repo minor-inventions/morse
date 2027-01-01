@@ -18,6 +18,8 @@ pub struct Excerpt { line: u64, matches: Vec<morse.text.Span> }
 pub struct Hit {
     document: u64
     score: f64
+    /// How much of what was asked about it has, up to 1.
+    covered: f64 = 1.0
     /// In the order they were said.
     excerpts: Vec<Excerpt>
 }
@@ -207,7 +209,7 @@ priv fn weigh(one: Found, worth: [f64], all: f64, each: u64) -> Option<Hit> {
     order.sort()
     let excerpts: Vec<Excerpt> = []
     for i in order { excerpts.push(Excerpt { line: one.lines[i].line, matches: one.lines[i].spans.clone() }) }
-    .Some(Hit { document: one.document, score: best + 0.5 * titled + 0.5 * anywhere, excerpts })
+    .Some(Hit { document: one.document, score: best + 0.5 * titled + 0.5 * anywhere, covered: std.num.min<f64>(anywhere / all, 1.0), excerpts })
 }
 
 /// What a question is about: its words without the asking. If that's all there is, those.

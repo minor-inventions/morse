@@ -493,33 +493,81 @@ pub fn c_meeting_refuses(id: u64, now_ms: u64, state: [u64]) -> u64 {
 @export("morse_text_meeting_forgotten")
 pub fn c_meeting_forgotten() -> u64 { morse.call.FORGOTTEN_MS }
 
-/// Searches meetings for a question. `meetings` is each one's title, how many lines its transcript has, a speaker
-/// and a text for each, then its notes, to the end. At most `limit` meetings with `each` lines of about `most` bytes.
+/// A meeting: its title, how many lines its transcript has, a speaker and a text for each, then its notes.
+priv fn take_meeting(mut reader: std.bytes.Reader) -> Option<(morse.search.Document, u64)> {
+    let .Some(title) = take_str(mut reader) else { return .None }
+    let .Some(count) = reader.u32_le() else { return .None }
+    let lines: Vec<morse.search.Line> = []
+    for _ in 0..count {
+        let .Some(speaker) = take_str(mut reader) else { return .None }
+        let .Some(text) = take_str(mut reader) else { return .None }
+        lines.push(morse.search.Line { at: .None, speaker, text })
+    }
+    let .Some(notes) = take_str(mut reader) else { return .None }
+    morse.search.add_notes(mut lines, "Notes", notes)
+    .Some((morse.search.Document { title, lines }, count.to_u64()))
+}
+
+priv fn one_meeting(meeting: [u8]) -> Option<morse.search.Document> {
+    let reader = std.bytes.Reader.new(meeting)
+    let .Some(taken) = take_meeting(mut reader) else { return .None }
+    .Some(taken.0.clone())
+}
+
+/// What a model reads to make a meeting's print. Result: a list of strings.
+@export("morse_text_passages")
+pub fn c_passages(meeting: [u8], mut out: [u8]) -> u64 {
+    let .Some(document) = one_meeting(meeting) else { return 0 }
+    let list = morse.search.passages(document.lines)
+    let made = std.bytes.Bytes.new()
+    made.push_u32_le(list.len().to_u32())
+    for at in list { put_str(mut made, morse.search.passage_text(document.lines, at)) }
+    deliver(made, mut out)
+}
+
+/// `numbers` is the model's for each passage, one after another. Result: the print, to keep beside the meeting.
+@export("morse_text_print")
+pub fn c_print(meeting: [u8], model: [u8], numbers: [f32], mut out: [u8]) -> u64 {
+    let .Some(document) = one_meeting(meeting) else { return 0 }
+    let .Some(name) = utf8(model) else { return 0 }
+    let .Some(print) = morse.search.print_of(document.lines, name, numbers) else { return 0 }
+    deliver(print, mut out)
+}
+
+/// 1 if a print is this model's, of what the meeting says now.
+@export("morse_text_print_fits")
+pub fn c_print_fits(meeting: [u8], model: [u8], print: [u8]) -> u64 {
+    let .Some(document) = one_meeting(meeting) else { return 0 }
+    let .Some(name) = utf8(model) else { return 0 }
+    if morse.search.print_fits(document.lines, name, print) { 1 } else { 0 }
+}
+
+/// 1 if a question says enough to be asked by meaning.
+@export("morse_text_has_meaning")
+pub fn c_has_meaning(question: [u8]) -> u64 {
+    let .Some(words) = utf8(question) else { return 0 }
+    if morse.search.has_meaning(words) { 1 } else { 0 }
+}
+
+/// Searches meetings, one after another, for a question. At most `limit` meetings with `each` lines of about `most`
+/// bytes. `asked` is a model's numbers for the question, or empty to search by words alone. `prints` is every
+/// meeting's print one after another, and `sizes` how long each is, 0 for none.
 /// Result: a list of what was found, best meeting first: which meeting, where in its transcript from 1 or 0 for
 /// its notes or the meeting itself, then who and what was said, both empty for the meeting itself.
 @export("morse_text_meeting_search")
-pub fn c_meeting_search(question: [u8], meetings: [u8], limit: u32, each: u32, most: u32, mut out: [u8]) -> u64 {
-    let .Some(asked) = utf8(question) else { return 0 }
+pub fn c_meeting_search(question: [u8], meetings: [u8], asked: [f32], prints: [u8], sizes: [u64], limit: u32, each: u32, most: u32, mut out: [u8]) -> u64 {
+    let .Some(words) = utf8(question) else { return 0 }
     let documents: Vec<morse.search.Document> = []
     let spoken: Vec<u64> = []
     let reader = std.bytes.Reader.new(meetings)
     while reader.remaining() > 0 {
-        let .Some(title) = take_str(mut reader) else { return 0 }
-        let .Some(count) = reader.u32_le() else { return 0 }
-        let lines: Vec<morse.search.Line> = []
-        for _ in 0..count {
-            let .Some(speaker) = take_str(mut reader) else { return 0 }
-            let .Some(text) = take_str(mut reader) else { return 0 }
-            lines.push(morse.search.Line { at: .None, speaker, text })
-        }
-        let .Some(notes) = take_str(mut reader) else { return 0 }
-        morse.search.add_notes(mut lines, "Notes", notes)
-        documents.push(morse.search.Document { title, lines })
-        spoken.push(count.to_u64())
+        let .Some(taken) = take_meeting(mut reader) else { return 0 }
+        documents.push(taken.0.clone())
+        spoken.push(taken.1)
     }
     let rows: u64 = 0
     let made = std.bytes.Bytes.new()
-    for hit in morse.search.find(asked, documents, limit.to_u64(), each.to_u64()) {
+    for hit in morse.search.find_meant(words, asked, documents, prints, sizes, limit.to_u64(), each.to_u64()) {
         for found in hit.excerpts {
             let line = documents[hit.document].lines[found.line]
             made.push_u32_le(hit.document.to_u32())
@@ -546,12 +594,14 @@ priv fn finder(s: [u64], text: str) -> morse.finder.Finder {
     morse.finder.Finder {
         text: text.trim(), ready: s[0], found: s[1], chosen: s[2], says, number: s[4]
         due: if s[5] == 0 { .None } else { .Some(s[5] - 1) }
-        waiting: s[6] & 1 != 0, eager: s[6] & 2 != 0, over: s[6] & 4 != 0, picked: s[6] & 8 != 0
+        waiting: s[6] & 1 != 0, early: s[6] & 16 != 0, eager: s[6] & 2 != 0, over: s[6] & 4 != 0, picked: s[6] & 8 != 0
     }
 }
 
 /// What the search panel does about an event (0 typed, 1 tick, 2 found `count`, 3 a search failed, 4 `count` ready,
-/// 5 up, 6 down, 7 Return, 8 click, 9 show, 10 Escape, 11 there's something else to search), first thing in the lowest two bits: 1 ask, 2 open, 3 close.
+/// 5 up, 6 down, 7 Return, 8 click, 9 show, 10 Escape, 11 there's something else to search,
+/// 12 found `count` and still looking, 13 refresh the same results), first thing in the lowest two bits:
+/// 1 ask, 2 open, 3 close.
 /// `number` is which search, or which result for 8 and 9. `text` is what's in the field, and `before` what it was.
 /// The caller keeps `state`: how many are ready, how many found, the chosen one (also the one to open), what to say
 /// (1 looking, 2 no match, 3 failed), the last search, when to tick plus 1 or 0 for never, then flags.
@@ -573,6 +623,8 @@ pub fn c_finder(kind: u32, number: u64, count: u64, before: [u8], text: [u8], no
         9 => .Show { index: number }
         10 => .Escape
         11 => .Changed
+        12 => .Early { number, count }
+        13 => .Refresh
         _ => return 0
     }
     let f = finder(state, was)
@@ -589,7 +641,7 @@ pub fn c_finder(kind: u32, number: u64, count: u64, before: [u8], text: [u8], no
     state[3] = match f.says { .Nothing => 0, .Looking => 1, .NoMatch => 2, .Failed => 3 }
     state[4] = f.number
     state[5] = if f.due is .Some(at) { at + 1 } else { 0 }
-    state[6] = (if f.waiting { 1u64 } else { 0 }) | (if f.eager { 2u64 } else { 0 }) | (if f.over { 4u64 } else { 0 }) | (if f.picked { 8u64 } else { 0 })
+    state[6] = (if f.waiting { 1u64 } else { 0 }) | (if f.eager { 2u64 } else { 0 }) | (if f.over { 4u64 } else { 0 }) | (if f.picked { 8u64 } else { 0 }) | (if f.early { 16u64 } else { 0 })
     out
 }
 

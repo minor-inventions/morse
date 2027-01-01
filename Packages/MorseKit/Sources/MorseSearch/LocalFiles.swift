@@ -14,9 +14,12 @@ public final class LocalFiles {
     }
 
     public private(set) var status: Status = .empty
+    public enum ClearFailure: Sendable { case settings, deletion }
+    public private(set) var clearFailure: ClearFailure?
     public var enabled: Bool { scope.enabled ?? configured }
     public var projects: [URL] { scope.projects ?? [] }
     @ObservationIgnored public var onEnabledChange: (@MainActor (Bool) -> Void)?
+    @ObservationIgnored public var onEncoderChange: (@MainActor (Bool) -> Void)?
     /// An explicit switch with no file sources is the saved apps-only choice.
     public var hasSetup: Bool { configured || scope.enabled != nil }
     public func canResume(hasModel: Bool) -> Bool { configured || (hasSetup && hasModel) }
@@ -32,7 +35,6 @@ public final class LocalFiles {
     public private(set) var resultsRevision = 0
     private var nextResultsUpdate = ContinuousClock.now
     public private(set) var invalidFolder = false
-
     public private(set) var monitoring = false
     private var observeChanges = false
     private var pending: Set<URL> = []
@@ -94,6 +96,7 @@ public final class LocalFiles {
     public func useEncoder(_ encoder: FileEncoder?) {
         guard encoder == nil || !Task.isCancelled else { return }
         self.encoder = encoder
+        onEncoderChange?(encoder != nil)
         if enabled && configured && !paused { refresh() }
     }
 
@@ -105,27 +108,9 @@ public final class LocalFiles {
     }
 
     public func add(_ url: URL, excluding: Bool = false) {
+        guard let next = scope.adding(url, excluding: excluding) else { invalidFolder = true; return }
         invalidFolder = false
-        guard let folder = FileScope.folder(url) else { invalidFolder = true; return }
-        var next = scope
-        if excluding {
-            guard scope.allows(folder), !folders.contains(where: { FileScope.contains(folder, $0) }) else {
-                invalidFolder = true
-                return
-            }
-            next.exclusions.removeAll { FileScope.contains(folder, $0) }
-            next.exclusions.append(folder)
-        } else {
-            guard !scope.exclusions.contains(where: { FileScope.contains($0, folder) }) else {
-                invalidFolder = true
-                return
-            }
-            if scope.allows(folder) { return }
-            next.folders.removeAll { FileScope.contains(folder, $0) }
-            next.folders.append(folder)
-            if FileTree.isProject(folder) { next.projects = projects + [folder] }
-        }
-        change(next)
+        if next != scope { change(next) }
     }
 
     public func remove(_ url: URL, keepApps: Bool = false) {
@@ -157,7 +142,14 @@ public final class LocalFiles {
         refresh()
     }
 
-    public func clear() { change(FileScope()) }
+    /// Other indexes would be rebuilt on launch if search were still enabled on disk.
+    public func clear(also remove: () throws -> Void = {}) {
+        guard change(FileScope()) else { clearFailure = .settings; return }
+        do {
+            try remove()
+            clearFailure = nil
+        } catch { clearFailure = .deletion }
+    }
 
     public func togglePause() {
         var next = scope
@@ -165,11 +157,12 @@ public final class LocalFiles {
         change(next)
     }
 
-    private func change(_ selection: FileScope) {
+    @discardableResult
+    private func change(_ selection: FileScope) -> Bool {
         var next = selection
         let wasEnabled = enabled
         next.projects?.removeAll { !selection.folders.contains($0) }
-        guard next.bindVolumes() else { invalidFolder = true; return }
+        guard next.bindVolumes() else { invalidFolder = true; return false }
         invalidFolder = false
         do {
             let manager = FileManager.default
@@ -196,7 +189,11 @@ public final class LocalFiles {
             if wasEnabled != enabled { onEnabledChange?(enabled) }
             watch()
             refresh()
-        } catch { status = .failed }
+            return true
+        } catch {
+            status = .failed
+            return false
+        }
     }
 
     public func startWatching() {

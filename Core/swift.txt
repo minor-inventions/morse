@@ -4,6 +4,7 @@ Packages/MorseKit/Sources/MorseKeys/Trigger.swift: carries key events to Core an
 Packages/MorseKit/Sources/MorseText/Finder.swift: carries the search window's events to Core and its commands back
 Packages/MorseKit/Sources/MorseText/MeetingSearch.swift: hands meetings to Core's search and reads back what it found
 Packages/MorseKit/Sources/MorseMeetings/MeetingFinder.swift: runs Core's search panel for SwiftUI: its timer, its thread and the lines to draw
+Packages/MorseKit/Sources/MorseMeetings/MeetingPrints.swift: runs the Mac's model over meetings in the background and keeps what Core makes of it
 # Written before the rule
 Packages/MorseKit/Sources/MorseAgentWaiting/AgentSignal.swift
 Packages/MorseKit/Sources/MorseAgentWaiting/GoingBack.swift

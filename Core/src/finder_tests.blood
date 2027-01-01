@@ -150,6 +150,20 @@ test "when there's something else to search, it asks again and a Return still co
     assert empty.handle(.Changed, 0).is_empty()
 }
 
+test "refresh keeps a pick before or during the search, but a changed meeting list drops it" {
+    let f = answered()
+    let _ = f.handle(.Down, 150)
+    assert f.handle(.Refresh, 160).is_empty() && f.chosen == 1
+    assert f.handle(.Return, 170) == [Command.Open { index: 1 }, .Close]
+    let g = answered()
+    assert g.handle(.Refresh, 160) == [Command.Ask { number: 2, text: "price" }]
+    let _ = g.handle(.Down, 170)
+    let _ = g.handle(.Found { number: 2, count: .Some(1) }, 180)
+    assert g.found == 2 && g.chosen == 1
+    let _ = g.handle(.Changed, 190)
+    assert g.found == 0 && !g.picked
+}
+
 test "whatever happens in whatever order, what's chosen is there, and an app that matches opens first" {
     let seed: u64 = 7
     for round in 0u64..400 {
@@ -160,7 +174,9 @@ test "whatever happens in whatever order, what's chosen is there, and an app tha
             let n = seed / 16 % 4
             let typed = f.text.clone()
             let before = (f.chosen, f.picked, f.ready)
-            let event: Event = match seed % 9 {
+            let event: Event = match seed % 11 {
+                10 => .Refresh
+                8 => .Early { number: asked, count: n }
                 0 => .Typed { text: "$n" }
                 1 => .Tick
                 2 => .Found { number: asked, count: .Some(n) }
@@ -182,4 +198,52 @@ test "whatever happens in whatever order, what's chosen is there, and an app tha
             if f.over { break }
         }
     }
+}
+
+priv fn early(count: u64) -> Finder {
+    let f = Finder {}
+    let _ = f.handle(.Typed { text: "cash" }, 0)
+    let _ = f.handle(.Tick, 120)
+    let _ = f.handle(.Early { number: 1, count }, 130)
+    f
+}
+
+test "a slower, better answer takes over unless the user picked one" {
+    let f = early(2)
+    assert f.found == 2 && f.awaits(1) && f.handle(.Early { number: 1, count: 3 }, 135).is_empty() && f.found == 2
+    let _ = f.handle(.Found { number: 1, count: .Some(5) }, 140)
+    assert f.found == 5 && !f.awaits(1)
+    let g = early(2)
+    let _ = g.handle(.Down, 135)
+    assert !g.awaits(1)
+    let _ = g.handle(.Found { number: 1, count: .Some(5) }, 140)
+    assert g.found == 2 && g.chosen == 1 && g.handle(.Return, 150) == [Command.Open { index: 1 }, .Close]
+    // It couldn't: what the words found stays.
+    let h = early(2)
+    let _ = h.handle(.Found { number: 1, count: .None }, 140)
+    assert h.found == 2 && h.says == .Nothing
+    let none = early(0)
+    assert none.says == .Looking
+    let _ = none.handle(.Found { number: 1, count: .None }, 140)
+    assert none.says == .NoMatch
+    // Return with nothing yet waits for it, and with something doesn't.
+    let w = early(0)
+    assert w.handle(.Return, 135).is_empty() && w.handle(.Found { number: 1, count: .Some(1) }, 140) == [Command.Open { index: 0 }, .Close]
+    assert early(1).says == .Nothing
+    let r = early(1)
+    assert r.handle(.Return, 135) == [Command.Open { index: 0 }, .Close]
+    // Typing on drops it.
+    let t = early(2)
+    let _ = t.handle(.Typed { text: "cash flow" }, 135)
+    assert !t.awaits(1) && t.handle(.Found { number: 1, count: .Some(5) }, 140).is_empty() && t.found == 2
+}
+
+test "picking a late app cancels an earlier Return without hiding meetings" {
+    let f = early(0)
+    assert f.handle(.Return, 131).is_empty()
+    let _ = f.handle(.Ready { count: 1 }, 132)
+    let _ = f.handle(.Down, 135)
+    assert f.chosen == 0 && f.awaits(1)
+    assert f.handle(.Found { number: 1, count: .Some(1) }, 140).is_empty()
+    assert f.found == 1 && f.chosen == 0 && f.picked && f.handle(.Return, 150) == [Command.Open { index: 0 }, .Close]
 }

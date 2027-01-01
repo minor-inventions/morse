@@ -1,0 +1,270 @@
+namespace morse.search
+
+// Finds meetings by what was meant. A model turns a passage into numbers, and passages that mean much the
+// same get numbers that point much the same way. The desktop runs the model and keeps each meeting's numbers
+// beside it: its print. What goes in a print and how it's ranked with the words is decided here.
+
+/// Lines that are read together, from the first to before the second.
+@derive(Copy, Eq)
+pub struct Passage { from: u64, until: u64 }
+
+priv const PASSAGE_WORDS: u64 = 150
+/// What the model takes of one long line.
+priv const MOST_WORDS: u64 = 400
+/// Changes with anything above or in the layout below, so that older prints are made again.
+priv const PRINT: u32 = 826_101_325
+priv const HEAD: u64 = 44
+priv const ROW: u64 = 12
+/// Questions about something nobody said stay below this.
+priv const LEAST: f64 = 0.68
+/// Two words say less, so they're close to more. One is most likely the name of an app.
+priv const LEAST_BRIEF: f64 = 0.71
+/// How far behind the best a meeting can be. A question is as close to most of what anyone says as 0.6.
+priv const BEHIND: f64 = 0.06
+priv const RANKED: u64 = 20
+/// A place among the words counts for this much of one by meaning, less if only some of them are there.
+priv const WORDED: f64 = 0.5
+
+/// Each passage begins halfway into the one before, so no answer is cut in two.
+pub fn passages(lines: [Line]) -> Vec<Passage> {
+    let sizes: Vec<u64> = []
+    for line in lines { sizes.push(spoken(line.text)) }
+    let out: Vec<Passage> = []
+    let from: u64 = 0
+    while from < lines.len {
+        let until = from
+        let words: u64 = 0
+        while until < lines.len && (words == 0 || words + sizes[until] <= PASSAGE_WORDS) { words += sizes[until]; until += 1 }
+        out.push(Passage { from, until })
+        if until >= lines.len { break }
+        let next = from
+        let left: u64 = 0
+        while next + 1 < until && left * 2 < words { left += sizes[next]; next += 1 }
+        from = std.num.max<u64>(next, from + 1)
+    }
+    out
+}
+
+/// What the model reads of it.
+pub fn passage_text(lines: [Line], at: Passage) -> str {
+    let out = ""
+    let words: u64 = 0
+    for line in lines[at.from..at.until] {
+        for word in line.text.split_whitespace() {
+            if words == MOST_WORDS { return out }
+            if words > 0 { out.push(" ") }
+            out.push(word)
+            words += 1
+        }
+    }
+    out
+}
+
+priv fn spoken(text: str) -> u64 {
+    let n: u64 = 0
+    for _ in text.split_whitespace() { n += 1 }
+    n
+}
+
+/// Which model made a print, and of what.
+priv fn mark(lines: [Line], model: str) -> [u8; 32] {
+    let all = std.bytes.Bytes.new()
+    all.push_u32_le(PRINT)
+    all.push_u32_le(model.len().to_u32())
+    all.push_str(model)
+    for at in passages(lines) {
+        let text = passage_text(lines, at)
+        all.push_u32_le(at.from.to_u32())
+        all.push_u32_le(at.until.to_u32())
+        all.push_u32_le(text.len().to_u32())
+        all.push_str(text)
+    }
+    std.crypto.sha256(all.view_of())
+}
+
+/// The print of a meeting from the model's numbers for each of its passages, one after another. Nothing if
+/// they aren't all there.
+pub fn print_of(lines: [Line], model: str, numbers: [f32]) -> Option<std.bytes.Bytes> {
+    let list = passages(lines)
+    if list.is_empty() || numbers.len == 0 || numbers.len % list.len() != 0 { return .None }
+    let dims = numbers.len / list.len()
+    let out = std.bytes.Bytes.with_capacity(HEAD + list.len() * (ROW + dims))
+    out.push_u32_le(PRINT)
+    out.push_u32_le(dims.to_u32())
+    out.push_u32_le(list.len().to_u32())
+    let seal = mark(lines, model)
+    for byte in seal { out.push_byte(byte) }
+    for i in 0..list.len() {
+        let .Some(row) = small(numbers[i * dims..(i + 1) * dims], 127.0) else { return .None }
+        let squares: i64 = 0
+        for x in row { squares += (x * x).to_i64() }
+        out.push_u32_le(list[i].from.to_u32())
+        out.push_u32_le(list[i].until.to_u32())
+        out.push_u32_le(squares.to_u32())
+        for x in row { out.push_byte(x.to_u8()) }
+    }
+    .Some(out)
+}
+
+/// Whether a print is this model's, of what the meeting says now.
+pub fn print_fits(lines: [Line], model: str, print: [u8]) -> bool {
+    if rows(print) == 0 { return false }
+    let seal = mark(lines, model)
+    for i in 0..32 { if print[12 + i] != seal[i] { return false } }
+    // The seal is of the meeting, so a file damaged after it still has to hold these passages.
+    let list = passages(lines)
+    if rows(print) != list.len() { return false }
+    let dims = u32_at(print, 4).to_u64()
+    for i in 0..list.len() {
+        let start = HEAD + i * (ROW + dims)
+        if u32_at(print, start).to_u64() != list[i].from || u32_at(print, start + 4).to_u64() != list[i].until { return false }
+        let squares: i64 = 0
+        for byte in print[start + ROW..start + ROW + dims] { let x = byte.to_i8().to_i64(); squares += x * x }
+        if squares == 0 || squares != u32_at(print, start + 8).to_i64() { return false }
+    }
+    true
+}
+
+/// Whole numbers up to `most` that point the same way. Nothing for numbers that point nowhere.
+priv fn small(numbers: [f32], most: f32) -> Option<Vec<i32>> {
+    let top: f32 = 0.0
+    for x in numbers {
+        if !(x > -1000000.0 && x < 1000000.0) { return .None }
+        top = std.num.max<f32>(top, if x < 0.0 { 0.0 - x } else { x })
+    }
+    if top <= 0.0 { return .None }
+    let out: Vec<i32> = []
+    for x in numbers { out.push(std.f32.round(x / top * most).to_i32()) }
+    .Some(out)
+}
+
+priv fn u32_at(bytes: [u8], at: u64) -> u32 {
+    bytes[at].to_u32() | bytes[at + 1].to_u32() << 8 | bytes[at + 2].to_u32() << 16 | bytes[at + 3].to_u32() << 24
+}
+
+/// How many passages a print has. None if it isn't a whole one.
+priv fn rows(print: [u8]) -> u64 {
+    if print.len < HEAD || u32_at(print, 0) != PRINT { return 0 }
+    let dims = u32_at(print, 4).to_u64()
+    let count = u32_at(print, 8).to_u64()
+    if dims == 0 || count > print.len || dims > print.len || print.len != HEAD + count * (ROW + dims) { 0 } else { count }
+}
+
+priv struct Near { document: u64, score: f64, passages: Vec<(Passage, f64)> }
+
+/// The passages of one meeting that are closest to the question, best first.
+priv fn near(asked: [i32], document: u64, lines: u64, print: [u8], each: u64) -> Option<Near> {
+    let count = rows(print)
+    if count == 0 || u32_at(print, 4).to_u64() != asked.len { return .None }
+    let length: f64 = 0.0
+    for x in asked { length += x.to_f64() * x.to_f64() }
+    let all: Vec<(Passage, f64)> = []
+    for i in 0..count {
+        let start = HEAD + i * (ROW + asked.len)
+        let at = Passage { from: u32_at(print, start).to_u64(), until: u32_at(print, start + 4).to_u64() }
+        let squares = u32_at(print, start + 8)
+        if at.from >= at.until || at.until > lines || squares == 0 { return .None }
+        let dot = together_way(asked, print[start + ROW..start + ROW + asked.len])
+        all.push((at, dot.to_f64() / std.f64.sqrt(length * squares.to_f64())))
+    }
+    all.sort_by({ (a: (Passage, f64), b: (Passage, f64)) -> std.Ordering =>
+        if a.1 > b.1 { .Less } else if a.1 < b.1 { .Greater } else { a.0.from.cmp(b.0.from) }
+    })
+    all.truncate(std.num.min<u64>(std.num.max<u64>(each, 1), all.len()))
+    .Some(Near { document, score: all[0].1, passages: all })
+}
+
+@overflow(wrap)
+priv fn together_way(asked: [i32], row: [u8]) -> i64 {
+    let sum: i64 = 0
+    let part: i32 = 0
+    for i in 0..asked.len {
+        part += asked[i] * row[i].to_i8().to_i32()
+        // 2047 times 127, 4,096 times, still fits.
+        if i % 4096 == 4095 { sum += part.to_i64(); part = 0 }
+    }
+    sum + part.to_i64()
+}
+
+/// The line of a passage to show: one that has the question's words, or else a long one near its middle. Short
+/// ones, such as "Right.", say nothing alone.
+priv fn telling(lines: [Line], at: Passage, worded: [Excerpt]) -> Excerpt {
+    for e in worded { if e.line >= at.from && e.line < at.until { return e.clone() } }
+    let best = at.from
+    let most: f64 = -1.0
+    let middle = (at.from + at.until - 1).to_f64() / 2.0
+    let half = (at.until - at.from).to_f64() / 2.0 + 0.5
+    for i in at.from..at.until {
+        let off = i.to_f64() - middle
+        let value = std.num.min<u64>(spoken(lines[i].text), 40).to_f64() * (1.0 - 0.5 * (if off < 0.0 { 0.0 - off } else { off }) / half)
+        if value > most { most = value; best = i }
+    }
+    Excerpt { line: best, matches: [] }
+}
+
+/// Whether a question says enough to be asked by meaning. If not, the model isn't needed.
+pub fn has_meaning(question: str) -> bool { spoken(question) >= 2 }
+
+/// As `find`, and by meaning too. `asked` is the model's numbers for the question, and `prints` every meeting's
+/// print one after another, `sizes` long each: none for a meeting without one, which its words can still find.
+pub fn find_meant(question: str, asked: [f32], documents: [Document], prints: [u8], sizes: [u64], limit: u64, each: u64) -> Vec<Hit> {
+    if !has_meaning(question) { return find(question, documents, limit, each) }
+    let .Some(way) = small(asked, 2047.0) else { return find(question, documents, limit, each) }
+    let floor = if spoken(question) == 2 { LEAST_BRIEF } else { LEAST }
+    let worded = find(question, documents, RANKED, each)
+    let close: Vec<Near> = []
+    let start: u64 = 0
+    for i in 0..std.num.min<u64>(documents.len, sizes.len) {
+        if sizes[i] > prints.len - start { break }
+        if near(way, i, documents[i].lines.len(), prints[start..start + sizes[i]], each) is .Some(n) {
+            if n.score >= floor { close.push(n) }
+        }
+        start += sizes[i]
+    }
+    close.sort_by({ (a: Near, b: Near) -> std.Ordering =>
+        if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { a.document.cmp(b.document) }
+    })
+    if !close.is_empty() {
+        let least = close[0].score - BEHIND
+        close.retain({ n => n.score >= least })
+    }
+    close.truncate(std.num.min<u64>(RANKED, close.len()))
+    let hits: Vec<Hit> = []
+    for rank in 0..worded.len() {
+        let h = worded[rank]
+        hits.push(Hit { document: h.document, score: h.covered * WORDED / (10 + rank).to_f64(), excerpts: h.excerpts.clone() })
+    }
+    for rank in 0..close.len() {
+        let n = close[rank]
+        let share = 1.0 / (10 + rank).to_f64()
+        let known: Option<u64> = .None
+        for i in 0..hits.len() { if hits[i].document == n.document { known = .Some(i) } }
+        let said: Vec<Excerpt> = if known is .Some(i) { hits[i].excerpts.clone() } else { [] }
+        let shown = excerpts(documents[n.document].lines, n.passages, said, each)
+        if known is .Some(i) {
+            let score = hits[i].score + share
+            hits[i] = Hit { document: n.document, score, excerpts: shown }
+        } else { hits.push(Hit { document: n.document, score: share, excerpts: shown }) }
+    }
+    hits.sort_by({ (a: Hit, b: Hit) -> std.Ordering =>
+        if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { a.document.cmp(b.document) }
+    })
+    hits.truncate(std.num.min<u64>(limit, hits.len()))
+    hits
+}
+
+/// Two by meaning for each one by its words, in the order they were said.
+priv fn excerpts(lines: [Line], close: [(Passage, f64)], worded: [Excerpt], each: u64) -> Vec<Excerpt> {
+    let out: Vec<Excerpt> = []
+    let meant = each - std.num.min<u64>(each / 3, worded.len)
+    for p in close { if out.len() < meant { add(mut out, telling(lines, p.0, worded)) } }
+    for e in worded { if out.len() < each { add(mut out, e) } }
+    for p in close { if out.len() < each { add(mut out, telling(lines, p.0, [])) } }
+    out.sort_by({ (a: Excerpt, b: Excerpt) -> std.Ordering => a.line.cmp(b.line) })
+    out
+}
+
+priv fn add(mut out: Vec<Excerpt>, one: Excerpt) {
+    for e in out { if e.line == one.line { return } }
+    out.push(one.clone())
+}

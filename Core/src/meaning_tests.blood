@@ -1,0 +1,93 @@
+namespace morse.search
+
+priv fn lines(texts: [str]) -> Vec<Line> {
+    let out: Vec<Line> = []
+    for t in texts { out.push(Line { at: .Some(out.len()), speaker: "Priya", text: t.clone() }) }
+    out
+}
+
+priv fn many(words: u64) -> str {
+    let out = ""
+    for _ in 0..words { out.push("word ") }
+    out
+}
+
+test "passages hold every line, overlap by half and never stop" {
+    assert passages([]).is_empty()
+    assert passages(lines(["Hi.", ""])) == [Passage { from: 0, until: 2 }]
+    let long = lines([many(60), many(60), many(60), many(60), many(900), "", many(10)])
+    let list = passages(long)
+    assert list[0] == Passage { from: 0, until: 2 } && list[1] == Passage { from: 1, until: 3 }
+    let held: u64 = 0
+    for p in list { assert p.from <= held && p.until > p.from; held = std.num.max<u64>(held, p.until) }
+    assert held == long.len()
+    assert passage_text(lines(["One  two", "", " three "]), Passage { from: 0, until: 3 }) == "One two three"
+    assert passage_text(long, Passage { from: 4, until: 5 }).len() == 400 * 5 - 1
+}
+
+test "a print fits only its model and what was said" {
+    let said = lines(["We have eleven months left.", "Ok."])
+    let .Some(print) = print_of(said, "one", [0.5, -0.25, 0.0]) else { assert false; return }
+    assert print_fits(said, "one", print.view_of()) && !print_fits(said, "two", print.view_of())
+    assert !print_fits(lines(["We have ten months left.", "Ok."]), "one", print.view_of())
+    assert !print_fits(said, "one", print.view_of()[0..print.len() - 1]) && !print_fits(said, "one", [])
+    // The same words in other lines: what it says is where has moved.
+    let broken = lines(["our current", "burn"])
+    let .Some(old) = print_of(broken, "one", [1.0]) else { assert false; return }
+    assert print_fits(broken, "one", old.view_of()) && !print_fits(lines(["our current burn"]), "one", old.view_of())
+    // Damaged anywhere.
+    for i in 0..print.len() {
+        let bad = std.bytes.Bytes.new()
+        for j in 0..print.len() { bad.push_byte(if i == j { print.view_of()[j] ^ 1u8 } else { print.view_of()[j] }) }
+        assert !print_fits(said, "one", bad.view_of())
+    }
+    assert has_meaning("out of cash") && !has_meaning(" slack ") && !has_meaning("")
+    // Numbers missing, or that point nowhere.
+    assert print_of(said, "one", []) is .None && print_of(said, "one", [0.0, 0.0]) is .None && print_of([], "one", [1.0]) is .None
+    assert print_of(said, "one", [1.0, 0.0 / 0.0]) is .None
+}
+
+test "a question finds what was meant, and words still count" {
+    let money = Document { title: "Money", lines: lines(["Right.", "We have eleven months left at the current burn.", "Ok."]) }
+    let trip = Document { title: "Trip", lines: lines(["Porto is cheaper than Lisbon."]) }
+    let fresh = Document { title: "New", lines: lines(["The runway for the plane is long."]) }
+    let prints = std.bytes.Bytes.new()
+    let sizes: Vec<u64> = []
+    let .Some(a) = print_of(money.lines, "m", [1.0, 0.1, 0.0]) else { assert false; return }
+    let .Some(b) = print_of(trip.lines, "m", [0.0, 0.1, 1.0]) else { assert false; return }
+    prints.push_bytes(a.view_of())
+    prints.push_bytes(b.view_of())
+    sizes.push(a.len())
+    sizes.push(b.len())
+    sizes.push(0)
+    let all = [money, trip, fresh]
+    assert find("when are we out of cash", all, 5, 2).is_empty()
+    let hits = find_meant("when are we out of cash", [1.0, 0.0, 0.1], all, prints.view_of(), sizes, 5, 2)
+    assert hits.len() == 1 && hits[0].document == 0
+    // The line that says something, not the one in the middle by chance.
+    assert hits[0].excerpts[0].line == 1
+    // The last has no print yet.
+    let both = find_meant("how long is the runway", [1.0, 0.0, 0.1], all, prints.view_of(), sizes, 5, 2)
+    assert both.len() == 2 && both[0].document == 0 && both[1].document == 2
+    // One word is most likely an app, and two have to be closer.
+    assert find_meant("cash", [1.0, 0.0, 0.1], all, prints.view_of(), sizes, 5, 2).is_empty()
+    assert find_meant("out of cash", [1.0, 0.9, 0.0], all, prints.view_of(), sizes, 5, 2).len() == 1
+    assert find_meant("no cash", [1.0, 1.1, 0.0], all, prints.view_of(), sizes, 5, 2).len() == 1
+    assert find_meant("no cash", [1.0, 1.25, 0.0], all, prints.view_of(), sizes, 5, 2).is_empty()
+    // Far from anything said, or another model's question.
+    assert find_meant("zebras at the zoo", [0.0, 1.0, 0.0], all, prints.view_of(), sizes, 5, 2).is_empty()
+    assert find_meant("Porto or Lisbon then", [1.0], all, prints.view_of(), sizes, 5, 2).len() == 1
+    assert find_meant("Porto", [], all, [], [], 5, 2).len() == 1
+    // A print that was cut short counts as none.
+    assert find_meant("when are we out of cash", [1.0, 0.0, 0.1], all, prints.view_of()[0..a.len() - 1], sizes, 5, 2).is_empty()
+}
+
+test "a passage that has the question's words shows the line with them" {
+    let doc = Document { title: "Shed", lines: lines(["It was a very long talk about the garden and the shed and so on.", "Zebra paint is forty.", "Yes."]) }
+    let .Some(p) = print_of(doc.lines, "m", [1.0, 0.0]) else { assert false; return }
+    let hits = find_meant("what does zebra paint cost", [1.0, 0.0], [doc], p.view_of(), [p.len()], 3, 2)
+    assert hits.len() == 1 && hits[0].excerpts.len() >= 1
+    let found = false
+    for e in hits[0].excerpts { if e.line == 1 { found = !e.matches.is_empty() } }
+    assert found
+}

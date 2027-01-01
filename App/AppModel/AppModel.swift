@@ -188,6 +188,7 @@ final class AppModel {
         localFiles.onEnabledChange = { [weak self] enabled in
             self?.library.searchEnabled = enabled
         }
+        localFiles.onEncoderChange = { [weak self] ready in self?.searchMeetings(byMeaning: ready) }
         if active { localFiles.startWatching() }
         if active { dictation.quiet = QuietSound(defaults: AppDefaults.shared) }
         if active { listenForAgents() }
