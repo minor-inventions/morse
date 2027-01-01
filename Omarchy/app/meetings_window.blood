@@ -169,7 +169,7 @@ priv fn progress(mut v: ui.View<BookAction>, b: Book) {
         }
         book_text(mut v, "exit", "Closing this window discards the recording.", t.ink.with_alpha(0.8), 13.0)
     } else if b.stage == .Ended {
-        book_text(mut v, "ended", "Audio disconnected. Recording stopped.", t.ink, 18.0)
+        book_text(mut v, "ended", "Recording stopped.", t.ink, 18.0)
         control(mut v, "save", "Transcribe recording", t, true, .Stop)
         control(mut v, "discard", "Discard recording", t, false, .Cancel)
         book_text(mut v, "exit", "Closing this window discards the recording.", t.ink, 13.0)
@@ -365,6 +365,16 @@ priv fn step(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: Book) -
     true
 }
 
+@derive(Copy, Eq)
+pub enum Next { Save, End }
+
+/// What a recording does without being told to: it's `over` when the call it was accepted for ended, or nobody
+/// was heard for long. While the user is asked whether to discard it, it stops and leaves that to them.
+pub fn by_itself(stage: Stage, asking: bool, accepted: bool, over: bool) -> Option<Next> {
+    if stage == .Recording && over { return .Some(if asking { .End } else { .Save }) }
+    if stage == .Ended && accepted && !asking { .Some(.Save) } else { .None }
+}
+
 priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: Book) -> bool
     needs { ui.WindowHost, std.sys.Process, std.sys.Clock, std.sys.Fs } {
     let summary = b.action is .Summary
@@ -475,13 +485,18 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
             scene.invalidate()
         }
         // The user said yes to this call, so its end is the end of the notes, as on the Mac.
-        if take != 0 && b.action is .None {
-            let over = call.look(sound & 1 != 0, sound & 2 != 0, false, std.sys.Clock.now() / 1_000_000) is .Some(_)
-            if over && b.stage == .Recording || b.stage == .Ended { b.action = .Stop }
+        if b.action is .None {
+            let now_ms = std.sys.Clock.now() / 1_000_000
+            if louder != loud { loud = louder; loud_ms = now_ms }
+            let over = take != 0 && call.look(sound & 1 != 0, sound & 2 != 0, false, now_ms) is .Some(_)
+            let next = by_itself(b.stage, b.confirm, take != 0, over || morse.call.forgotten(loud_ms, now_ms))
+            if next == .Some(.Save) { b.action = .Stop }
+            if next == .Some(.End) {
+                let _ = try child.write_all(std.bytes.of_str("end\n"))
+                b.stage = .Ended
+                scene.invalidate()
+            }
         }
-        let now_ms = std.sys.Clock.now() / 1_000_000
-        if louder != loud { loud = louder; loud_ms = now_ms }
-        if b.stage == .Recording && b.action is .None && morse.call.forgotten(loud_ms, now_ms) { b.action = .Stop }
         if b.seconds != next { b.seconds = next; scene.invalidate() }
     }
     let result: Option<std.sys.Exit> = try child.wait()

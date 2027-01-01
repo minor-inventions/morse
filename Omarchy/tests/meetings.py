@@ -79,10 +79,29 @@ class Recording(unittest.TestCase):
     def test_someone_to_hear_is_said_now_and_then(self):
         quiet, talk = (meetings.array.array("h", [level] * 1600).tobytes() for level in (150, -250))
         loud = meetings.Loud(0.006)
-        heard = [loud.hear(chunk, now) for chunk, now in
-                 ((quiet, 1), (talk, 2), (talk, 3), (quiet, 40), (b"", 41), (talk + b"1", 42))]
-        self.assertEqual(heard, [False, True, False, False, False, True])
-        self.assertFalse(meetings.Loud(0).hear(talk, 1))
+        loud.hear("mic", quiet)
+        self.assertFalse(loud.due(1))
+        # A short word in a long read, which arrives in odd pieces.
+        sound = quiet * 2 + talk + quiet * 9
+        loud.hear("mic", sound[:7001])
+        loud.hear("call", quiet)
+        loud.hear("mic", sound[7001:])
+        self.assertTrue(loud.due(2))
+        self.assertFalse(loud.due(3))
+        # Said too soon to tell again, and then nothing more comes.
+        loud.hear("call", talk)
+        self.assertFalse(loud.due(31.9))
+        self.assertTrue(loud.due(32))
+        self.assertFalse(loud.due(90))
+        # In pieces shorter than what's judged, and never one side's with the other's.
+        loud.hear("mic", talk[:1601])
+        loud.hear("call", talk[:1599])
+        self.assertFalse(loud.due(100))
+        loud.hear("mic", talk[1601:])
+        self.assertTrue(loud.due(100))
+        off = meetings.Loud(0)
+        off.hear("mic", talk)
+        self.assertFalse(off.due(1))
 
     def test_an_accepted_call_must_still_be_the_same_app(self):
         def nodes(*streams, state="running"):
@@ -185,6 +204,16 @@ print('[0:00.0] Track ' + marker.decode())""",
                 if action != "save":
                     self.assertFalse(library.exists())
             self.assertTrue(output.startswith("writing\n"))
+            # The window ends it, and the user decides. A second end isn't an answer.
+            with subprocess.Popen([sys.executable, "-I", meetings.__file__, "record", str(library), "12", "11"],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as p:
+                self.assertEqual(p.stdout.readline(), "ready\n")
+                p.stdin.write("end\n")
+                p.stdin.flush()
+                self.assertEqual(p.stdout.readline(), "ended\n")
+                output, _ = p.communicate("end\nsave\n", timeout=5)
+                self.assertTrue(output.startswith("writing\n"))
+            (library / output.splitlines()[-1]).unlink()
             saved, = library.iterdir()
             self.assertEqual(json.loads(saved.read_text()), {"mic": "[0:00.0] Track 11\n", "call": "[0:00.0] Track 12\n"})
 

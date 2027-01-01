@@ -226,19 +226,31 @@ class CallSound:
 
 
 class Loud:
-    """Says that someone can be heard, once in a while, so a recording nobody is in can end. Never what was heard."""
+    """Says that someone could be heard, once in a while, so a recording nobody is in can end. Never what was heard."""
     EVERY = 30
+    # 100 ms of 16 kHz mono, two bytes a sample.
+    FRAME = 3200
 
     def __init__(self, level):
-        self.floor = (level * 32768) ** 2
+        self.floor = (level * 32768) ** 2 * self.FRAME / 2
+        self.rest = {}
+        self.heard = False
         self.told = -self.EVERY
 
-    def hear(self, chunk, now):
-        if not self.floor or now - self.told < self.EVERY:
+    def hear(self, side, chunk):
+        sound = self.rest.get(side, b"") + chunk
+        whole = len(sound) // self.FRAME * self.FRAME
+        self.rest[side] = sound[whole:]
+        for at in range(0, whole, self.FRAME):
+            # Once is enough until it's told.
+            if self.heard or not self.floor:
+                return
+            self.heard = sum(s * s for s in array.array("h", sound[at:at + self.FRAME])) >= self.floor
+
+    def due(self, now):
+        if not self.heard or now - self.told < self.EVERY:
             return False
-        samples = array.array("h", chunk[:len(chunk) // 2 * 2])
-        if not samples or sum(s * s for s in samples) < self.floor * len(samples):
-            return False
+        self.heard = False
         self.told = now
         return True
 
@@ -274,6 +286,16 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
             if side == "mic":
                 mic_fd = child.stdout.fileno()
         ready = False
+
+        def ended():
+            # Stop every source before waiting for the window's decision.
+            stack.close()
+            print("ended", flush=True)
+            while True:
+                command = sys.stdin.buffer.raw.readline()
+                if command not in (b"mute\n", b"unmute\n", b"end\n"):
+                    return command == b"save\n"
+
         deadline = time.monotonic() + 6
         while True:
             if not ready and time.monotonic() > deadline:
@@ -281,6 +303,8 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
             if sound and sound.now != told:
                 told = sound.now
                 print(f"sound {told}", flush=True)
+            if loud.due(time.monotonic()):
+                print("loud", flush=True)
             for key, _ in events.select(0.25):
                 if key.data is None:
                     command = sys.stdin.buffer.raw.readline()
@@ -288,6 +312,8 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
                         gate.manual = command == b"mute\n"
                         gate.apply(audio["mic"], mic_fd)
                         continue
+                    if ready and command == b"end\n":
+                        return ended()
                     return ready and command == b"save\n"
                 chunk = os.read(key.fd, 65536)
                 if key.data == "watch":
@@ -314,16 +340,9 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
                 if not chunk:
                     if not ready:
                         raise OSError("Audio unavailable")
-                    # Stop every source before waiting for the window's decision.
-                    stack.close()
-                    print("ended", flush=True)
-                    while True:
-                        command = sys.stdin.buffer.raw.readline()
-                        if command not in (b"mute\n", b"unmute\n"):
-                            return command == b"save\n"
+                    return ended()
                 # Before the mute: someone who talks to others in the room is still there.
-                if loud.hear(chunk, time.monotonic()):
-                    print("loud", flush=True)
+                loud.hear(key.data, chunk)
                 if len(audio) > 1 and not audio[key.data].tell():
                     audio[key.data].write(bytes(leading_silence(time.monotonic() - start, len(chunk))))
                 audio[key.data].write(gate.filter(chunk) if key.data == "mic" else chunk)
