@@ -326,7 +326,7 @@ def upload(github, tag, title, notes, files, prerelease=False, latest=False):
     if found is None:
         refs = json.loads(github("api", f"repos/{REPO}/git/matching-refs/tags/{tag}"))
         if any(ref["ref"] == f"refs/tags/{tag}" for ref in refs):
-            raise ValueError(f"{tag} was published and lost its release. Never reuse it: build a new commit")
+            raise ValueError(f"{tag} was published and lost its release. Never reuse it: ship a later beta, or a later stable version")
         github("release", "create", tag, "--repo", REPO, "--draft", *(["--prerelease"] if prerelease else []),
                "--title", title, "--notes", notes or title, *map(str, files))
         for seconds in range(6):  # a new draft can take a moment to be listed
