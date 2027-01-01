@@ -297,10 +297,11 @@ pub fn present(path: str, executable: bool = false) -> bool needs { std.sys.Fs }
 }
 
 priv fn installed(mut p: Panel, dir: str) needs { std.sys.Fs, std.sys.Env } {
-    let path = std.sys.Env.var("MORSE_MODEL") ?? "$dir/cohere-nano.gguf"
+    let models = std.sys.Env.var("MORSE_MODELS") ?? dir
+    let path = std.sys.Env.var("MORSE_MODEL") ?? "$models/cohere-nano.gguf"
     p.speech = present(path)
-    p.gemma = present("$dir/gemma.gguf")
-    p.cleaner = present("$dir/openwhispr-small.gguf") && present("$dir/cleaner/morse-cleaner", true)
+    p.gemma = present("$models/gemma.gguf")
+    p.cleaner = present("$models/openwhispr-small.gguf") && present("$dir/cleaner/morse-cleaner", true)
 }
 
 priv fn microphones() -> Vec<InputDevice> needs { std.sys.Process } {
@@ -419,7 +420,8 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
             }
         }
         .Fetch { model } => {
-            if success("systemd-run", ["--user", "--collect", "--unit=morse-download-$model", "--setenv=MORSE_HOME=$dir", "$dir/morse-model", model.clone()]) {
+            let models = std.sys.Env.var("MORSE_MODELS") ?? dir
+            if success("systemd-run", ["--user", "--collect", "--unit=morse-download-$model", "--setenv=MORSE_MODELS=$models", "$dir/morse-model", model.clone()]) {
                 p.downloading = model.clone()
                 p.notice = "Downloading and verifying the model…"
             } else { p.notice = "Could not start download. Check your installation." }

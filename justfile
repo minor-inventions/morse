@@ -42,12 +42,19 @@ development:
 stable beta notes="/dev/null":
     @notes=$(cat {{quote(notes)}}) && scripts/dispatch.sh stable.yml -f beta={{quote(beta)}} -f notes="$notes"
 
+# Build the signed Omarchy beta of main, or promote a tested beta without rebuilding.
+omarchy-beta:
+    @scripts/dispatch.sh omarchy.yml
+
+omarchy-stable beta:
+    @scripts/dispatch.sh omarchy.yml -f beta={{quote(beta)}}
+
 # Generate Morse.xcodeproj from project.yml
 gen: (_gen "debug")
 
 _gen destination: _core
     scripts/seed-packages.sh {{destination}}
-    xcodegen generate --quiet
+    MORSE_VERSION="$(cat VERSION)" xcodegen generate --quiet
 
 # After changing dependencies (Packages/MorseKit/Package.swift, or packages in
 # project.yml): re-pin them all in Packages/MorseKit/Package.resolved, and commit it.

@@ -65,4 +65,24 @@ expect false "$notes" "$notes" 4      # Markdown anywhere doesn't count
 if "$ship" "$c4" "$c4" abc >/dev/null 2>&1; then echo "beta-ship accepted a bad beta number"; exit 1; fi
 if "$ship" "$c4" "$c4" 9 >/dev/null 2>&1; then echo "beta-ship shipped below a newer published beta"; exit 1; fi
 : "$c1" "$s1"
-echo "beta-ship: 23 cases pass"
+linux=$(commit Omarchy/app/main.blood)
+both=$(commit Core/words.blood)
+mac=$(commit App/New.swift)
+version=$(commit VERSION)
+expect false "$linux" "$linux" 6
+expect true "$both" "$mac" 7 omarchy
+expect false "$mac" "$mac" 8 omarchy
+expect false "$c4" "$c4" 3 omarchy
+expect true "$linux" "$linux" 6 omarchy
+expect true "$version" "$version" 9 omarchy
+expect true "$version" "$version" 9
+starter=$(commit Packages/MorseKit/Sources/MorseDictation/Resources/starter-words.txt)
+expect true "$starter" "$starter" 10 omarchy
+expect true "$starter" "$starter" 10
+notes=$(dirname "$ship")/release-notes.sh
+"$notes" omarchy HEAD > notes
+grep -q '^Shared$' notes
+grep -q '^Omarchy$' notes
+grep -q 'Core/words.blood' notes
+! grep -q 'App/New.swift' notes || exit 1
+echo "beta-ship: routing and notes passed"

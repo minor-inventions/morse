@@ -111,7 +111,7 @@ before using Morse with sensitive information.
 ## Build from source
 
 For Omarchy, see the [source build and setup guide](Omarchy/README.md) for local dictation and
-meeting notes. The Omarchy app is unreleased.
+meeting notes. The Omarchy app is unreleased. You can [test the Arch package locally](Omarchy/README.md#test-an-arch-package).
 
 ### Mac
 

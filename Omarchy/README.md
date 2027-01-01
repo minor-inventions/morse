@@ -1,7 +1,7 @@
 # Morse for Omarchy
 
 Local dictation and meeting notes on Omarchy. Hold the key to dictate into the front window. Choose Meetings in the sidebar to record a conversation.
-Not released, and there's no package yet.
+Public packages have not launched yet. See the [release process](../docs/RELEASING.md#omarchy).
 
 `app/` contains the Blood app, including settings, the pill, the microphone, pasting, the Meetings page and Morse's shared rules from
 `Core/`. `ears.c` passes sound to the speech engine, [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp),
@@ -19,6 +19,25 @@ omarchy default dictation morse     # or Setup > Defaults > Dictation
 The last line gives Morse Omarchy's dictation keys (Alt+Space to start and stop, or hold Right Alt) and
 starts it at login. `omarchy default dictation superwhisper` goes back, then
 `systemctl --user disable --now morse-dictation` stops it starting. `./install.sh --remove` takes it out.
+
+## Test an Arch package
+
+After `./build.sh`, run the following from this directory. This uses a temporary home and
+test signing key. It does not install anything or change the running service.
+
+```sh
+beta=$(cd .. && python3 scripts/omarchy_release.py preview)
+./packaging/build.sh "${beta#beta=}"
+(cd .. && python3 Omarchy/packaging/rehearse.py "${beta#beta=}")
+```
+
+The package puts binaries in `/usr/lib/morse` and commands in `/usr/bin`.
+Models stay in `~/.local/share/morse`. A source installation can shadow the packaged commands
+and service. Before switching, stop dictation while idle and move the user-installed
+`morse`, `omarchy-dictation-morse` and `omarchy-install-dictation-morse` commands and
+the user service aside. Keep the models, configuration and meetings. After installation
+choose `omarchy default dictation morse` to set up downloads and shortcuts.
+Restart the service after an upgrade when you are done recording.
 
 ## Settings
 

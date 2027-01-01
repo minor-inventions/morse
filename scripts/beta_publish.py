@@ -121,10 +121,13 @@ def parse_version(text):
     return tuple(map(int, text.split(".")))
 
 
-def next_version(marketing, tags):
-    """MARKETING_VERSION from project.yml, unless a stable release of it or later is out:
+def next_version(marketing, tags, prefix="v"):
+    """Shared VERSION, unless a stable release of it or later is out:
     then the patch after the newest, so betas never need a manual bump."""
-    released = [parse_version(t[1:]) for t in tags if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", t)]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", marketing):
+        raise ValueError("Expected a three-part VERSION")
+    released = [parse_version(t[len(prefix):]) for t in tags
+                if re.fullmatch(re.escape(prefix) + r"[0-9]+\.[0-9]+\.[0-9]+", t)]
     wanted = parse_version(marketing)
     if not released or max(released) < wanted:
         return marketing
@@ -143,18 +146,26 @@ def released_version(stable):
 def beta_version(root=Path("."), stable=None):
     """The next beta of HEAD. Past both this repository's tags and the stable feed, so a
     stable release whose tag step failed still moves betas on."""
-    text = (root / "project.yml").read_text()
-    marketing, = re.findall(r'^ *MARKETING_VERSION: *"([0-9]+\.[0-9]+\.[0-9]+)"$', text, re.M)
-    git = lambda *args: subprocess.check_output(["git", "-C", str(root), *args], text=True)
-    count = git("rev-list", "--count", "HEAD").strip()
     if stable is None:
         stable = urllib.request.urlopen(f"https://github.com/{REPO}/releases/latest/download/appcast.xml",
                                         timeout=60).read()
-    tags = git("tag", "-l", "v*").split() + [f"v{released_version(stable)}"]
-    return f"{next_version(marketing, tags)}-beta.{count}"
+    return platform_version(root, "v", released_version(stable))
 
 
-def publish(folder, version, build, github=gh, track="beta"):
+def platform_version(root, prefix, stable=None):
+    """Both targets count the same history. Each advances past its own stable releases."""
+    marketing = (root / "VERSION").read_text().strip()
+    git = lambda *args: subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+    if git("rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("Need full history for release numbering")
+    count = git("rev-list", "--count", "HEAD")
+    tags = git("tag", "-l", prefix + "*").split()
+    if stable:
+        tags.append(prefix + stable)
+    return f"{next_version(marketing, tags, prefix)}-beta.{count}"
+
+
+def publish(folder, version, build, github=gh, track="beta", notes=""):
     path = DEVELOPMENT_FEED if track == "development" else FEED
     if track == "development":
         require_requested_run()
@@ -171,15 +182,9 @@ def publish(folder, version, build, github=gh, track="beta"):
     if parse_version(released) >= parse_version(version.split("-")[0]):
         raise ValueError(f"Morse {released} is already out, so this beta can't become it")
     github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}",
-           "--prerelease", "--latest=false", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
-    try:
-        advance_feed(github, xml, version, sha, path)
-    except Exception:
-        # Take it down so a rerun can publish this version again, but only once the feed is
-        # known not to offer it. A failed read raises here and leaves it up.
-        if beta_feed(github, path)[1] != xml:
-            github("release", "delete", f"v{version}", "--repo", REPO, "--cleanup-tag", "--yes")
-        raise
+           "--prerelease", "--latest=false", "--notes", notes or f"Morse {version}", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
+    # A feed outage must never free a published tag for a different binary.
+    advance_feed(github, xml, version, sha, path)
 
 
 def previous_sha(github, xml, path):
@@ -333,7 +338,12 @@ if __name__ == "__main__":
         if track not in ("development", "beta") or not name.endswith(f"-{track}.{count}"):
             sys.exit("Expected a prerelease for this commit and track")
         build = f"{count}.2" if track == "development" else f"{count}.1"
-        (publish if mode == "publish" else validate)(Path(".build/release") / name, name, build, track=track)
+        folder = Path(".build/release") / name
+        if mode == "publish":
+            notes = subprocess.check_output(["scripts/release-notes.sh", "mac", "HEAD"], text=True)
+            publish(folder, name, build, track=track, notes=notes)
+        else:
+            validate(folder, name, build, track=track)
     elif mode == "check-beta":  # check-beta <folder> <beta>: the downloaded beta's files
         folder, name = args
         item = ET.fromstring(validate(Path(folder), name, beta_fields(name)[1])).find("./channel/item")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Used by both the installer and the settings window.
 set -euo pipefail
-home=${MORSE_HOME:-$HOME/.local/share/morse}
+home=${MORSE_MODELS:-${MORSE_HOME:-$HOME/.local/share/morse}}
 mkdir -p "$home"
 case ${1:-} in
 nano)

@@ -233,7 +233,7 @@ def app_home():
 def record(root, call, mic, follow=""):
     home = app_home()
     env = dict(os.environ, LD_LIBRARY_PATH=str(home / "lib"))
-    env.setdefault("MORSE_MODEL", str(home / "cohere-nano.gguf"))
+    env.setdefault("MORSE_MODEL", str(Path(os.environ.get("MORSE_MODELS", home)) / "cohere-nano.gguf"))
     if not Path(env["MORSE_MODEL"]).is_file():
         raise FileNotFoundError
     chosen, monitor = select(call, mic, follow)
@@ -268,7 +268,7 @@ def chunks(text, limit):
 
 
 def summarize(home, text):
-    model = home / "gemma.gguf"
+    model = Path(os.environ.get("MORSE_MODELS", home)) / "gemma.gguf"
     lib = str(home / "cleaner/lib")
     env = dict(os.environ, LD_LIBRARY_PATH=lib, MORSE_LLAMA_LIB=lib)
     parts = chunks(text, 1900)

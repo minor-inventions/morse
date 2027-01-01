@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# omarchy:summary=Set up the packaged Morse for this user
+set -eu
+app=/usr/lib/morse
+config=${XDG_CONFIG_HOME:-$HOME/.config}
+if [[ -e "$config/systemd/user/morse-dictation.service" || -e "$HOME/.local/bin/morse" ]]; then
+    echo "Move the source installation's user service and commands aside first. Keep your models and settings." >&2
+    exit 1
+fi
+"$app/morse-model" nano
+if [[ ${MORSE_CLEANUP:-} != off ]]; then "$app/morse-model" edit; fi
+mkdir -p "$config/morse"
+if [[ ! -e "$config/morse/shortcuts.lua" ]]; then
+    ln -s "$app/shortcuts.lua" "$config/morse/shortcuts.lua"
+fi
+systemctl --user daemon-reload
+exec "$app/enable"

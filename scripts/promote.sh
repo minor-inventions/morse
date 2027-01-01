@@ -109,9 +109,14 @@ hdiutil detach -quiet "$mount"
 echo "  Notarized, Developer ID, team $TEAM_ID, build $build"
 
 step "Writing the stable feed"
+if ! grep -q '[^[:space:]]' "$notes"; then
+    notes="$work/notes.md"
+    scripts/release-notes.sh mac "$commit" > "$notes"
+fi
 out=".build/stable/$version"
 rm -rf "$out" && mkdir -p "$out"
 cp "$dmg" "$out/Morse.dmg"
+cp "$notes" "$out/notes.md"
 python3 scripts/beta_publish.py stable-feed "$work/beta/appcast.xml" "$beta" "$notes" > "$out/appcast.xml"
 "$sparkle_bin/sign_update" "${key_args[@]}" "$out/appcast.xml"
 "$sparkle_bin/sign_update" "${key_args[@]}" --verify "$out/appcast.xml" >/dev/null || fail "The feed's signature doesn't verify"

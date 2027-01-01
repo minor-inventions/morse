@@ -53,6 +53,8 @@ for splitting audio at pauses, editing the dictionary and reacting to the pointe
 The Meetings page detects possible calls and can follow mute changes
 that the call app publishes to PipeWire. Users can mute Morse directly and request an offline
 summary from an optional Gemma download.
+Omarchy shares the Mac source build number. Arch packages have independent beta and stable
+tags and are still in testing.
 Search starts with names and exact words. Insights follows later. Apple Photos and Apple Intelligence stay Mac-only.
 
 ## Not now
