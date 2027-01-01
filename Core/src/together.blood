@@ -18,7 +18,7 @@ pub fn together(call: [Said], mic: [Said], alone: bool) -> Vec<Vec<u64>> {
     let order: Vec<u64> = []
     if !alone { for i in 0..call.len { order.push(i) } }
     let heard: Vec<Vec<str>> = []
-    for line in call { heard.push(words(line.text)) }
+    for line in call { heard.push(morse.text.bare_words(line.text)) }
     for i in 0..mic.len { if !echo(mic[i], call, heard, alone) { order.push(call.len + i) } }
     order.sort_by({ (a: u64, b: u64) -> std.Ordering =>
         let first = item(call, mic, a).start
@@ -52,7 +52,7 @@ priv fn item(call: [Said], mic: [Said], i: u64) -> view Said from { call, mic } 
 
 /// Whether the microphone heard `line` from the call. `heard` has the words of each of its lines.
 priv fn echo(line: Said, call: [Said], heard: [Vec<str>], even_short: bool) -> bool {
-    let mine = words(line.text)
+    let mine = morse.text.bare_words(line.text)
     if mine.is_empty() { return true }
     // "Yeah" is on both sides of every call. Too short to tell, so it stays.
     if mine.len() < 3 && !even_short { return false }
@@ -74,16 +74,4 @@ priv fn echo(line: Said, call: [Said], heard: [Vec<str>], even_short: bool) -> b
     }
     // Three in five: a speech model hears the two copies a little differently.
     shared * 5 >= mine.len() * 3
-}
-
-priv fn words(text: str) -> Vec<str> {
-    let out: Vec<str> = []
-    let word = ""
-    for c in morse.text.canonical(morse.text.lower(text)).chars() {
-        // Either apostrophe is part of a word.
-        if c == 39 || c == 8217 { word.push("'") } else if c != 95 && morse.text.is_word(c) { std.text.push_char(mut word, c) }
-        else if !word.is_empty() { out.push(std.mem.replace(mut word, "")) }
-    }
-    if !word.is_empty() { out.push(word) }
-    out
 }

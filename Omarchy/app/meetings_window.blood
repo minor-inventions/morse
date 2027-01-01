@@ -298,7 +298,7 @@ priv fn show_meeting(mut b: Book, name: str) needs { std.sys.Fs } {
     b.doc = move doc
     b.draft = b.doc.note.clone()
     b.page = 0
-    b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic)
+    b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic, true)
 }
 
 priv fn new_page(mut b: Book) needs { std.sys.Fs } {
@@ -523,7 +523,7 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
                 note: "Send the build tomorrow afternoon.",
             }
             b.draft = b.doc.note.clone()
-            b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic)
+            b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic, true)
         }
         scene.invalidate()
         let frame = scene.step_host_with(b, mut win, draw_book)

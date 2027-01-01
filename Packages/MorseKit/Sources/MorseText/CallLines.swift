@@ -28,8 +28,10 @@ public enum CallLines {
         var result = Core.result("call lines", room: (call.count + mic.count) * 8 + 4) {
             morse_text_together(bytes, bytes.count, alone ? 1 : 0, $0, $1)
         }
-        return result?.list { $0.list { $0.number() } }
-            // Everything, rather than lose something said.
-            ?? (alone ? call.count..<call.count + mic.count : 0..<call.count + mic.count).map { [$0] }
+        if let lines = result?.list({ $0.list { $0.number() } }) { return lines }
+        // Everything, rather than lose something said.
+        let all = call + mic
+        return all.indices.filter { !alone || $0 >= call.count }
+            .sorted { (all[$0].start, $0) < (all[$1].start, $1) }.map { [$0] }
     }
 }

@@ -8,12 +8,20 @@ pub struct Turn {
 }
 
 /// Both sides of a recording in order, without what the microphone heard of the call. Each track is lines such as
-/// "[1:02.3-1:05.0] Hello". Older ones don't say when a line ended.
-pub fn timeline(call: str, mic: str) -> Vec<Turn> {
+/// "[1:02.3-1:05.0] Hello". Older ones don't say when a line ended. `whole` joins what a speaker said in one go,
+/// to read. Otherwise each piece keeps its own time.
+pub fn timeline(call: str, mic: str, whole: bool) -> Vec<Turn> {
     let them = said(call, "Them")
     let you = said(mic, "You")
     let result: Vec<Turn> = []
     for line in together(them, you, false) {
+        if !whole {
+            for i in line {
+                let piece = item(them, you, i)
+                result.push(Turn { stamp: stamp(piece.start), speaker: piece.speaker.clone(), text: piece.text.clone() })
+            }
+            continue
+        }
         let text = ""
         for i in line {
             if !text.is_empty() { text.push(" ") }
@@ -35,8 +43,8 @@ priv fn said(track: str, speaker: str) -> Vec<Said> {
         let text = line[close + 2..line.len()].clone()
         let .Some(start) = milliseconds(times[0..dash]) else { continue }
         // About what it takes to say that much, if nobody noted the end. Too long would lose what the user said next.
-        let end = start + words(text).len() * 300
-        if dash < times.len() { end = milliseconds(times[dash + 1..times.len()]) ?? end }
+        let end = start + morse.text.bare_words(text).len() * 300
+        if dash < times.len() { if milliseconds(times[dash + 1..times.len()]) is .Some(noted) { if noted >= start { end = noted } } }
         result.push(Said { start, end, speaker: speaker.clone(), text })
     }
     result
@@ -55,6 +63,7 @@ priv fn milliseconds(stamp: str) -> Option<u64> {
     let minutes = number(stamp[0..colon])?
     let seconds = number(stamp[colon + 1..colon + 3])?
     let tenths = number(stamp[colon + 4..colon + 5])?
+    if seconds > 59 { return .None }
     .Some(minutes * 60_000 + seconds * 1000 + tenths * 100)
 }
 

@@ -42,6 +42,19 @@ priv fn asked(args: [str]) -> (u8, str, str) needs { std.sys.Env, std.sys.Fs, st
     (status, std.sys.Stdio.Capture.stdout_text()?, std.sys.Stdio.Capture.stderr_text()?)
 }
 
+test "a moment in a long stretch of speech is found at its own time" {
+    provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture, Linux } {
+        std.sys.Env.Test.set("XDG_STATE_HOME", "/state")
+        std.sys.Fs.make_dir_all(OMARCHY)?
+        std.sys.write_text("$OMARCHY/2026-12-16 14.00.00-ab12cd34.json",
+            r#"{"call":"[0:55.0-1:00.5] About the launch.\n[1:01.0-1:04.0] It is delayed until next Friday.\n","mic":"[1:01.3-1:04.2] it is delayed until next friday\n"}"#)?
+        let (_, near, _) = asked(["show", "ab12cd34", "--at", "2:00"])?
+        assert near.contains("01:01  Them: It is delayed") && !near.contains("You")
+        let (_, all, _) = asked(["show", "ab12cd34"])?
+        assert all.contains("2 min") && all.contains("00:55  Them: About the launch.\n")
+    }
+}
+
 test "searches and shows Omarchy's meetings" {
     provide { std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture, Linux } {
         std.sys.Env.Test.set("XDG_STATE_HOME", "/state")
