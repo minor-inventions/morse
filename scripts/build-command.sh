@@ -23,6 +23,10 @@ cp -r Core "$work/morse"
 sed '/toolchain:/d' Core/package.blood >"$work/morse/package.blood"
 echo "Workspace { members: [\"command\", \"morse\"], toolchain: \"$version\" }" >"$work/workspace.blood"
 printf 'namespace morse_command\n\npub const VERSION: str = "%s"\n' "$(tr -d '[:space:]' <VERSION)" >"$work/command/version.blood"
+# A Mac build reads the library of the app it goes into. Builds outside a release are Morse Dev.
+bundle=""
+[[ $platform != macos-* ]] || bundle=${PRODUCT_BUNDLE_IDENTIFIER:-fyi.savi.morse.dev}
+printf 'pub const BUNDLE: str = "%s"\n' "$bundle" >>"$work/command/version.blood"
 cd "$work"
 if [[ $out == test ]]; then
     "$blood" check command

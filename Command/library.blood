@@ -13,7 +13,13 @@ pub struct Meeting {
     lines: Vec<morse.search.Line>
 }
 
-pub struct Library { meetings: Vec<Meeting>, unreadable: u64 }
+pub struct Library {
+    meetings: Vec<Meeting>
+    /// The names of those that couldn't be read.
+    unreadable: Vec<str>
+    /// The folder is there and couldn't be opened, so nobody knows what's in it.
+    closed: bool = false
+}
 
 pub enum Kind { Mac, Omarchy }
 
@@ -41,24 +47,28 @@ priv struct OmarchyFile { call: str = "", mic: str = "", note: str = "", summary
 
 /// Every meeting in `root`, newest first. Reads them afresh, so a deleted one is gone at once.
 pub fn read(root: str, kind: Kind) -> Library needs { std.sys.Fs, Place } {
-    let out = Library { meetings: [], unreadable: 0 }
-    let items = std.sys.Fs.list(root) catch { _ => return out }
+    let out = Library { meetings: [], unreadable: [] }
+    let items = std.sys.Fs.list(root) catch { err => {
+        // No folder means no meetings yet.
+        out.closed = !(err.kind is .NotFound)
+        return out
+    } }
     let names: Vec<(str, str)> = []
     for item in items {
         match kind {
-            .Mac => if item.name.len() == 36 { names.push((item.name.clone(), "$root/${item.name}/meeting.json")) },
-            .Omarchy => if omarchy_name(item.name) { names.push((item.name.clone(), "$root/${item.name}")) },
+            .Mac => if mac_name(item.name) { names.push((item.name.clone(), "$root/${item.name}/meeting.json")) },
+            .Omarchy => if omarchy_name(item.name) { names.push((item.name[0..28].clone(), "$root/${item.name}")) },
         }
     }
     for pair in names {
         let raw = std.sys.Fs.read_regular_bounded_nofollow(pair.1, LARGEST) catch {
             _ => {
-                out.unreadable = out.unreadable + 1
+                out.unreadable.push(pair.0.clone())
                 continue
             }
         }
         let made = match kind { .Mac => mac(pair.0, raw.view_of()), .Omarchy => omarchy(pair.0, raw.view_of()) }
-        if made is .Some(meeting) { out.meetings.push(meeting) } else { out.unreadable = out.unreadable + 1 }
+        if made is .Some(meeting) { out.meetings.push(meeting) } else { out.unreadable.push(pair.0.clone()) }
     }
     out.meetings.sort_by({ (a: Meeting, b: Meeting) -> std.Ordering =>
         if a.started == b.started { std.bytes.cmp(b.name, a.name) } else { std.bytes.cmp(b.started, a.started) }
@@ -68,18 +78,23 @@ pub fn read(root: str, kind: Kind) -> Library needs { std.sys.Fs, Place } {
 
 priv fn mac(name: str, raw: [u8]) -> Option<Meeting> needs { Place } {
     let file = std.json.decode_bytes<MacFile>(raw) catch { _ => return .None }
+    // A date no clock can show isn't one this app saved.
+    if !(file.started > -60000000000.0 && file.started < 60000000000.0) { return .None }
     let lines: Vec<morse.search.Line> = []
     for line in file.transcript {
-        let at = std.num.max<f64>(line.start, 0.0).to_u64()
+        let at = whole(line.start)
         lines.push(morse.search.Line { at: .Some(at), speaker: line.speaker.clone(), text: line.text.clone() })
     }
     if file.notes is .Some(notes) { untimed(mut lines, "Notes", notes) }
     .Some(Meeting {
-        id: std.text.ascii_lower_str(name[0..8].clone()), name: name.clone(), title: file.title.clone()
+        id: short(name), name: name.clone(), title: file.title.clone()
         started: Place.clock_at(file.started.to_i64() + 978307200)
-        minutes: std.num.max<u64>((std.num.max<f64>(file.seconds, 0.0) / 60.0 + 0.5).to_u64(), 1), lines
+        minutes: std.num.max<u64>((whole(file.seconds) + 30) / 60, 1), lines
     })
 }
+
+/// Seconds into a meeting, kept within a year.
+priv fn whole(seconds: f64) -> u64 { std.num.min<f64>(std.num.max<f64>(seconds, 0.0), 31536000.0).to_u64() }
 
 priv fn omarchy(name: str, raw: [u8]) -> Option<Meeting> {
     let file = std.json.decode_bytes<OmarchyFile>(raw) catch { _ => return .None }
@@ -93,7 +108,7 @@ priv fn omarchy(name: str, raw: [u8]) -> Option<Meeting> {
     untimed(mut lines, "Note", file.note)
     untimed(mut lines, "Summary", file.summary)
     .Some(Meeting {
-        id: name[20..28].clone(), name: name[0..28].clone(), title: "Meeting"
+        id: short(name), name: name.clone(), title: "Meeting"
         started: "${name[0..10]} ${name[11..13]}:${name[14..16]}", minutes: last / 60 + 1, lines
     })
 }
@@ -105,6 +120,22 @@ priv fn untimed(mut lines: Vec<morse.search.Line>, speaker: str, text: str) {
         while bare.starts_with("#") || bare.starts_with("- ") || bare.starts_with("* ") { bare = bare[1..bare.len()].trim() }
         if !bare.is_empty() { lines.push(morse.search.Line { at: .None, speaker: speaker.clone(), text: bare.clone() }) }
     }
+}
+
+/// The eight characters that name a meeting: a Mac ID's first, or the last of Omarchy's "2026-12-16 14.00.00-ab12cd34".
+priv fn short(name: str) -> str {
+    if name.len() == 28 { name[20..28].clone() } else { std.text.ascii_lower_str(name[0..8].clone()) }
+}
+
+/// "6F9619FF-8B86-D011-B42D-00C04FC964FF"
+priv fn mac_name(name: str) -> bool {
+    if name.len() != 36 { return false }
+    for i in 0..36 {
+        let b = name.byte(i)
+        let hex = b >= 48 && b <= 57 || b >= 65 && b <= 70 || b >= 97 && b <= 102
+        if i == 8 || i == 13 || i == 18 || i == 23 { if b != 45 { return false } } else if !hex { return false }
+    }
+    true
 }
 
 /// "2026-12-16 14.00.00-ab12cd34.json"
@@ -153,6 +184,9 @@ pub fn named(library: Library, asked: str) -> Result<u64, str> {
         if m.id == want || std.text.ascii_lower_str(m.name) == want { found.push(i) }
     }
     if found.len() == 1 { return .Ok(found[0]) }
+    for name in library.unreadable {
+        if found.is_empty() && (short(name) == want || std.text.ascii_lower_str(name) == want) { return .Err("The meeting ${plain(asked)} is there but couldn't be read.") }
+    }
     if found.is_empty() { return .Err("There's no meeting called ${plain(asked)}. Search for it to see its ID.") }
     let names: Vec<str> = []
     for i in found { names.push("\"${library.meetings[i].name}\"") }

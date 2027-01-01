@@ -151,8 +151,9 @@ morse show ab12cd34 --at 18:42          # the minutes around a moment
 morse search "Stripe pricing" --json    # for scripts
 ```
 
-It matches words rather than meaning, in transcripts, notes and summaries. Each result has the meeting's ID and the time of each
-line that matched. To let an agent search over MCP, add it once:
+It matches words rather than meaning, in transcripts, notes and summaries. Each result has the meeting's ID and up to three
+lines that matched, with their times. Notes and summaries have no time. `morse show` with the ID alone prints the whole meeting. To let an
+agent search, and read the minutes around a moment, add it once over MCP:
 
 ```sh
 claude mcp add --scope user morse -- morse mcp

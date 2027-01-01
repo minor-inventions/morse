@@ -12,6 +12,7 @@ pub struct Line {
 
 pub struct Document { title: str, lines: Vec<Line> }
 
+/// Nothing in the line itself matches when it was found by who said it.
 pub struct Excerpt { line: u64, matches: Vec<morse.text.Span> }
 
 pub struct Hit {
@@ -25,7 +26,7 @@ pub struct Hit {
 priv const ASKING: str = " a about an and any are as at be been by can could did discuss discussed do does for from had has have he her his how i if in is it its me meeting meetings mention mentioned my of on or our said say says she should so some talk talked tell that the their them there they this to told us was we were what when where which who whom whose why will with would you your "
 
 /// People rarely say "decide" when they do. These say as much, a little less surely.
-priv const DECIDING: str = " agre decid decis settl "
+priv const DECIDING: str = " agr agreement decid decision settl "
 
 priv const PREFIX: f64 = 0.6
 priv const DECISION: f64 = 0.5
@@ -63,6 +64,19 @@ pub fn find(question: str, documents: [Document], limit: u64, each: u64) -> Vec<
         let n = holding[t].to_f64()
         worth.push(terms[t].worth * std.f64.ln(1.0 + (total - n + 0.5) / (n + 0.5)))
     }
+    // Deciding something says which line answers, never which meeting: that takes the subject.
+    let subjects: Vec<u64> = []
+    let most: f64 = 0.0
+    for t in 0..terms.len() {
+        if terms[t].worth == 1.0 {
+            subjects.push(t)
+            most = std.num.max<f64>(most, worth[t])
+        }
+    }
+    if !subjects.is_empty() {
+        found.retain({ one => about(one, subjects) })
+        for t in 0..terms.len() { if terms[t].worth < 1.0 { worth[t] = std.num.min<f64>(worth[t], most * DECISION) } }
+    }
     let all = sum(worth)
     for one in found { if weigh(one, worth, all, each) is .Some(hit) { hits.push(hit) } }
     hits.sort_by({ (a: Hit, b: Hit) -> std.Ordering =>
@@ -86,6 +100,11 @@ priv fn sum(xs: [f64]) -> f64 {
 priv fn held(one: Found, term: u64) -> bool {
     if one.title[term] > 0.0 { return true }
     for line in one.lines { if line.terms[term] > 0.0 { return true } }
+    false
+}
+
+priv fn about(one: Found, subjects: [u64]) -> bool {
+    for t in subjects { if held(one, t) { return true } }
     false
 }
 
@@ -147,6 +166,8 @@ priv fn weigh(one: Found, worth: [f64], all: f64, each: u64) -> Option<Hit> {
         let value: f64 = 0.0
         for t in 0..worth.len { value = value + here[t] * worth[t] }
         let long = std.num.min<f64>(one.lines[i].words.to_f64() / usual, 3.0)
+        // When only the speaker matches, their longer lines say more than "Right."
+        if one.lines[i].spans.is_empty() { long = 3.0 - long }
         // All of the subject in one place beats one word of it said often.
         let score = value * (0.4 + 0.6 * value / all) / (0.8 + 0.2 * long)
         best = std.num.max<f64>(best, score)
@@ -160,7 +181,7 @@ priv fn weigh(one: Found, worth: [f64], all: f64, each: u64) -> Option<Hit> {
     }
     if anywhere <= 0.0 { return .None }
     let order: Vec<u64> = []
-    for i in 0..scores.len() { if scores[i] >= best * 0.4 && !one.lines[i].spans.is_empty() { order.push(i) } }
+    for i in 0..scores.len() { if scores[i] >= best * 0.4 { order.push(i) } }
     order.sort_by({ (a: u64, b: u64) -> std.Ordering =>
         if scores[a] > scores[b] { .Less } else if scores[a] < scores[b] { .Greater } else { a.cmp(b) }
     })
@@ -259,7 +280,7 @@ priv fn stem(word: str) -> u64 {
     if end > 4 && word.ends_with("y") { return end - 1 }
     if word.ends_with("s") && !word.ends_with("ss") && !word.ends_with("us") && !word.ends_with("is") { end = end - 1 }
     if end > 5 && word[0..end].ends_with("ing") { end = end - 3 } else if end > 4 && word[0..end].ends_with("ed") { end = end - 2 }
-    if end > 3 && word.byte(end - 1) == 101 { end = end - 1 }
+    while end > 3 && word.byte(end - 1) == 101 { end = end - 1 }
     if end > 3 && word.byte(end - 1) == word.byte(end - 2) { end = end - 1 }
     end
 }
@@ -270,15 +291,16 @@ pub fn snippet(text: str, matches: [morse.text.Span], most: u64) -> (str, Vec<mo
     // Start where the most matches fit.
     let first: u64 = 0
     let most_held: u64 = 0
+    let last: u64 = 0
     for i in 0..matches.len {
-        let held: u64 = 0
-        for m in matches { if m.start >= matches[i].start && m.end <= matches[i].start + most * 3 / 4 { held = held + 1 } }
-        if held > most_held { first = i; most_held = held }
+        last = std.num.max<u64>(last, i)
+        while last < matches.len && matches[last].end <= matches[i].start + most * 3 / 4 { last = last + 1 }
+        if last - i > most_held { first = i; most_held = last - i }
     }
     let middle = if matches.len == 0 { 0u64 } else { matches[first].start }
     let start = if middle > most / 4 { word_start(text, middle - most / 4) } else { 0u64 }
     let end = if start + most >= text.len() { text.len() } else { word_start(text, start + most) }
-    if matches.len > 0 && end < matches[first].end { end = matches[first].end }
+    if matches.len > 0 && end < matches[first].end { end = text.floor_char_boundary(std.num.min<u64>(matches[first].end, start + most)) }
     let out = if start > 0 { "…" } else { "" }
     let lead = out.len()
     let body = text[start..end].trim()
@@ -287,8 +309,9 @@ pub fn snippet(text: str, matches: [morse.text.Span], most: u64) -> (str, Vec<mo
     if end < text.len() { out.push("…") }
     let kept: Vec<morse.text.Span> = []
     for m in matches {
-        if m.start >= start + skipped && m.end <= start + skipped + body.len() {
-            kept.push(morse.text.Span { start: m.start - start - skipped + lead, end: m.end - start - skipped + lead })
+        let stop = std.num.min<u64>(m.end, start + skipped + body.len())
+        if m.start >= start + skipped && m.start < stop {
+            kept.push(morse.text.Span { start: m.start - start - skipped + lead, end: stop - start - skipped + lead })
         }
     }
     (out, kept)

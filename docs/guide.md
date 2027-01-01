@@ -852,8 +852,9 @@ morse show ab12cd34 --at 18:42                               # the minutes aroun
 morse search "Stripe pricing" --json                         # for scripts
 ```
 
-Each result has the meeting’s ID, and the time of each line that matched. `morse show` with the ID alone prints
-the whole meeting. To let a coding agent do the same over MCP, add it once:
+Each result has the meeting’s ID and up to three lines that matched, with their times. Notes and summaries have no time. `morse show`
+with the ID alone prints the whole meeting. To let a coding agent search, and read the minutes around a moment,
+add it once over MCP:
 
 ```sh
 claude mcp add --scope user morse -- /Applications/Morse.app/Contents/Helpers/morse mcp
@@ -894,8 +895,8 @@ your side is saved as silence. If transcribing fails, the recording stays so
 you can try again, or delete the meeting. During the call it reads the names in the meeting's window
 and takes pictures of that window alone to see who is talking. Pictures stay in memory and are thrown
 away at once. A model on this Mac writes the transcript. One on this Mac writes the summary too, and nothing about
-a meeting leaves the Mac, unless you choose a provider's model under **Meeting summaries** or **Write again
-with…**. Then Morse sends that provider its instructions and the transcript: what everyone said, with their
+a meeting leaves the Mac, unless you connect an agent (below) or choose a provider's model under **Meeting
+summaries** or **Write again with…**. Then Morse sends that provider its instructions and the transcript: what everyone said, with their
 names. It never sends the audio, the pictures, **Your notes** from while you were muted, other meetings or where files
 are kept. Nothing said in a meeting goes into logs. Meetings stay until you delete them. **Clear all Morse
 history…** doesn't delete them.

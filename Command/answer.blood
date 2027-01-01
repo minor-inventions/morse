@@ -38,27 +38,32 @@ pub fn search(move library: Library, question: str, limit: u64, width: u64, bold
 }
 
 /// What was said from a minute before `at` to three after, or all of it. At most `most` bytes.
+/// Empty when nobody spoke then.
 pub fn moment(m: Meeting, at: Option<u64>, most: u64) -> Answer {
+    // The moment is what began at that second, both lines if two did, or else the last before it.
     let here: Option<u64> = .None
     if at is .Some(t) {
-        for i in 0..m.lines.len() {
-            if m.lines[i].at is .Some(began) { if here is .None || began <= t { here = .Some(i) } }
+        for line in m.lines {
+            if line.at is .Some(began) { if began <= t && began + 60 >= t { here = .Some(began) } }
         }
     }
     let excerpts: Vec<Quote> = []
     let size: u64 = 0
     for i in 0..m.lines.len() {
         let line = m.lines[i]
-        let asked = here is .Some(h) && h == i
-        if at is .Some(t) && !asked {
+        let asked = here is .Some(h) && line.at == .Some(h)
+        if at is .Some(t) {
             let .Some(began) = line.at else { continue }
             if began + 60 < t || began > t + 180 { continue }
         }
-        let left = most - std.num.min<u64>(size, most)
-        if left == 0 { break }
+        // A long speech just before never crowds out the moment itself.
+        let early = here is .Some(h) && (line.at ?? h) < h
+        let room = if early { most / 3 } else { most }
+        let left = room - std.num.min<u64>(size, room)
+        if left == 0 { if early { continue } else { break } }
         let text = plain(line.text)
         if text.len() > left { text = "${text[0..text.floor_char_boundary(left)]}…" }
-        size = size + text.len()
+        size = size + text.len() + line.speaker.len() + 12
         let one = quote(line, text)
         if asked { one.here = .Some(true) }
         excerpts.push(one)
@@ -67,12 +72,17 @@ pub fn moment(m: Meeting, at: Option<u64>, most: u64) -> Answer {
 }
 
 priv fn answer(m: Meeting, move excerpts: Vec<Quote>) -> Answer {
-    Answer { id: m.id.clone(), title: plain(m.title), started: m.started.clone(), minutes: m.minutes, excerpts }
+    Answer { id: m.id.clone(), title: brief(m.title), started: m.started.clone(), minutes: m.minutes, excerpts }
 }
 
 priv fn quote(line: morse.search.Line, text: str) -> Quote {
     let at: Option<str> = if line.at is .Some(t) { .Some(clock(t)) } else { .None }
-    Quote { at, seconds: line.at.clone(), speaker: plain(line.speaker), text: text.clone() }
+    Quote { at, seconds: line.at.clone(), speaker: brief(line.speaker), text: text.clone() }
+}
+
+/// A title or a name, which nobody writes this long.
+priv fn brief(text: str) -> str {
+    if text.len() <= 200 { plain(text) } else { "${plain(text[0..text.floor_char_boundary(200)])}…" }
 }
 
 priv fn marked(text: str, marks: [morse.text.Span]) -> str {
@@ -97,5 +107,9 @@ pub fn Answer.show(a: Answer) -> str {
     }
     out
 }
+
+pub fn silent(at: u64) -> str { "Nobody spoke around ${clock(at)}." }
+
+pub const CLOSED: str = "The folder with your meetings is there but couldn't be opened."
 
 pub fn count(meetings: u64) -> str { if meetings == 1 { "1 saved meeting" } else { "$meetings saved meetings" } }

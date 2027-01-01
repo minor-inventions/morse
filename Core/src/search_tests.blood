@@ -47,6 +47,18 @@ test "a name finds what that person said" {
     let hits = find("what did Priya say", library(), 10, 3)
     assert hits.len() == 1
     assert hits[0].document == 0
+    assert hits[0].excerpts.len() == 1
+    assert hits[0].excerpts[0].line == 1
+    assert hits[0].excerpts[0].matches.is_empty()
+}
+
+test "any way of saying it was decided answers what was decided" {
+    for said_so in ["Only a decision.", "Two decisions.", "We all agreed.", "We agree.", "We have an agreement.", "That's settled.", "We decided."] {
+        for question in ["what did we decide?", "what did we agree?", "what was settled?", "any decisions?"] {
+            let hits = find(question, [Document { title: "", lines: [said(1, "You", said_so)] }], 1, 1)
+            assert hits.len() == 1 && hits[0].excerpts.len() == 1
+        }
+    }
 }
 
 test "the start of a word is enough, and capitals don't matter" {
@@ -54,7 +66,7 @@ test "the start of a word is enough, and capitals don't matter" {
 }
 
 test "forms of a word" {
-    for pair in [("price", "pricing"), ("prices", "price"), ("decide", "decided"), ("planning", "plans"), ("stories", "story"), ("bill", "billing"), ("process", "processes")] {
+    for pair in [("price", "pricing"), ("prices", "price"), ("decide", "decided"), ("planning", "plans"), ("stories", "story"), ("bill", "billing"), ("process", "processes"), ("agree", "agreed"), ("guaranteed", "guarantee")] {
         assert find(pair.0, [Document { title: "", lines: [said(1, "You", pair.1)] }], 1, 1).len() == 1
     }
     for pair in [("use", "us"), ("plan", "planet"), ("bus", "but")] {
@@ -75,6 +87,19 @@ test "a title alone is enough, with no excerpts to show" {
     let hits = find("budget", docs, 10, 3)
     assert hits.len() == 1
     assert hits[0].excerpts.is_empty()
+}
+
+test "deciding something else doesn't answer a question about the budget" {
+    let docs: Vec<Document> = []
+    for _ in 0..8 { docs.push(Document { title: "", lines: [said(1, "You", "The budget needs another look.")] }) }
+    docs.push(Document { title: "", lines: [said(1, "You", "We decided to paint the office blue.")] })
+    docs.push(Document { title: "", lines: [said(1, "You", "The budget is approved."), said(2, "Them", "So that's decided.")] })
+    let hits = find("What did we decide about budget?", docs, 20, 3)
+    assert hits.len() == 9
+    assert hits[0].document == 9
+    for hit in hits { assert hit.document != 8 }
+    assert find("What did we decide about kubernetes?", docs, 20, 3).is_empty()
+    assert find("What did we decide?", docs, 20, 3).len() == 2
 }
 
 test "equal documents keep their order and the limits hold" {
@@ -117,6 +142,13 @@ test "a long line is cut around what matched" {
     assert cut[marks[1].start..marks[1].end] == "fee"
     let (whole, _) = snippet("short", [], 120)
     assert whole == "short"
+    let crowded: Vec<morse.text.Span> = []
+    for i in 0..100000 { crowded.push(morse.text.Span { start: i * 2, end: i * 2 + 1 }) }
+    let (few, _) = snippet("a ".repeat(100000), crowded, 120)
+    assert few.len() < 180
+    let (clipped, mark) = snippet("é".repeat(20000), [morse.text.Span { start: 0, end: 40000 }], 120)
+    assert clipped.len() < 180
+    assert mark.len() == 1 && mark[0].end <= clipped.len()
     let (run, _) = snippet("界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界", [], 20)
     assert run.ends_with("…")
 }

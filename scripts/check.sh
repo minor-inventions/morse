@@ -190,6 +190,17 @@ if wants build; then
             failed+=("fonts")
             echo "fonts FAILED: the app ships fonts without their licence (OFL.txt or LICENSE) in $unlicensed"
         fi
+        # The `morse` inside the app, on a made-up library.
+        made=$(mktemp -d)
+        meeting="$made/Library/Application Support/Morse Dev/Meetings/6F9619FF-8B86-D011-B42D-00C04FC964FF"
+        mkdir -p "$meeting"
+        echo '{"title":"Pricing","started":787692800,"seconds":60,"transcript":[{"start":62,"speaker":"Priya","text":"Absorb the Stripe fee."}]}' >"$meeting/meeting.json"
+        said=$(HOME=$made "$app/Contents/Helpers/morse" search stripe) || said="it exited with an error"
+        rm -rf "$made"
+        if [[ $said != *"01:02  Priya: Absorb the Stripe fee."* ]]; then
+            failed+=("morse-command")
+            echo "morse-command FAILED: the app's morse search said: $said"
+        fi
     fi
 fi
 
