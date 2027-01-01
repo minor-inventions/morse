@@ -12,7 +12,7 @@ mkdir -p "$HOME/.local/share/morse" "$root/settings" "$root/meetings"
 mkdir -p "$HOME/.local/state/omarchy/current/theme"
 touch "$HOME/.local/state/omarchy/current/theme/colors.toml"
 for f in bin/morse lib/morse/morse lib/morse/cleaner/morse-cleaner lib/morse/morse-model lib/morse/morse-command; do test -x "usr/$f"; done
-test -f usr/lib/systemd/user/morse-dictation.service
+for s in dictation calls; do grep -q '^ExecStart=/usr/lib/morse/morse ' usr/lib/systemd/user/morse-$s.service; done
 test -f usr/lib/morse/meetings.py
 test -z "$(find usr -name '*.gguf' -print -quit)"
 for page in settings meetings; do

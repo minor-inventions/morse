@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import termios
+import threading
 import time
 from contextlib import ExitStack
 from datetime import datetime
@@ -191,12 +192,30 @@ class MuteGate:
         return bytes(skip) + chunk[skip:]
 
 
-def capture(chosen, audio, follow, monitor):
+def report_sound(pid, done):
+    """Says when the call starts or stops using its microphone (1) or playing (2), so the window knows it's over."""
+    last = None
+    while not done.wait(2):
+        try:
+            mine = [u for u in users(snapshot())["users"] if u["pid"] == pid]
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+        now = sum((1 if u["mic"] else 0) + (2 if u["plays"] else 0) for u in mine)
+        if now != last:
+            print(f"sound {now}", flush=True)
+            last = now
+
+
+def capture(chosen, audio, follow, monitor, pid=0):
     gate = MuteGate(monitor, follow)
     gate.muted = bool(follow)
     decoder = codecs.getincrementaldecoder("utf8")()
     pending = ""
     with ExitStack() as stack:
+        if pid:
+            done = threading.Event()
+            stack.callback(done.set)
+            threading.Thread(target=report_sound, args=(pid, done), daemon=True).start()
         events = stack.enter_context(selectors.DefaultSelector())
         events.register(sys.stdin, selectors.EVENT_READ, None)
         if follow:
@@ -273,7 +292,7 @@ def app_home():
     return Path(os.environ.get("MORSE_HOME") or Path(__file__).resolve().parent)
 
 
-def record(root, call, mic, follow=""):
+def record(root, call, mic, follow="", pid=0):
     home = app_home()
     env = dict(os.environ, LD_LIBRARY_PATH=str(home / "lib"))
     env.setdefault("MORSE_MODEL", str(Path(os.environ.get("MORSE_MODELS", home)) / "cohere-nano.gguf"))
@@ -283,7 +302,7 @@ def record(root, call, mic, follow=""):
     began = datetime.now()
     with ExitStack() as stack:
         audio = {side: stack.enter_context(tempfile.TemporaryFile()) for side in chosen}
-        if not capture(chosen, audio, follow if monitor is not None else "", monitor):
+        if not capture(chosen, audio, follow if monitor is not None else "", monitor, int(pid)):
             return
         print("writing", flush=True)
         tracks = {}

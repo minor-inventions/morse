@@ -1,5 +1,7 @@
 namespace morse_omarchy
 
+pub const CALLS: str = "morse-calls.service"
+
 priv enum BookAction {
     Navigate { index: u64 }
     New
@@ -9,6 +11,7 @@ priv enum BookAction {
     Start
     Stop
     Mute
+    Offers
     Summary
     Cancel
     Note { value: str }
@@ -46,6 +49,10 @@ priv struct Book {
     muted: bool = false
     notice: str = ""
     action: BookAction = .None
+    /// The call the user said yes to, by its process. It stops by itself.
+    take: i64 = 0
+    /// Whether Morse asks when a call starts. Nothing if it can't here.
+    offers: Option<bool> = .None
 }
 
 priv fn book_text(mut v: ui.View<BookAction>, key: str, text: str, ink: ui.Color, size: f32) {
@@ -110,6 +117,12 @@ priv fn setup(mut v: ui.View<BookAction>, b: Book) {
             }
             if !found {
                 book_text(mut v, if mic { "noMic" } else { "noCall" }, if mic { "No microphone available." } else { "Waiting for app audio…" }, t.ink.with_alpha(0.7), 14.0)
+            }
+        }
+        if b.offers is .Some(on) {
+            v.row("offers", ui.Box { align: .Center, gap: 12.0 }) { mut v =>
+                book_text(mut v, "ask", "Ask to take notes when a Zoom, Meet or Teams call starts", t.ink, 14.0)
+                control(mut v, "asks", if on { "On " } else { "Off" }, t, on, .Offers)
             }
         }
         recent(mut v, b)
@@ -259,6 +272,21 @@ priv fn apply_sources(mut b: Book, raw: str) {
     }
 }
 
+/// Starts on the call the user said yes to, with the microphone they dictate with, or else the system's.
+priv fn Book.take_call(mut b: Book, system: str) needs { std.sys.Fs, std.sys.Env } {
+    let mine = current_preferences().mic
+    b.chosen = Sources {}
+    for source in b.sources {
+        if !source.mic && source.pid == b.take { b.chosen.call = source.id.clone() }
+        if source.mic && (source.name == mine || b.chosen.mic.is_empty() && source.name == system) { b.chosen.mic = source.id.clone() }
+    }
+    if b.chosen.call.is_empty() {
+        b.take = 0
+        b.chosen = Sources {}
+        b.notice = "That call isn’t making sound any longer. Choose audio to record."
+    } else { b.action = .Start }
+}
+
 priv fn show_meeting(mut b: Book, name: str) needs { std.sys.Fs } {
     let .Some(doc) = open_meeting(b.dir, name) else { b.notice = "Could not open this meeting."; return }
     b.selected = name.clone()
@@ -289,6 +317,11 @@ priv fn change(mut b: Book) needs { std.sys.Process, std.sys.Fs } {
     match move action {
         .New => new_page(mut b)
         .DiscardDraft => new_page(mut b)
+        .Offers => {
+            let on = b.offers == .Some(true)
+            if success("systemctl", ["--user", if on { "disable" } else { "enable" }, "--now", CALLS]) { b.offers = .Some(!on) }
+            else { b.notice = "Could not change this. Check systemctl --user status $CALLS." }
+        }
         .Start => b.notice = "Select an app or a microphone first."
         .Open { index } => {
             if index < b.names.len() { show_meeting(mut b, b.names[index].clone()) }
@@ -334,12 +367,16 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
     let cmd = std.sys.command("python3")
     for a in ["-I", b.adapter.clone()] { std.sys.arg(mut cmd, a) }
     let follow = monitor(b)
+    let take = if summary { 0i64 } else { std.mem.replace(mut b.take, 0i64) }
     if summary {
         std.sys.arg(mut cmd, "summary")
     } else {
         for a in ["record", b.dir.clone(), b.chosen.call.clone(), b.chosen.mic.clone()] { std.sys.arg(mut cmd, a) }
-        if !follow.is_empty() { std.sys.arg(mut cmd, follow.clone()) }
+        if !follow.is_empty() || take != 0 { std.sys.arg(mut cmd, follow.clone()) }
+        if take != 0 { std.sys.arg(mut cmd, "$take") }
     }
+    let call: morse.call.Call = .On { last: std.sys.Clock.now() / 1_000_000 }
+    let sound: u64 = 3
     let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions {
         stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true,
     })
@@ -415,6 +452,7 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
                 b.manual = status == "manual"
                 b.muted = status != "live"
             }
+            if status.starts_with("sound ") { sound = (status.byte(6) - 48).to_u64() }
         }
         if previously_muted != b.muted || manual != b.manual { scene.invalidate() }
         if messages.contains("ended\n") && (b.stage == .Recording || b.stage == .Connecting) {
@@ -427,6 +465,11 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         } else if b.stage == .Connecting && messages.contains("ready\n") {
             b.stage = .Recording
             scene.invalidate()
+        }
+        // The user said yes to this call, so its end is the end of the notes, as on the Mac.
+        if take != 0 && b.action is .None {
+            let over = call.look(sound & 1 != 0, sound & 2 != 0, false, std.sys.Clock.now() / 1_000_000) is .Some(_)
+            if over && b.stage == .Recording || b.stage == .Ended { b.action = .Stop }
         }
         if b.seconds != next { b.seconds = next; scene.invalidate() }
     }
@@ -460,6 +503,7 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
     b.sources = [AudioSource { label: "Zoom", id: "53", mic: false, call: true, follow: "55" },
                  AudioSource { label: "Studio microphone", id: "89", mic: true }]
     b.names = ["2026-12-31 10.15.29-abcdefgh.json"]
+    b.offers = .Some(true)
     for i in 0..3 {
         if i == 1 {
             for source in b.sources { b.chosen.choose(source) }
@@ -483,7 +527,8 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
     0
 }
 
-pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy) -> Option<u64>
+/// `take` is the process of a call to record right away, or 0.
+pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, take: i64) -> Option<u64>
     needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let state = std.sys.Env.var("XDG_STATE_HOME") ?? "$home/.local/state"
     let dir = "$state/morse/meetings"
@@ -491,6 +536,9 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
     let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
     new_page(mut b)
+    b.take = take
+    let able = out_text("systemctl", ["--user", "is-enabled", CALLS]).trim()
+    if able == "enabled" || able == "disabled" { b.offers = .Some(able == "enabled") }
     let models = std.sys.Env.var("MORSE_MODELS") ?? app
     let gemma = "$models/gemma.gguf"
     let checked: u64 = 0
@@ -513,7 +561,10 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
                     if !step(mut win, mut scene, mut b) { open = false; break }
                 }
                 let raw = pending.join_ok()
-                if b.action is .None { apply_sources(mut b, raw) }
+                if b.action is .None {
+                    apply_sources(mut b, raw)
+                    if b.take != 0 { b.take_call(out_text("pactl", ["get-default-source"]).trim()) }
+                }
             }
             if !open { break }
             scene.invalidate()

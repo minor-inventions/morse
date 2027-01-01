@@ -38,7 +38,7 @@ omarchy update &&
 If Morse came from a source build, [move that aside](#test-an-arch-package) first.
 
 From then on `omarchy update` brings new betas. The running Morse keeps the old version until
-you log in again or run `systemctl --user restart morse-dictation`, so do that between recordings.
+you log in again or run `systemctl --user restart morse-dictation` (and `morse-calls`, if it asks about calls), so do that between recordings.
 `omarchy refresh pacman` writes a new `pacman.conf`. To keep the repository through that, turn
 on Omarchy's own hook for it by renaming
 `~/.config/omarchy/hooks/pre-refresh-pacman.d/add-custom-repo.sample` to drop `.sample`.
@@ -113,6 +113,15 @@ It shares your settings with the installed app. An older service needs updating 
 Choose **Meetings** in the sidebar. The **Morse Meetings** launcher and `morse meetings` open the same
 page directly. It needs Python 3, PipeWire’s `pw-dump` and
 `pw-record`, and the installed speech model. The window works without the dictation service.
+
+To be asked when a call starts, turn on **Ask to take notes when a Zoom, Meet or Teams call starts**. It's off
+at first. A notification then asks once per call, about five seconds in. **Take notes** opens this page already
+recording the call and the microphone you dictate with, and stops and transcribes by itself when the call
+ends. Get permission first. Morse finds calls by which apps use a microphone and, while one does, by the
+titles of your windows. It doesn't keep either. In a browser, the call's tab has to be in front when it
+starts. If the call app reopens its sound, for example for other headphones, the recording ends there and is saved.
+
+Or start by hand:
 
 1. Start audio in the call app. The Meetings page checks PipeWire every four seconds.
    A communication stream, or an app that plays sound while it uses a microphone, appears as a **Possible call**.

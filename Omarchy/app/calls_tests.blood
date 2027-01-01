@@ -1,0 +1,53 @@
+namespace morse_omarchy
+
+test "a call is told from other windows" {
+    for (class, title, app) in [
+        ("chromium", "Meet – abc-defg-hij - Chromium", 1i64), ("chromium", "Meet - Weekly sync - Chromium", 1), ("chrome-meet.google.com__-Default", "Google Meet", 1),
+        ("zoom", "Zoom Workplace", 0), ("chrome-app.zoom.us__wc_home-Default", "Zoom", 0), ("firefox", "Zoom Meeting — Mozilla Firefox", 0),
+        ("chromium", "Calendar | Microsoft Teams - Chromium", 2), ("teams-for-linux", "Teams", 2),
+        ("chromium", "Google Meet - Chromium", -1), ("chromium", "How to zoom in - Chromium", -1), ("chromium", "Meet the team - Chromium", -1), ("foot", "meet", -1),
+    ] {
+        let found = meeting_app(Client { class: class.clone(), title: title.clone(), pid: 1 })
+        assert (if found is .Some(n) { n.to_i64() } else { -1 }) == app
+    }
+}
+
+test "a browser's sound comes from a helper, and the call goes on behind another tab" {
+    let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":true,\"plays\":true,\"pids\":[12,11,10]},{\"pid\":50,\"mic\":true,\"plays\":false,\"pids\":[50]}]}")?
+    let meet = [Client { class: "chromium", title: "Meet – abc-defg-hij", pid: 10 }]
+    let seen = sightings(users, meet, [0; 3])
+    assert seen[1].mic && seen[1].plays && seen[1].pid == 12 && seen[0].pid == 0 && seen[2].pid == 0
+    let other = [Client { class: "chromium", title: "Mail", pid: 10 }]
+    assert sightings(users, other, [0; 3])[1].pid == 0 && sightings(users, other, [0, 12, 0])[1].pid == 12
+}
+
+priv fn in_meet(mic: bool, plays: bool) -> [Seen; 3] { [Seen {}, Seen { mic, plays, pid: 12 }, Seen {}] }
+
+test "one offer for a call, and none while a meeting is recorded" {
+    let w = Watch {}
+    assert w.look(in_meet(true, true), false, 1_000).is_empty() && w.busy()
+    assert w.look(in_meet(true, true), false, 6_000) == [morse.call.Command.Offer { id: 2 }]
+    assert w.look(in_meet(true, true), false, 8_000).is_empty()
+    // Yes: the window opens, records, and stops by itself.
+    assert w.tell(.Record, 9_000) == [morse.call.Command.Withdraw, .Open]
+    assert w.look(in_meet(true, true), false, 10_000).is_empty() && w.look(in_meet(true, true), true, 12_000).is_empty()
+    assert w.meeting.state == .Recording { call: 2 }
+    assert w.look([Seen {}; 3], false, 40_000) == [morse.call.Command.Finish] && !w.busy()
+    // Started by hand before the offer was answered.
+    let hand = Watch {}
+    let _ = hand.look(in_meet(true, true), false, 1_000)
+    let _ = hand.look(in_meet(true, true), false, 6_000)
+    assert hand.look(in_meet(true, true), true, 8_000) == [morse.call.Command.Withdraw]
+    // A window that never recorded doesn't keep the next call from being offered.
+    let stuck = Watch {}
+    let _ = stuck.look(in_meet(true, true), false, 1_000)
+    let _ = stuck.look(in_meet(true, true), false, 6_000)
+    let _ = stuck.tell(.Record, 7_000)
+    let _ = stuck.look(in_meet(true, true), false, 37_000)
+    assert stuck.meeting.state == .Idle
+}
+
+test "an answer is read whenever it comes" {
+    assert reply_in("", false) == .Waiting && reply_in("42\n", false) == .Waiting && reply_in("42\n", true) == .Gone
+    assert reply_in("42\ntake\n", false) == .Take && reply_in("42\nno\n", true) == .No
+}
