@@ -66,6 +66,12 @@ test "soft last words count wherever they fall" {
     assert heard(take).keep >= 26700 + 2 * PART + RATE
 }
 
+test "faint last words after a loud start, and a fan that winds down" {
+    assert heard(sound([(10, 0.05), (15, 0.00025), (10, 0.00182), (5, 0.00025)])).to == 35 * PART
+    let winds = sound([(14, 0.02), (900, 0.0012), (5, 0.0008), (5, 0.0005), (100, 0.0003)])
+    assert heard(winds).to < 120 * PART
+}
+
 test "faint speech in a silent room, and one short word" {
     assert heard(sound([(10, 0.0003), (8, 0.0018), (10, 0.0003)])).holds == .Speech
     assert heard(sound([(10, 0.0012), (8, 0.0018), (10, 0.0012)])).holds == .Silence
