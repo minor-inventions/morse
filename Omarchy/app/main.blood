@@ -6,6 +6,8 @@ namespace morse_omarchy
 priv const LONGEST_NS: u64 = 600_000_000_000
 priv const LEVEL_NS: u64 = 60_000_000
 priv const RESTORE_NS: u64 = 700_000_000
+/// How long the paste key stays down.
+priv const PRESS_NS: u64 = 30_000_000
 
 /// While hands-free: what to tell the rules about the last second, once a second and when time is up.
 /// As on the Mac, it's the whole second that counts.
@@ -33,21 +35,21 @@ pub fn event(key: Key) -> morse.key.Event {
 /// The clipboard to put back, once the window has had time to paste `text`.
 priv struct Owed { clip: Clip, text: str, at_ns: u64 }
 
-priv fn put_back(mut owed: Option<Owed>) needs { std.sys.Process } {
-    if owed is .Some(o) && holds(o.text) { let _ = copy(o.clip) }
+priv fn put_back(mut owed: Option<Owed>) needs { Desktop } {
+    if owed is .Some(o) && Desktop.holds(o.text) { let _ = Desktop.copy(o.clip) }
     owed = .None
 }
 
 /// The clipboard as it was before Morse used it.
-priv fn before(owed: Option<Owed>) -> Option<Clip> needs { std.sys.Process } {
+priv fn before(owed: Option<Owed>) -> Option<Clip> needs { Desktop } {
     // Pasting twice quickly: what's there now is Morse's own.
-    if owed is .Some(o) && holds(o.text) { return .Some(o.clip.clone()) }
-    clipboard()
+    if owed is .Some(o) && Desktop.holds(o.text) { return .Some(o.clip.clone()) }
+    Desktop.clipboard()
 }
 
 /// Waits until the shared rules want to listen. False if Morse is to quit, or the pill's window is gone.
 priv fn idle(mut screen: Screen, mut keys: Keys, mut story: Story, mut owed: Option<Owed>) -> bool
-    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Clock, std.sys.Signals, Desktop } {
     story.written()
     loop {
         // All that's waiting first: a press already let go, or cancelled, never opens the microphone.
@@ -108,8 +110,8 @@ priv struct Written { take: Transcript, origin: str, clip: Option<Clip> }
 /// Hears `sound` on another thread, so Morse keeps moving, and meanwhile looks at the clipboard. Part of a take
 /// isn't cleaned up: that would make it look whole.
 priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Owed>, prefs: Preferences, partial: bool) -> Written
-    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.tasks.Tasks, Engine } fails { EngineError } {
-    let destination = active()
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Clock, std.tasks.Tasks, Engine, Desktop } fails { EngineError } {
+    let destination = Desktop.active()
     let origin = if destination is .Some(w) { w.address.clone() } else { "" }
     let code = if destination is .Some(window) { window.takes_code() } else { false }
     let listen = morse.text.listen_for(my_words(code))
@@ -141,9 +143,9 @@ priv fn catch_up(mut keys: Keys, mut story: Story) needs { std.sys.Fs, std.sys.C
 }
 
 /// Takes cancelled words off the clipboard, unless something newer is there.
-priv fn take_back(text: str, clip: Option<Clip>) needs { std.sys.Process } {
-    if !holds(text) { return }
-    if clip is .Some(c) { let _ = copy(c) } else { clear() }
+priv fn take_back(text: str, clip: Option<Clip>) needs { Desktop } {
+    if !Desktop.holds(text) { return }
+    if clip is .Some(c) { let _ = Desktop.copy(c) } else { Desktop.clear() }
 }
 
 /// What Core asks before pasting or copying (land.blood).
@@ -158,10 +160,11 @@ priv fn look(cancelled: bool, w: Written, now: Option<Front>, code: bool, prefs:
     }
 }
 
-/// Pastes the text, or leaves it on the clipboard. What to show and when that was, or nothing if it was called off.
-priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Written, mut owed: Option<Owed>, prefs: Preferences, partial: bool) -> Option<(Mode, u64)>
-    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
-    let front = active()
+/// Pastes the text, or leaves it on the clipboard. How that ended and when, or nothing if it was called off.
+/// `cancelled` says whether it was by now, and `hold` waits while the paste key is down.
+priv fn deliver(cancelled: () -> bool, hold: () -> (), move w: Written, mut owed: Option<Owed>, prefs: Preferences, partial: bool) -> Option<(morse.land.End, u64)>
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock, Desktop } {
+    let front = Desktop.active()
     let code = if front is .Some(window) { window.takes_code() } else { false }
     let text = morse.text.spell(w.take.for_window(w.origin, front), my_words(code)).text
     let landing = morse.land.Landing {}
@@ -174,25 +177,23 @@ priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Wr
         let event: Option<morse.land.Event> = match command {
             .Look => {
                 // This can wait for a late press, so the window in front comes after it.
-                let off = called_off(mut keys, mut story)
+                let off = cancelled()
                 // The first time, as it was just now. How the words are spelled and pasted depends on it too.
-                let now = if looked { active() } else { front.clone() }
+                let now = if looked { Desktop.active() } else { front.clone() }
                 looked = true
                 .Some(.Looked { seen: look(off, w, now, code, prefs, partial) })
             }
             .Put { hidden } => {
                 owed = .None
-                .Some(.Put { ok: copy(text_clip(text, hidden)) })
+                .Some(.Put { ok: Desktop.copy(text_clip(text, hidden)) })
             }
             .Press => {
                 let mods = if front is .Some(window) { window.paste_mods() } else { "" }
-                let ok = press_v(mods, "down")
+                let ok = Desktop.press_v(mods, "down")
                 pressed_ns = std.sys.Clock.now()
-                while ok && std.sys.Clock.now() < pressed_ns + 30_000_000 {
-                    if !screen.turn(5) { break }
-                }
+                if ok { hold() }
                 // If it failed, it may have been pressed all the same.
-                let _ = press_v(mods, "up")
+                let _ = Desktop.press_v(mods, "up")
                 .Some(.Pressed { ok })
             }
             .TakeBack => {
@@ -204,15 +205,33 @@ priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Wr
                 let done_ns = if end == .Pasted { pressed_ns } else { std.sys.Clock.now() }
                 if prefs.history && !partial { remember(text) }
                 if end == .Pasted && w.clip is .Some(c) { owed = .Some(Owed { clip: c.clone(), text, at_ns: done_ns + RESTORE_NS }) }
-                let mode: Mode = match end {
-                    .Pasted => .Done
-                    .CopyFailed => .Stuck
-                    _ => if partial { .Partial } else { .Copied }
-                }
-                return .Some((mode, done_ns))
+                return .Some((end, done_ns))
             }
         }
         if event is .Some(e) { for next in landing.handle(e) { steps.push(next) } }
+    }
+}
+
+/// What to show for words that were delivered.
+pub fn shown_landed(end: morse.land.End) -> Mode {
+    match end {
+        .Pasted => .Done
+        .CopyFailed => .Stuck
+        .Copied { why: .Partial } => .Partial
+        _ => .Copied
+    }
+}
+
+/// Why words were copied instead of pasted, for the log: never which window. With pasting off, `pastes` is false.
+pub fn why_copied(end: morse.land.End, pastes: bool) -> str {
+    match end {
+        .Copied { why: .Partial } => ""
+        .Copied { .. } if !pastes => ", pasting is off"
+        .Copied { why: .CopyOnly } => ", pasting is off"
+        .Copied { why: .Other } => ", the window changed"
+        .Copied { why: .Unknown } => ", couldn't tell which window"
+        .PressFailed => ", the paste key failed"
+        _ => ""
     }
 }
 
@@ -235,7 +254,7 @@ priv fn tell(mut m: morse.take.Machine, event: morse.take.Event) -> Option<morse
     .None
 }
 
-priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
+priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine, Desktop } {
     let home = std.sys.Env.var("HOME") ?? ""
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--settings" { return settings_window(home) }
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--find" { return find_window(home) }
@@ -260,7 +279,7 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.
 }
 
 priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
-    needs { ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
+    needs { ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine, Desktop } {
     if std.sys.Env.arg(0) is .Some(a) && a == "--waking" { screen.show(.Loading) }
     let loaded: Option<Ears> = scope {
         let opening = fork { open_ears(model) }
@@ -327,10 +346,18 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
         }
         let heard_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
         let done: Option<(Mode, u64)> = .None
+        let why_not = ""
         if over is .Some(why) {
             if shown_for(why) is .Some(mode) { done = .Some((mode, std.sys.Clock.now())) }
         } else if move written is .Some(w) {
-            done = deliver(mut screen, mut keys, mut story, move w, mut owed, prefs, partial)
+            let landed = deliver(|| called_off(mut keys, mut story), || {
+                let until = std.sys.Clock.now() + PRESS_NS
+                while std.sys.Clock.now() < until && screen.turn(5) {}
+            }, move w, mut owed, prefs, partial)
+            if landed is .Some((end, at_ns)) {
+                done = .Some((shown_landed(end), at_ns))
+                why_not = why_copied(end, prefs.paste)
+            }
             let _ = tell(mut m, .Landed)
         }
         let .Some((result, done_ns)) = done else {
@@ -340,7 +367,7 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
         }
         screen.show(result, .Some(if result.failed() { 1_800_000_000 } else { 1_200_000_000 }))
         let paste_ms = (done_ns - ended_ns) / 1_000_000
-        std.sys.Stdio.eprintln("${result.logged()}: ${sound.len() * 10 / RATE} tenths of a second, microphone $woke and closed in $stop_ms ms, key to text $heard_ms ms, to paste $paste_ms ms")
+        std.sys.Stdio.eprintln("${result.logged()}$why_not: ${sound.len() * 10 / RATE} tenths of a second, microphone $woke and closed in $stop_ms ms, key to text $heard_ms ms, to paste $paste_ms ms")
         if keys.quit { break }
     }
     put_back(mut owed)
@@ -348,5 +375,5 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost, ui.WaylandHost, std.sys.Host, std.tasks.Tasks = std.tasks.PoolTasks, LocalEngine } { run() }
+    provide { ui.WindowHost, ui.WaylandHost, std.sys.Host, std.tasks.Tasks = std.tasks.PoolTasks, LocalEngine, LocalDesktop } { run() }
 }

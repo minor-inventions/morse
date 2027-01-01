@@ -11,6 +11,27 @@ pub struct Clip { kind: str, bytes: Vec<u8>, private: bool = false }
 @derive(std.Json)
 pub struct Front { address: str = "", class: str = "", tags: Vec<str> = [] }
 
+/// The window in front, the clipboard and the paste key. Tests put a pretend desktop in its place.
+pub service Desktop {
+    fn active() -> Option<Front>
+    fn clipboard() -> Option<Clip>
+    fn holds(text: str) -> bool
+    fn copy(clip: Clip) -> bool
+    fn clear()
+    fn press_v(mods: str, state: str) -> bool
+}
+
+pub layer LocalDesktop: Desktop needs { std.sys.Process, std.sys.Env, std.sys.Unix, std.sys.Net } {
+    fn active() -> Option<Front> { front(hyprland("j/activewindow")) }
+    fn clipboard() -> Option<Clip> { clipboard() }
+    fn holds(text: str) -> bool { out_text("wl-paste", ["--no-newline"]) == text }
+    fn copy(clip: Clip) -> bool { copy(clip) }
+    fn clear() { let _ = out("wl-copy", ["--clear"]) }
+    fn press_v(mods: str, state: str) -> bool {
+        hyprland("dispatch hl.dsp.send_key_state({ mods = '$mods', key = 'V', state = '$state' })").trim() == "ok"
+    }
+}
+
 /// What Hyprland says is in front, if anything is.
 pub fn front(json: str) -> Option<Front> {
     let f = std.json.decode<Front>(json) catch { _ => return .None }
@@ -61,8 +82,6 @@ pub fn out_text(program: str, args: [str]) -> str needs { std.sys.Process } {
     std.text.from_utf8(out(program, args)) catch { _ => "" }
 }
 
-pub fn active() -> Option<Front> needs { std.sys.Env, std.sys.Unix, std.sys.Net } { front(hyprland("j/activewindow")) }
-
 /// Whether the clipboard took it.
 pub fn copy(clip: Clip) -> bool needs { std.sys.Process } {
     let cmd = std.sys.command("wl-copy")
@@ -79,25 +98,15 @@ pub fn copy(clip: Clip) -> bool needs { std.sys.Process } {
     copied ?? false
 }
 
-pub fn clear() needs { std.sys.Process } { let _ = out("wl-copy", ["--clear"]) }
-
 pub fn text_clip(text: str, private: bool) -> Clip {
     Clip { kind: "text/plain;charset=utf-8", bytes: std.bytes.of_str(text), private }
 }
 
-pub fn clipboard() -> Option<Clip> needs { std.sys.Process } {
+priv fn clipboard() -> Option<Clip> needs { std.sys.Process } {
     let kinds = out_text("wl-paste", ["--list-types"])
     let .Some(kind) = keepable(kinds) else { return .None }
     let bytes = out("wl-paste", ["--no-newline", "--type", kind.clone()])
     // It couldn't be read in time, or it's too large: better left alone than emptied.
     if bytes.is_empty() { return .None }
     .Some(Clip { kind, bytes: move bytes, private: kinds.contains(PRIVATE) })
-}
-
-/// Whether the clipboard still holds `text`.
-pub fn holds(text: str) -> bool needs { std.sys.Process } { out_text("wl-paste", ["--no-newline"]) == text }
-
-/// Whether Hyprland pressed it.
-pub fn press_v(mods: str, state: str) -> bool needs { std.sys.Env, std.sys.Unix, std.sys.Net } {
-    hyprland("dispatch hl.dsp.send_key_state({ mods = '$mods', key = 'V', state = '$state' })").trim() == "ok"
 }
