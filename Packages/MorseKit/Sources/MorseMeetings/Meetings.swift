@@ -13,7 +13,7 @@ public final class Meetings {
         didSet {
             guard watching != oldValue else { return }
             defaults.set(watching, forKey: Self.watchingKey)
-            if !watching { offer = nil }
+            if !watching { _ = tell(.off) }
             // A recording still needs to know when its call ends.
             if watching { watcher?.start() } else if recording == nil, !starting { watcher?.stop() }
         }
@@ -32,6 +32,7 @@ public final class Meetings {
 
     /// A call Morse is offering to take notes on.
     public private(set) var offer: Call?
+    @ObservationIgnored private var rules = MeetingRules()
     /// The meeting being recorded, and when it began.
     public private(set) var recording: Meeting?
     /// The user is muted in the call being recorded: what they say now is left out, unless they're `noting`.
@@ -81,9 +82,6 @@ public final class Meetings {
     /// The sound is opening.
     public private(set) var starting = false
     @ObservationIgnored private var live: MeetingRecording?
-    @ObservationIgnored private var recordedCall: Call?
-    /// The last call the user said no to or stopped, and when, or when it ended.
-    @ObservationIgnored private var declined: (call: Call, at: Date)?
     @ObservationIgnored private var looks: Task<Void, Never>?
     @ObservationIgnored var queue: Task<Void, Never>?
     let log = Log.make("meetings")
@@ -121,21 +119,22 @@ public final class Meetings {
         if watching { watcher.start() }
     }
 
+    private func tell(_ event: MeetingRules.Event) -> [MeetingRules.Command] {
+        let commands = rules.handle(event)
+        if offer != rules.offer { offer = rules.offer }
+        return commands
+    }
+
     func handle(_ event: CallEvent) {
         switch event {
         case .started(let call):
-            guard watching, recording == nil, !starting else { return }
-            offer = call
+            guard watching else { return }
+            let commands = tell(.started(call, byItself: automatic))
             // The last call's title has no place in this one, where the screen may be shared.
-            notice = nil
-            if automatic, !wasDeclined(call) { Task { if await joins(call) { await record() } } }
+            if commands.contains(.offer) { notice = nil }
+            if commands.contains(.join) { Task { if await joins(call) { await record() } } }
         case .ended(let call):
-            if offer == call { offer = nil }
-            if declined?.call == call { declined?.at = .now }
-            if recordedCall == call {
-                recordedCall = nil
-                stop()
-            }
+            if tell(.ended(call)).contains(.finish) { finish() }
         }
     }
 
@@ -155,16 +154,9 @@ public final class Meetings {
         return false
     }
 
-    public func dismissOffer() {
-        if let offer { declined = (offer, .now) }
-        offer = nil
-    }
+    public func dismissOffer() { _ = tell(.no) }
 
-    /// A call that goes quiet and comes back looks new. After a no, Morse asks again rather than starting.
-    func wasDeclined(_ call: Call, now: Date = .now) -> Bool {
-        guard let declined, declined.call == call else { return false }
-        return now.timeIntervalSince(declined.at) < 600
-    }
+    func wasDeclined(_ call: Call, now: Date = .now) -> Bool { rules.refuses(call, at: now) }
 
     public func dismissProblem() { problem = nil }
     public func dismissNotice() { notice = nil }
@@ -183,27 +175,23 @@ public final class Meetings {
         recording?.timeline.endNote(at: live.seconds)
     }
 
-    /// Nobody left a call running on purpose with this many silent seconds.
-    private static let forgotten = 600.0
-
     /// Records the offered call, a call the user was asked about before, or any app's sound.
     public func record() async {
-        guard recording == nil, !starting else { return }
+        let offered = offer
+        guard tell(.record).contains(.open) else { return }
         starting = true
         defer { starting = false }
-        let offered = offer
-        offer = nil
-        declined = nil
         problem = nil
         notice = nil
         let found = offered == nil ? await Task.detached { CallWatcher.now() }.value : (offered, nil)
         let call = found.0
-        recordedCall = call
+        if offered == nil, let call { _ = tell(.found(call)) }
         // With the offer off, someone still has to notice this call ending.
         if call != nil { watcher?.start() }
         let platform = call.flatMap { MeetingPlatform.named($0.platform) }
         let library = library
         let meeting = begin(platform, app: found.1)
+        let next: [MeetingRules.Command]
         do {
             // Bluetooth can take seconds to open.
             let opened = try await Task.detached(priority: .userInitiated) {
@@ -217,13 +205,14 @@ public final class Meetings {
                     throw error
                 }
             }.value
+            if Task.isCancelled { _ = tell(.stop) }
+            next = tell(.opened(true))
             // Stopped before it began.
-            if Task.isCancelled {
+            if next.contains(.drop) {
                 Task.detached {
                     opened.stop()
                     try? library.delete(meeting.id)
                 }
-                recordedCall = nil
                 if !watching { watcher?.stop() }
                 return
             }
@@ -231,14 +220,14 @@ public final class Meetings {
         } catch {
             log.error("couldn't record: \(error.localizedDescription, privacy: .public)")
             problem = "Morse couldn’t start recording. \(error.localizedDescription)"
-            recordedCall = nil
+            _ = tell(.opened(false))
             if !watching { watcher?.stop() }
             return
         }
         recording = meeting
         log.info("recording \(platform?.id ?? "manual", privacy: .public)")
         // The call ended while the sound was opening.
-        if call != nil, recordedCall == nil { return stop() }
+        if next.contains(.finish) { return finish() }
         follow(call)
     }
 
@@ -279,7 +268,7 @@ public final class Meetings {
                 // After a crash, only what's saved says the user was muted, and unclear speech is shared.
                 if ticks.isMultiple(of: self?.muted == true ? 3 : 20) { self?.saveProgress() }
                 if self?.live?.failed == true { self?.recordingFailed() }
-                if let live = self?.live, live.quietFor > Self.forgotten { self?.stop() }
+                if let live = self?.live, live.quietFor > MeetingRules.forgotten { self?.stop() }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -302,10 +291,13 @@ public final class Meetings {
     }
 
     public func stop() {
+        // While the sound is still opening, `record` lets go of it.
+        if tell(.stop).contains(.finish) { finish() }
+    }
+
+    private func finish() {
         endNote()
         guard var meeting = recording, let live else { return }
-        // Still going, so the user is the one who stopped it.
-        if let recordedCall { declined = (recordedCall, .now) }
         looks?.cancel()
         looks = nil
         muted = false
@@ -315,7 +307,6 @@ public final class Meetings {
         let closing = Task.detached(priority: .userInitiated) { live.stop() }
         self.live = nil
         recording = nil
-        recordedCall = nil
         if !watching { watcher?.stop() }
         do {
             try library.folder(meeting.id).save(meeting)

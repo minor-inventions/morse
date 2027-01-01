@@ -96,7 +96,9 @@ let package = Package(
         // Notes on calls: noticing one, recording both sides, who said what, the write-up.
         .target(
             name: "MorseMeetings",
-            dependencies: ["MorseAudio", "MorseContext", "MorseCore", "MorseModels", "MorseText", modelCore]),
+            dependencies: [
+                "MorseAudio", "MorseContext", "MorseCore", "MorseModels", "MorseText", "MorseTextCore", modelCore,
+            ]),
         // Presentation, history and app settings. Only the shell connects features.
         .target(
             name: "MorseShell",
