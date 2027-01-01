@@ -272,6 +272,23 @@ test "only what began with the call is recorded by itself" {
         let _ = older.look(Users { users: [user(12, [7], [5])] }, [meet(12)], t)
     }
     assert played.accept(2, true) == .Some("12:0:0") && older.accept(2, true) == .Some("12:0:0")
+    // The microphone opens anew later on, and what played went on.
+    for mic in [9i64, 5] {
+        let again = Watch {}
+        let _ = again.look(in_meet(), [meet(12)], 1_000)
+        for i in 1u64..20 { let _ = again.look(Users { users: [user(12, [], [8])] }, [meet(12)], 1_000 + i * 2_000) }
+        for t in [41_000u64, 46_000] { let _ = again.look(Users { users: [user(12, [mic], [8])] }, [meet(12)], t) }
+        assert again.accept(2, true) == .Some("12:0:0")
+    }
+}
+
+test "another app's microphone takes nothing from a call" {
+    let zoom = Client { class: "zoom", title: "Zoom Meeting", pid: 150 }
+    let w = Watch {}
+    let _ = w.look(in_meet(), [], 1_000)
+    let _ = w.look(Users { users: [user(12, [7], [8]), user(50, [40], [])] }, [zoom.clone()], 3_000)
+    let _ = w.look(in_meet(), [meet(12)], 5_000)
+    assert w.look(in_meet(), [meet(12)], 10_000) == [morse.call.Command.Offer { id: 2 }]
 }
 
 test "a yes that leaves the user to pick doesn't hold back the next call" {
@@ -349,6 +366,9 @@ struct Tabs {
     /// The other tab's while they're paused.
     off: i64 = 0
     rest: i64 = 0
+    /// Another app's.
+    memo: i64 = 0
+    song: i64 = 0
     /// Whether the call's page was in front when its microphone opened.
     mine: bool = false
     /// Whether the call changed its streams in a way nothing could follow.
@@ -426,6 +446,8 @@ priv fn Tabs.step(mut t: Tabs) {
             t.music = t.off
             t.off = on
         }
+        12 => t.memo = if t.memo == 0 { t.new() } else { 0 }
+        13 => t.song = if t.song == 0 { t.new() } else { 0 }
         11 => if t.recorder != 0 || t.rest != 0 { let on = t.recorder; t.recorder = t.rest; t.rest = on }
         // A page that comes to the front right after a microphone opened is taken for its own.
         7 => if t.recorder == 0 && t.rest == 0 || t.recorded > 5 { t.front = !t.front }
@@ -440,8 +462,12 @@ priv fn Tabs.users(t: Tabs) -> Users {
     let plays: Vec<i64> = []
     for m in [t.recorder, t.mic] { if m != 0 { mic.push(m) } }
     for p in [t.music, t.plays] { if p != 0 { plays.push(p) } }
-    if mic.is_empty() && plays.is_empty() { return Users {} }
-    Users { users: [user(12, move mic, move plays)] }
+    let out = Users {}
+    if t.memo != 0 || t.song != 0 {
+        out.users.push(user(50, if t.memo == 0 { [] } else { [t.memo] }, if t.song == 0 { [] } else { [t.song] }))
+    }
+    if !mic.is_empty() || !plays.is_empty() { out.users.push(user(12, move mic, move plays)) }
+    out
 }
 
 /// What went wrong while the tabs did as `seed` says, and the looks before it. Nothing if all went well.
@@ -456,7 +482,7 @@ priv fn trouble(seed: u64) -> str {
         if t.joined == 0 { offers = 0 }
         let now = i * 2_000
         // It sleeps while no app listens, whatever plays.
-        idle = if t.mic == 0 && t.recorder == 0 && !w.busy() { idle + 1 } else { 0 }
+        idle = if t.mic == 0 && t.recorder == 0 && t.memo == 0 && !w.busy() { idle + 1 } else { 0 }
         if idle > 5 { continue }
         let windows: Vec<Client> = if t.front { [meet(12)] } else { [] }
         let wrong = ""
