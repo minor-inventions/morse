@@ -94,6 +94,11 @@ pub fn Story.told(s: Story) -> (morse.key.Machine, Vec<Take>) {
     if m.listening() { takes.push(Take { began_ns: s.base_ns }) }
     for h in s.lately {
         let hands_free = m.hands_free()
+        // After the take, while it's being written, it calls off the words.
+        if h.event == .Escape && !m.listening() {
+            let wrote: Option<Take> = try takes.pop()
+            if wrote is .Some(t) { takes.push(Take { began_ns: t.began_ns, end: .Some(Ended { by: .Cancelled, hands_free: false }) }) }
+        }
         for command in m.handle(h.event, h.at_ns, .None) {
             if command == .Listen {
                 takes.push(Take { began_ns: h.at_ns })
@@ -144,7 +149,7 @@ pub fn Story.ended(mut s: Story) -> Option<Ended> {
     .Some(Ended { by: .Cancelled, hands_free: false })
 }
 
-/// Whether the last take, already over, turns out to have been cancelled: that press got here late.
+/// Whether the last take, already over, was cancelled since: while it was being written, or by a press that got here late.
 /// Another late press can have moved when it began, so it's the take that was under way then.
 pub fn Story.cancelled(s: Story) -> bool {
     let (_, takes) = s.told()

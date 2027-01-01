@@ -419,3 +419,19 @@ test "a cancel still counts when another late press moved the start" {
     story.add(event(.Toggle), 10_000_000_000)
     assert story.cancelled()
 }
+
+test "a cancel while it's being written calls off that take, not the next" {
+    let story = Story {}
+    story.add(event(.Down), 10_000_000_000)
+    assert story.opens(10_000_000_000)
+    story.add(event(.Up), 11_000_000_000)
+    assert story.ended() is .Some(end) && end.by == .Finished && !story.cancelled()
+    let next = story.lately.clone()
+    story.add(event(.Cancel), 11_050_000_000)
+    assert story.cancelled()
+    // Talking again already: the cancel is for that.
+    story.lately = move next
+    story.add(event(.Down), 11_500_000_000)
+    story.add(event(.Cancel), 12_000_000_000)
+    assert !story.cancelled()
+}
