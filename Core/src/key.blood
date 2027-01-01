@@ -90,8 +90,7 @@ pub fn Machine.deadline(m: Machine) -> Option<u64> {
 /// Whether `handle` needs to know which app is in front.
 pub fn Machine.asks_app(m: Machine, event: Event) -> bool {
     if m.state is .Pressing { app: .Some(_), .. } { return true }
-    // Not only when idle: hands-free may have run out just before this press.
-    if event is .Down { key } | .Press { key } { m.lone(key) } else { false }
+    if m.state is .Idle && event is .Down { key } | .Press { key } { m.lone(key) } else { false }
 }
 
 /// What to do about `event`, in order. Never more than two things.
@@ -102,7 +101,10 @@ pub fn Machine.handle(mut m: Machine, event: Event, at: u64, app: Option<i32>) -
         return []
     }
     let out: Vec<Command> = []
-    if m.expire(at) is .Some(command) { out.push(command) }
+    // Hands-free only ends for quiet when the app reports it. Until then you saw it listening, so a key
+    // means what it meant a moment ago, and someone talking again is heard.
+    let waits = m.hands_free() && !(event is .Tick | .Sound { loud: false })
+    if !waits && m.expire(at) is .Some(command) { out.push(command) }
     if m.step(event, at, app) is .Some(command) { out.push(command) }
     out
 }

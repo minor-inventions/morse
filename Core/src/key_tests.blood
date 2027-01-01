@@ -21,9 +21,9 @@ priv fn events() -> Vec<Event> {
     out
 }
 
-/// Whether the machine could be here once `now` has been dealt with. Nothing waits past its time.
+/// Whether the machine could be here once `now` has been dealt with. Only hands-free may be past its time.
 priv fn valid(m: Machine, now: u64) -> bool {
-    if m.deadline() is .Some(due) && due <= now { return false }
+    if !m.hands_free() && m.deadline() is .Some(due) && due <= now { return false }
     match m.state {
         .Idle | .Practice => true
         .Pressing { key, app, since } => since <= now && (m.can_hold(key) || m.can_tap(key)) && (app is .Some(_)) == m.lone(key) && !(app is .Some(n) && n <= 0)
@@ -105,8 +105,9 @@ test "nothing that can happen breaks the microphone's promises" {
                         }
                         // One shortcut always ends what's being said, even if a key's release got lost.
                         let before = Machine { layout, state: from }
-                        let due = if before.deadline() is .Some(d) { d <= now } else { false }
-                        if event == .Toggle && before.listening() && !(due && before.hands_free()) { assert commands == [.Finish] }
+                        if event == .Toggle && before.listening() { assert commands == [.Finish] }
+                        if event == .Escape && before.listening() { assert commands == [.Discard] }
+                        if event == .Tick && m.deadline() is .Some(d) { assert d > now }
                         // A key that was still down never leaves it open without another release to come.
                         if event is .Press { key } && !m.lone(key) { assert !(m.state is .HandsFree { .. }) || !m.can_tap(key) }
                         // An app that reports nothing when it wasn't asked gets the same answer.
@@ -170,7 +171,11 @@ test "a lost release never leaves the microphone open" {
     assert either == [.Listen, .Finish]
 }
 
-test "a press just as hands-free runs out finishes that take and starts the next" {
-    let (both, _) = after(.One { lone: false }, [(0, .Toggle), (120000, .Press { key: .Main })])
-    assert both == [.Listen, .Finish, .Listen]
+test "until quiet is reported, keys and voices count after the time is up" {
+    for (event, want) in [(Event.Escape, Command.Discard), (.Toggle, .Finish), (.Click, .Finish), (.Tick, .Finish), (.Sound { loud: false }, .Finish)] {
+        let (got, m) = after(.One { lone: false }, [(0, .Toggle), (120050, event)])
+        assert got == [.Listen, want] && m.state == .Idle
+    }
+    let (talking, _) = after(.One { lone: false }, [(0, .Toggle), (120050, .Sound { loud: true }), (240049, .Tick)])
+    assert talking == [.Listen]
 }

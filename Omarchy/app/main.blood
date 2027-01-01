@@ -9,40 +9,16 @@ priv const QUIET: f32 = 0.0015
 priv const LEVEL_NS: u64 = 60_000_000
 priv const RESTORE_NS: u64 = 700_000_000
 
-/// How a take ended, and whether nobody was holding the key.
-pub struct Ended { by: End, hands_free: bool }
-
-@derive(Copy, Eq)
-pub enum End { Finished, Cancelled, Quit }
-
-/// The key opens the microphone at once, so it isn't "lone": Omarchy keeps it for dictation.
-pub fn rules() -> morse.key.Machine { morse.key.Machine { layout: .One { lone: false } } }
-
-/// Tells the shared rules what happened. How the take under way ended, if it did. The rules may be
-/// listening again already, for a press that came just as it ended.
-pub fn tell(mut m: morse.key.Machine, happened: morse.key.Event, at_ns: u64) -> Option<Ended> {
-    let hands_free = m.hands_free()
-    let out: Option<Ended> = .None
-    for command in m.handle(happened, at_ns, .None) {
-        match command {
-            .Listen => {}
-            .Finish => out = .Some(Ended { by: .Finished, hands_free })
-            .Discard => out = .Some(Ended { by: .Cancelled, hands_free })
-        }
-    }
-    out
-}
-
-/// Reports whether anyone's talking once a second while hands-free, and just before time runs out: someone
-/// who started again in the last moment is still talking. As on the Mac, it's the whole last second that counts.
-pub fn report_sound(mut m: morse.key.Machine, sound: [f32], mut checked: u64, now_ns: u64) {
-    let .Some(due) = m.deadline() else { return }
+/// While hands-free: what to tell the rules about the last second, once a second and when time is up.
+/// As on the Mac, it's the whole second that counts.
+pub fn heard(m: morse.key.Machine, sound: [f32], mut checked: u64, now_ns: u64) -> Option<morse.key.Event> {
+    let .Some(due) = m.deadline() else { return .None }
     let late = now_ns >= due
-    if !m.hands_free() || sound.len == checked || !(late || sound.len - checked >= RATE) { return }
+    if !m.hands_free() || !(late || sound.len - checked >= RATE) { return .None }
     checked = sound.len
     let from = if sound.len > RATE { sound.len - RATE } else { 0 }
-    let loud = loudness(sound[from..sound.len]) > morse.key.LOUD
-    let _ = m.handle(.Sound { loud }, if late { due - 1 } else { now_ns }, .None)
+    if loudness(sound[from..sound.len]) > morse.key.LOUD { return .Some(.Sound { loud: true }) }
+    if late { .Some(.Tick) } else { .None }
 }
 
 pub fn event(key: Key) -> morse.key.Event {
@@ -95,16 +71,15 @@ priv fn before(owed: Option<Owed>) -> Option<Clip> needs { std.sys.Process } {
 }
 
 /// Waits until the shared rules want to listen. False if Morse is to quit, or the pill's window is gone.
-priv fn idle(mut screen: Screen, mut keys: Keys, mut rules: morse.key.Machine, mut owed: Option<Owed>) -> bool
+priv fn idle(mut screen: Screen, mut keys: Keys, mut story: Story, mut owed: Option<Owed>) -> bool
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     loop {
         // All that's waiting first: a press already let go, or cancelled, never opens the microphone.
         while keys.next() is .Some(pressed) {
             if pressed.key == .Quit { return false }
-            let _ = tell(mut rules, event(pressed.key), pressed.at_ns)
+            story.add(event(pressed.key), pressed.at_ns)
         }
-        if stale(rules, std.sys.Clock.now()) { rules.state = .Idle }
-        if rules.listening() { return true }
+        if story.opens(std.sys.Clock.now()) { return true }
         if !screen.turn(if owed is .Some(_) { 50 } else { 60_000 }) { return false }
         let due = if owed is .Some(o) { std.sys.Clock.now() >= o.at_ns } else { false }
         if due { put_back(mut owed) }
@@ -112,7 +87,7 @@ priv fn idle(mut screen: Screen, mut keys: Keys, mut rules: morse.key.Machine, m
 }
 
 /// Listens until the shared rules end the take.
-priv fn listen(mut screen: Screen, mut keys: Keys, mut mic: Recorder, mut rules: morse.key.Machine) -> Ended
+priv fn listen(mut screen: Screen, mut keys: Keys, mut mic: Recorder, mut story: Story) -> Ended
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     let shown_ns: u64 = 0
     // How much of the sound has been checked for someone talking.
@@ -128,18 +103,21 @@ priv fn listen(mut screen: Screen, mut keys: Keys, mut mic: Recorder, mut rules:
                 screen.hear(level(loud))
             }
         }
-        // Before the keys: one pressed as time runs out mustn't end a take someone is still talking in.
-        report_sound(mut rules, mic.sound.view_of(), mut checked, now)
-        if keys.next() is .Some(pressed) {
+        while keys.next() is .Some(pressed) {
             if pressed.key == .Quit { return Ended { by: .Quit, hands_free: false } }
-            if tell(mut rules, event(pressed.key), pressed.at_ns) is .Some(end) { return end }
+            story.add(event(pressed.key), pressed.at_ns)
+        }
+        if story.ended() is .Some(end) { return end }
+        // After the keys, which may have come before the time was up.
+        let (rules, _) = story.told()
+        if heard(rules, mic.sound.view_of(), mut checked, now) is .Some(said) {
+            story.add(said, now)
+            if story.ended() is .Some(end) { return end }
         }
         if mic.ended || now - mic.began_ns > LONGEST_NS {
-            let hands_free = rules.hands_free()
-            rules.state = .Idle
-            return Ended { by: .Finished, hands_free }
+            story.stop()
+            return Ended { by: .Finished, hands_free: rules.hands_free() }
         }
-        if tell(mut rules, .Tick, now) is .Some(end) { return end }
         if !screen.turn(5) { return Ended { by: .Quit, hands_free: false } }
     }
 }
@@ -240,17 +218,17 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
     screen.hide()
     std.sys.Stdio.eprintln("ready")
     let owed: Option<Owed> = .None
-    let rules = rules()
+    let story = Story {}
     loop {
-        if !idle(mut screen, mut keys, mut rules, mut owed) { break }
+        if !idle(mut screen, mut keys, mut story, mut owed) { break }
         let prefs = current_preferences()
         let started: Option<Recorder> = try Recorder.start(std.sys.Clock.now(), prefs.mic)
         let .Some(mic) = move started else {
-            rules.state = .Idle
+            story.stop()
             screen.show(.Problem, .Some(1_800_000_000))
             continue
         }
-        let end = listen(mut screen, mut keys, mut mic, mut rules)
+        let end = listen(mut screen, mut keys, mut mic, mut story)
         let ended_ns = std.sys.Clock.now()
         let ready_ms = (mic.ready_ns ?? 0) / 1_000_000
         let heard = Recorder.stop(move mic)

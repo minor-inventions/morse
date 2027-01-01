@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-at=${EPOCHREALTIME//[!0-9]/} # first, so it's when the key moved, not when this got its turn
 set -o pipefail
 # morse down|up|cancel   the shortcut going down, coming up, or cancel. The first press starts Morse.
 # morse toggle           one shortcut that starts and finishes
@@ -53,6 +52,15 @@ esac
 # In order, with the time, for the Morse that reads this file (keys.blood). Its first line is its process.
 keys=${XDG_RUNTIME_DIR:-/nonexistent}/morse-keys
 if { read -r pid <"$keys"; } 2>/dev/null && [[ $pid =~ ^[0-9]+$ && $(cat "/proc/$pid/comm" 2>/dev/null) == morse ]]; then
+    # When the key moved is when its first process started, by Linux's count of hundredths of a second since
+    # boot. Omarchy's own command waits for a lock first, so the time now can be late and out of order.
+    for ((p = $$; ; p = up)); do
+        read -r stat <"/proc/$p/stat" || break
+        read -ra f <<<"${stat##*) }"
+        up=${f[1]} at=${f[19]}
+        mapfile -d '' -t argv 2>/dev/null <"/proc/$up/cmdline"
+        [[ ${argv[*]} == *omarchy-dictation* ]] || break
+    done
     printf '%s %s\n' "$1" "$at" >>"$keys"
     kill -USR1 "$pid"
     exit

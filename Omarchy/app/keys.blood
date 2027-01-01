@@ -1,6 +1,5 @@
-/// The dictation shortcuts, in the order they were pressed. `morse down` and the others add a line to a
-/// file with the time, then wake Morse with SIGUSR1: signals alone arrive out of order, and two alike
-/// arrive as one.
+/// The dictation shortcuts. `morse down` and the others add a line to a file with the time, then wake
+/// Morse with SIGUSR1: signals alone have no time, and two alike arrive as one.
 namespace morse_omarchy
 
 @derive(Copy, Eq)
@@ -15,62 +14,128 @@ pub struct Keys {
     /// How much of the file has been read.
     priv seen: u64 = 0
     priv waiting: Vec<Pressed> = []
-    priv order: Order = Order {}
-}
-
-/// Each shortcut runs its own `morse`, so on a busy computer a release can get here before its press.
-/// When the latest of each happened.
-pub struct Order { down_ns: u64 = 0, up_ns: u64 = 0, cancel_ns: u64 = 0 }
-
-/// `fresh` as it happened, allowing for what already came too early.
-pub fn Order.sort(mut o: Order, fresh: Vec<Pressed>) -> Vec<Pressed> {
-    let sorted: Vec<Pressed> = []
-    for p in fresh {
-        let before: Vec<Pressed> = []
-        let after: Vec<Pressed> = []
-        for q in sorted { if q.at_ns <= p.at_ns { before.push(q) } else { after.push(q) } }
-        before.push(p)
-        for q in after { before.push(q) }
-        sorted = move before
-    }
-    let out: Vec<Pressed> = []
-    for p in sorted {
-        match p.key {
-            .Down => {
-                if p.at_ns < o.cancel_ns { continue }
-                out.push(p)
-                o.down_ns = std.num.max<u64>(o.down_ns, p.at_ns)
-                // Its release came first and did nothing, so it has to come again.
-                if p.at_ns < o.up_ns { out.push(Pressed { key: .Up, at_ns: o.up_ns }) }
-            }
-            .Up => {
-                // A later press already stood in for it.
-                if p.at_ns < o.down_ns { continue }
-                o.up_ns = p.at_ns
-                out.push(p)
-            }
-            .Cancel => {
-                o.cancel_ns = std.num.max<u64>(o.cancel_ns, p.at_ns)
-                out.push(p)
-            }
-            .Toggle => if p.at_ns >= o.cancel_ns { out.push(p) }
-            .Quit => out.push(p)
-        }
-    }
-    out
+    /// From Linux's count since boot to our clock.
+    priv boot_ns: i64 = 0
 }
 
 /// A press older than this, from while Morse was busy, no longer opens the microphone: nobody still expects it to.
 priv const STALE_NS: u64 = 2_000_000_000
+/// Presses get here at most this late: Omarchy's own command gives up after five seconds.
+priv const LATE_NS: u64 = 6_000_000_000
 
-/// Whether the rules want to listen because of a press that's too old. Every press is replayed first, so
-/// one that already ended a take still ends it.
-pub fn stale(m: morse.key.Machine, now_ns: u64) -> bool {
-    match m.state {
-        .Pressing { since, .. } | .Holding { since, .. } => since + STALE_NS < now_ns
-        .HandsFree { heard } | .Stopping { heard, .. } => heard + STALE_NS < now_ns
-        _ => false
+/// How a take ended, and whether nobody was holding the key.
+@derive(Copy, Eq)
+pub struct Ended { by: End, hands_free: bool }
+
+@derive(Copy, Eq)
+pub enum End { Finished, Cancelled, Quit }
+
+@derive(Copy)
+pub struct Take { began_ns: u64, end: Option<Ended> = .None }
+
+@derive(Copy)
+priv struct Happened { event: morse.key.Event, at_ns: u64 }
+
+/// What happened lately, in order. Each shortcut runs its own `morse`, so on a busy computer a release can
+/// get here before its press. So nothing is decided for good at once: the shared rules go through it all
+/// again with the late one in its place.
+pub struct Story {
+    /// The key opens the microphone at once, so it isn't "lone": Omarchy keeps it for dictation.
+    priv base: morse.key.Machine = morse.key.Machine { layout: .One { lone: false } }
+    /// When what `base` listens to began.
+    priv base_ns: u64 = 0
+    priv lately: Vec<Happened> = []
+    priv latest_ns: u64 = 0
+    /// The take the microphone is open for, and the last one that's over. Takes are told apart by when they began.
+    priv open_ns: u64 = 0
+    priv over_ns: u64 = 0
+}
+
+pub fn Story.add(mut s: Story, event: morse.key.Event, at_ns: u64) {
+    let keep: Vec<Happened> = []
+    for h in s.lately {
+        if h.at_ns + LATE_NS >= at_ns {
+            keep.push(h)
+            continue
+        }
+        for command in s.base.handle(h.event, h.at_ns, .None) { if command == .Listen { s.base_ns = h.at_ns } }
     }
+    // Something got lost for good, and that take is long over.
+    if s.base.listening() && s.base_ns <= s.over_ns { s.base.state = .Idle }
+    let sorted: Vec<Happened> = []
+    let placed = false
+    for h in keep {
+        if !placed && h.at_ns > at_ns {
+            sorted.push(Happened { event, at_ns })
+            placed = true
+        }
+        sorted.push(h)
+    }
+    if !placed { sorted.push(Happened { event, at_ns }) }
+    s.lately = move sorted
+    s.latest_ns = std.num.max<u64>(s.latest_ns, at_ns)
+}
+
+/// What the shared rules make of it, and the latest takes. Only the last can still be open.
+pub fn Story.told(s: Story) -> (morse.key.Machine, Vec<Take>) {
+    let m = s.base
+    let takes: Vec<Take> = []
+    if m.listening() { takes.push(Take { began_ns: s.base_ns }) }
+    for h in s.lately {
+        let hands_free = m.hands_free()
+        for command in m.handle(h.event, h.at_ns, .None) {
+            if command == .Listen {
+                takes.push(Take { began_ns: h.at_ns })
+                continue
+            }
+            let by: End = if command == .Finish { .Finished } else { .Cancelled }
+            let took: Option<Take> = try takes.pop()
+            if took is .Some(t) { takes.push(Take { began_ns: t.began_ns, end: .Some(Ended { by, hands_free }) }) }
+        }
+    }
+    (m, takes)
+}
+
+/// Whether to open the microphone now.
+pub fn Story.opens(mut s: Story, now_ns: u64) -> bool {
+    let (m, takes) = s.told()
+    let latest: Option<Take> = try takes.pop()
+    let .Some(take) = latest else { return false }
+    // One that's over can look open until its late press gets here.
+    if !m.listening() || take.began_ns <= s.over_ns { return false }
+    s.open_ns = take.began_ns
+    if take.began_ns + STALE_NS < now_ns {
+        s.stop()
+        return false
+    }
+    true
+}
+
+/// How the take the microphone is open for ended, if it did.
+pub fn Story.ended(mut s: Story) -> Option<Ended> {
+    let (m, takes) = s.told()
+    let last: Option<Take> = .None
+    for t in takes {
+        if t.began_ns == s.open_ns && t.end is .Some(end) {
+            s.over_ns = s.open_ns
+            return .Some(end)
+        }
+        last = .Some(t)
+    }
+    if m.listening() {
+        if last is .Some(t) { s.open_ns = t.began_ns }
+        return .None
+    }
+    s.over_ns = s.open_ns
+    if last is .Some(t) && t.end is .Some(end) { return .Some(end) }
+    .Some(Ended { by: .Cancelled, hands_free: false })
+}
+
+/// The take is over for a reason the rules don't know. A press that's still on its way counts as a new one.
+pub fn Story.stop(mut s: Story) {
+    s.over_ns = s.open_ns
+    let at = s.latest_ns
+    s.add(.Escape, at)
 }
 
 priv fn keys_path() -> Option<str> needs { std.sys.Env } {
@@ -117,16 +182,33 @@ pub fn Keys.next(mut k: Keys) -> Option<Pressed> needs { std.sys.Fs, std.sys.Clo
     if woken {
         let bytes: Option<Vec<u8>> = try std.sys.Fs.read(k.path)
         if bytes is .Some(raw) {
-            let (fresh, seen) = presses(raw.view_of(), k.seen, std.sys.Clock.now(), std.sys.Clock.wall().ns)
+            // Read to a hundredth of a second, so it only changes for a real reason: the computer slept.
+            if since_boot() is .Some(boot) {
+                let offset = std.sys.Clock.now().to_i64() - boot.to_i64()
+                if offset > k.boot_ns + 50_000_000 || offset < k.boot_ns - 50_000_000 { k.boot_ns = offset }
+            }
+            let (fresh, seen) = presses(raw.view_of(), k.seen, k.boot_ns)
             k.seen = seen
-            for p in k.order.sort(fresh) { k.waiting.push(p) }
+            for p in fresh { k.waiting.push(p) }
         }
     }
     try k.waiting.remove(0)
 }
 
-/// The whole lines after `seen`, such as "down 1798790000123456" (microseconds since 1970), and how far that got.
-pub fn presses(raw: [u8], seen: u64, now_ns: u64, wall_ns: i64) -> (Vec<Pressed>, u64) {
+/// Nanoseconds since the computer started, counting sleep.
+priv fn since_boot() -> Option<u64> needs { std.sys.Fs } {
+    let text: Option<str> = try std.sys.Fs.read_text("/proc/uptime")
+    let .Some(t) = text else { return .None }
+    let parts = t.split(" ")[0].split(".")
+    if parts.len() != 2 { return .None }
+    let whole = std.num.parse_u64(parts[0]) catch { _ => return .None }
+    let hundredths = std.num.parse_u64(parts[1]) catch { _ => return .None }
+    .Some(whole * 1_000_000_000 + hundredths * 10_000_000)
+}
+
+/// The whole lines after `seen`, such as "down 4512345" (hundredths of a second since the computer started,
+/// which was `boot_ns` on our clock), and how far that got.
+pub fn presses(raw: [u8], seen: u64, boot_ns: i64) -> (Vec<Pressed>, u64) {
     let out: Vec<Pressed> = []
     let from = seen
     for i in seen..raw.len {
@@ -142,11 +224,9 @@ pub fn presses(raw: [u8], seen: u64, now_ns: u64, wall_ns: i64) -> (Vec<Pressed>
             "cancel" => .Cancel
             _ => continue
         }
-        let at_us = std.num.parse_u64(parts[1]) catch { _ => continue }
-        let wall_us = (wall_ns / 1000).to_u64()
-        // If the computer's clock was set back, now is the best guess.
-        let ago = if at_us < wall_us { (wall_us - at_us) * 1000 } else { 0 }
-        out.push(Pressed { key, at_ns: now_ns - std.num.min<u64>(ago, now_ns) })
+        let ticks = std.num.parse_u64(parts[1]) catch { _ => continue }
+        let at = (ticks * 10_000_000).to_i64() + boot_ns
+        out.push(Pressed { key, at_ns: if at > 0 { at.to_u64() } else { 0 } })
     }
     (out, from)
 }
