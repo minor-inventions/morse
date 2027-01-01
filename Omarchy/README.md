@@ -175,6 +175,8 @@ This command prints the transcript without adding a meeting to the library.
 
 ## Use
 
+- Hold the key and let go when you're done, or tap it, talk hands-free and tap again. Hands-free stops by itself after
+  two minutes of quiet, as on the Mac. Omarchy also ends any dictation after ten minutes.
 - Alt+Shift+Escape cancels.
 - `morse words` opens your words, `~/.config/morse/words.txt`, in the same format as on the Mac:
   `use effect -> useEffect`. Changes apply to the next dictation. They win over the starter list, which is the Mac's too.

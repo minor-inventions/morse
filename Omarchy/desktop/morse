@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -o pipefail
 # morse down|up|cancel   the shortcut going down, coming up, or cancel. The first press starts Morse.
+# morse toggle           one shortcut that starts and finishes
 # morse words            opens your words
 # morse search|show|mcp  saved meetings, from a terminal or an agent (Command/)
 case "$1" in
@@ -33,10 +34,10 @@ settings|meetings)
     export MORSE_HOME="$home"
     exec "$home/morse" "--$1"
     ;;
+down|up|toggle|cancel) ;;
 search|show|mcp)
     exec "${MORSE_HOME:-$HOME/.local/share/morse}/morse-command" "$@"
     ;;
-down) s=USR1 ;; up) s=USR2 ;; cancel) s=HUP ;;
 words)
     file="${XDG_CONFIG_HOME:-$HOME/.config}/morse/words.txt"
     if [ ! -e "$file" ]; then
@@ -52,9 +53,27 @@ WORDS
     fi
     exec omarchy-launch-editor "$file"
     ;;
-*) echo "usage: morse down|up|cancel|words|settings|meetings|meetings-model|meeting RECORDING|search QUESTION|show ID|mcp" >&2; exit 2 ;;
+*) echo "usage: morse down|up|toggle|cancel|words|settings|meetings|meetings-model|meeting RECORDING|search QUESTION|show ID|mcp" >&2; exit 2 ;;
 esac
+# In order, with the time, for the Morse that reads this file (keys.blood). Its first line is its process.
+keys=${XDG_RUNTIME_DIR:-/nonexistent}/morse-keys
+if { read -r pid <"$keys"; } 2>/dev/null && [[ $pid =~ ^[0-9]+$ && $(cat "/proc/$pid/comm" 2>/dev/null) == morse ]]; then
+    # When the key moved is when its first process started, by Linux's count of hundredths of a second since
+    # boot. Omarchy's own command waits for a lock first, so the time now can be late and out of order.
+    for ((p = $$; ; p = up)); do
+        read -r stat <"/proc/$p/stat" || break
+        read -ra f <<<"${stat##*) }"
+        up=${f[1]} at=${f[19]}
+        mapfile -d '' -t argv 2>/dev/null <"/proc/$up/cmdline"
+        [[ ${argv[0]##*/} == omarchy-dictation || ${argv[1]##*/} == omarchy-dictation ]] || break
+    done
+    printf '%s %s\n' "$1" "$at" >>"$keys"
+    kill -USR1 "$pid"
+    exit
+fi
 if systemctl --user is-active --quiet morse-dictation; then
+    # Still the version from before an update, which takes a signal for each.
+    case "$1" in up) s=USR2 ;; cancel) s=HUP ;; *) s=USR1 ;; esac
     exec systemctl --user kill --kill-whom=main --signal="$s" morse-dictation
 fi
-[ "$1" != down ] || exec systemctl --user start morse-dictation
+[[ $1 != down && $1 != toggle ]] || exec systemctl --user start morse-dictation

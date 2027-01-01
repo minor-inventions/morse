@@ -31,6 +31,7 @@ extension AppModel: DictationHost {
     func resetDictationKeys() {
         trigger.reset()
         timer?.cancel()
+        awaitsQuiet = false
         keyMonitor.catchEscape(false)
     }
 

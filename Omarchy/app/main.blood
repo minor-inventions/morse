@@ -1,20 +1,51 @@
-/// Dictation on Omarchy. SIGUSR1 is the key going down, SIGUSR2 up, SIGHUP cancel: hold the key and
-/// let go, or tap it twice. What you said is never logged.
+/// Dictation on Omarchy. What a key means is decided in Core (key.blood), as on the Mac. What you said
+/// is never logged.
 namespace morse_omarchy
 
-/// Letting go sooner than this was a tap, and the take goes on.
-priv const HOLD_NS: u64 = 350_000_000
+/// The most the speech engine gets at once.
 priv const LONGEST_NS: u64 = 600_000_000_000
 /// Never louder than this for a tenth of a second, or shorter than two, there's nothing to hear.
 priv const QUIET: f32 = 0.0015
 priv const LEVEL_NS: u64 = 60_000_000
 priv const RESTORE_NS: u64 = 700_000_000
 
-@derive(Copy, Eq)
-pub enum Key { Down, Up, Cancel, Quit }
+/// While hands-free: what to tell the rules about the last second, once a second and when time is up.
+/// As on the Mac, it's the whole second that counts.
+pub fn heard(m: morse.key.Machine, sound: [f32], mut checked: u64, now_ns: u64) -> Option<morse.key.Event> {
+    let .Some(due) = m.deadline() else { return .None }
+    let late = now_ns >= due
+    if !m.hands_free() || !(late || sound.len - checked >= RATE) { return .None }
+    // A microphone that sends nothing isn't someone talking.
+    let fresh = sound.len > checked
+    checked = sound.len
+    let from = if sound.len > RATE { sound.len - RATE } else { 0 }
+    if fresh && loudness(sound[from..sound.len]) > morse.key.LOUD { return .Some(.Sound { loud: true }) }
+    if late { .Some(.Tick) } else { .None }
+}
 
-/// What a key does to a take that began `held_ns` ago. `.None` goes on.
-pub fn ends(key: Key, held_ns: u64) -> bool { !(key == .Up && held_ns < HOLD_NS) }
+pub fn event(key: Key) -> morse.key.Event {
+    match key {
+        .Down => .Press { key: .Main }
+        .Up => .Up { key: .Main }
+        .Toggle => .Toggle
+        .Cancel | .Quit => .Escape
+    }
+}
+
+/// Without the quiet after the last words, which a model can turn into words of its own. Keeps a second of
+/// it, and anything `worth_hearing` would count as speech.
+pub fn without_quiet_end(move sound: Vec<f32>) -> Vec<f32> {
+    let part = RATE / 10
+    let at: u64 = 0
+    let last: u64 = 0
+    while at < sound.len() {
+        let next = std.num.min<u64>(at + part, sound.len())
+        if loudness(sound.view_of()[at..next]) > QUIET { last = next }
+        at = next
+    }
+    if last > 0 { sound.truncate(std.num.min<u64>(sound.len(), last + RATE)) }
+    sound
+}
 
 pub fn worth_hearing(sound: [f32]) -> bool {
     if sound.len <= RATE / 5 { return false }
@@ -25,30 +56,6 @@ pub fn worth_hearing(sound: [f32]) -> bool {
         at = at + RATE / 10
     }
     false
-}
-
-priv fn key_of(s: std.sys.Signal) -> Key {
-    match s {
-        .Usr1 => .Down
-        .Usr2 => .Up
-        .Hup => .Cancel
-        _ => .Quit
-    }
-}
-
-/// The next key, if one is waiting.
-priv fn next_key(signals: std.sys.SignalWatcher) -> Option<Key> needs { std.sys.Signals } {
-    let got: Option<Option<std.sys.Signal>> = try std.sys.Signals.try_recv(signals)
-    if got is .Some(.Some(s)) { .Some(key_of(s)) } else { .None }
-}
-
-/// Forgets keys pressed while Morse couldn't listen. Read later, a hold would look like a tap and
-/// leave the microphone open. False if one of them was to quit.
-priv fn forget_keys(signals: std.sys.SignalWatcher) -> bool needs { std.sys.Signals } {
-    while next_key(signals) is .Some(key) {
-        if key == .Quit { return false }
-    }
-    true
 }
 
 /// The clipboard to put back, once the window has had time to paste `text`.
@@ -66,30 +73,36 @@ priv fn before(owed: Option<Owed>) -> Option<Clip> needs { std.sys.Process } {
     clipboard()
 }
 
-/// Waits for a key while nothing is being said. `.Quit` if the pill's window is gone.
-priv fn idle(mut screen: Screen, signals: std.sys.SignalWatcher, mut owed: Option<Owed>) -> Key
+/// Waits until the shared rules want to listen. False if Morse is to quit, or the pill's window is gone.
+priv fn idle(mut screen: Screen, mut keys: Keys, mut story: Story, mut owed: Option<Owed>) -> bool
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
+    story.written()
     loop {
-        if next_key(signals) is .Some(key) && (key == .Down || key == .Quit) { return key }
-        if !screen.turn(if owed is .Some(_) { 50 } else { 60_000 }) { return .Quit }
-        let due = if owed is .Some(o) { std.sys.Clock.now() >= o.at_ns } else { false }
-        if due {
-            put_back(mut owed)
-            if !forget_keys(signals) { return .Quit }
+        // All that's waiting first: a press already let go, or cancelled, never opens the microphone.
+        while keys.next() is .Some(pressed) {
+            if pressed.key == .Quit { return false }
+            story.add(event(pressed.key), pressed.at_ns)
         }
+        if story.opens(std.sys.Clock.now()) { return true }
+        if !screen.turn(if owed is .Some(_) { 50 } else { 60_000 }) { return false }
+        let due = if owed is .Some(o) { std.sys.Clock.now() >= o.at_ns } else { false }
+        if due { put_back(mut owed) }
     }
 }
 
-/// Listens until a key ends the take.
-priv fn listen(mut screen: Screen, signals: std.sys.SignalWatcher, mut mic: Recorder) -> Key
+/// Listens until the shared rules end the take.
+priv fn listen(mut screen: Screen, mut keys: Keys, mut mic: Recorder, mut story: Story) -> Ended
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     let shown_ns: u64 = 0
+    // How much of the sound has been checked for someone talking.
+    let checked: u64 = 0
+    // When the last of it came. Speech counts from then, or a microphone that got stuck would sound like someone still talking.
+    let came_ns = mic.began_ns
     loop {
         let now = std.sys.Clock.now()
-        if next_key(signals) is .Some(key) && ends(key, now - mic.began_ns) { return key }
-        if mic.ended || now - mic.began_ns > LONGEST_NS { return .Down }
         let asleep = mic.ready_ns is .None
         if mic.listen(0, now) is .Some(loud) {
+            came_ns = now
             // "Listening" waits for the first sound, so it never shows while the microphone would miss you.
             if asleep { screen.show(.Listening) }
             if now - shown_ns > LEVEL_NS {
@@ -97,7 +110,22 @@ priv fn listen(mut screen: Screen, signals: std.sys.SignalWatcher, mut mic: Reco
                 screen.hear(level(loud))
             }
         }
-        if !screen.turn(5) { return .Quit }
+        while keys.next() is .Some(pressed) {
+            if pressed.key == .Quit { return Ended { by: .Quit, hands_free: false } }
+            story.add(event(pressed.key), pressed.at_ns)
+        }
+        if story.ended() is .Some(end) { return end }
+        // After the keys, which may have come before the time was up.
+        let (rules, _) = story.told()
+        if heard(rules, mic.sound.view_of(), mut checked, now) is .Some(said) {
+            story.add(said, if said == .Tick { now } else { came_ns })
+            if story.ended() is .Some(end) { return end }
+        }
+        if mic.ended || now - mic.began_ns > LONGEST_NS {
+            story.stop(now)
+            return story.ended() ?? Ended { by: .Finished, hands_free: rules.hands_free() }
+        }
+        if !screen.turn(5) { return Ended { by: .Quit, hands_free: false } }
     }
 }
 
@@ -122,40 +150,58 @@ priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Ow
 }
 
 /// Pastes the text, or leaves it on the clipboard when no window is in front. And when that was.
-priv fn deliver(mut screen: Screen, move w: Written, mut owed: Option<Owed>, prefs: Preferences) -> (Mode, u64)
-    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
-    owed = .None
+/// Whether a cancel for the take being written got here after all.
+priv fn called_off(mut keys: Keys, mut story: Story) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Signals } {
+    while keys.next() is .Some(pressed) {
+        if pressed.key == .Quit { keys.quit = true } else { story.add(event(pressed.key), pressed.at_ns) }
+    }
+    story.cancelled()
+}
+
+/// Takes cancelled words off the clipboard, unless something newer is there.
+priv fn take_back(text: str, clip: Option<Clip>) needs { std.sys.Process } {
+    if !holds(text) { return }
+    if clip is .Some(c) { let _ = copy(c) } else { clear() }
+}
+
+/// Nothing if it was called off.
+priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Written, mut owed: Option<Owed>, prefs: Preferences) -> Option<(Mode, u64)>
+    needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     let front = active()
     let code = if front is .Some(window) { window.takes_code() } else { false }
     let Written { take, origin, clip } = move w
     let said = take.for_window(origin, front)
     let text = morse.text.spell(said, my_words(code)).text
-    if prefs.history { remember(text) }
     let same = same_destination(origin, front)
-    if !prefs.paste || !same {
-        let copied = copy(text_clip(text, !same))
-        return (if copied { .Copied } else { .Stuck }, std.sys.Clock.now())
-    }
-    let .Some(window) = front else { return (.Stuck, std.sys.Clock.now()) }
+    // Each step asks another program, so a cancel may come in between. When you only want a copy, making it is
+    // the end: it goes in your clipboard history, which can't be taken back.
+    if called_off(mut keys, mut story) { return .None }
+    owed = .None
     // Without the copy, pasting would paste whatever was there before.
-    if !copy(text_clip(text, true)) { return (.Stuck, std.sys.Clock.now()) }
-    if !(active() is .Some(current) && current.address == window.address && current.takes_code() == code) {
-        return (.Copied, std.sys.Clock.now())
+    let copied = copy(text_clip(text, prefs.paste || !same))
+    let now_front: Option<Front> = if prefs.paste && same { active() } else { .None }
+    if prefs.paste && called_off(mut keys, mut story) {
+        take_back(text, clip)
+        return .None
     }
-    let mods = window.paste_mods()
-    if !press_v(mods, "down") {
-        // It may have been pressed all the same.
-        let _ = press_v(mods, "up")
-        return (.Copied, std.sys.Clock.now())
+    let pressed = false
+    if copied && front is .Some(window) && now_front is .Some(current) && current.address == window.address && current.takes_code() == code {
+        pressed = press_v(window.paste_mods(), "down")
+        let done_ns = std.sys.Clock.now()
+        // If it failed, it may have been pressed all the same.
+        while pressed && std.sys.Clock.now() < done_ns + 30_000_000 {
+            if !screen.turn(5) { break }
+        }
+        let _ = press_v(window.paste_mods(), "up")
+        if pressed {
+            if prefs.history { remember(text) }
+            if move clip is .Some(c) { owed = .Some(Owed { clip: move c, text, at_ns: done_ns + RESTORE_NS }) }
+            return .Some((.Done, done_ns))
+        }
     }
-    let pasted_ns = std.sys.Clock.now()
-    let up_ns = pasted_ns + 30_000_000
-    while std.sys.Clock.now() < up_ns {
-        if !screen.turn(5) { break }
-    }
-    let _ = press_v(mods, "up")
-    if move clip is .Some(c) { owed = .Some(Owed { clip: move c, text, at_ns: pasted_ns + RESTORE_NS }) }
-    (.Done, pasted_ns)
+    let done_ns = std.sys.Clock.now()
+    if prefs.history { remember(text) }
+    .Some((if copied { .Copied } else { .Stuck }, done_ns))
 }
 
 priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
@@ -173,16 +219,14 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.
         let .Some(ears) = open_ears(model) else { return 5 }
         return write_down_files(ears, std.sys.Env.arg(1) ?? "")
     }
-    // Before any thread starts, so they all leave these signals to us.
-    let opened: Option<std.sys.SignalWatcher> = try std.sys.Signals.open([.Usr1, .Usr2, .Hup, .Term, .Int])
-    let .Some(signals) = move opened else { return 6 }
-    let fd = if std.sys.Signals.poll_fd(signals) is .Some(f) { f.raw_fd() } else { -1 }
-    let code = if Screen.open(home, fd) is .Some(screen) { serve(mut screen, signals, model) } else { 2 }
-    let _ = try signals.close()
+    let .Some(keys) = Keys.open() else { return 6 }
+    let fd = keys.fd()
+    let code = if Screen.open(home, fd) is .Some(screen) { serve(mut screen, mut keys, model) } else { 2 }
+    keys.close()
     code
 }
 
-priv fn serve(mut screen: Screen, signals: std.sys.SignalWatcher, model: str) -> u8
+priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
     needs { ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {
     if std.sys.Env.arg(0) is .Some(a) && a == "--waking" { screen.show(.Loading) }
     let loaded: Option<Ears> = scope {
@@ -199,36 +243,47 @@ priv fn serve(mut screen: Screen, signals: std.sys.SignalWatcher, model: str) ->
     screen.hide()
     std.sys.Stdio.eprintln("ready")
     let owed: Option<Owed> = .None
+    let story = Story {}
     loop {
-        if !forget_keys(signals) || idle(mut screen, signals, mut owed) == .Quit { break }
+        if !idle(mut screen, mut keys, mut story, mut owed) { break }
         let prefs = current_preferences()
         let started: Option<Recorder> = try Recorder.start(std.sys.Clock.now(), prefs.mic)
         let .Some(mic) = move started else {
+            story.stop(std.sys.Clock.now())
             screen.show(.NoMic, .Some(1_800_000_000))
             std.sys.Stdio.eprintln(Mode.NoMic.logged())
             continue
         }
-        let key = listen(mut screen, signals, mut mic)
+        let end = listen(mut screen, mut keys, mut mic, mut story)
         let ended_ns = std.sys.Clock.now()
         let no_mic = never_woke(mic.ready_ns, mic.ended, ended_ns - mic.began_ns)
         let woke = if mic.ready_ns is .Some(ns) { "ready in ${ns / 1_000_000} ms" } else { "never ready" }
-        let sound = Recorder.stop(move mic)
+        let heard = Recorder.stop(move mic)
+        let sound = if end.hands_free { without_quiet_end(move heard) } else { move heard }
         let stop_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
-        if key == .Quit { break }
-        if key == .Cancel {
+        if end.by == .Quit { break }
+        if end.by == .Cancelled {
             screen.hide()
             continue
         }
         screen.show(.Working)
         let written: Result<Written, EngineError> = if worth_hearing(sound) { try write_down(mut screen, ears, sound, owed, prefs) } else { .Ok(Written { take: Transcript {}, origin: "", clip: .None }) }
         let heard_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
-        let (result, done_ns): (Mode, u64) = match move written {
-            .Err(_) => (.NoEngine, std.sys.Clock.now())
-            .Ok(w) => if !w.take.raw.is_empty() { deliver(mut screen, move w, mut owed, prefs) } else { (if no_mic { .NoMic } else { .Problem }, std.sys.Clock.now()) }
+        let done: Option<(Mode, u64)> = match move written {
+            .Err(_) => if called_off(mut keys, mut story) { .None } else { .Some((.NoEngine, std.sys.Clock.now())) }
+            .Ok(w) => if !w.take.raw.is_empty() {
+                deliver(mut screen, mut keys, mut story, move w, mut owed, prefs)
+            } else if called_off(mut keys, mut story) { .None } else { .Some((if no_mic { .NoMic } else { .Problem }, std.sys.Clock.now())) }
+        }
+        let .Some((result, done_ns)) = done else {
+            screen.hide()
+            if keys.quit { break }
+            continue
         }
         screen.show(result, .Some(if result.failed() { 1_800_000_000 } else { 1_200_000_000 }))
         let paste_ms = (done_ns - ended_ns) / 1_000_000
         std.sys.Stdio.eprintln("${result.logged()}: ${sound.len() * 10 / RATE} tenths of a second, microphone $woke and closed in $stop_ms ms, key to text $heard_ms ms, to paste $paste_ms ms")
+        if keys.quit { break }
     }
     put_back(mut owed)
     0

@@ -1,15 +1,10 @@
-/// Turns presses of the dictation key into "listen", "finish" and "discard".
+import MorseTextCore
+
+/// Turns presses of the dictation key into "listen", "finish" and "discard". The rules are in
+/// Blood (`Core/src/key.blood`), the same for Omarchy. This only carries events there and
+/// commands back.
 ///
-/// One key does both by default: a press shorter than `tapLength` is a tap
-/// (listen hands-free until tapped again), a longer one is a hold (listen until
-/// released). With two keys, one only holds and the other only taps.
-///
-/// A key that's a modifier on its own (right ⌥, Fn…) is "lone": the mic opens
-/// only once the press is clearly meant for Morse, so typing ⌥e never opens it.
-/// A held lone key starts listening after `tapLength`; a tapped one on release.
-///
-/// Pure and clock-free: every event carries its time, so it's tested by
-/// feeding it key presses. The app sends `.tick` at `deadline`,
+/// Clock-free: every event carries its time. The app sends `.tick` at `deadline`,
 /// and `.sound` about once a second while hands-free.
 public struct Trigger: Sendable {
     /// Which keys there are, and whether each is a lone modifier.
@@ -19,7 +14,7 @@ public struct Trigger: Sendable {
     }
 
     /// Which configured key an event came from. One-key layouts use `.main`.
-    public enum Key: Equatable, Sendable { case main, hold, tap }
+    public enum Key: UInt32, Equatable, Sendable { case main, hold, tap }
 
     public enum Event: Equatable, Sendable {
         case down(Key)
@@ -37,196 +32,91 @@ public struct Trigger: Sendable {
         /// The pill was clicked: the same as a tap, whichever keys are set.
         case click
         case practiceDown, practiceUp
+
+        /// As `key_event` in `Core/src/cabi.blood` reads it.
+        var code: (kind: UInt32, key: UInt32) {
+            switch self {
+            case .down(let key): (0, key.rawValue)
+            case .up(let key): (1, key.rawValue)
+            case .interrupted(let key): (2, key.rawValue)
+            case .mouseDown(let key): (3, key.rawValue)
+            case .escape: (4, 0)
+            case .sound(loud: false): (5, 0)
+            case .sound(loud: true): (6, 0)
+            case .tick: (7, 0)
+            case .click: (8, 0)
+            case .practiceDown: (9, 0)
+            case .practiceUp: (10, 0)
+            }
+        }
     }
 
-    public enum Command: Equatable, Sendable {
+    public enum Command: UInt64, Equatable, Sendable {
         /// Open the mic.
-        case listen
+        case listen = 1
         /// Close the mic and transcribe what was heard.
         case finish
         /// Close the mic and throw the audio away.
         case discard
     }
 
-    public enum State: Equatable, Sendable {
+    public enum State: UInt64, Equatable, Sendable {
         case idle
         /// A key is down and it isn't yet clear whether it's a hold or a tap.
-        /// Only a lone modifier waits to listen. Keep its original process until then.
-        case pressing(Key, since: Double, deferredPID: Int32?)
-        case practiceHold
-        case holding(Key, since: Double)
-        case handsFree(lastSound: Double)
+        case pressing
+        case practiceHold, holding, handsFree
         /// Hands-free, and the tap key is down: releasing it finishes.
-        case stopping(Key, lastSound: Double)
+        case stopping
     }
 
-    /// Presses shorter than this are taps.
-    public static let tapLength = 0.3
-    /// Hands-free stops on its own after this long without sound.
-    public static let silenceLimit = 120.0
+    /// How loud a second has to be to count as sound.
+    public static var loud: Float { morse_text_key_loud() }
 
     public let layout: Layout
-    public private(set) var state = State.idle
+    /// Blood's, kept here between events.
+    private var machine: [UInt64]
 
-    public init(_ layout: Layout) { self.layout = layout }
-
-    public var isListening: Bool {
-        switch state {
-        case .idle: false
-        case .pressing(_, _, let deferredPID): deferredPID == nil
-        case .practiceHold, .holding, .handsFree, .stopping: true
-        }
+    public init(_ layout: Layout) {
+        self.layout = layout
+        let keys: UInt64 =
+            switch layout {
+            case .oneKey(let lone): lone ? 2 : 0
+            case .twoKeys(let holdLone, let tapLone): 1 | (holdLone ? 2 : 0) | (tapLone ? 4 : 0)
+            }
+        machine = [0, 0, 0, 0, keys]
     }
 
-    public var isHandsFree: Bool {
-        switch state {
-        case .handsFree, .stopping: true
-        default: false
-        }
-    }
+    public var state: State { State(rawValue: machine[0]) ?? .idle }
+
+    public var isListening: Bool { morse_text_key_listening(machine, machine.count) == 1 }
+
+    public var isHandsFree: Bool { state == .handsFree || state == .stopping }
 
     /// When the app should next send `.tick`, if anything is waiting on time.
     public var deadline: Double? {
-        switch state {
-        case .pressing(let key, let since, _) where canHold(key): since + Self.tapLength
-        case .handsFree(let lastSound), .stopping(_, let lastSound): lastSound + Self.silenceLimit
-        default: nil
-        }
+        let due = morse_text_key_deadline(machine, machine.count)
+        return due == 0 ? nil : Double(due) / 1e9
     }
 
     /// Back to idle without a command, for when the app couldn't do what was asked.
-    public mutating func reset() { state = .idle }
+    public mutating func reset() { self = Trigger(layout) }
 
     /// Only a pending lone modifier needs a PID, at press and again before listening.
     public mutating func handle(_ event: Event, at time: Double, frontPID: @autoclosure () -> Int32? = nil) -> [Command]
     {
-        // Check before expire: even an up arriving after the deadline can open the mic.
-        if case .pressing(_, _, let pid?) = state, frontPID() != pid {
-            reset()
-            return []
-        }
-        var commands = expire(at: time)
-        switch (state, event) {
-        case (_, .escape):
-            if isListening { commands.append(.discard) }
-            state = .idle
-
-        case (.idle, .down(let key)):
-            if canHold(key) || canTap(key) {
-                if isLone(key) {
-                    guard let pid = frontPID(), pid > 0 else { return commands }
-                    state = .pressing(key, since: time, deferredPID: pid)
-                } else {
-                    state = .pressing(key, since: time, deferredPID: nil)
-                    commands.append(.listen)
-                }
+        let (kind, key) = event.code
+        let asks = morse_text_key_asks(kind, key, machine, machine.count) == 1
+        let front = asks ? frontPID() ?? 0 : 0
+        var said = morse_text_key(kind, key, UInt64(max(0, time * 1e9).rounded()), front, &machine, machine.count)
+        var commands: [Command] = []
+        while said != 0 {
+            guard let command = Command(rawValue: said & 3) else {
+                assertionFailure("Core asked for something this app can't do")
+                break
             }
-
-        case (.pressing(let key, _, let pid), .up(let other)) where other == key:
-            if canTap(key) {
-                state = .handsFree(lastSound: time)
-                if pid != nil { commands.append(.listen) }
-            } else {
-                state = .idle
-                if pid == nil { commands.append(.finish) }
-            }
-
-        case (.pressing(let key, _, let pid), .interrupted(let other)) where other == key,
-            (.pressing(let key, _, let pid), .mouseDown(let other)) where other == key:
-            state = .idle
-            if pid == nil { commands.append(.discard) }
-
-        case (.holding(let key, _), .up(let other)) where other == key:
-            state = .idle
-            commands.append(.finish)
-
-        // After a second the hold is deliberate. A click can move focus without
-        // throwing away the take. Keyboard chords and Esc still cancel it.
-        case (.holding(_, let since), .mouseDown) where time >= since + 1:
-            break
-
-        case (.holding(let key, _), .interrupted(let other)) where other == key,
-            (.holding(let key, _), .mouseDown(let other)) where other == key:
-            state = .idle
-            commands.append(.discard)
-
-        case (.handsFree(let lastSound), .down(let key)) where canTap(key):
-            state = .stopping(key, lastSound: lastSound)
-
-        // A short pointer press must never latch the microphone hands-free.
-        case (.idle, .practiceDown):
-            state = .practiceHold
-            commands.append(.listen)
-
-        case (.practiceHold, .practiceUp):
-            state = .idle
-            commands.append(.finish)
-
-        case (.idle, .click):
-            state = .handsFree(lastSound: time)
-            commands.append(.listen)
-
-        case (.handsFree, .click):
-            state = .idle
-            commands.append(.finish)
-
-        case (.handsFree, .sound(loud: true)):
-            state = .handsFree(lastSound: time)
-
-        case (.stopping(let key, _), .up(let other)) where other == key:
-            state = .idle
-            commands.append(.finish)
-
-        case (.stopping(let key, let lastSound), .interrupted(let other)) where other == key,
-            (.stopping(let key, let lastSound), .mouseDown(let other)) where other == key:
-            state = .handsFree(lastSound: lastSound)
-
-        case (.stopping(let key, _), .sound(loud: true)):
-            state = .stopping(key, lastSound: time)
-
-        default:
-            break
+            commands.append(command)
+            said >>= 2
         }
         return commands
-    }
-
-    /// What time alone decides: a press held past `tapLength` is a hold, and
-    /// hands-free with no sound for `silenceLimit` is done.
-    private mutating func expire(at time: Double) -> [Command] {
-        guard let deadline, time >= deadline else { return [] }
-        switch state {
-        case .pressing(let key, let since, let pid):
-            state = .holding(key, since: since)
-            return pid == nil ? [] : [.listen]
-        case .handsFree, .stopping:
-            state = .idle
-            return [.finish]
-        default:
-            return []
-        }
-    }
-
-    private func isLone(_ key: Key) -> Bool {
-        switch (layout, key) {
-        case (.oneKey(let lone), _): lone
-        case (.twoKeys(let holdLone, _), .hold): holdLone
-        case (.twoKeys(_, let tapLone), _): tapLone
-        }
-    }
-
-    /// Whether a long press of `key` holds to talk.
-    private func canHold(_ key: Key) -> Bool {
-        switch layout {
-        case .oneKey: key == .main
-        case .twoKeys: key == .hold
-        }
-    }
-
-    /// Whether a release of `key` (before `tapLength`, with one key) goes hands-free.
-    private func canTap(_ key: Key) -> Bool {
-        switch layout {
-        case .oneKey: key == .main
-        case .twoKeys: key == .tap
-        }
     }
 }

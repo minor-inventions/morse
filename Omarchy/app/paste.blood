@@ -79,6 +79,8 @@ pub fn copy(clip: Clip) -> bool needs { std.sys.Process } {
     copied ?? false
 }
 
+pub fn clear() needs { std.sys.Process } { let _ = out("wl-copy", ["--clear"]) }
+
 pub fn text_clip(text: str, private: bool) -> Clip {
     Clip { kind: "text/plain;charset=utf-8", bytes: std.bytes.of_str(text), private }
 }

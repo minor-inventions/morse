@@ -1,0 +1,182 @@
+namespace morse.key
+
+priv fn layouts() -> Vec<Layout> {
+    let out: Vec<Layout> = []
+    for a in [false, true] {
+        out.push(.One { lone: a })
+        for b in [false, true] { out.push(.Two { hold_lone: a, tap_lone: b }) }
+    }
+    out
+}
+
+priv fn events() -> Vec<Event> {
+    let out: Vec<Event> = [.Escape, .Stop, .Toggle, .Sound { loud: true }, .Sound { loud: false }, .Tick, .Click, .PracticeDown, .PracticeUp]
+    for key in [Key.Main, Key.Hold, Key.Tap] {
+        out.push(.Down { key })
+        out.push(.Press { key })
+        out.push(.Up { key })
+        out.push(.Interrupted { key })
+        out.push(.MouseDown { key })
+    }
+    out
+}
+
+/// Whether the machine could be here once `now` has been dealt with. Only hands-free may be past its time.
+priv fn valid(m: Machine, now: u64) -> bool {
+    if !m.hands_free() && m.deadline() is .Some(due) && due <= now { return false }
+    match m.state {
+        .Idle | .Practice => true
+        .Pressing { key, app, since } => since <= now && (m.can_hold(key) || m.can_tap(key)) && (app is .Some(_)) == m.lone(key) && !(app is .Some(n) && n <= 0)
+        .Holding { key, since } => m.can_hold(key) && since + TAP_NS <= now
+        .HandsFree { heard } => heard <= now
+        .Stopping { key, heard } => m.can_tap(key) && heard <= now
+    }
+}
+
+/// The rules compare how long ago something was with these, and with nothing else. So every time
+/// behaves like one of: on a limit, just before it, just after it, or far past them all.
+priv fn ages() -> Vec<u64> {
+    let out: Vec<u64> = [0, SILENCE_NS * 3]
+    for limit in [TAP_NS, DELIBERATE_NS, SILENCE_NS] {
+        out.push(limit - 1)
+        out.push(limit)
+        out.push(limit + 1)
+    }
+    out
+}
+
+priv fn states(now: u64) -> Vec<State> {
+    let out: Vec<State> = [.Idle, .Practice]
+    for age in ages() {
+        out.push(.HandsFree { heard: now - age })
+        for key in [Key.Main, Key.Hold, Key.Tap] {
+            out.push(.Holding { key, since: now - age })
+            out.push(.Stopping { key, heard: now - age })
+            for app in [Option<i32>.None, .Some(41)] { out.push(.Pressing { key, since: now - age, app }) }
+        }
+    }
+    out
+}
+
+/// Waits that end on each side of every limit, from a state this old.
+priv fn waits(age: u64) -> Vec<u64> {
+    let out: Vec<u64> = [0, 1]
+    for limit in ages() { if limit > age { out.push(limit - age) } }
+    out
+}
+
+priv fn age_of(state: State, now: u64) -> u64 {
+    match state {
+        .Pressing { since, .. } | .Holding { since, .. } => now - since
+        .HandsFree { heard } | .Stopping { heard, .. } => now - heard
+        _ => 0
+    }
+}
+
+test "nothing that can happen breaks the microphone's promises" {
+    // By induction: every event, from every kind of valid state and time, leads to a valid state and keeps
+    // the promises. Idle is valid, so they hold after any events in any order.
+    let start = SILENCE_NS * 8
+    for layout in layouts() {
+        assert valid(Machine { layout }, start)
+        for from in states(start) {
+            if !valid(Machine { layout, state: from }, start) { continue }
+            for event in events() {
+                for wait in waits(age_of(from, start)) {
+                    for app in [Option<i32>.None, .Some(-1), .Some(0), .Some(41), .Some(72)] {
+                        let m = Machine { layout, state: from }
+                        let open = m.listening()
+                        let asked = m.asks_app(event)
+                        let now = start + wait
+                        let commands = m.handle(event, now, app)
+                        assert valid(m, now)
+                        // It opens only when closed and closes only when open, and the state agrees.
+                        for c in commands {
+                            assert open == (c != .Listen)
+                            open = c == .Listen
+                        }
+                        assert open == m.listening()
+                        assert commands.len() <= 2
+                        if event == .Escape || event == .Stop { assert m.state == .Idle }
+                        if event == .Stop { for c in commands { assert c == .Finish } }
+                        // Another app came to the front while a press waited, so it wasn't for Morse.
+                        if from is .Pressing { app: .Some(was), .. } && app != .Some(was) {
+                            assert commands.is_empty() && m.state == .Idle
+                            continue
+                        }
+                        // One shortcut always ends what's being said, even if a key's release got lost.
+                        let before = Machine { layout, state: from }
+                        if (event == .Toggle || event == .Stop) && before.listening() { assert commands == [.Finish] }
+                        if event == .Escape && before.listening() { assert commands == [.Discard] }
+                        if event == .Tick && m.deadline() is .Some(d) { assert d > now }
+                        // A key that was still down never leaves it open without another release to come.
+                        if event is .Press { key } && !m.lone(key) { assert !(m.state is .HandsFree { .. }) || !m.can_tap(key) }
+                        // An app that reports nothing when it wasn't asked gets the same answer.
+                        if !asked {
+                            let other = Machine { layout, state: from }
+                            assert other.handle(event, now, .Some(9)) == commands && other.state == m.state
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn after(layout: Layout, steps: [(u64, Event)]) -> (Vec<Command>, Machine) {
+    let m = Machine { layout }
+    let said: Vec<Command> = []
+    for step in steps { for c in m.handle(step.1, step.0 * 1000000, .Some(41)) { said.push(c) } }
+    (said, m)
+}
+
+test "hold, tap, and the line between them" {
+    let down: Event = .Down { key: .Main }
+    let up: Event = .Up { key: .Main }
+    for lone in [false, true] {
+        let (held, _) = after(.One { lone }, [(0, down), (300, up)])
+        assert held == [.Listen, .Finish]
+        let (tapped, m) = after(.One { lone }, [(0, down), (299, up)])
+        assert tapped == [.Listen] && m.hands_free()
+        let (twice, _) = after(.One { lone }, [(0, down), (100, up), (5000, down), (5100, up)])
+        assert twice == [.Listen, .Finish]
+    }
+}
+
+test "a shortcut with the key is never a dictation" {
+    let (none, _) = after(.One { lone: true }, [(0, .Down { key: .Main }), (80, .Interrupted { key: .Main }), (150, .Up { key: .Main })])
+    assert none.is_empty()
+    let (gone, _) = after(.One { lone: true }, [(0, .Down { key: .Main }), (300, .Tick), (900, .Interrupted { key: .Main })])
+    assert gone == [.Listen, .Discard]
+}
+
+test "hands-free lasts while someone talks and stops two minutes after" {
+    let (said, m) = after(.One { lone: false }, [(0, .Click), (100000, .Sound { loud: true }), (219999, .Sound { loud: false })])
+    assert said == [.Listen] && m.deadline() == .Some(220000000000)
+    assert m.handle(.Tick, 220000000000, .None) == [.Finish]
+    // Holding has no such limit.
+    let (holding, _) = after(.One { lone: false }, [(0, .Down { key: .Main }), (900000, .Tick)])
+    assert holding == [.Listen]
+}
+
+test "a lost release never leaves the microphone open" {
+    let press: Event = .Press { key: .Main }
+    let up: Event = .Up { key: .Main }
+    let (held, _) = after(.One { lone: false }, [(0, press), (1500, press), (1600, up)])
+    assert held == [.Listen, .Finish]
+    let (tapped, _) = after(.One { lone: false }, [(0, press), (150, press), (200, up)])
+    assert tapped == [.Listen, .Finish]
+    let (stopping, _) = after(.One { lone: false }, [(0, .Toggle), (5000, press), (9000, .Toggle)])
+    assert stopping == [.Listen, .Finish]
+    let (either, _) = after(.One { lone: false }, [(0, press), (1500, .Toggle), (1600, up)])
+    assert either == [.Listen, .Finish]
+}
+
+test "until quiet is reported, keys and voices count after the time is up" {
+    for (event, want) in [(Event.Escape, Command.Discard), (.Toggle, .Finish), (.Click, .Finish), (.Tick, .Finish), (.Sound { loud: false }, .Finish)] {
+        let (got, m) = after(.One { lone: false }, [(0, .Toggle), (120050, event)])
+        assert got == [.Listen, want] && m.state == .Idle
+    }
+    let (talking, _) = after(.One { lone: false }, [(0, .Toggle), (120050, .Sound { loud: true }), (240049, .Tick)])
+    assert talking == [.Listen]
+}

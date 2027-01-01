@@ -116,6 +116,8 @@ final class AppModel {
     /// The dictation keys' hold-and-tap state machine.
     var trigger = Trigger(.oneKey(lone: false))
     var timer: Task<Void, Never>?
+    /// `timer` is the one that listens for quiet.
+    var awaitsQuiet = false
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
     /// keeps the main thread free to time key presses.
     let audio = DispatchQueue(label: "fyi.savi.morse.audio")

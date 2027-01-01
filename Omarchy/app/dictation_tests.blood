@@ -2,11 +2,65 @@ namespace morse_omarchy
 
 priv fn tone(seconds: u64, loud: f32) -> Vec<f32> { Vec.filled<f32>(seconds * RATE, loud) }
 
-test "a tap goes on, a hold ends when you let go" {
-    assert !ends(.Up, 100_000_000)
-    assert ends(.Up, 400_000_000)
-    assert ends(.Down, 100_000_000)
-    assert ends(.Cancel, 0) && ends(.Quit, 0)
+/// The microphone, opened and closed as the story says after each press, in the order they got here.
+/// Each is when it happened, in milliseconds.
+priv fn mic(arrived: [(u64, Key)], busy: bool = false) -> (Vec<End>, bool) {
+    let story = Story {}
+    let out: Vec<End> = []
+    let open = false
+    let now: u64 = 0
+    for i in 0..arrived.len {
+        let p = arrived[i]
+        let at = 50_000_000_000 + p.0 * 1_000_000
+        if at > now { now = at }
+        story.add(event(p.1), at)
+        if busy && i + 1 < arrived.len { continue }
+        // Twice: one take can end just as the next starts.
+        for _ in 0..2 {
+            if open && story.ended() is .Some(end) {
+                out.push(end.by)
+                open = false
+            }
+            if !open {
+                story.written()
+                open = story.opens(now)
+            }
+        }
+    }
+    (out, open)
+}
+
+test "keys mean what they mean on the Mac" {
+    assert mic([(0, .Down), (299, .Up)]) == ([], true)
+    assert mic([(0, .Down), (300, .Up)]) == ([End.Finished], false)
+    assert mic([(0, .Down), (100, .Up), (900, .Down)]) == ([], true)
+    assert mic([(0, .Down), (100, .Up), (900, .Down), (1000, .Up)]) == ([End.Finished], false)
+    assert mic([(0, .Toggle), (900, .Toggle)]) == ([End.Finished], false)
+    assert mic([(0, .Down), (900, .Cancel)]) == ([End.Cancelled], false)
+    // Releases that got lost.
+    assert mic([(0, .Down), (1500, .Down), (1600, .Up)]) == ([End.Finished], false)
+    assert mic([(0, .Down), (1500, .Toggle)]) == ([End.Finished], false)
+}
+
+test "broken lines are skipped, and half a line waits" {
+    let raw = std.bytes.of_str("4242\ndown 100\nup 130\nnonsense\ndown x\ntoggle 900\nca")
+    let (keys, seen) = presses(raw, 5, 40_000_000_000)
+    assert keys.len() == 3 && keys[0].key == .Down && keys[1].key == .Up && keys[2].key == .Toggle
+    assert keys[1].at_ns == 41_300_000_000
+    assert seen == raw.len() - 2
+}
+
+test "the quiet after the last words goes, and the words stay" {
+    let take = tone(2, 0.2)
+    for _ in 0..3 * RATE { take.push(0.0) }
+    let kept = without_quiet_end(move take)
+    assert kept.len() == 3 * RATE
+    assert without_quiet_end(tone(2, 0.2)).len() == 2 * RATE
+    assert without_quiet_end(tone(2, 0.0)).len() == 2 * RATE
+    // Soft last words, wherever they fall.
+    let soft = tone(1, 0.05)
+    for i in 0..3 * RATE { soft.push(if i >= RATE + 700 && i < RATE + 700 + RATE / 5 { 0.004 } else { 0.0 }) }
+    assert without_quiet_end(move soft).len() > 3 * RATE
 }
 
 test "silence and very short takes aren't heard" {
@@ -133,6 +187,180 @@ test "a completed edit belongs only to the original prose window" {
     assert t.for_window("page", .None) == t.raw
 }
 
+/// Every order `left` could get here in, each checked with `check`.
+priv fn every_order(so_far: Vec<(u64, Key)>, left: Vec<(u64, Key)>, check: fn(Vec<(u64, Key)>)) {
+    if left.is_empty() { check(so_far) }
+    for i in 0..left.len() {
+        let next = so_far.clone()
+        let rest: Vec<(u64, Key)> = []
+        for j in 0..left.len() { if i == j { next.push(left[j]) } else { rest.push(left[j]) } }
+        every_order(next, rest, check)
+    }
+}
+
+test "whatever order presses get here in, the microphone ends up closed" {
+    // Each ends with the microphone closed when it happens in order.
+    let done: Vec<Vec<(u64, Key)>> = [
+        [(0, .Down), (900, .Up)],
+        [(0, .Down), (403, .Cancel), (410, .Up)],
+        [(0, .Down), (240, .Up), (300, .Down), (355, .Up)],
+        [(0, .Toggle), (900, .Toggle)],
+        [(0, .Down), (200, .Up), (700, .Toggle)],
+        [(0, .Down), (600, .Up), (700, .Down), (1500, .Up)],
+        [(0, .Down), (200, .Up), (300, .Cancel), (500, .Down), (1200, .Up)],
+    ]
+    for presses in done {
+        every_order([], presses, |order| {
+            let (_, open) = mic(order)
+            let (_, after) = mic(order, true)
+            assert !open && !after
+        })
+    }
+}
+
+test "and a tap that got here late still starts it" {
+    let (_, late) = mic([(100, .Up), (0, .Down)])
+    let (_, usual) = mic([(0, .Down), (100, .Up)])
+    assert late && usual
+    // A later toggle ends it, however it began.
+    let (ends, open) = mic([(100, .Up), (0, .Down), (9000, .Toggle)])
+    assert ends == [End.Finished] && !open
+    // One lost for good doesn't swallow the next start.
+    let (_, next) = mic([(0, .Down), (355, .Up), (240, .Up), (9000, .Toggle)])
+    assert next
+}
+
+test "one dictation after another" {
+    // Held for long, then finished with the other shortcut.
+    let (held, a) = mic([(0, .Down), (8000, .Toggle), (8200, .Up)])
+    assert held == [End.Finished] && !a
+    let (two, b) = mic([(0, .Toggle), (8000, .Toggle), (10000, .Toggle), (14000, .Toggle)])
+    assert two == [End.Finished, End.Finished] && !b
+}
+
+test "the microphone follows the shared rules through any presses, late or not" {
+    let seed: u64 = 7
+    for _ in 0..400 {
+        let happened: Vec<(u64, Key)> = []
+        let arrives: Vec<u64> = []
+        let at: u64 = 0
+        for _ in 0..12 {
+            seed = (seed * 48271) % 2147483647
+            at = at + [30u64, 90, 250, 300, 700, 2000, 6100, 9000][seed / 8 % 8]
+            happened.push((at, [Key.Down, .Up, .Down, .Up, .Toggle, .Cancel][seed / 64 % 6]))
+            arrives.push(at + [0u64, 0, 20, 400, 900][seed / 512 % 5])
+        }
+        let plain = morse.key.Machine { layout: .One { lone: false } }
+        let so_far: Vec<(u64, Key)> = []
+        for h in happened {
+            let _ = plain.handle(event(h.1), 50_000_000_000 + h.0 * 1_000_000, .None)
+            so_far.push(h)
+            let (_, open) = mic(so_far)
+            assert open == plain.listening()
+        }
+        // Late ones may end a take early, but never leave it open.
+        let late: Vec<(u64, Key)> = []
+        for t in 0..happened.len() {
+            let next: u64 = 0
+            let best: u64 = 0xffff_ffff
+            for i in 0..happened.len() { if arrives[i] < best { best = arrives[i]; next = i } }
+            arrives[next] = 0xffff_ffff
+            late.push(happened[next])
+        }
+        let (_, open) = mic(late)
+        assert !open || plain.listening()
+    }
+}
+
+test "a cancel that gets here after the release still cancels" {
+    let story = Story {}
+    story.add(event(.Down), 10_000_000_000)
+    assert story.opens(10_000_000_000)
+    story.add(event(.Up), 11_000_000_000)
+    assert story.ended() is .Some(end) && end.by == .Finished && !story.cancelled()
+    // The next one isn't this take's.
+    let next = story.clone()
+    next.add(event(.Down), 11_500_000_000)
+    next.add(event(.Cancel), 11_600_000_000)
+    assert !next.cancelled()
+    story.add(event(.Cancel), 10_970_000_000)
+    assert story.cancelled() && !story.opens(11_700_000_000)
+}
+
+test "only a recent press opens the microphone after Morse was busy" {
+    let story = Story {}
+    // A tap is as old as its press.
+    story.add(event(.Down), 10_000_000_000)
+    story.add(event(.Up), 10_250_000_000)
+    let late = story.clone()
+    assert story.opens(11_900_000_000) && !late.opens(12_200_000_000)
+    // The next one is new.
+    late.add(event(.Toggle), 12_300_000_000)
+    assert late.opens(12_400_000_000)
+}
+
+test "talking or cancelling as the time runs out counts" {
+    let began: u64 = 10_000_000_000
+    let due = began + morse.key.SILENCE_NS
+    for (key, by) in [(Key.Cancel, End.Cancelled), (Key.Toggle, End.Finished)] {
+        let story = Story {}
+        story.add(event(.Toggle), began)
+        assert story.opens(began)
+        story.add(event(key), due + 1)
+        assert story.ended() is .Some(got) && got.by == by && !story.opens(due + 2)
+    }
+    let story = Story {}
+    story.add(event(.Toggle), began)
+    let (m, _) = story.told()
+    let checked: u64 = 0
+    assert heard(m, tone(1, 0.05), mut checked, due + 1) == .Some(.Sound { loud: true })
+    // A bump in a quiet second isn't talking, however little of it is new.
+    let sound = tone(2, 0.0)
+    for _ in 0..RATE / 50 { sound.push(0.02) }
+    // Nothing new since.
+    assert heard(m, tone(1, 0.05), mut checked, due + 1) == .Some(.Tick)
+    checked = 2 * RATE
+    assert heard(m, sound, mut checked, due - 1) is .None
+    assert heard(m, sound, mut checked, due + 1) == .Some(.Tick)
+}
+
+test "a cancel is found however long the writing takes" {
+    for cancel_first in [true, false] {
+        let story = Story {}
+        story.add(event(.Down), 10_000_000_000)
+        assert story.opens(10_000_000_000)
+        story.add(event(.Up), 11_000_000_000)
+        assert story.ended() is .Some(_)
+        if cancel_first { story.add(event(.Cancel), 10_970_000_000) }
+        story.add(event(.Down), 17_200_000_000)
+        if !cancel_first { story.add(event(.Cancel), 10_970_000_000) }
+        assert story.cancelled()
+        // And the press after it still starts the next one.
+        story.written()
+        assert story.opens(17_300_000_000)
+    }
+}
+
+test "a recording that had to stop keeps its words, and a late toggle doesn't start another" {
+    let story = Story {}
+    story.add(event(.Toggle), 10_000_000_000)
+    assert story.opens(10_000_000_000)
+    story.add(.Sound { loud: true }, 11_000_000_000)
+    story.stop(12_000_000_000)
+    assert story.ended() is .Some(end) && end == (Ended { by: .Finished, hands_free: true }) && !story.cancelled()
+    story.add(event(.Toggle), 11_980_000_000)
+    assert !story.cancelled() && !story.opens(12_200_000_000)
+    // However long since the last press.
+    let long = Story {}
+    long.add(event(.Down), 10_000_000_000)
+    assert long.opens(10_000_000_000)
+    long.stop(610_000_000_000)
+    assert long.ended() is .Some(held) && held == (Ended { by: .Finished, hands_free: false }) && !long.cancelled()
+    // One after it does.
+    story.add(event(.Toggle), 13_000_000_000)
+    assert story.opens(13_100_000_000)
+}
+
 priv fn answer(said: str, mut out: [u8]) -> i64 {
     for i in 0..said.len() { out[i] = said.byte(i) }
     said.len().to_i64()
@@ -190,4 +418,22 @@ test "each failure has its own word in the log" {
         words.insert(mode.logged())
     }
     assert words.len() == 4 && !Mode.Done.failed() && !Mode.Copied.failed()
+}
+
+test "a cancel still counts when another late press moved the start" {
+    let story = Story {}
+    story.add(event(.Down), 10_500_000_000)
+    assert story.opens(10_500_000_000)
+    story.add(event(.Up), 11_550_000_000)
+    assert story.ended() is .Some(_)
+    story.add(event(.Cancel), 11_500_000_000)
+    story.add(event(.Toggle), 10_000_000_000)
+    assert story.cancelled()
+}
+
+test "soft words after loud ones stay" {
+    let sound = tone(1, 0.2)
+    for _ in 0..2 * RATE { sound.push(0.0) }
+    for _ in 0..RATE { sound.push(0.006) }
+    assert without_quiet_end(move sound).len() == 4 * RATE
 }
