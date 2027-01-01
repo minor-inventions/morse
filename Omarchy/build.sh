@@ -98,10 +98,12 @@ test)
     # The Blood VM skips the C bindings. Exercise the worker separately.
     cc -fsyntax-only -std=gnu11 -Wall -Wextra -Werror -Iapp/vendor/include app/ears.c app/cleaner.c
     "$blood" check app
+    python3 ../../../scripts/shared-rules.py bindings "$blood"
     "$blood" test app --engine vm --skip-tag native
     cc -shared -fPIC -pthread app/cleaner.c -o cleaner-test.so
     python3 -I ../../tests/worker.py
     python3 -IB ../../tests/meetings.py
+    python3 -IB ../../tests/meeting_keys.py
     ;;
 test-settings)
     config=$(mktemp -d)
@@ -114,7 +116,7 @@ test-settings)
     rm -rf "${out:?}/lib"
     mkdir -p "$out/lib"
     cp -r "$vendor"/lib/* wgpu/lib/libwgpu_native.so "$out/lib/"
-    cp ../../desktop/meetings.py ../../desktop/morse-model "$out/"
+    cp ../../desktop/meetings.py ../../desktop/meeting_keys.py ../../desktop/morse-model "$out/"
     ;;
 *) echo "usage: build.sh [test|test-settings]" >&2; exit 2 ;;
 esac

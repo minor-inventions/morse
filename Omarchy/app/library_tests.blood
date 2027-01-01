@@ -105,3 +105,31 @@ test "an unreadable search setting disables indexing" {
         assert search_revision(folder) is .None
     }
 }
+
+@tag("native")
+test "highlights survive a note or summary rewrite, stale edits fail, old meetings still open" {
+    provide { std.sys.Host } {
+        let .Some(dir) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
+        let name = "2026-01-10 09.20.30-xxxxxxxx.json"
+        let raw = "{\"call\":\"[0:01.0-0:10.0] Friday\",\"highlights\":[{\"at\":10500,\"note\":\"private\"}]}"
+        assert save_file("$dir/$name", raw)
+        let .Some(doc) = open_meeting(dir, name) else { assert false; return }
+        assert doc.highlights[0].line == 1
+        let stale = doc.clone()
+        let marks = doc.highlights.clone()
+        marks[0].voice = "reminder"
+        assert morse.highlight.edit(mut marks, 0, 1, "my draft")
+        assert doc.save_highlights(dir, name, marks)
+        assert !stale.save_highlights(dir, name, [])
+        assert !stale.delete(dir, name)
+        assert doc.annotate(dir, name, "shared")
+        assert doc.store(dir, name, "shared", "Friday")
+        let .Some(saved) = open_meeting(dir, name) else { assert false; return }
+        assert saved.highlights[0].note == "my draft" && saved.note == "shared"
+        assert saved.summary == "Friday" && saved.call == "[0:01.0-0:10.0] Friday"
+        assert saved.save_highlights(dir, name, [], .Some(0))
+        let .Some(reopened) = open_meeting(dir, name) else { assert false; return }
+        assert reopened.highlights.is_empty() && reopened.private_voice_notes[0].contains("reminder")
+        assert saved.delete(dir, name)
+    }
+}

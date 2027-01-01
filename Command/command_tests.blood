@@ -21,7 +21,7 @@ priv const MAC: str = "/home/Library/Application Support/Morse Dev/Meetings"
 priv fn omarchy_meetings() needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all(OMARCHY)?
     std.sys.write_text("$OMARCHY/2026-12-16 14.00.00-ab12cd34.json",
-        r#"{"call":"[18:20.0] If we pass the fee on, the small plan looks expensive.\n[18:55.2] Agreed.\n[30:00.0] The office moves in March.","mic":"[18:42.1] Let’s go with the flat monthly price and absorb the Stripe fee.\n[19:10.0] So that's decided.","note":"","summary":"- Flat pricing agreed."}"#)?
+        r#"{"call":"[18:20.0] If we pass the fee on, the small plan looks expensive.\n[18:55.2] Agreed.\n[30:00.0] The office moves in March.","mic":"[18:42.1] Let’s go with the flat monthly price and absorb the Stripe fee.\n[19:10.0] So that's decided.","note":"","summary":"- Flat pricing agreed.","private_voice_notes":["private reminder"],"highlights":[{"at":1122100,"note":"private pencil","voice":"private waveform"}]}"#)?
     std.sys.write_text("$OMARCHY/2026-12-08 09.30.00-ef56ab78.json",
         r#"{"call":"[7:15.0] Stripe takes a bigger cut, so pricing has to cover it. \u001b[2J","mic":""}"#)?
     std.sys.write_text("$OMARCHY/2026-12-01 09.30.00-00000000.json", "{ broken")?
@@ -75,6 +75,9 @@ test "searches and shows Omarchy's meetings" {
         assert !part.contains("March")
         assert !part.contains("Flat pricing")
         let (_, whole, _) = asked(["show", "ab12cd34"])?
+        assert !whole.contains("private") && !whole.contains("waveform")
+        let (_, hidden, _) = asked(["search", "private", "pencil", "waveform"])?
+        assert !hidden.contains("ab12cd34")
         assert whole.contains("March") && whole.contains("Summary: Flat pricing agreed.")
         let (_, json, _) = asked(["search", "--json", "--limit", "1", "what did we decide about stripe pricing"])?
         let value = std.json.Value.parse(json)?

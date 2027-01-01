@@ -800,12 +800,12 @@ stays on the notch or the pill, and Morse leaves what you say to him out of the 
 still hear you unless you’re muted. If you share your whole screen, others may see him. Share one
 window to keep it private.
 
-**Highlight a moment.** Press ⌃⇧B or click **Highlight** on the pill or notch to mark what someone
+**Highlight a moment.** Press ⌃⇧B or click the highlighter icon on the pill or notch to mark what someone
 just said without leaving the call. Tap again quickly to give the same point more weight.
 The summary model weighs that interest alongside the conversation. A highlight alone doesn't mean
 anyone agreed to something.
 
-**Quick note.** Press ⌃⇧N or click **Note** to type, muted or unmuted. Open it within five seconds
+**Quick note.** Press ⌃⇧N or click the pencil icon to type, muted or unmuted. Open it within five seconds
 of a highlight to add to that moment. Otherwise the note marks when you opened it.
 Press Return to save and go back to the call, or Shift-Return for a new line. Press ⌃⇧N again
 or choose **Expand** for a floating notepad that stays open after you save. Drag it by its title.
@@ -854,7 +854,7 @@ has written one again, the page asks whether to use it for future meetings. Say 
 summaries, and Morse doesn't ask again. **Try again**, on a meeting without a summary, waits for any call still being written up. Meetings from before Morse kept the model's name don't show one.
 
 **While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
-for yourself, choose **Voice note** on the notch or the pill, speak, then choose **Done** or unmute.
+for yourself, click the waveform on the notch or pill, speak, then click the checkmark or unmute.
 It appears beside the highlight after transcription and under **Your notes**. Removing the highlight
 leaves the spoken note under **Your notes**. The transcript, summary, **Copy** and Markdown file leave it out.
 Morse says "You're muted" the first time, and his red dot shows a crossed-out microphone for as long as

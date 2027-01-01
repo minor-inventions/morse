@@ -1,0 +1,83 @@
+namespace morse_omarchy
+
+test "Omarchy taps and draft follow the same chronology as the Mac recording" {
+    let live = LiveHighlights { now: 14_500 }
+    live.react(.Highlight)
+    live.now = 14_700
+    live.react(.Highlight)
+    assert live.ink > 250 && live.marks.len() == 1
+    live.react(.Quick)
+    live.react(.EditNote { value: "Ask Priya" })
+    live.react(.Newline)
+    live.react(.JoinLine)
+    assert live.draft == "Ask Priya" && live.previous.is_empty()
+    live.react(.Newline)
+    live.react(.EditNote { value: "before Friday" })
+    live.react(.Quick)
+    assert live.machine.editor == .Pad
+    live.now = 29_000
+    live.react(.Hide)
+    live.react(.Quick)
+    live.react(.SaveNote)
+    assert live.machine.editor == .Closed && live.saved
+    assert live.marks[0].note == "Ask Priya\nbefore Friday"
+    live.react(.Quick)
+    live.react(.EditNote { value: "Follow up" })
+    live.react(.Hide)
+    let payload = live.finish()
+    assert payload.starts_with("save [") && payload.contains("Follow up")
+    assert live.marks.len() == 2 && live.marks[1].at == 29_000
+    let turns = morse.meeting.timeline("[0:10.0-0:14.0] Ship on Friday.", "[0:14.1-0:16.0] Next.", true)
+    morse.highlight.resolve(mut live.marks, turns)
+    let (marked, prompt) = summary_lines(turns, live.marks)
+    assert marked && prompt.starts_with("[highlight +") && prompt.contains("Them: Ship on Friday.")
+    assert !prompt.contains("Priya") && !prompt.contains("Follow up")
+}
+
+@tag("native")
+test "the floating editor keeps a draft across Escape and saves on Enter" {
+    provide { std.sys.Host, ui.WindowHost } {
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let b = Book { theme, dir: "", adapter: "", stage: .Recording }
+        b.live.now = 7400
+        b.live.react(.Quick)
+        let win = ui.Window.open(NOTE_W, NOTE_H, "Test", .Dark, .Headless { scale: .Scale1x })
+        defer win.close()
+        let scene = ui.Scene.open<BookAction>(128, NOTE_W, NOTE_H)
+        let _ = scene.step_host_with(b, mut win, draw_notepad)
+        let field = ui.key("pad").child("input").child("draft")
+        scene.input_with(mut b, .Focus { id: field }, draw_notepad, act)
+        scene.input_with(mut b, .Commit { text: "Ask Sam" }, draw_notepad, act)
+        assert b.live.draft == "Ask Sam"
+        scene.input_with(mut b, .Key { key: .Enter, mods: ui.Mods { shift: true } }, draw_notepad, act)
+        assert b.live.draft == "Ask Sam\n"
+        let _ = scene.step_host_with(b, mut win, draw_notepad)
+        scene.input_with(mut b, .Commit { text: "Thursday" }, draw_notepad, act)
+        scene.input_with(mut b, .Key { key: .Escape }, draw_notepad, act)
+        assert b.live.machine.editor == .Closed && b.live.draft == "Ask Sam\nThursday"
+        b.live.now = 18500
+        b.live.react(.Quick)
+        scene.input_with(mut b, .Focus { id: field }, draw_notepad, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_notepad, act)
+        assert b.live.marks.len() == 1 && b.live.marks[0].at == 7400
+        assert b.live.marks[0].note == "Ask Sam\nThursday" && b.live.machine.editor == .Closed
+    }
+}
+
+test "a refused voice note leaves no extra highlight and a real one keeps the original emphasis" {
+    let live = LiveHighlights { now: 1500 }
+    assert live.voice_command() == "voice 1500\n"
+    assert live.voice_command() == ""
+    live.voice_status("voice-unavailable")
+    assert live.marks.is_empty()
+    live.react(.Highlight)
+    live.now = 1640
+    live.react(.Highlight)
+    assert live.voice_command() == "voice 1500\n"
+    live.voice_status("voicing 1500")
+    assert live.voicing && live.voice_command() == "done\n"
+    live.voice_status("voiced")
+    assert !live.voicing && live.voices[0] == 1500
+    assert live.marks.len() == 1 && live.marks[0].strength > 250
+}

@@ -94,8 +94,8 @@ When you join a Zoom, Google Meet or Microsoft Teams call, Morse offers to recor
 your microphone and what your Mac plays. No bot joins the call. In other apps,
 choose **Take notes now**.
 
-In the Mac source build, press <kbd>⌃⇧B</kbd> to highlight what someone just said.
-Press <kbd>⌃⇧N</kbd> for a private note and again to open the floating notepad.
+In the Mac and [Omarchy](Omarchy/README.md#meetings) source builds, press <kbd>Ctrl Shift B</kbd>
+to highlight what someone just said. Press <kbd>Ctrl Shift N</kbd> for a private note and again to open the floating notepad.
 After the call, find those moments in **Meetings → All highlights**.
 
 Morse writes the transcript, summary and to-dos on your Mac. You can choose a model from

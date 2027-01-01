@@ -22,6 +22,8 @@ pub struct MeetingFile {
     mic: str = ""
     note: str = ""
     summary: str = ""
+    highlights: Vec<morse.highlight.Mark> = []
+    private_voice_notes: Vec<str> = []
 }
 
 priv fn recording(name: str) -> bool {
@@ -52,12 +54,19 @@ pub fn saved_meetings(dir: str) -> Vec<str> needs { std.sys.Fs } {
 pub fn open_meeting(dir: str, name: str) -> Option<MeetingFile> needs { std.sys.Fs } {
     if !recording(name) { return .None }
     let raw = std.sys.Fs.read_text("$dir/$name") catch { _ => return .None }
-    try std.json.decode<MeetingFile>(raw)
+    let decoded: Option<MeetingFile> = try std.json.decode<MeetingFile>(raw)
+    let .Some(doc) = move decoded else { return .None }
+    if !doc.highlights.is_empty() {
+        let turns = morse.meeting.timeline(doc.call, doc.mic, true)
+        morse.highlight.resolve(mut doc.highlights, turns)
+    }
+    .Some(move doc)
 }
 
 priv fn current(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.Fs } {
     let .Some(latest) = open_meeting(dir, name) else { return false }
-    latest.summary == doc.summary && latest.note == doc.note && latest.mic == doc.mic && latest.call == doc.call
+    latest.highlights == doc.highlights && latest.private_voice_notes == doc.private_voice_notes
+        && latest.summary == doc.summary && latest.note == doc.note && latest.mic == doc.mic && latest.call == doc.call
 }
 
 priv fn remove_if_present(path: str) -> bool needs { std.sys.Fs } {
@@ -111,6 +120,22 @@ pub fn MeetingFile.store(mut doc: MeetingFile, dir: str, name: str, note: str, s
     updated.summary = summary.clone()
     let raw = std.json.encode(updated)
     if !save_file("$dir/$name", raw) { return false }
+    doc = move updated
+    true
+}
+
+/// A private edit changes neither the public text nor its search index.
+pub fn MeetingFile.save_highlights(mut doc: MeetingFile, dir: str, name: str, marks: [morse.highlight.Mark], removed: Option<u64> = .None) -> bool needs { std.sys.Fs } {
+    let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
+    defer std.sys.Fs.Lock.release(move lock)
+    if !current(doc, dir, name) { return false }
+    let updated = doc.clone()
+    if removed is .Some(i) && i < doc.highlights.len() {
+        let mark = doc.highlights[i]
+        if !mark.voice.is_empty() { updated.private_voice_notes.push("${morse.meeting.stamp(mark.at)}   ${mark.voice}") }
+    }
+    updated.highlights = marks.to_vec()
+    if !save_file("$dir/$name", std.json.encode(updated)) { return false }
     doc = move updated
     true
 }
