@@ -1,4 +1,5 @@
 import Foundation
+import MorseTextCore
 
 /// Shared facts about the audio Morse works with.
 public enum Audio {
@@ -14,7 +15,7 @@ public enum Audio {
     public static let quiet: Float = 0.01
 
     /// Clips shorter than this are a mis-press, not speech.
-    public static let shortest = sampleRate / 4
+    public static let shortest = sampleRate / 5
 
     /// Root mean square of the clip. A blocked microphone gives exact zeros.
     public static func loudness(_ samples: [Float]) -> Float {
@@ -23,37 +24,40 @@ public enum Audio {
         return (sum / Float(samples.count)).squareRoot()
     }
 
-    /// Cuts the quiet off the end, keeping a second after the last sound, so a
-    /// hands-free clip that stopped after two minutes of silence reaches the
-    /// model as just the talking. "Quiet" is judged against the clip's own
-    /// loudest moment, 100 ms at a time: on a quiet mic, soft last words are
-    /// still far louder than the room, and are kept. A clip that's quiet all
-    /// the way through is returned as is, for the pipeline to judge (a blocked
-    /// mic, or nobody talking).
-    public static func trimmingQuietEnd(_ samples: [Float]) -> [Float] {
-        let frame = sampleRate / 10
-        let levels = stride(from: 0, to: samples.count, by: frame).map { start in
-            loudness(Array(samples[start..<min(samples.count, start + frame)]))
-        }
-        guard let loudest = levels.max(), loudest >= silence else { return samples }
-        let sound = min(quiet, max(silence, loudest * 0.05))
-        guard let last = levels.lastIndex(where: { $0 >= sound }) else { return samples }
-        return Array(samples[..<min(samples.count, (last + 1) * frame + sampleRate)])
+    /// What a clip holds, judged 100 ms at a time in Core (hear.blood), for Omarchy too.
+    public enum Holds: UInt64, Sendable {
+        case speech = 1
+        case silence
+        /// Exact zeros: a blocked microphone.
+        case nothing
+        /// A mis-press.
+        case tooShort
     }
 
-    /// How long the user spoke: the clip without the quiet before the first sound and after
-    /// the last, judged like `trimmingQuietEnd`, 100 ms at a time. 0 for a clip quiet throughout.
-    public static func speakingSeconds(_ samples: [Float]) -> Double {
-        let frame = sampleRate / 10
-        let levels = stride(from: 0, to: samples.count, by: frame).map { start in
-            loudness(Array(samples[start..<min(samples.count, start + frame)]))
+    public static func holds(_ samples: [Float]) -> Holds { heard(samples).holds }
+
+    private static func heard(_ samples: [Float]) -> (holds: Holds, talking: Range<Int>, keep: Int) {
+        var spans: [UInt64] = [0, 0, 0]
+        let code = samples.withUnsafeBufferPointer { sound in
+            spans.withUnsafeMutableBufferPointer {
+                morse_text_heard(sound.baseAddress, sound.count, $0.baseAddress, $0.count)
+            }
         }
-        guard let loudest = levels.max(), loudest >= silence else { return 0 }
-        let sound = min(quiet, max(silence, loudest * 0.05))
-        guard let first = levels.firstIndex(where: { $0 >= sound }), let last = levels.lastIndex(where: { $0 >= sound })
-        else { return 0 }
-        let end = min(samples.count, (last + 1) * frame)
-        return Double(end - first * frame) / Double(sampleRate)
+        return (Holds(rawValue: code) ?? .silence, Int(spans[0])..<Int(spans[1]), Int(spans[2]))
+    }
+
+    /// Cuts the quiet off the end, keeping a second after the last words, so a
+    /// hands-free clip that stopped after two minutes of silence reaches the
+    /// model as just the talking. A clip without any is returned as is, for the
+    /// pipeline to judge (a blocked mic, or nobody talking).
+    public static func trimmingQuietEnd(_ samples: [Float]) -> [Float] {
+        Array(samples.prefix(heard(samples).keep))
+    }
+
+    /// How long the user spoke: the clip without the quiet before the first words and after
+    /// the last. 0 for a clip quiet throughout.
+    public static func speakingSeconds(_ samples: [Float]) -> Double {
+        Double(heard(samples).talking.count) / Double(sampleRate)
     }
 
     /// Pads with silence up to `seconds`. Models do badly on very short clips.

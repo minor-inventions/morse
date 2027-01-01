@@ -4,8 +4,6 @@ namespace morse_omarchy
 
 /// The most the speech engine gets at once.
 priv const LONGEST_NS: u64 = 600_000_000_000
-/// Never louder than this for a tenth of a second, or shorter than two, there's nothing to hear.
-priv const QUIET: f32 = 0.0015
 priv const LEVEL_NS: u64 = 60_000_000
 priv const RESTORE_NS: u64 = 700_000_000
 
@@ -19,7 +17,7 @@ pub fn heard(m: morse.key.Machine, sound: [f32], mut checked: u64, now_ns: u64) 
     let fresh = sound.len > checked
     checked = sound.len
     let from = if sound.len > RATE { sound.len - RATE } else { 0 }
-    if fresh && loudness(sound[from..sound.len]) > morse.key.LOUD { return .Some(.Sound { loud: true }) }
+    if fresh && morse.hear.loudness(sound[from..sound.len]) > morse.key.LOUD { return .Some(.Sound { loud: true }) }
     if late { .Some(.Tick) } else { .None }
 }
 
@@ -30,32 +28,6 @@ pub fn event(key: Key) -> morse.key.Event {
         .Toggle => .Toggle
         .Cancel | .Quit => .Escape
     }
-}
-
-/// Without the quiet after the last words, which a model can turn into words of its own. Keeps a second of
-/// it, and anything `worth_hearing` would count as speech.
-pub fn without_quiet_end(move sound: Vec<f32>) -> Vec<f32> {
-    let part = RATE / 10
-    let at: u64 = 0
-    let last: u64 = 0
-    while at < sound.len() {
-        let next = std.num.min<u64>(at + part, sound.len())
-        if loudness(sound.view_of()[at..next]) > QUIET { last = next }
-        at = next
-    }
-    if last > 0 { sound.truncate(std.num.min<u64>(sound.len(), last + RATE)) }
-    sound
-}
-
-pub fn worth_hearing(sound: [f32]) -> bool {
-    if sound.len <= RATE / 5 { return false }
-    let at: u64 = 0
-    // Not the whole take at once: a few words in a long, quiet one still count.
-    while at + RATE / 10 <= sound.len {
-        if loudness(sound[at..at + RATE / 10]) > QUIET { return true }
-        at = at + RATE / 10
-    }
-    false
 }
 
 /// The clipboard to put back, once the window has had time to paste `text`.
@@ -287,7 +259,10 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
         let no_mic = never_woke(mic.ready_ns, mic.ended, ended_ns - mic.began_ns)
         let woke = if mic.ready_ns is .Some(ns) { "ready in ${ns / 1_000_000} ms" } else { "never ready" }
         let heard = Recorder.stop(move mic)
-        let sound = if end.hands_free { without_quiet_end(move heard) } else { move heard }
+        let holds = morse.hear.heard(heard)
+        let sound = move heard
+        // A model can turn the quiet after your last words into words of its own.
+        if end.hands_free { sound.truncate(holds.keep) }
         let stop_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
         if end.by == .Quit { break }
         if end.by == .Cancelled {
@@ -295,7 +270,7 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
             continue
         }
         screen.show(.Working)
-        let written: Result<Written, EngineError> = if worth_hearing(sound) { try write_down(mut screen, ears, sound, owed, prefs) } else { .Ok(Written { take: Transcript {}, origin: "", clip: .None }) }
+        let written: Result<Written, EngineError> = if holds.holds == .Speech { try write_down(mut screen, ears, sound, owed, prefs) } else { .Ok(Written { take: Transcript {}, origin: "", clip: .None }) }
         let heard_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
         let done: Option<(Mode, u64)> = match move written {
             .Err(_) => if called_off(mut keys, mut story) { .None } else { .Some((.NoEngine, std.sys.Clock.now())) }

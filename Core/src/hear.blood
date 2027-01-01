@@ -1,0 +1,102 @@
+namespace morse.hear
+
+// What a recording holds: speech, or nothing worth a model's time, and where the talking ends. All of it
+// is judged a tenth of a second at a time: over a whole recording, pauses would hide a few quiet words.
+// Sound is 16 kHz, mono, from -1 to 1. Loudness is its root mean square.
+
+pub const RATE: u64 = 16000
+priv const PART: u64 = 1600
+/// Shorter than this is a mis-press.
+priv const SHORTEST: u64 = 3200
+/// From here it's loud enough to be speech. If nothing is, nobody spoke: models turn silence into "Thank you."
+priv const SPEECH: f32 = 0.002
+/// Or from here, if it's this many times louder than the room.
+priv const FAINT: f32 = 0.0015
+priv const STANDS_OUT: f32 = 3.0
+
+/// Once someone spoke, softer words count too. Talking is this many times louder than the room, as last words
+/// are on any microphone.
+priv const ABOVE_ROOM: f32 = 2.0
+/// And at least this much of the loudest moment.
+priv const LEAST: f32 = 0.05
+/// But what's loud enough to be speech always counts, however loud a bump before it was. Only a room about as
+/// loud as that raises it, to this many times the room (of 1.3 to 2 on real speech, the least that still cuts
+/// nearly every quiet end), and to at most this much of the loudest moment or this loud: someone who never pauses
+/// leaves no room to hear.
+priv const OVER_ROOM: f32 = 1.6
+priv const PLENTY: f32 = 0.25
+priv const CERTAIN: f32 = 0.005
+/// The room is what's heard this many parts before and after, as a fan may stop or start.
+priv const AROUND: u64 = 100
+
+@derive(Copy, Eq)
+pub enum Holds {
+    Speech
+    Silence
+    /// Exact zeros: the microphone is blocked.
+    Nothing
+    TooShort
+}
+
+@derive(Copy, Eq)
+pub struct Heard {
+    holds: Holds
+    /// Where the talking starts and ends.
+    from: u64 = 0
+    to: u64 = 0
+    /// Where to cut the quiet end: a second after the talking, which models need. All of it without any talking.
+    keep: u64
+}
+
+pub fn loudness(sound: [f32]) -> f32 {
+    if sound.is_empty() { return 0.0 }
+    let sum: f64 = 0.0
+    for s in sound { sum = sum + s.to_f64() * s.to_f64() }
+    std.f64.sqrt(sum / sound.len.to_f64()).to_f32()
+}
+
+/// How loud it is when nobody talks: a tenth of the time it's quieter than this.
+priv fn room(levels: [f32]) -> f32 {
+    // None is below 0, so their bits are in the same order as they are.
+    let sorted: Vec<u32> = []
+    for l in levels { sorted.push(l.to_bits()) }
+    sorted.sort()
+    std.f32.from_bits(sorted[(sorted.len() - 1) / 10])
+}
+
+priv fn talking(levels: [f32], i: u64, loudest: f32) -> bool {
+    let level = levels[i]
+    if level < FAINT && level < loudest * LEAST { return false }
+    let start = if i > AROUND { i - AROUND } else { 0 }
+    let around = room(levels[start..std.num.min<u64>(i + AROUND, levels.len)])
+    // The quiet after a fan stops says nothing about the fan, so what's faint has to stand out from before it too.
+    if level < SPEECH { around = std.num.max<f32>(around, room(levels[start..i + 1])) }
+    if level >= FAINT && level >= around * STANDS_OUT { return true }
+    let most = std.num.max<f32>(SPEECH, std.num.min<f32>(around * OVER_ROOM, std.num.min<f32>(loudest * PLENTY, CERTAIN)))
+    level >= std.num.min<f32>(most, std.num.max<f32>(loudest * LEAST, around * ABOVE_ROOM))
+}
+
+pub fn heard(sound: [f32]) -> Heard {
+    let levels: Vec<f32> = []
+    let loudest: f32 = 0.0
+    let at: u64 = 0
+    while at < sound.len {
+        let part = sound[at..std.num.min<u64>(at + PART, sound.len)]
+        // The last one can be a sliver, and a click in it isn't speech.
+        let level = loudness(part) * (part.len.to_f32() / PART.to_f32()).sqrt()
+        levels.push(level)
+        if level > loudest { loudest = level }
+        at = at + PART
+    }
+    if sound.len < SHORTEST { return Heard { holds: .TooShort, keep: sound.len } }
+    if loudest == 0.0 { return Heard { holds: .Nothing, keep: sound.len } }
+    if loudest < SPEECH && (loudest < FAINT || loudest < room(levels) * STANDS_OUT) { return Heard { holds: .Silence, keep: sound.len } }
+    let from: u64 = 0
+    while from < levels.len() && !talking(levels, from, loudest) { from = from + 1 }
+    let to = levels.len()
+    while to > from && !talking(levels, to - 1, loudest) { to = to - 1 }
+    // Someone spoke, but it's hard to say when.
+    if to == from { return Heard { holds: .Speech, to: sound.len, keep: sound.len } }
+    let end = std.num.min<u64>(to * PART, sound.len)
+    Heard { holds: .Speech, from: from * PART, to: end, keep: std.num.min<u64>(end + RATE, sound.len) }
+}

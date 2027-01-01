@@ -54,7 +54,7 @@ pub fn Recorder.listen(mut r: Recorder, wait_ns: u64, now_ns: u64) -> Option<f32
     let rest = raw[whole * 4..raw.len].to_vec()
     r.bytes.clear()
     r.bytes.push_bytes(rest)
-    .Some(loudness(r.sound.view_of()[from..r.sound.len()]))
+    .Some(morse.hear.loudness(r.sound.view_of()[from..r.sound.len()]))
 }
 
 /// Closes the microphone and gives back what it heard.

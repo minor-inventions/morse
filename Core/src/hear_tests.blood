@@ -1,0 +1,90 @@
+namespace morse.hear
+
+/// Tenths of a second, each this loud.
+priv fn sound(levels: [(u64, f32)]) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for l in levels { for i in 0..l.0 * PART { out.push(if i % 2 == 0 { l.1 } else { 0.0 - l.1 }) } }
+    out
+}
+
+test "a few quiet words in a long silence are speech" {
+    let h = heard(sound([(600, 0.0003), (4, 0.003), (600, 0.0003)]))
+    assert h == Heard { holds: .Speech, from: 600 * PART, to: 604 * PART, keep: 614 * PART }
+}
+
+test "what isn't speech" {
+    assert heard(sound([(30, 0.0)])).holds == .Nothing
+    assert heard(sound([(30, 0.0015)])).holds == .Silence
+    assert heard(sound([(2, 0.1)])[0..3000]).holds == .TooShort
+    assert heard([]).holds == .TooShort
+    let quiet = sound([(30, 0.0015)])
+    assert heard(quiet).keep == quiet.len()
+}
+
+test "soft last words stay, on any microphone" {
+    for gain in [Gain.Close, .Far, .Faint] {
+        let g: f32 = match gain { .Close => 1.0, .Far => 0.1, .Faint => 0.03 }
+        let h = heard(sound([(20, 0.1 * g), (20, 0.0005 * g), (5, 0.007 * g), (100, 0.0005 * g)]))
+        assert h.holds == .Speech && h.to == 45 * PART && h.keep == 55 * PART
+    }
+    // However loud the start was.
+    assert heard(sound([(10, 0.3), (20, 0.0), (10, 0.006)])).to == 40 * PART
+}
+
+test "a bump doesn't hide what comes after it" {
+    let h = heard(sound([(1, 0.1), (5, 0.0002), (20, 0.003), (50, 0.0002)]))
+    assert h.to == 26 * PART
+}
+
+test "a steady hum isn't talking" {
+    let h = heard(sound([(100, 0.005), (1100, 0.0014)]))
+    assert h.to == 100 * PART && h.keep == 110 * PART
+    // Nor one just about as loud as speech.
+    assert heard(sound([(100, 0.05), (1100, 0.0021)])).to == 100 * PART
+}
+
+test "a fan that stops or starts changes nothing" {
+    let stops = heard(sound([(200, 0.02), (200, 0.003), (15, 0.0003), (8, 0.004), (5, 0.0003)]))
+    assert stops.to == 423 * PART
+    let starts = heard(sound([(200, 0.0004), (20, 0.02), (1200, 0.0014)]))
+    // It takes a few seconds to tell a new fan from talking.
+    assert starts.to >= 220 * PART && starts.to < 320 * PART
+    // Right after soft last words, which stood out while they were said.
+    let after = heard(sound([(20, 0.02), (20, 0.0003), (8, 0.0029), (5, 0.0003), (1200, 0.0019)]))
+    assert after.to >= 48 * PART && after.to < 160 * PART
+}
+
+test "a click at the very end isn't speech" {
+    let quiet = sound([(10, 0.0002)])
+    for _ in 0..16 { quiet.push(0.012) }
+    assert heard(quiet).holds == .Silence
+}
+
+test "soft last words count wherever they fall" {
+    let take = sound([(10, 0.05), (30, 0.0)])
+    for i in 0..2 * PART { take[26700 + i] = 0.004 }
+    assert heard(take).keep >= 26700 + 2 * PART + RATE
+}
+
+test "faint last words after a loud start, and a fan that winds down" {
+    assert heard(sound([(10, 0.05), (15, 0.00025), (10, 0.00182), (5, 0.00025)])).to == 35 * PART
+    let winds = sound([(14, 0.02), (900, 0.0012), (5, 0.0008), (5, 0.0005), (100, 0.0003)])
+    assert heard(winds).to < 120 * PART
+    // One that flickers up to where faint words start.
+    let flickers: Vec<(u64, f32)> = [(14, 0.02)]
+    for _ in 0..300 {
+        flickers.push((2, 0.0014))
+        flickers.push((1, 0.0017))
+    }
+    for level in [0.0011f32, 0.0008, 0.0005] { flickers.push((10, level)) }
+    flickers.push((300, 0.0003))
+    assert heard(sound(flickers)).to < 120 * PART
+}
+
+test "faint speech in a silent room, and one short word" {
+    assert heard(sound([(10, 0.0003), (8, 0.0018), (10, 0.0003)])).holds == .Speech
+    assert heard(sound([(10, 0.0012), (8, 0.0018), (10, 0.0012)])).holds == .Silence
+    assert heard(sound([(3, 0.05)])[0..3840]).holds == .Speech
+}
+
+priv enum Gain { Close, Far, Faint }

@@ -18,7 +18,7 @@ priv fn Meeting.next(mut m: Meeting, sound: [f32]) -> Option<Vec<f32>> {
         m.audio[m.samples % size] = s
         m.samples += 1
     }
-    let step = morse.meeting.segment(loudness(sound), sound.len == 0, mut m.levels, mut m.state)
+    let step = morse.meeting.segment(morse.hear.loudness(sound), sound.len == 0, mut m.levels, mut m.state)
     if step != 2 { return .None }
     let first = m.state[3]
     let last = std.num.min<u64>(m.samples, m.state[4])

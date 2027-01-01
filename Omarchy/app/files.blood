@@ -12,7 +12,7 @@ pub fn write_down_files(ears: Ears, list: str) -> u8 needs { std.sys.Fs, std.sys
         let began_ns = std.sys.Clock.now()
         let words = my_words(false)
         let said = ""
-        if worth_hearing(sound) {
+        if morse.hear.heard(sound).holds == .Speech {
             let heard = dictate(ears, sound, morse.text.listen_for(words), cleaner) catch { _ => return 8 }
             said = morse.text.spell(if heard.edit.is_empty() { heard.raw } else { heard.edit }, words).text
         }

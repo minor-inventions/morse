@@ -47,10 +47,11 @@ public struct Recordings: Sendable {
     }
 
     public static func problem(with samples: [Float]) -> TakeProblem? {
-        if samples.count < Audio.shortest { return .tooQuietOrShort }
-        let level = Audio.loudness(samples)
-        if level == 0 { return .micBlocked }
-        return level < Audio.silence ? .tooQuietOrShort : nil
+        switch Audio.holds(samples) {
+        case .speech: nil
+        case .nothing: .micBlocked
+        case .silence, .tooShort: .tooQuietOrShort
+        }
     }
 
     /// Prompts from `script` that don't have a clip yet, in script order.
