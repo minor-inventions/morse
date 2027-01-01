@@ -24,7 +24,7 @@ Your user decides scope; update `SCOPE.md`.
 - In zsh quote queries and patterns. Use `find` for optional files and brace variables
   before colons (`"${sha}:refs/heads/..."`).
 - If a requested skill won't load, read `.agents/skills/<name>/SKILL.md` directly.
-- New features are state machines in Core (docs/development.md), not in `App/` or old Swift.
+- New features: state machines in Core (docs/development.md), not `App/` or old Swift.
   See `Packages/MorseKit/Package.swift`. Features share only services, never each other.
   `MorseShell` holds app take logic. See `scripts/boundaries.py`.
 - See `iPhone/README.md` for the experiment. `Packages/MorseShared/` also ships on Mac.
