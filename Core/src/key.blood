@@ -43,6 +43,8 @@ pub enum Event {
     Tick
     /// A click on the pill. Does nothing while a key is held.
     Click
+    /// The app can't listen any longer. Keeps what was said, and never starts anything.
+    Stop
     /// One shortcut for starting and finishing. It finishes whatever is being said, held or not.
     Toggle
     PracticeDown
@@ -130,6 +132,11 @@ priv fn Machine.step(mut m: Machine, event: Event, at: u64, app: Option<i32>) ->
         let heard = m.listening()
         m.state = .Idle
         return if heard { .Some(.Discard) } else { .None }
+    }
+    if event is .Stop {
+        let heard = m.listening()
+        m.state = .Idle
+        return if heard { .Some(.Finish) } else { .None }
     }
     if event is .Press { key } { return m.press(key, at, app) }
     if event is .Toggle && m.listening() {

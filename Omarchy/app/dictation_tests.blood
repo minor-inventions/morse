@@ -21,7 +21,10 @@ priv fn mic(arrived: [(u64, Key)], busy: bool = false) -> (Vec<End>, bool) {
                 out.push(end.by)
                 open = false
             }
-            if !open { open = story.opens(now) }
+            if !open {
+                story.written()
+                open = story.opens(now)
+            }
         }
     }
     (out, open)
@@ -319,4 +322,35 @@ test "talking or cancelling as the time runs out counts" {
     checked = 2 * RATE
     assert heard(m, sound, mut checked, due - 1) is .None
     assert heard(m, sound, mut checked, due + 1) == .Some(.Tick)
+}
+
+test "a cancel is found however long the writing takes" {
+    for cancel_first in [true, false] {
+        let story = Story {}
+        story.add(event(.Down), 10_000_000_000)
+        assert story.opens(10_000_000_000)
+        story.add(event(.Up), 11_000_000_000)
+        assert story.ended() is .Some(_)
+        if cancel_first { story.add(event(.Cancel), 10_970_000_000) }
+        story.add(event(.Down), 17_200_000_000)
+        if !cancel_first { story.add(event(.Cancel), 10_970_000_000) }
+        assert story.cancelled()
+        // And the press after it still starts the next one.
+        story.written()
+        assert story.opens(17_300_000_000)
+    }
+}
+
+test "a recording that had to stop keeps its words, and a late toggle doesn't start another" {
+    let story = Story {}
+    story.add(event(.Toggle), 10_000_000_000)
+    assert story.opens(10_000_000_000)
+    story.add(.Sound { loud: true }, 11_000_000_000)
+    story.stop(12_000_000_000)
+    assert story.ended() is .Some(end) && end == (Ended { by: .Finished, hands_free: true }) && !story.cancelled()
+    story.add(event(.Toggle), 11_980_000_000)
+    assert !story.cancelled() && !story.opens(12_200_000_000)
+    // One after it does.
+    story.add(event(.Toggle), 13_000_000_000)
+    assert story.opens(13_100_000_000)
 }

@@ -49,11 +49,13 @@ pub struct Story {
     /// The take the microphone is open for, and the last one that's over. Takes are told apart by when they began.
     priv open_ns: u64 = 0
     priv over_ns: u64 = 0
+    /// Its words are still being written, so a late cancel has to find all of it here.
+    priv writing: bool = false
 }
 
 pub fn Story.add(mut s: Story, event: morse.key.Event, at_ns: u64) {
     // A press got lost for good, and the take it would have ended is long over.
-    if at_ns > s.latest_ns + LATE_NS {
+    if !s.writing && at_ns > s.latest_ns + LATE_NS {
         let (m, takes) = s.told()
         let last: Option<Take> = try takes.pop()
         if m.listening() && last is .Some(t) && t.began_ns <= s.over_ns {
@@ -63,7 +65,7 @@ pub fn Story.add(mut s: Story, event: morse.key.Event, at_ns: u64) {
     }
     let keep: Vec<Happened> = []
     for h in s.lately {
-        if h.at_ns + LATE_NS >= at_ns {
+        if s.writing || h.at_ns + LATE_NS >= at_ns {
             keep.push(h)
             continue
         }
@@ -112,7 +114,7 @@ pub fn Story.opens(mut s: Story, now_ns: u64) -> bool {
     if !m.listening() || take.began_ns <= s.over_ns { return false }
     s.open_ns = take.began_ns
     if take.began_ns + STALE_NS < now_ns {
-        s.stop()
+        s.stop(now_ns)
         return false
     }
     true
@@ -125,6 +127,7 @@ pub fn Story.ended(mut s: Story) -> Option<Ended> {
     for t in takes {
         if t.began_ns == s.open_ns && t.end is .Some(end) {
             s.over_ns = s.open_ns
+            s.writing = true
             return .Some(end)
         }
         last = .Some(t)
@@ -134,6 +137,7 @@ pub fn Story.ended(mut s: Story) -> Option<Ended> {
         return .None
     }
     s.over_ns = s.open_ns
+    s.writing = true
     if last is .Some(t) && t.end is .Some(end) { return .Some(end) }
     .Some(Ended { by: .Cancelled, hands_free: false })
 }
@@ -147,12 +151,14 @@ pub fn Story.cancelled(s: Story) -> bool {
     false
 }
 
-/// The take is over for a reason the rules don't know. A press that's still on its way counts as a new one.
-pub fn Story.stop(mut s: Story) {
+/// Morse can't listen any longer. What was said stays.
+pub fn Story.stop(mut s: Story, now_ns: u64) {
     s.over_ns = s.open_ns
-    let at = s.latest_ns
-    s.add(.Escape, at)
+    s.add(.Stop, std.num.max<u64>(now_ns, s.latest_ns))
 }
+
+/// The last take's words are where they belong, or nowhere.
+pub fn Story.written(mut s: Story) { s.writing = false }
 
 priv fn keys_path() -> Option<str> needs { std.sys.Env } {
     let .Some(run) = std.sys.Env.var_non_empty("XDG_RUNTIME_DIR") else { return .None }

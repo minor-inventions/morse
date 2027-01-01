@@ -10,7 +10,7 @@ priv fn layouts() -> Vec<Layout> {
 }
 
 priv fn events() -> Vec<Event> {
-    let out: Vec<Event> = [.Escape, .Toggle, .Sound { loud: true }, .Sound { loud: false }, .Tick, .Click, .PracticeDown, .PracticeUp]
+    let out: Vec<Event> = [.Escape, .Stop, .Toggle, .Sound { loud: true }, .Sound { loud: false }, .Tick, .Click, .PracticeDown, .PracticeUp]
     for key in [Key.Main, Key.Hold, Key.Tap] {
         out.push(.Down { key })
         out.push(.Press { key })
@@ -97,7 +97,7 @@ test "nothing that can happen breaks the microphone's promises" {
                         }
                         assert open == m.listening()
                         assert commands.len() <= 2
-                        if event == .Escape { assert m.state == .Idle }
+                        if event == .Escape || event == .Stop { assert m.state == .Idle }
                         // Another app came to the front while a press waited, so it wasn't for Morse.
                         if from is .Pressing { app: .Some(was), .. } && app != .Some(was) {
                             assert commands.is_empty() && m.state == .Idle
@@ -105,7 +105,7 @@ test "nothing that can happen breaks the microphone's promises" {
                         }
                         // One shortcut always ends what's being said, even if a key's release got lost.
                         let before = Machine { layout, state: from }
-                        if event == .Toggle && before.listening() { assert commands == [.Finish] }
+                        if (event == .Toggle || event == .Stop) && before.listening() { assert commands == [.Finish] }
                         if event == .Escape && before.listening() { assert commands == [.Discard] }
                         if event == .Tick && m.deadline() is .Some(d) { assert d > now }
                         // A key that was still down never leaves it open without another release to come.

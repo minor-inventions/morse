@@ -75,6 +75,7 @@ priv fn before(owed: Option<Owed>) -> Option<Clip> needs { std.sys.Process } {
 /// Waits until the shared rules want to listen. False if Morse is to quit, or the pill's window is gone.
 priv fn idle(mut screen: Screen, mut keys: Keys, mut story: Story, mut owed: Option<Owed>) -> bool
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
+    story.written()
     loop {
         // All that's waiting first: a press already let go, or cancelled, never opens the microphone.
         while keys.next() is .Some(pressed) {
@@ -94,10 +95,13 @@ priv fn listen(mut screen: Screen, mut keys: Keys, mut mic: Recorder, mut story:
     let shown_ns: u64 = 0
     // How much of the sound has been checked for someone talking.
     let checked: u64 = 0
+    // When the last of it came. Speech counts from then, or a microphone that got stuck would sound like someone still talking.
+    let came_ns = mic.began_ns
     loop {
         let now = std.sys.Clock.now()
         let asleep = mic.ready_ns is .None
         if mic.listen(0, now) is .Some(loud) {
+            came_ns = now
             // "Listening" waits for the first sound, so it never shows while the microphone would miss you.
             if asleep { screen.show(.Listening) }
             if now - shown_ns > LEVEL_NS {
@@ -113,12 +117,12 @@ priv fn listen(mut screen: Screen, mut keys: Keys, mut mic: Recorder, mut story:
         // After the keys, which may have come before the time was up.
         let (rules, _) = story.told()
         if heard(rules, mic.sound.view_of(), mut checked, now) is .Some(said) {
-            story.add(said, now)
+            story.add(said, if said == .Tick { now } else { came_ns })
             if story.ended() is .Some(end) { return end }
         }
         if mic.ended || now - mic.began_ns > LONGEST_NS {
-            story.stop()
-            return Ended { by: .Finished, hands_free: rules.hands_free() }
+            story.stop(now)
+            return story.ended() ?? Ended { by: .Finished, hands_free: rules.hands_free() }
         }
         if !screen.turn(5) { return Ended { by: .Quit, hands_free: false } }
     }
@@ -226,7 +230,7 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
         let prefs = current_preferences()
         let started: Option<Recorder> = try Recorder.start(std.sys.Clock.now(), prefs.mic)
         let .Some(mic) = move started else {
-            story.stop()
+            story.stop(std.sys.Clock.now())
             screen.show(.Problem, .Some(1_800_000_000))
             continue
         }
