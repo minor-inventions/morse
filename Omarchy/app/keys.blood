@@ -95,7 +95,7 @@ pub fn Story.told(s: Story) -> (morse.key.Machine, Vec<Take>) {
     for h in s.lately {
         let hands_free = m.hands_free()
         // After the take, while it's being written, it calls off the words.
-        if h.event == .Escape && !m.listening() {
+        if s.writing && h.event == .Escape && !m.listening() {
             let wrote: Option<Take> = try takes.pop()
             if wrote is .Some(t) { takes.push(Take { began_ns: t.began_ns, end: .Some(Ended { by: .Cancelled, hands_free: false }) }) }
         }
