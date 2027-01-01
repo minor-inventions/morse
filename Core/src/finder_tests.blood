@@ -222,3 +222,12 @@ test "a slower, better answer takes over unless the user picked one" {
     let _ = t.handle(.Typed { text: "cash flow" }, 135)
     assert !t.awaits(1) && t.handle(.Found { number: 1, count: .Some(5) }, 140).is_empty() && t.found == 2
 }
+
+test "a pick among what's ready doesn't keep better results out" {
+    let f = early(0)
+    let _ = f.handle(.Ready { count: 1 }, 132)
+    let _ = f.handle(.Down, 135)
+    assert f.chosen == 0 && f.awaits(1)
+    let _ = f.handle(.Found { number: 1, count: .Some(1) }, 140)
+    assert f.found == 1 && f.chosen == 0 && f.picked && f.handle(.Return, 150) == [Command.Open { index: 0 }, .Close]
+}

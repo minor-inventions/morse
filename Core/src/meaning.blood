@@ -75,6 +75,7 @@ priv fn mark(lines: [Line], model: str) -> [u8; 32] {
     for at in passages(lines) {
         let text = passage_text(lines, at)
         all.push_u32_le(at.from.to_u32())
+        all.push_u32_le(at.until.to_u32())
         all.push_u32_le(text.len().to_u32())
         all.push_str(text)
     }
@@ -110,6 +111,17 @@ pub fn print_fits(lines: [Line], model: str, print: [u8]) -> bool {
     if rows(print) == 0 { return false }
     let seal = mark(lines, model)
     for i in 0..32 { if print[12 + i] != seal[i] { return false } }
+    // The seal is of the meeting, so a file damaged after it still has to hold these passages.
+    let list = passages(lines)
+    if rows(print) != list.len() { return false }
+    let dims = u32_at(print, 4).to_u64()
+    for i in 0..list.len() {
+        let start = HEAD + i * (ROW + dims)
+        if u32_at(print, start).to_u64() != list[i].from || u32_at(print, start + 4).to_u64() != list[i].until { return false }
+        let squares: i64 = 0
+        for byte in print[start + ROW..start + ROW + dims] { let x = byte.to_i8().to_i64(); squares += x * x }
+        if squares == 0 || squares != u32_at(print, start + 8).to_i64() { return false }
+    }
     true
 }
 
@@ -190,13 +202,15 @@ priv fn telling(lines: [Line], at: Passage, worded: [Excerpt]) -> Excerpt {
     Excerpt { line: best, matches: [] }
 }
 
+/// Whether a question says enough to be asked by meaning. If not, the model isn't needed.
+pub fn has_meaning(question: str) -> bool { spoken(question) >= 2 }
+
 /// As `find`, and by meaning too. `asked` is the model's numbers for the question, and `prints` every meeting's
 /// print one after another, `sizes` long each: none for a meeting without one, which its words can still find.
 pub fn find_meant(question: str, asked: [f32], documents: [Document], prints: [u8], sizes: [u64], limit: u64, each: u64) -> Vec<Hit> {
-    let long = spoken(question)
-    if long < 2 { return find(question, documents, limit, each) }
+    if !has_meaning(question) { return find(question, documents, limit, each) }
     let .Some(way) = small(asked, 2047.0) else { return find(question, documents, limit, each) }
-    let floor = if long == 2 { LEAST_BRIEF } else { LEAST }
+    let floor = if spoken(question) == 2 { LEAST_BRIEF } else { LEAST }
     let worded = find(question, documents, RANKED, each)
     let close: Vec<Near> = []
     let start: u64 = 0

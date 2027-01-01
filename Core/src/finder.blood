@@ -88,8 +88,8 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             let better = f.early
             f.waiting = false
             f.early = false
-            if better && (f.picked || count is .None) {
-                // Nothing moves under what the user picked, and what there was stays.
+            if better && (f.holds() || count is .None) {
+                // Nothing moves under the one the user picked, and what there was stays.
                 if f.found == 0 { f.says = .NoMatch }
                 f.eager = false
                 return []
@@ -136,6 +136,9 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
     }
 }
 
+/// Whether the user picked one that was found, rather than one that was ready.
+priv fn Finder.holds(f: Finder) -> bool { f.picked && f.chosen >= f.ready }
+
 /// With nothing there, a key picks nothing.
 priv fn Finder.picks(mut f: Finder) { if f.ready + f.found != 0 { f.picked = true } }
 
@@ -167,5 +170,5 @@ pub fn Finder.wakes(f: Finder) -> Option<u64> { f.due.clone() }
 
 /// Whether the answer to search `number` is still wanted.
 pub fn Finder.awaits(f: Finder, number: u64) -> bool {
-    (f.waiting || f.early && !f.picked) && f.number == number && !f.over
+    (f.waiting || f.early && !f.holds()) && f.number == number && !f.over
 }

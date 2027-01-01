@@ -108,7 +108,9 @@ struct FileSetupForm: View {
     }
 
     private var selectionSummary: String {
-        if setup.count == 0 { return setup.photos ? "Apple Photos" : hasModel ? "Apps only" : "No locations selected" }
+        if setup.count == 0 {
+            return setup.photos ? "Apple Photos" : hasModel ? "Apps and meetings only" : "No locations selected"
+        }
         let label = setup.count == 1 ? "1 folder" : "\(setup.count) folders"
         return label + (setup.photos ? " and Apple Photos" : " selected")
     }

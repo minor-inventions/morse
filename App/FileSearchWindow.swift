@@ -241,9 +241,8 @@ private struct SearchResults: View {
         .padding(Look.Space.x20)
         .frame(minWidth: Look.formWidth * 0.7, minHeight: Look.settingsHeight / 2)
         .onExitCommand { close(false) }
-        .onChange(of: meetings.notes.all, initial: true) {
-            finder.use(meetings.notes.all, prints: meetings.notes.prints)
-        }
+        .onChange(of: meetings.notes.all, initial: true) { useMeetings() }
+        .onChange(of: meetings.notes.prints.revision) { useMeetings() }
         .onChange(of: finder.outcome) { act() }
         .onDisappear { finder.stop() }
         .task {
@@ -318,6 +317,8 @@ private struct SearchResults: View {
             appMatches.found(found, for: lookup)
         } catch {}
     }
+
+    private func useMeetings() { finder.use(meetings.notes.all, prints: meetings.notes.prints) }
 
     private func tell() {
         finder.handle(.typed(text))

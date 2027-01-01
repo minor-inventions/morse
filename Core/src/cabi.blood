@@ -542,6 +542,13 @@ pub fn c_print_fits(meeting: [u8], model: [u8], print: [u8]) -> u64 {
     if morse.search.print_fits(document.lines, name, print) { 1 } else { 0 }
 }
 
+/// 1 if a question says enough to be asked by meaning.
+@export("morse_text_has_meaning")
+pub fn c_has_meaning(question: [u8]) -> u64 {
+    let .Some(words) = utf8(question) else { return 0 }
+    if morse.search.has_meaning(words) { 1 } else { 0 }
+}
+
 /// Searches meetings, one after another, for a question. At most `limit` meetings with `each` lines of about `most`
 /// bytes. `asked` is a model's numbers for the question, or empty to search by words alone. `prints` is every
 /// meeting's print one after another, and `sizes` how long each is, 0 for none.

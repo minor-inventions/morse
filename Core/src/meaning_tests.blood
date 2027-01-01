@@ -31,6 +31,17 @@ test "a print fits only its model and what was said" {
     assert print_fits(said, "one", print.view_of()) && !print_fits(said, "two", print.view_of())
     assert !print_fits(lines(["We have ten months left.", "Ok."]), "one", print.view_of())
     assert !print_fits(said, "one", print.view_of()[0..print.len() - 1]) && !print_fits(said, "one", [])
+    // The same words in other lines: what it says is where has moved.
+    let broken = lines(["our current", "burn"])
+    let .Some(old) = print_of(broken, "one", [1.0]) else { assert false; return }
+    assert print_fits(broken, "one", old.view_of()) && !print_fits(lines(["our current burn"]), "one", old.view_of())
+    // Damaged anywhere.
+    for i in 0..print.len() {
+        let bad = std.bytes.Bytes.new()
+        for j in 0..print.len() { bad.push_byte(if i == j { print.view_of()[j] ^ 1u8 } else { print.view_of()[j] }) }
+        assert !print_fits(said, "one", bad.view_of())
+    }
+    assert has_meaning("out of cash") && !has_meaning(" slack ") && !has_meaning("")
     // Numbers missing, or that point nowhere.
     assert print_of(said, "one", []) is .None && print_of(said, "one", [0.0, 0.0]) is .None && print_of([], "one", [1.0]) is .None
     assert print_of(said, "one", [1.0, 0.0 / 0.0]) is .None

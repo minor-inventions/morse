@@ -10,7 +10,23 @@ struct MeetingPrintsTests {
     /// Knows money from travel, and counts what it's asked to read.
     actor Model {
         var read = 0
+        var asked = 0
         var works = true
+        private var held = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        var stuck: Bool { !waiting.isEmpty }
+        func hold() { held = true }
+        func letGo() {
+            held = false
+            for one in waiting { one.resume() }
+            waiting = []
+        }
+        private func wait() async { if held { await withCheckedContinuation { waiting.append($0) } } }
+        func question(_ text: String) async throws -> [Float] {
+            asked += 1
+            await wait()
+            return try numbers(text)
+        }
         func breakDown() { works = false }
         func numbers(_ text: String) throws -> [Float] {
             struct Broken: Error {}
@@ -18,8 +34,9 @@ struct MeetingPrintsTests {
             let money = ["burn", "cash"].contains { text.contains($0) }
             return money ? [1, 0.1, 0] : [0, 0.1, 1]
         }
-        func passages(_ texts: [String]) throws -> [[Float]] {
+        func passages(_ texts: [String]) async throws -> [[Float]] {
             read += texts.count
+            await wait()
             return try texts.map(numbers)
         }
     }
@@ -32,7 +49,7 @@ struct MeetingPrintsTests {
     var encoder: MeetingEncoder {
         MeetingEncoder(
             model: "one", passages: { [model] in try await model.passages($0) },
-            question: { [model] in try await model.numbers($0) })
+            question: { [model] in try await model.question($0) })
     }
 
     func meeting(_ text: String) throws -> Meeting {
@@ -92,7 +109,8 @@ struct MeetingPrintsTests {
         next.use([one])
         await made(next)
         #expect(await model.read == 2)
-        next.clear()
+        try next.clear()
+        #expect(!next.kept)
         #expect(library.folder(one.id).loadPrint() == nil)
         #expect(FileManager.default.fileExists(atPath: library.root.appending(path: one.id.uuidString).path))
     }
@@ -106,5 +124,112 @@ struct MeetingPrintsTests {
         prints.use(encoder)
         await made(prints)
         #expect(!FileManager.default.fileExists(atPath: library.root.appending(path: one.id.uuidString).path))
+    }
+
+    /// The model is at it, and waits for `letGo`.
+    func stuck() async throws {
+        // timing-ok: a capped poll for work on another thread.
+        for _ in 0..<1000 where await !model.stuck { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(await model.stuck)
+    }
+
+    @Test func nothingComesBackAfterAClear() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let one = try meeting("Eleven months at the current burn.")
+        let prints = MeetingPrints(library: library)
+        await model.hold()
+        prints.use([one])
+        prints.use(encoder)
+        try await stuck()
+        let work = prints.work
+        try prints.clear()
+        await model.letGo()
+        await work?.value
+        #expect(library.folder(one.id).loadPrint() == nil)
+        #expect(!prints.kept)
+    }
+
+    @Test func clearingReachesAMeetingThatCantBeRead() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let one = try meeting("Eleven months at the current burn.")
+        try library.folder(one.id).save(print: [1, 2, 3])
+        // Its record didn't load, so nobody names it.
+        let prints = MeetingPrints(library: library)
+        #expect(prints.kept)
+        try prints.clear()
+        #expect(library.folder(one.id).loadPrint() == nil)
+    }
+
+    @Test func whatChangesMeanwhileIsReadAgainAndADeletedOneNoMore() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        var one = try meeting("Eleven months at the current burn.")
+        one.transcript = (0..<12).map { _ in
+            Said(start: 0, end: 1, speaker: "Priya", text: String(repeating: "word ", count: 150))
+        }
+        let prints = MeetingPrints(library: library)
+        await model.hold()
+        prints.use([one])
+        prints.use(encoder)
+        try await stuck()
+        let old = prints.work
+        prints.use([])
+        #expect(prints.work == nil)
+        await model.letGo()
+        await old?.value
+        #expect(await model.read == 8)
+        #expect(library.folder(one.id).loadPrint() == nil)
+    }
+
+    @Test func aMeetingBeingWrittenUpIsReadOnceItsDone() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        var one = try meeting("Eleven months at the current burn.")
+        let prints = MeetingPrints(library: library)
+        prints.use(encoder)
+        prints.use([one], waiting: [one.id])
+        #expect(prints.work == nil)
+        one.notes = "Short of cash."
+        prints.use([one], waiting: [one.id])
+        prints.use([one])
+        await made(prints)
+        #expect(await model.read == 1)
+    }
+
+    @Test func oneWordDoesntAskTheModel() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let all = [try meeting("Eleven months at the current burn.")]
+        let prints = MeetingPrints(library: library)
+        prints.use(all)
+        prints.use(encoder)
+        await made(prints)
+        let finder = MeetingFinder(sleeper: clock)
+        finder.use(all, prints: prints)
+        try await search(finder, "burn")
+        #expect(finder.lines.count == 1)
+        #expect(await model.asked == 0)
+    }
+
+    @Test func aClearEndsASearchByMeaning() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let all = [try meeting("Eleven months at the current burn.")]
+        let prints = MeetingPrints(library: library)
+        prints.use(all)
+        prints.use(encoder)
+        await made(prints)
+        let finder = MeetingFinder(sleeper: clock)
+        finder.use(all, prints: prints)
+        // The warm-up first, so it isn't what gets held.
+        // timing-ok: a capped poll for work on another thread.
+        for _ in 0..<1000 where await model.read < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        await model.hold()
+        finder.handle(.typed("when are we out of cash"))
+        try await clock.waitForTimers(1)
+        clock.advance(by: .milliseconds(120))
+        try await stuck()
+        try prints.clear()
+        await model.letGo()
+        // timing-ok: a capped poll for a search on another thread.
+        for _ in 0..<1000 where finder.searching { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!finder.searching)
+        #expect(finder.lines.isEmpty)
     }
 }

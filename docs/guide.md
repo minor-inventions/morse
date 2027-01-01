@@ -563,7 +563,7 @@ transcript opens there. **Your notes** from while you were muted are left out.
 
 It matches words at first. With search on and EmbeddingGemma 2 downloaded, it also finds what was meant:
 “when do we run out of money” finds “eleven months at the current burn”. Use two words or more. Morse reads each
-finished meeting for this once, in the background, and waits while you dictate. Until it has, that meeting is found by its words.
+finished meeting for this in the background, once its summary is written and again if either changes, and waits while you dictate. Until it has, that meeting is found by its words.
 
 With search on and EmbeddingGemma 2 downloaded, you can also describe an app: “database manager” or
 “app for annotating PDFs”. Morse uses what each app tells macOS about itself, such as its
@@ -582,9 +582,9 @@ the same drive and open search or choose **Refresh index** to check for changes.
 Choose **Privacy & exclusions** to see what Morse skips.
 Choose **Continue**, then **Use basic search** or **Download and turn on**.
 If you already have the search model, choose **Turn on search**. You can uncheck
-all locations for apps only when the model is installed. macOS may ask for access to individual folders.
+all locations for apps and meetings only when the model is installed. macOS may ask for access to individual folders.
 **Apple Photos** is checked in new setups. Uncheck it to skip the Photos prompt.
-Existing setups keep their choices. Removing the last location keeps app search on
+Existing setups keep their choices. Removing the last location keeps app and meeting search on
 if its model is installed. Otherwise search turns off until you choose locations
 or download the model and turn it back on. To add or remove Photos later, use the
 **Apple Photos** switch in **Settings → Search this Mac**. You can

@@ -65,7 +65,7 @@ struct FileSettings: View {
         HStack(spacing: Look.Space.x12) {
             SearchPrivacyLink()
             Spacer()
-            if files.configured {
+            if files.configured || model.meetings.notes.prints.kept {
                 Button("Clear index…", role: .destructive) { confirming = true }.settingsLink()
                     .confirmationDialog(
                         "Clear the index and turn off search?", isPresented: $confirming, titleVisibility: .visible
@@ -87,8 +87,8 @@ struct FileSettings: View {
     private var offDetail: String {
         if files.configured { return "Search is off. Your index and locations are saved." }
         if !files.hasSetup { return "Turn on search to choose folders, developer projects and Apple Photos." }
-        if model.ready(.appSearch) { return "Search is off. Only apps are selected." }
-        return "Choose locations or download the model in Local models to search apps only."
+        if model.ready(.appSearch) { return "Search is off. Only apps and meetings are selected." }
+        return "Choose locations or download the model in Local models to search apps and meetings only."
     }
 
     private var modelDetail: String {

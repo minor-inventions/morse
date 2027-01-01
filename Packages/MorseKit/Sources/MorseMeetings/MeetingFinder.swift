@@ -37,6 +37,8 @@ public final class MeetingFinder {
     private var finder = Finder()
     @ObservationIgnored private var meetings: [Meeting] = []
     @ObservationIgnored private var prints: MeetingPrints?
+    /// Of `prints`, when it was last looked at.
+    @ObservationIgnored private var revision = 0
     @ObservationIgnored private let sleeper: any Sleeper
     @ObservationIgnored private let start: ContinuousClock.Instant
     @ObservationIgnored private var tick: Task<Void, Never>?
@@ -76,12 +78,14 @@ public final class MeetingFinder {
 
     /// What to search. Lines from before it changed go at once: their meeting may be deleted or written up again.
     public func use(_ meetings: [Meeting], prints: MeetingPrints? = nil) {
-        if self.prints == nil, let encoder = prints?.encoder {
-            // So the model has loaded by the time there's a question.
-            Task { _ = try? await encoder.question("meeting") }
+        let revision = prints?.revision ?? 0
+        if revision != self.revision, let encoder = prints?.encoder {
+            // So the model has loaded by the time there's a question. As a passage, it lets dictation go first.
+            Task { _ = try? await encoder.passages(["meeting"]) }
         }
-        self.prints = prints
-        guard meetings != self.meetings else { return }
+        let same = meetings == self.meetings && revision == self.revision
+        (self.prints, self.revision) = (prints, revision)
+        guard !same else { return }
         self.meetings = meetings
         handle(.changed)
     }
@@ -116,7 +120,8 @@ public final class MeetingFinder {
     /// Words answer at once. What was meant takes the model, which may have to load first.
     private func ask(_ number: UInt64) {
         let (question, meetings) = (finder.text, meetings)
-        let kept = prints?.prints(of: meetings) ?? []
+        let (prints, revision) = (prints, prints?.revision)
+        let kept = MeetingSearch.hasMeaning(question) ? prints?.prints(of: meetings) ?? [] : []
         let encoder = kept.contains { $0 != nil } ? prints?.encoder : nil
         search?.cancel()
         search = Task { [weak self] in
@@ -131,7 +136,8 @@ public final class MeetingFinder {
                 asked.flatMap { Self.find(question, in: meetings, id: [number, 1], asked: $0, prints: kept) }
             }.value
             guard !Task.isCancelled else { return }
-            self?.take(meant, for: number)
+            // Cleared or turned off meanwhile: what the words found stays.
+            self?.take(prints?.revision == revision ? meant : nil, for: number)
         }
     }
 

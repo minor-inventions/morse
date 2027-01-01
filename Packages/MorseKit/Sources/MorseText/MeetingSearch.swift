@@ -62,6 +62,11 @@ public enum MeetingSearch {
         public let text: String
     }
 
+    /// Whether a question says enough to be asked by meaning. If not, the model isn't needed.
+    public static func hasMeaning(_ question: String) -> Bool {
+        Core.with(question) { morse_text_has_meaning($0, $1) } == 1
+    }
+
     /// Best first. Nil if it failed. By meaning too with `asked`, a model's numbers for the question, and each
     /// document's print, if it has one. Slow with many meetings: never on the main thread.
     public static func find(

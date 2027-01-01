@@ -125,7 +125,8 @@ struct MeetingFolder: Sendable {
 
     func loadPrint() -> [UInt8]? { (try? Data(contentsOf: print)).map { [UInt8]($0) } }
     func save(print bytes: [UInt8]) throws { try write(Data(bytes), to: print) }
-    func deletePrint() { try? FileManager.default.removeItem(at: print) }
+    var hasPrint: Bool { FileManager.default.fileExists(atPath: print.path) }
+    func deletePrint() throws { try FileManager.default.removeItem(at: print) }
 
     func deleteAudio() {
         for file in [mic, call] { try? FileManager.default.removeItem(at: file) }
