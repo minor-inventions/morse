@@ -95,7 +95,8 @@ choose **Take notes now**.
 Morse writes the transcript, summary and to-dos on your Mac. You can choose a model from
 ChatGPT or another provider for summaries instead, which sends it the meeting's text. Morse deletes the audio
 after saving the transcript. If transcription fails, the recording stays on your Mac
-so you can retry or delete the meeting. [How meeting notes work](docs/guide.md#meetings)
+so you can retry or delete the meeting. In the next beta, you or your agent can search every meeting
+with the `morse` command. [How meeting notes work](docs/guide.md#meetings)
 
 ## Privacy
 
@@ -105,7 +106,8 @@ so you can retry or delete the meeting. [How meeting notes work](docs/guide.md#m
 - **Polishing** is off by default. Try it on a practice draft with a local model,
   your ChatGPT plan or an API key. Cloud polishing sends text to your chosen
   provider. Provider charges and usage limits may apply.
-- **Search** runs locally. Morse reads only the folders and photo library you choose.
+- **Search** runs locally. Morse reads only the folders and photo library you choose. An agent you connect
+  to your meetings sends what it reads to its model’s provider.
 
 Read [what leaves your Mac](docs/guide.md#privacy) and the [threat model](docs/security/threat-model.md)
 before using Morse with sensitive information.

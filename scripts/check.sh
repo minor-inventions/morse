@@ -131,6 +131,7 @@ if wants static || wants portable; then
     run adrs adr_summary "" scripts/adr-check.sh
     run package-resolved ok "" scripts/resolved-guard.sh
     run core ok "" scripts/core.sh test
+    run command ok "" scripts/build-command.sh test
     run omarchy-release ok "" python3 scripts/test-omarchy-release.py
     [[ $(uname -sm) != "Linux x86_64" ]] || run omarchy ok "" Omarchy/build.sh test
 fi
@@ -188,6 +189,17 @@ if wants build; then
         if [[ -n $unlicensed ]]; then
             failed+=("fonts")
             echo "fonts FAILED: the app ships fonts without their licence (OFL.txt or LICENSE) in $unlicensed"
+        fi
+        # The `morse` inside the app, on a made-up library.
+        made=$(mktemp -d)
+        meeting="$made/Library/Application Support/Morse Dev/Meetings/6F9619FF-8B86-D011-B42D-00C04FC964FF"
+        mkdir -p "$meeting"
+        echo '{"title":"Pricing","started":787692800,"seconds":60,"transcript":[{"start":62,"speaker":"Priya","text":"Absorb the Stripe fee."}]}' >"$meeting/meeting.json"
+        said=$(env -u MORSE_MEETINGS HOME="$made" "$app/Contents/Helpers/morse" search stripe) || said=""
+        rm -rf "$made"
+        if [[ $said != *"01:02  Priya: Absorb the Stripe fee."* ]]; then
+            failed+=("morse-command")
+            echo "morse-command FAILED: the app's morse search didn't find the made-up meeting"
         fi
     fi
 fi

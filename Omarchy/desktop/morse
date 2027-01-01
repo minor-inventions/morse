@@ -2,6 +2,7 @@
 set -o pipefail
 # morse down|up|cancel   the shortcut going down, coming up, or cancel. The first press starts Morse.
 # morse words            opens your words
+# morse search|show|mcp  saved meetings, from a terminal or an agent (Command/)
 case "$1" in
 meeting)
     if [[ $# != 2 || ! -f $2 || ! -r $2 ]]; then
@@ -30,6 +31,9 @@ settings|meetings)
     export MORSE_HOME="$home"
     exec "$home/morse" "--$1"
     ;;
+search|show|mcp)
+    exec "${MORSE_HOME:-$HOME/.local/share/morse}/morse-command" "$@"
+    ;;
 down) s=USR1 ;; up) s=USR2 ;; cancel) s=HUP ;;
 words)
     file="${XDG_CONFIG_HOME:-$HOME/.config}/morse/words.txt"
@@ -46,7 +50,7 @@ WORDS
     fi
     exec omarchy-launch-editor "$file"
     ;;
-*) echo "usage: morse down|up|cancel|words|settings|meetings|meetings-model|meeting RECORDING" >&2; exit 2 ;;
+*) echo "usage: morse down|up|cancel|words|settings|meetings|meetings-model|meeting RECORDING|search QUESTION|show ID|mcp" >&2; exit 2 ;;
 esac
 if systemctl --user is-active --quiet morse-dictation; then
     exec systemctl --user kill --kill-whom=main --signal="$s" morse-dictation

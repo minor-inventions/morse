@@ -53,6 +53,7 @@ stands; update it in the PR that changes it.
 - **Meeting notes:** built. Recorded and transcribed on this Mac. Summaries are written here too, or by a
   provider’s model the user picks for them (ADR 0095, ADR 0097).
 - **Search:** built. Finds apps, files, photos and recordings by name or by description, on this Mac.
+  The `morse` command and its MCP server search past meetings (ADR 0099).
 - **Stages 2 and 3, show me and do it:** both built, then removed. Ask went once Do it
   replaced it, and Do it on 2026-12-30 with the rest of the Assistant.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.

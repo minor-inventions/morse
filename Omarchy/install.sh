@@ -29,7 +29,7 @@ if [[ ${1:-} == --remove ]]; then
     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/morse-"{settings,meetings}.desktop
     # State and app data can share a directory. A meeting must outlive the app.
     rm -rf "$home"/{cleaner,lib}
-    rm -f "$home"/{morse,morse-model,meetings.py,starter-words.txt,starter-code-only.txt}
+    rm -f "$home"/{morse,morse-model,morse-command,meetings.py,starter-words.txt,starter-code-only.txt}
     rm -f "$home"/{cohere-nano,openwhispr-small,gemma}.gguf
     rmdir "$home" 2>/dev/null || true
     rm -f "$unit" "$bin/morse" "$bin/omarchy-dictation-morse" "$bin/omarchy-install-dictation-morse" "$config/morse/shortcuts.lua"
@@ -37,12 +37,12 @@ if [[ ${1:-} == --remove ]]; then
     echo "Removed. Your settings, words and any saved history are still in $config/morse."
     exit
 fi
-[[ -x .build/out/morse && -x .build/out/cleaner/morse-cleaner && -f .build/out/lib/libtranscribe.so ]] || { echo "Run build.sh first." >&2; exit 1; }
+[[ -x .build/out/morse && -x .build/out/cleaner/morse-cleaner && -x .build/out/morse-command && -f .build/out/lib/libtranscribe.so ]] || { echo "Run build.sh first." >&2; exit 1; }
 mkdir -p "$home" "$bin" "$config/morse" "${unit%/*}"
 
 MORSE_HOME="$home" desktop/morse-model nano
 if [[ ${MORSE_CLEANUP:-} != off ]]; then MORSE_HOME="$home" desktop/morse-model edit; fi
-install -m 755 desktop/morse-model "$home/"
+install -m 755 desktop/morse-model .build/out/morse-command "$home/"
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$apps"
 install -m 644 desktop/morse-{settings,meetings}.desktop "$apps/"

@@ -1,0 +1,131 @@
+namespace morse_command
+
+@derive(std.Json)
+pub struct Quote {
+    /// "18:42", or nothing for a note.
+    @std.Json(omit_empty) at: Option<str>
+    @std.Json(omit_empty) seconds: Option<u64>
+    speaker: str
+    text: str
+    /// Whether this is the moment asked for.
+    @std.Json(omit_empty) here: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct Answer { id: str, title: str, started: str, minutes: u64, excerpts: Vec<Quote> }
+
+/// The meetings `question` is about. With `bold`, matches are marked for a terminal.
+/// It takes the library apart instead of copying everything ever said.
+pub fn search(move library: Library, question: str, limit: u64, width: u64, bold: bool) -> Vec<Answer> {
+    let said: Vec<morse.search.Document> = []
+    let about: Vec<Meeting> = []
+    for m in move library.meetings {
+        said.push(morse.search.Document { title: m.title.clone(), lines: m.lines })
+        about.push(Meeting { lines: [], ..m })
+    }
+    let out: Vec<Answer> = []
+    for hit in morse.search.find(question, said, limit, 3) {
+        let m = about[hit.document]
+        let lines = said[hit.document].lines.view_of()
+        let excerpts: Vec<Quote> = []
+        for e in hit.excerpts {
+            let (text, marks) = morse.search.snippet(lines[e.line].text, e.matches, width)
+            excerpts.push(quote(lines[e.line], if bold { marked(text, marks) } else { plain(text) }))
+        }
+        out.push(answer(m, excerpts))
+    }
+    out
+}
+
+/// What was said from a minute before `at` to three after, or all of it. At most `most` bytes.
+/// Empty when nobody spoke then.
+pub fn moment(m: Meeting, at: Option<u64>, most: u64) -> Answer {
+    // The moment is what began at that second, both lines if two did, or else the last before it.
+    let here: Option<u64> = .None
+    if at is .Some(t) {
+        for line in m.lines {
+            if line.at is .Some(began) { if began <= t && began + 60 >= t { here = .Some(began) } }
+        }
+    }
+    // People who spoke in the same second share what's left, if it can't hold them all.
+    let sharing: u64 = 0
+    let wanted: u64 = 0
+    if here is .Some(h) {
+        for line in m.lines {
+            if line.at == .Some(h) {
+                sharing = sharing + 1
+                wanted = wanted + line.text.len() + brief(line.speaker).len() + 12
+            }
+        }
+    }
+    let excerpts: Vec<Quote> = []
+    let size: u64 = 0
+    for i in 0..m.lines.len() {
+        let line = m.lines[i]
+        let asked = here is .Some(h) && line.at == .Some(h)
+        if at is .Some(t) {
+            let .Some(began) = line.at else { continue }
+            if began + 60 < t || began > t + 180 { continue }
+        }
+        // A long speech just before never crowds out the moment itself.
+        let early = here is .Some(h) && (line.at ?? h) < h
+        let room = if early { most / 3 } else { most }
+        let left = room - std.num.min<u64>(size, room)
+        if left == 0 { if early { continue } else { break } }
+        if asked {
+            if wanted > left { left = left / sharing }
+            wanted = wanted - line.text.len() - brief(line.speaker).len() - 12
+            sharing = sharing - 1
+        }
+        let text = plain(line.text)
+        if text.len() > left { text = "${text[0..text.floor_char_boundary(left)]}…" }
+        let one = quote(line, text)
+        size = size + text.len() + one.speaker.len() + 12
+        if asked { one.here = .Some(true) }
+        excerpts.push(one)
+    }
+    answer(m, excerpts)
+}
+
+priv fn answer(m: Meeting, move excerpts: Vec<Quote>) -> Answer {
+    Answer { id: m.id.clone(), title: brief(m.title), started: m.started.clone(), minutes: m.minutes, excerpts }
+}
+
+priv fn quote(line: morse.search.Line, text: str) -> Quote {
+    let at: Option<str> = if line.at is .Some(t) { .Some(clock(t)) } else { .None }
+    Quote { at, seconds: line.at.clone(), speaker: brief(line.speaker), text: text.clone() }
+}
+
+/// A title or a name, which nobody writes this long.
+priv fn brief(text: str) -> str {
+    if text.len() <= 200 { plain(text) } else { "${plain(text[0..text.floor_char_boundary(200)])}…" }
+}
+
+priv fn marked(text: str, marks: [morse.text.Span]) -> str {
+    let out = ""
+    let from: u64 = 0
+    for m in marks {
+        out.push(plain(text[from..m.start]))
+        out.push("\u{1b}[1m${plain(text[m.start..m.end])}\u{1b}[22m")
+        from = m.end
+    }
+    out.push(plain(text[from..text.len()]))
+    out
+}
+
+/// An answer to read, in a terminal or by a model.
+pub fn Answer.show(a: Answer) -> str {
+    let out = "${a.title}  ·  ${a.started}  ·  ${a.minutes} min  ·  ${a.id}\n"
+    for q in a.excerpts {
+        let at = q.at ?? "     "
+        let point = if q.here is .Some(true) { ">" } else { " " }
+        out.push("$point $at  ${q.speaker}: ${q.text}\n")
+    }
+    out
+}
+
+pub fn silent(at: u64) -> str { "Nobody spoke around ${clock(at)}." }
+
+pub const CLOSED: str = "The folder with your meetings is there but couldn't be opened."
+
+pub fn count(meetings: u64) -> str { if meetings == 1 { "1 saved meeting" } else { "$meetings saved meetings" } }

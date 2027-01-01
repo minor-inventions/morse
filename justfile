@@ -220,6 +220,12 @@ meeting-eval: _core
     $eval run --tool "$tool" --cases "$cache/cases" --results "$results"
     $eval score --cases "$cache/cases" "$results"/*.json | tee "$results/report.md"
 
+# Score `morse search` on 35 real meetings with 244 questions, on a Mac or Omarchy. Fails if it got worse.
+# While changing the search use `just meeting-search-eval val`. Downloads 25 MB once, outside the repo.
+meeting-search-eval *split:
+    scripts/build-command.sh .build/morse-command
+    python3 scripts/meeting_search_eval.py .build/morse-command {{split}}
+
 # Score dictation on public recordings of real people, two hours of them: words wrong, exact values lost,
 # "um"s left in, noise, whispering, silence and speed. The first model is what the others are compared
 # with: `just dictation-eval cohere-nano parakeet-ultra` on a Mac, or model files on Omarchy. Also takes
