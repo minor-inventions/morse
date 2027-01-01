@@ -10,9 +10,9 @@ which runs Cohere Transcribe 2 Nano on the graphics chip, or on the processor wi
 
 ## Install
 
-These commands trust Morse's package key, add its repository, update Omarchy and install the
+You need an x86_64 computer. These commands trust Morse's package key, add its repository, update Omarchy and install the
 beta. Omarchy updates first because Arch doesn't support installing a new package onto an older
-system. The last one downloads 530 MB for speech and 529 MB for cleanup, and gives Morse Omarchy's dictation
+system. If that update fails, finish it before you install Morse. The last one downloads 530 MB for speech and 529 MB for cleanup, and gives Morse Omarchy's dictation
 keys: Alt+Space to start and stop, or hold Right Alt.
 
 ```sh
@@ -30,8 +30,9 @@ EOF
 grep -qx 'Include = /etc/pacman.d/custom-repos.conf' /etc/pacman.conf ||
   echo 'Include = /etc/pacman.d/custom-repos.conf' | sudo tee -a /etc/pacman.conf
 
-omarchy update
-sudo pacman -S morse && omarchy default dictation morse
+omarchy update &&
+  sudo pacman -S morse &&
+  omarchy default dictation morse
 ```
 
 If Morse came from a source build, [move that aside](#test-an-arch-package) first.
