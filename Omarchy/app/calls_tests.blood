@@ -177,7 +177,9 @@ test "a microphone is the call's whose page was in front when it opened" {
     let _ = early.look(alone, [meet(12)], 1_000)
     for i in 1u64..30 { assert early.look(alone, [], i * 5_000).is_empty() }
     assert early.look(in_meet(), [], 150_000).is_empty()
-    assert early.look(in_meet(), [], 155_000) == [morse.call.Command.Offer { id: 2 }] && early.accept(2, true) == .Some("12:8:7")
+    assert early.look(in_meet(), [], 155_000) == [morse.call.Command.Offer { id: 2 }]
+    // What plays could have started in that tab.
+    assert early.accept(2, true) == .Some("12:0:0")
     // A recorder in some tab, and then a meeting page that isn't in a call.
     let other = Watch {}
     for i in 0u64..3 { let _ = other.look(in_meet(), [], i * 5_000) }
@@ -198,6 +200,12 @@ test "another tab's microphone stays another tab's when the call reopens its own
     assert w.calls[MEET] == .None
 }
 
+priv fn real(streams: [i64; 2]) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for s in streams { if s != 0 { out.push(s) } }
+    out
+}
+
 test "a microphone that pauses or changes hands before it asks" {
     // It had music beside it once, so after a pause the music alone isn't certain.
     let w = Watch {}
@@ -205,6 +213,16 @@ test "a microphone that pauses or changes hands before it asks" {
     let _ = w.look(Users { users: [user(12, [], [30])] }, [meet(12)], 3_000)
     for t in [5_000u64, 10_000] { let _ = w.look(Users { users: [user(12, [7], [30])] }, [meet(12)], t) }
     assert w.accept(2, true) == .Some("12:0:0")
+    // Nor after the microphone opens anew, whenever there were two.
+    for (first, then) in [([8i64, 30i64], [30i64, 0i64]), ([8, 0], [8, 30])] {
+        for mic in [7i64, 71] {
+            let gap = Watch {}
+            let _ = gap.look(Users { users: [user(12, [7], real(first))] }, [meet(12)], 1_000)
+            let _ = gap.look(Users { users: [user(12, [], real(then))] }, [meet(12)], 3_000)
+            for t in [5_000u64, 7_000, 11_000] { let _ = gap.look(Users { users: [user(12, [mic], [30])] }, [meet(12)], t) }
+            assert gap.accept(2, true) == .Some("12:0:0")
+        }
+    }
     // Another device: the new one opens before the old one closes.
     let device = Watch {}
     let _ = device.look(in_meet(), [meet(12)], 1_000)
@@ -269,6 +287,8 @@ struct Tabs {
     front: bool = false
     /// The call's microphone while it's paused.
     paused: i64 = 0
+    /// Its sound while that's paused.
+    silent: i64 = 0
     /// Whether the call's page was in front when its microphone opened.
     mine: bool = false
     /// Whether the call changed its streams in a way nothing could follow.
@@ -295,7 +315,7 @@ priv fn Tabs.within(t: Tabs) -> bool { t.left == 0 }
 priv fn Tabs.step(mut t: Tabs) {
     if t.within() { t.joined += 1 } else { t.left += 1 }
     t.recorded += 1
-    t.steady = if t.within() && t.mic != 0 && t.mine { t.steady + 1 } else { 0 }
+    t.steady = if t.within() && t.mic != 0 && t.plays != 0 && t.mine { t.steady + 1 } else { 0 }
     match t.roll(24) {
         0 | 1 => if t.within() {
             t.mic = 0
@@ -309,6 +329,7 @@ priv fn Tabs.step(mut t: Tabs) {
             t.left = 0
             t.joined = 0
             t.paused = 0
+            t.silent = 0
             t.mine = true
             t.lost = false
         }
@@ -319,8 +340,15 @@ priv fn Tabs.step(mut t: Tabs) {
         }
         // Or that pauses it.
         8 => if t.within() && (t.mic != 0 || t.paused != 0) { let on = t.mic; t.mic = t.paused; t.paused = on }
-        3 => if t.within() && t.mic != 0 { t.front = true; t.mine = true; t.mic = t.new(); t.plays = t.new() }
-        4 => if t.within() { t.plays = t.new(); if t.mic == 0 || !t.mine { t.lost = true } }
+        // Nobody says anything, in an app that pauses its sound then.
+        9 => if t.within() {
+            if t.mic == 0 || !t.mine { t.lost = true }
+            let on = t.plays
+            t.plays = t.silent
+            t.silent = on
+        }
+        3 => if t.within() && t.mic != 0 { t.silent = 0; t.front = true; t.mine = true; t.mic = t.new(); t.plays = t.new() }
+        4 => if t.within() { t.silent = 0; t.plays = t.new(); if t.mic == 0 || !t.mine || !t.front { t.lost = true } }
         // Another tab records or plays, which takes a look at it.
         // Beside a call it can be in another window. If the call is only just
         // setting up or has changed its own, nothing could tell them apart.
@@ -335,6 +363,8 @@ priv fn Tabs.step(mut t: Tabs) {
         7 => if t.recorder == 0 || t.recorded > 5 { t.front = !t.front }
         _ => {}
     }
+    // Neither a microphone nor sound looks like the end.
+    if t.within() && t.mic == 0 && t.plays == 0 { t.lost = true }
 }
 
 priv fn Tabs.users(t: Tabs) -> Users {
@@ -387,7 +417,7 @@ priv fn trouble(seed: u64) -> str {
 
 @tag("native")
 test "whatever the tabs do, an offer is for a real call and a yes records only that" {
-    for seed in 1u64..1_000 { assert trouble(seed) == "" }
+    for seed in 1u64..3_000 { assert trouble(seed) == "" }
 }
 
 test "an answer is read whenever it comes" {

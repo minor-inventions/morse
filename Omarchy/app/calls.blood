@@ -58,15 +58,12 @@ pub struct Heard {
     app: Option<u64> = .None
     /// Until when its page can still show up. A page can get its title after it opens the microphone.
     until_ms: u64
-    /// The first stream that played beside it, and whether anything else ever did. Both outlast a pause.
-    plays: i64 = 0
-    doubt: bool = false
 }
 
 /// How a call goes on: by its own streams, even when another tab hides its page. `started` is whether it was
 /// taken for a call already. From then on, several microphones count only together: one that's left may be
 /// another tab's.
-pub fn sighting(users: Users, app: u64, heard: [Heard], started: bool, mut own: Own) -> Seen {
+pub fn sighting(users: Users, windows: [Client], app: u64, heard: [Heard], played: [i64], started: bool, mut own: Own) -> Seen {
     let best = Seen {}
     let before = Own { pid: own.pid, mic: own.mic.clone(), plays: own.plays.clone() }
     for user in users.users {
@@ -83,11 +80,14 @@ pub fn sighting(users: Users, app: u64, heard: [Heard], started: bool, mut own: 
         // Two browsers can each have one open. Someone is talking in the call.
         if best.pid != 0 && (best.plays || !now.plays) { continue }
         best = now
+        // Its sound is what started with it, or in its place while its page is in front. What played before isn't.
+        let new: Vec<i64> = []
+        if before.pid != user.pid || shows(windows, user, app) { for p in user.plays { if !has(played, p) { new.push(p) } } }
+        let keep = before.pid == user.pid && (new.is_empty() || plays)
         own = Own {
             pid: user.pid
             mic: if mic.is_empty() { before.mic.clone() } else { move mic }
-            // While its microphone is on, what plays is as good a sign as what played before.
-            plays: if plays || started && now.mic == false { before.plays.clone() } else { user.plays.clone() }
+            plays: if keep { before.plays.clone() } else { move new }
         }
     }
     best
@@ -109,14 +109,9 @@ pub struct Certain { plays: i64 = 0, mic: i64 = 0 }
 @derive(Copy)
 pub struct Habit { pid: i64, first: Certain, sure: bool = true }
 
-pub fn habit(before: [Habit], heard: [Heard], user: User) -> Habit {
+pub fn habit(before: [Habit], user: User) -> Habit {
     let now = Certain { plays: only(user.plays), mic: only(user.mic) }
     let e = Habit { pid: user.pid, first: now }
-    for h in heard {
-        if !has(user.mic, h.mic) { continue }
-        if h.doubt { e.sure = false }
-        if h.plays != 0 { e.first.plays = h.plays }
-    }
     for b in before { if b.pid == user.pid { e = b } }
     // Nobody else may have made a sound yet.
     if e.first.plays == 0 { e.first.plays = now.plays }
@@ -137,6 +132,8 @@ pub struct Watch {
     habits: Vec<Habit> = []
     /// Every microphone stream so far.
     heard: Vec<Heard> = []
+    /// Every stream that played so far.
+    played: Vec<i64> = []
 }
 
 /// Whether there's something to keep looking at.
@@ -174,19 +171,9 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
     let recording = users.recording
     let before = w.meeting.state
     let habits: Vec<Habit> = []
-    for u in users.users { if !u.mic.is_empty() { habits.push(habit(w.habits, w.heard, u)) } }
+    for u in users.users { if !u.mic.is_empty() { habits.push(habit(w.habits, u)) } }
     w.habits = habits
     w.hear(users, windows, now_ms)
-    for u in users.users {
-        for e in w.habits {
-            if e.pid != u.pid { continue }
-            for i in 0..w.heard.len() {
-                if !has(u.mic, w.heard[i].mic) { continue }
-                w.heard[i].plays = e.first.plays
-                if !e.sure { w.heard[i].doubt = true }
-            }
-        }
-    }
     let out: Vec<morse.call.Command> = []
     let news: Vec<morse.call.Event> = []
     for app in 0u64..3 {
@@ -198,16 +185,20 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
             for other in 0u64..3 { if other != app && w.own[other].pid == u.pid { taken = true } }
             if !taken { free.users.push(u.clone()) }
         }
-        let seen = sighting(free, app, w.heard, call is .On { .. }, mut w.own[app])
+        let seen = sighting(free, windows, app, w.heard, w.played, call is .On { .. }, mut w.own[app])
         let said = call.look(seen.mic, seen.plays, false, now_ms)
         w.calls[app] = call
         if said is .Some(n) { news.push(if n == .Started { .Started { id: app + 1, by_itself: false } } else { .Ended { id: app + 1 } }) }
         // Once it's over, none of its streams starts another.
         if said == .Some(.Ended) {
-            for i in 0..w.heard.len() { if has(w.own[app].mic, w.heard[i].mic) { w.heard[i] = Heard { mic: w.heard[i].mic, until_ms: 0, doubt: true } } }
+            for i in 0..w.heard.len() { if has(w.own[app].mic, w.heard[i].mic) { w.heard[i] = Heard { mic: w.heard[i].mic, until_ms: 0 } } }
         }
-        if call == .None && !seen.mic { w.own[app] = Own {} }
+        // A pause while it's being set up isn't the end either, as long as its sound goes on.
+        let goes_on = false
+        for u in users.users { if u.pid == w.own[app].pid && still(w.own[app].plays, u.plays) { goes_on = true } }
+        if call == .None && !seen.mic && (said == .Some(.Ended) || !goes_on) { w.own[app] = Own {} }
     }
+    for u in users.users { for p in u.plays { if !has(w.played, p) { w.played.push(p) } } }
     // The window records, so what it does is told here as it's seen.
     match w.meeting.state {
         .Opening { .. } => if recording { news.push(.Opened { ok: true }) } else if now_ms >= w.opening_ms + OPENS_MS { news.push(.Opened { ok: false }) }
@@ -229,7 +220,8 @@ pub fn Watch.tell(mut w: Watch, event: morse.call.Event, now_ms: u64) -> Vec<mor
 }
 
 priv fn Watch.streams(w: Watch, id: u64) -> Certain {
-    for e in w.habits { if e.pid == w.own[id - 1].pid && e.sure && e.first.plays != 0 { return e.first } }
+    let own = w.own[id - 1].plays
+    for e in w.habits { if e.pid == w.own[id - 1].pid && e.sure && only(own) != 0 && e.first.plays == own[0] { return e.first } }
     Certain {}
 }
 
