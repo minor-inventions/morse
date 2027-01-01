@@ -68,8 +68,14 @@ priv fn check(before: World, take: u64, event: Event, out: [Command]) -> World {
             }
         }
     }
-    // A cancel always ends it.
-    if event == .Cancel { assert !w.active }
+    // What ends a take always ends it, or the next could never start. And it never gets stuck halfway.
+    let closing = !before.open && !before.writing && !before.delivering
+    let over = event == .Cancel || event == .NoMic && (before.open || closing)
+        || before.writing && event is .Wrote { got } && got != .Words || before.delivering && event == .Landed
+    assert w.active == !over
+    if before.open && event is .Release | .Stalled { assert !w.open }
+    if closing && event is .Closed { .. } { assert w.writing }
+    if before.writing && event == (Event.Wrote { got: .Words }) { assert w.delivering }
     w
 }
 

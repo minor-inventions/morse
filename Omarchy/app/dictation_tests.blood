@@ -389,9 +389,15 @@ test "a microphone that never woke isn't silence, but a quick tap is" {
 
 test "a microphone that broke off leaves a hole, and a slow start or a full pipe doesn't" {
     let second: u64 = 1_000_000_000
-    assert hole(.Some(second / 10), 5 * second, 3 * RATE)
-    assert !hole(.Some(2 * second), 5 * second, 3 * RATE)
-    assert !hole(.Some(second / 10), 5 * second, 5 * RATE) && !hole(.None, 5 * second, 0)
+    assert hole(.Some(second / 10), 320, 5 * second, 3 * RATE)
+    assert !hole(.Some(2 * second), 320, 5 * second, 3 * RATE + 320)
+    assert !hole(.Some(second / 10), 320, 5 * second, 5 * RATE) && !hole(.None, 0, 5 * second, 0)
+    // The first of it was said before it came: 20 ms at 120 ms, then half a second missing by 2.6 s.
+    assert hole(.Some(120_000_000), 320, 2_600_000_000, 2 * RATE - 320)
+    assert hole(.Some(120_000_000), 320, 2_620_000_000, 2 * RATE + 320)
+    // A Bluetooth one may take a while to wake, but not to go on.
+    assert !gone(.None, false, 9 * second) && gone(.None, false, 10 * second)
+    assert !gone(.Some(second), false, 2 * second) && gone(.Some(second), false, 3 * second) && gone(.Some(second), true, 0)
 }
 
 test "each failure has its own word in the log and on the pill" {
@@ -431,7 +437,9 @@ test "a cancel while it's being written calls off that take, not the next" {
     assert story.cancelled()
     // Talking again already: the cancel is for that.
     story.lately = move next
-    story.add(event(.Down), 11_500_000_000)
+    // Even when its press gets here last.
     story.add(event(.Cancel), 12_000_000_000)
+    assert story.cancelled()
+    story.add(event(.Down), 11_500_000_000)
     assert !story.cancelled()
 }
