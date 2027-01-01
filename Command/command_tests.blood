@@ -66,6 +66,9 @@ test "searches and shows Omarchy's meetings" {
         assert out.contains("ef56ab78")
         assert !out.contains("\u{1b}")
         assert warned == "morse: couldn't read 1 saved meeting\n"
+        let (_, short, _) = asked(["search", "--json", "--width", "30", "Stripe", "fee"])?
+        assert short.contains("Stripe fee") && !short.contains("flat monthly")
+        assert asked(["search", "--width", "19", "Stripe"])?.0 == 2
         let (_, part, _) = asked(["show", "ab12cd34", "--at", "18:42"])?
         assert part.contains("> 18:42  You")
         assert part.contains("  18:20  Them")

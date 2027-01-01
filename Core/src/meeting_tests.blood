@@ -116,6 +116,11 @@ test "each piece keeps its own time, for who asks about one" {
     let mic = "[1:01.2-1:04.2] it's delayed until next friday\n"
     let read = timeline(call, mic, true)
     assert read.len() == 1 && read[0].stamp == "0:55.0" && read[0].text == "About the launch It's delayed until next Friday."
+    let talk = timeline(call, "[1:02.5-1:02.9] Yes, all of it is\n[1:09.0-1:10.0] Good to know\n", true)
+    assert talk.len() == 3 && moment(talk, 55, "You") == 0 && moment(talk, 60, "You") == 0 && moment(talk, 61, "You") == 0 && moment(talk, 62, "You") == 1
+    assert moment(talk, 64, "You") == 1 && moment(talk, 69, "You") == 2 && moment(talk, 900, "You") == 2 && moment(talk, 3, "You") == 0 && moment([], 5, "You") == 0
+    let both = timeline("[0:03.9-0:05.0] Stripe takes a cut\n", "[0:03.1-0:03.6] Hello\n", true)
+    assert moment(both, 3, "Them") == 1 && moment(both, 3, "You") == 0 && moment(both, 3, "") == 1
     let pieces = timeline(call, mic, false)
     assert pieces.len() == 2 && pieces[1].stamp == "1:01.0" && pieces[1].text == "It's delayed until next Friday."
 }

@@ -5,6 +5,20 @@ pub struct Turn {
     pub stamp: str
     pub speaker: str
     pub text: str
+    /// When each piece of it began, in milliseconds.
+    pub began: Vec<u64> = []
+}
+
+/// The turn that has what `who` began in second `at`, or else the last before it.
+pub fn moment(turns: [Turn], at: u64, who: str) -> u64 {
+    let before: u64 = 0
+    for i in 0..turns.len {
+        for ms in turns[i].began {
+            if ms / 1000 == at && turns[i].speaker == who { return i }
+            if ms / 1000 <= at { before = i }
+        }
+    }
+    before
 }
 
 /// Both sides of a recording in order, without what the microphone heard of the call. Each track is lines such as
@@ -18,17 +32,19 @@ pub fn timeline(call: str, mic: str, whole: bool) -> Vec<Turn> {
         if !whole {
             for i in line {
                 let piece = item(them, you, i)
-                result.push(Turn { stamp: stamp(piece.start), speaker: piece.speaker.clone(), text: piece.text.clone() })
+                result.push(Turn { stamp: stamp(piece.start), speaker: piece.speaker.clone(), text: piece.text.clone(), began: [piece.start] })
             }
             continue
         }
         let text = ""
+        let began: Vec<u64> = []
         for i in line {
             if !text.is_empty() { text.push(" ") }
+            began.push(item(them, you, i).start)
             text.push(item(them, you, i).text)
         }
         let first = item(them, you, line[0])
-        result.push(Turn { stamp: stamp(first.start), speaker: first.speaker.clone(), text })
+        result.push(Turn { stamp: stamp(first.start), speaker: first.speaker.clone(), text, began })
     }
     result
 }

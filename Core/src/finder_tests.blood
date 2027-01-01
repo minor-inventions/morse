@@ -1,0 +1,82 @@
+namespace morse.finder
+
+priv fn two() -> Vec<Place> { [Place { meeting: "a", at: .Some(1122) }, Place { meeting: "b" }] }
+
+/// Typed "price" at 0, asked and answered with two places.
+priv fn answered() -> Finder {
+    let f = Finder {}
+    let _ = f.handle(.Typed { text: "price" }, 0)
+    let _ = f.handle(.Tick, 120)
+    let _ = f.handle(.Found { number: 1, places: .Some(two()) }, 140)
+    f
+}
+
+test "it searches once typing settles, and Return opens what's chosen" {
+    let f = Finder {}
+    assert f.handle(.Typed { text: "p" }, 0).is_empty() && f.wakes() == .Some(120)
+    assert f.handle(.Typed { text: " price " }, 100).is_empty() && f.handle(.Tick, 219).is_empty()
+    assert f.handle(.Tick, 220) == [Command.Ask { number: 1, text: "price" }] && f.says == .Looking && f.wakes() is .None
+    assert f.handle(.Tick, 400).is_empty() && f.handle(.Typed { text: "price " }, 400).is_empty()
+    assert f.handle(.Found { number: 1, places: .Some(two()) }, 410).is_empty() && f.says == .Nothing
+    let _ = f.handle(.Up, 420)
+    assert f.chosen == 0
+    for _ in 0..3 { let _ = f.handle(.Down, 430) }
+    assert f.chosen == 1
+    assert f.handle(.Return, 440) == [Command.Open { place: Place { meeting: "b" } }, .Close]
+    assert f.handle(.Return, 441).is_empty() && f.handle(.Escape, 442).is_empty()
+}
+
+test "an old answer never shows for a new question" {
+    let f = answered()
+    let _ = f.handle(.Down, 150)
+    let _ = f.handle(.Typed { text: "prices" }, 200)
+    // What was found stays on screen meanwhile.
+    assert f.places.len() == 2 && f.handle(.Tick, 320) == [Command.Ask { number: 2, text: "prices" }] && f.says == .Nothing
+    let _ = f.handle(.Typed { text: "pricey" }, 330)
+    assert f.handle(.Found { number: 2, places: .Some([]) }, 340).is_empty() && f.says == .Nothing
+    let _ = f.handle(.Tick, 450)
+    assert f.handle(.Found { number: 2, places: .Some([]) }, 455).is_empty() && f.places.len() == 2
+    let _ = f.handle(.Found { number: 3, places: .Some([]) }, 460)
+    assert f.places.is_empty() && f.says == .NoMatch && f.chosen == 0
+    let _ = f.handle(.Typed { text: "" }, 500)
+    assert f.says == .Nothing && f.wakes() is .None && f.handle(.Return, 510).is_empty()
+}
+
+test "Return before the answer opens the first thing it finds, for what was typed then" {
+    let f = answered()
+    let _ = f.handle(.Typed { text: "launch" }, 200)
+    assert f.handle(.Return, 210) == [Command.Ask { number: 2, text: "launch" }] && f.handle(.Return, 215).is_empty()
+    assert f.handle(.Found { number: 2, places: .Some(two()) }, 230) == [Command.Open { place: two()[0].clone() }, .Close]
+    let g = answered()
+    let _ = g.handle(.Typed { text: "launch" }, 200)
+    let _ = g.handle(.Return, 210)
+    let _ = g.handle(.Typed { text: "launches" }, 220)
+    let _ = g.handle(.Tick, 340)
+    assert g.handle(.Found { number: 3, places: .Some(two()) }, 350).is_empty()
+    let _ = g.handle(.Typed { text: "nothing" }, 400)
+    let _ = g.handle(.Return, 410)
+    assert g.handle(.Found { number: 4, places: .Some([]) }, 420).is_empty() && g.says == .NoMatch
+    assert g.handle(.Return, 430).is_empty()
+}
+
+test "a search that failed can be tried again, a click opens, and Escape closes" {
+    let f = answered()
+    let _ = f.handle(.Typed { text: "launch" }, 200)
+    let _ = f.handle(.Tick, 320)
+    assert f.handle(.Found { number: 2, places: .None }, 330).is_empty() && f.says == .Failed && f.places.is_empty()
+    assert f.handle(.Return, 340) == [Command.Ask { number: 3, text: "launch" }] && f.says == .Looking
+    // Return tried again, and that's all it did.
+    let r = answered()
+    let _ = r.handle(.Typed { text: "launch" }, 200)
+    let _ = r.handle(.Return, 210)
+    let _ = r.handle(.Found { number: 2, places: .None }, 220)
+    let _ = r.handle(.Return, 230)
+    assert r.handle(.Found { number: 3, places: .Some(two()) }, 240).is_empty() && r.places.len() == 2
+    let g = answered()
+    assert g.handle(.Click { index: 2 }, 150).is_empty()
+    assert g.handle(.Click { index: 0 }, 150) == [Command.Open { place: two()[0].clone() }, .Close]
+    let s = answered()
+    assert s.handle(.Show { index: 2 }, 150).is_empty() && s.chosen == 0 && s.handle(.Show { index: 1 }, 150).is_empty() && s.chosen == 1
+    let h = answered()
+    assert h.handle(.Escape, 150) == [Command.Close]
+}

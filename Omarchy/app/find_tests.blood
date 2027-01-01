@@ -1,0 +1,85 @@
+namespace morse_omarchy
+
+priv fn found() -> Vec<FoundMeeting> {
+    std.json.decode<Vec<FoundMeeting>>(r#"[{"id":"ab12cd34","title":"Meeting","started":"2026-12-16 14:00","minutes":31,"excerpts":[{"at":"18:42","seconds":1122,"speaker":"You","text":"Let’s go with the flat price."},{"speaker":"Note","text":"Flat pricing"}]},{"id":"ef56ab78","title":"Meeting","started":"2026-12-08 09:30","minutes":8,"excerpts":[]}]"#) catch { _ => [] }
+}
+
+test "the panel opens what the morse command found, at its moment" {
+    let list = places(found())
+    assert list.len() == 3 && list[0].at == .Some(1122) && list[1].at is .None && list[2].meeting == "2026-12-08 09:30/ef56ab78" && list[0].who == "You"
+    let c = ui.Color.srgb(10, 20, 30, 1.0)
+    let s = Search { theme: Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false } }
+    s.events.push(.Typed { text: "price" })
+    assert s.settle(0).is_empty() && s.settle(200) == [morse.finder.Command.Ask { number: 1, text: "price" }]
+    assert s.answer(1, .Some(found()), 220).is_empty() && s.found.len() == 2
+    // Typed on: an answer to the old question is dropped, and what's shown still opens what it says.
+    s.events.push(.Typed { text: "prices" })
+    let _ = s.settle(300)
+    assert s.answer(1, .Some([]), 310).is_empty() && s.found.len() == 2 && s.finder.places.len() == 3
+    let _ = s.settle(420)
+    s.events.push(.Down)
+    let _ = s.settle(425)
+    let _ = s.answer(2, .Some(found()), 430)
+    s.events.push(.Down)
+    s.events.push(.Return)
+    assert s.settle(440) == [morse.finder.Command.Open { place: morse.finder.Place { meeting: "2026-12-16 14:00/ab12cd34", who: "Note" } }, .Close]
+    let gone = Search { theme: s.theme.clone(), text: "x" }
+    gone.events.push(.Typed { text: "x" })
+    let _ = gone.settle(0)
+    let _ = gone.settle(200)
+    let _ = gone.answer(1, .None, 210)
+    assert gone.found.is_empty() && gone.finder.says == .Failed
+}
+
+@tag("native")
+test "a search result opens its meeting just before the line" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/m")?
+        let call = ""
+        for i in 0..90 { call.push("[$i:00.0-$i:05.0] Point $i\n") }
+        std.sys.write_text("/m/2026-12-16 14.00.00-ab12cd34.json", std.json.encode(MeetingFile { call }))?
+        // The same ID, another day.
+        std.sys.write_text("/m/2026-12-18 14.00.00-ab12cd34.json", "{}")?
+        std.sys.write_text("/m/2026-12-17 14.00.00-ef56ab78.json", "{}")?
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let b = Book { theme: Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }, dir: "/m", adapter: "", names: saved_meetings("/m") }
+        b.go("2026-12-16 14:00/ab12cd34/4260/Them")
+        assert b.selected == "2026-12-16 14.00.00-ab12cd34.json" && b.here == .Some(71) && b.page == 70 && b.turns[71].text == "Point 71"
+        b.go("2026-12-16 14:00/ab12cd34/0/Them")
+        assert b.here == .Some(0) && b.page == 0
+        let long = ""
+        for _ in 0..80 { long.push("word ") }
+        std.sys.write_text("/m/2026-12-19 14.00.00-cd34ef56.json", std.json.encode(MeetingFile { call: "[0:00.0-0:50.0] ${long}\n", mic: "[1:00.0-1:05.0] Yes\n" }))?
+        b.names = saved_meetings("/m")
+        b.go("2026-12-19 14:00/cd34ef56/60/You")
+        assert b.here == .Some(b.turns.len() - 1) && b.turns[b.page].text == "Yes"
+        b.go("2026-12-16 14:00/ab12cd34//")
+        assert b.here is .None && b.page == 0 && b.notice.is_empty()
+        b.go("2026-12-17 14:00/ef56ab78/10/Note")
+        assert b.selected.starts_with("2026-12-17") && b.here is .None
+        b.go("2026-12-17 14:00/00000000/10/You")
+        assert b.selected.starts_with("2026-12-17") && !b.notice.is_empty()
+    }
+}
+
+test "the chosen line is always on a page that fits" {
+    assert wrapped("") == 1 && wrapped("a b") == 1
+    let word = "twelveletter"
+    // Six to a line, with spaces: 77 letters.
+    assert wrapped("$word $word $word $word $word $word") == 1
+    assert wrapped("$word $word $word $word $word $word ab") == 2
+    let many: Vec<FoundMeeting> = []
+    for m in 0u64..5 {
+        let said: Vec<FoundLine> = []
+        for i in 0..m % 4 { said.push(FoundLine { at: .Some("0$i:00"), seconds: .Some(i * 60), speaker: "Them", text: "$word $word $word $word $word $word $word" }) }
+        many.push(FoundMeeting { id: "$m", excerpts: said })
+    }
+    let all = places(many).len()
+    let next: u64 = 0
+    for chosen in 0..all {
+        let (from, to) = page(many, chosen)
+        assert from <= chosen && chosen < to && to - from <= 6
+        if chosen == from { assert from == next; next = to }
+    }
+    assert next == all && page([], 0) == (0, 0)
+}
