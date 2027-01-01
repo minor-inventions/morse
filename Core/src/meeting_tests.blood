@@ -100,6 +100,11 @@ test "the library leaves out the call in the microphone, with and without ends" 
     assert timeline("[0:04.2] We should move the launch to March\n", again, true).len() == 1
     assert timeline("[0:04.2-0:06.0] We should move the launch to March\n", again, true).len() == 2
     assert timeline("[0:03.0-0:07.0] We should move the launch to March\n", again, true).len() == 1
+    // A guess ends where the next line begins.
+    let fast = "[0:00.0] We should all move the launch date to the first week of March next year\n"
+    let repeat = "[0:05.9] We should all move the launch date to the first week of March next year\n"
+    assert timeline(fast, repeat, true).len() == 1
+    assert timeline("$fast[0:04.0] Or April\n", repeat, false).len() == 3
     // Brackets in what was said, and lines that aren't any.
     assert timeline("[1:05.2-1:06.0] See [1] there\nnonsense\n[x] no\n[0:1.0] no\n[0:05.0] \n", "", true)[0].text == "See [1] there"
     assert timeline("nonsense\n[x] no\n[0:1.0] no\n[0:05.0] \n[:05.0] a\n", "", true).is_empty()
