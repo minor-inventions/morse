@@ -1,0 +1,179 @@
+namespace morse.call
+
+// Calls in other apps: when one starts and ends, and what a meeting's recording does about it. The app says
+// who uses the microphone and what the user wants, and does what comes back. Times are in milliseconds.
+
+/// A microphone test is shorter than this.
+pub const CONFIRM_MS: u64 = 5_000
+/// Switching headphones takes less.
+pub const LINGER_MS: u64 = 20_000
+/// After a no, a call that comes back within this is the same one: it's offered, and never starts by itself.
+pub const REFUSED_MS: u64 = 600_000
+/// Nobody leaves a recording of this much silence running on purpose.
+pub const FORGOTTEN_MS: u64 = 600_000
+
+/// One app's call, as far as the sound tells.
+@derive(Copy, Eq)
+pub enum Call { None, Maybe { since: u64 }, On { last: u64 } }
+
+@derive(Copy, Eq)
+pub enum News { Started, Ended }
+
+/// Whether `c`'s app uses the microphone and plays sound now. It starts once both go on for a while, or a
+/// camera is on. It lasts through either, since some apps let go of the microphone on mute.
+pub fn Call.look(mut c: Call, mic: bool, plays: bool, camera: bool, now: u64) -> Option<News> {
+    if c is .On { last } {
+        if mic || plays { c = .On { last: now } } else if now.saturating_sub(last) >= LINGER_MS {
+            c = .None
+            return .Some(.Ended)
+        }
+        return .None
+    }
+    if !(mic && (plays || camera)) {
+        c = .None
+        return .None
+    }
+    let since = if c is .Maybe { since: s } { s } else { now }
+    if now.saturating_sub(since) < CONFIRM_MS {
+        c = .Maybe { since }
+        return .None
+    }
+    c = .On { last: now }
+    .Some(.Started)
+}
+
+@derive(Copy, Eq)
+pub enum Event {
+    /// Call `id` started. `by_itself` if the user wants to record calls without being asked.
+    Started { id: u64, by_itself: bool }
+    Ended { id: u64 }
+    /// The user doesn't want offers any longer.
+    Off
+    /// To the offer.
+    No
+    /// The user said yes, or wants to record whatever goes on. Also once an offered call was joined.
+    Record
+    /// The call that turned out to go on after a `Record` without an offer.
+    Found { id: u64 }
+    /// Whether the sound opened.
+    Opened { ok: bool }
+    /// The user is done, or nothing more can be saved.
+    Stop
+}
+
+@derive(Copy, Eq)
+pub enum Command {
+    Offer { id: u64 }
+    Withdraw
+    /// Send `Record` once the user is really in this offered call: a lobby uses the microphone too.
+    Join { id: u64 }
+    /// Answer with `Opened`.
+    Open
+    /// Close it and keep nothing.
+    Drop
+    /// Close it and write it up.
+    Finish
+}
+
+/// What to do once the sound is open: the call or the user may be done before.
+@derive(Copy, Eq)
+pub enum Then { Go, Drop, Finish }
+
+/// `call` is 0 for a recording of no particular one.
+@derive(Copy, Eq)
+pub enum State { Idle, Offered { id: u64 }, Opening { call: u64, then: Then }, Recording { call: u64 } }
+
+@derive(Copy, Eq)
+pub struct Machine {
+    state: State = .Idle
+    /// The last call the user said no to or stopped (0 if none), and when, or when it ended.
+    refused: u64 = 0
+    refused_at: u64 = 0
+}
+
+pub fn Machine.refuses(m: Machine, id: u64, now: u64) -> bool {
+    id != 0 && m.refused == id && now.saturating_sub(m.refused_at) < REFUSED_MS
+}
+
+pub fn Machine.handle(mut m: Machine, event: Event, now: u64) -> Vec<Command> {
+    match event {
+        .Started { id, by_itself } => {
+            if m.state is .Opening { .. } | .Recording { .. } || id == 0 { return [] }
+            m.state = .Offered { id }
+            if by_itself && !m.refuses(id, now) { [.Offer { id }, .Join { id }] } else { [.Offer { id }] }
+        }
+        .Ended { id } => {
+            if m.refused == id { m.refused_at = now }
+            match m.state {
+                .Offered { id: offered } => if offered == id { m.withdraw() } else { [] }
+                .Opening { call, then } => {
+                    if call == id && id != 0 && then == .Go { m.state = .Opening { call: 0, then: .Finish } }
+                    []
+                }
+                .Recording { call } => {
+                    if call != id || id == 0 { return [] }
+                    m.state = .Idle
+                    [.Finish]
+                }
+                .Idle => []
+            }
+        }
+        .Off => if m.state is .Offered { .. } { m.withdraw() } else { [] }
+        .No => {
+            if m.state is .Offered { id } {
+                m.refused = id
+                m.refused_at = now
+                return m.withdraw()
+            }
+            []
+        }
+        .Record => {
+            let call: u64 = match m.state {
+                .Idle => 0
+                .Offered { id } => id
+                _ => return []
+            }
+            let offered = call != 0
+            m = Machine { state: .Opening { call, then: .Go } }
+            if offered { [.Withdraw, .Open] } else { [.Open] }
+        }
+        .Found { id } => {
+            if m.state == (State.Opening { call: 0, then: .Go }) { m.state = .Opening { call: id, then: .Go } }
+            []
+        }
+        .Opened { ok } => {
+            let .Opening { call, then } = m.state else { return [] }
+            m.state = .Idle
+            if !ok { return [] }
+            match then {
+                .Go => {
+                    m.state = .Recording { call }
+                    []
+                }
+                .Drop => [.Drop]
+                .Finish => [.Finish]
+            }
+        }
+        .Stop => match m.state {
+            .Opening { call, .. } => {
+                m.state = .Opening { call, then: .Drop }
+                []
+            }
+            .Recording { call } => {
+                // It goes on without us, so it's the user who's done with it.
+                if call != 0 {
+                    m.refused = call
+                    m.refused_at = now
+                }
+                m.state = .Idle
+                [.Finish]
+            }
+            _ => []
+        }
+    }
+}
+
+priv fn Machine.withdraw(mut m: Machine) -> Vec<Command> {
+    m.state = .Idle
+    [.Withdraw]
+}

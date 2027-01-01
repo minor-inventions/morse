@@ -1,0 +1,139 @@
+namespace morse.call
+
+test "a call starts once, lasts through mute, and ends after a while" {
+    // Every way to use the sound for a look, from every kind of call, around every limit.
+    let now: u64 = 100_000_000
+    for before in [Call.None, .Maybe { since: now }, .Maybe { since: now - CONFIRM_MS + 1 }, .Maybe { since: now - CONFIRM_MS }, .On { last: now }, .On { last: now - LINGER_MS + 1 }, .On { last: now - LINGER_MS }] {
+        for n in 0u32..8 {
+            let mic = n & 1 != 0
+            let plays = n & 2 != 0
+            let camera = n & 4 != 0
+            let c = before
+            let news = c.look(mic, plays, camera, now)
+            let was_on = before is .On { .. }
+            let long_enough = before is .Maybe { since } && now - since >= CONFIRM_MS
+            let long_gone = before is .On { last } && now - last >= LINGER_MS
+            assert (news == .Some(.Started)) == (!was_on && long_enough && mic && (plays || camera))
+            assert (news == .Some(.Ended)) == (was_on && long_gone && !mic && !plays)
+            assert (c is .On { .. }) == (news == .Some(.Started) || was_on && news is .None)
+            if c is .Maybe { .. } { assert mic && (plays || camera) }
+        }
+    }
+    // From the first look to the last.
+    let c = Call.None
+    let started: u64 = 0
+    for second in 0u64..60 { if c.look(true, true, false, second * 1000) is .Some(n) { started = started + (if n == .Started { second } else { 1000 }) } }
+    assert started == 5
+}
+
+priv fn events() -> Vec<Event> {
+    let out: Vec<Event> = [.Off, .No, .Record, .Opened { ok: true }, .Opened { ok: false }, .Stop, .Found { id: 0 }]
+    for id in [1u64, 2] {
+        out.push(.Started { id, by_itself: false })
+        out.push(.Started { id, by_itself: true })
+        out.push(.Ended { id })
+        out.push(.Found { id })
+    }
+    out
+}
+
+/// What really happened, by the events and commands alone.
+@derive(Copy, Eq)
+priv struct World {
+    offered: u64 = 0
+    opening: bool = false
+    open: bool = false
+    /// What's being recorded or about to be, and whether it was over or called off before it opened.
+    call: u64 = 0
+    over: bool = false
+    off: bool = false
+    refused: u64 = 0
+}
+
+priv fn opens(out: [Command]) -> bool {
+    for c in out { if c == .Open { return true } }
+    false
+}
+
+priv fn check(before: World, event: Event, out: [Command], fresh: bool) -> World {
+    let w = before
+    let busy = before.opening || before.open
+    match event {
+        .Started { id, by_itself } => {
+            let joins = out.len == 2 && out[1] == (Command.Join { id })
+            assert if busy { out.is_empty() } else { out.len > 0 && out[0] == (Command.Offer { id }) && (out.len == 1 || joins) }
+            // Never by itself unless the user wants that, and never what they just said no to.
+            if !busy { assert joins == (by_itself && !(fresh && before.refused == id)) }
+        }
+        .Record => assert opens(out) == !busy
+        _ => assert !opens(out)
+    }
+    if event is .Stop && before.open { assert out == [Command.Finish] }
+    if event is .Ended { id } && before.open && before.call == id { assert out == [Command.Finish] }
+    if event is .Off | .No || event is .Ended { .. } && !busy { assert out.is_empty() == !(before.offered != 0 && (!(event is .Ended { .. }) || event == (Event.Ended { id: before.offered }))) }
+    if event == (Event.Opened { ok: true }) && before.opening {
+        let want: Vec<Command> = if before.off { [.Drop] } else if before.over { [.Finish] } else { [] }
+        assert out == want
+        w.open = out.is_empty()
+    }
+    if event is .Opened { .. } { w.opening = false }
+    for command in out {
+        match command {
+            .Offer { id } => w.offered = id
+            .Join { id } => assert w.offered == id
+            .Withdraw => w.offered = 0
+            .Open => {
+                w = World { opening: true, call: before.offered }
+                assert !busy
+            }
+            .Drop => assert event == (Event.Opened { ok: true })
+            .Finish => {
+                assert before.open || event == (Event.Opened { ok: true })
+                w.open = false
+            }
+        }
+    }
+    // What the events alone say about the call.
+    match event {
+        .Found { id } => if before.opening && before.call == 0 && !before.over && !before.off { w.call = id }
+        .Ended { id } => if before.opening && before.call == id && !before.off { w.over = true }
+        .Stop => if before.opening { w.off = true } else if before.open { w.refused = before.call }
+        .No => if before.offered != 0 { w.refused = before.offered }
+        _ => {}
+    }
+    if !w.opening && !w.open { w = World { offered: w.offered, refused: w.refused } }
+    w
+}
+
+test "whatever happens in whatever order, a recording keeps its promises" {
+    let seen: Vec<(Machine, World)> = [(Machine {}, World {})]
+    let at: u64 = 0
+    while at < seen.len() {
+        let (m, w) = seen[at]
+        at = at + 1
+        for event in events() {
+            let next = m
+            let out = next.handle(event, 1000)
+            let world = check(w, event, out.view_of(), true)
+            // Never an offer next to a recording.
+            assert !(world.offered != 0 && (world.opening || world.open))
+            assert (next.state is .Offered { .. }) == (world.offered != 0)
+            assert (next.state is .Opening { .. }) == world.opening && (next.state is .Recording { .. }) == world.open
+            let known = false
+            for (a, b) in seen { if a == next && b == world { known = true } }
+            if !known { seen.push((next, world)) }
+        }
+    }
+    assert seen.len() > 20
+}
+
+test "a no lasts ten minutes from when the call is over" {
+    let m = Machine {}
+    let _ = m.handle(.Started { id: 1, by_itself: true }, 0)
+    let _ = m.handle(.No, 1000)
+    let _ = m.handle(.Ended { id: 1 }, 5_000_000)
+    assert m.refuses(1, 5_000_000 + REFUSED_MS - 1) && !m.refuses(1, 5_000_000 + REFUSED_MS) && !m.refuses(2, 5_000_000)
+    assert m.handle(.Started { id: 1, by_itself: true }, 5_001_000) == [Command.Offer { id: 1 }]
+    let _ = m.handle(.Off, 5_002_000)
+    assert m.handle(.Started { id: 1, by_itself: true }, 6_000_000) == [Command.Offer { id: 1 }, .Join { id: 1 }]
+}

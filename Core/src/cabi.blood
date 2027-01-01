@@ -383,3 +383,85 @@ pub fn c_take_gap() -> u64 { morse.take.GAP_NS }
 
 @export("morse_text_take_stalled")
 pub fn c_take_stalled() -> u64 { morse.take.STALLED_NS }
+
+/// One app's call. `sound` is 1 for the microphone, 2 for playing, 4 for a camera anywhere. 1 if it started,
+/// 2 if it ended. The caller keeps `state`: 0 no call, 1 maybe or 2 yes, then since when.
+@export("morse_text_call")
+pub fn c_call(sound: u32, now_ms: u64, mut state: [u64]) -> u64 {
+    if state.len < 2 { return 0 }
+    let c: morse.call.Call = match state[0] {
+        1 => .Maybe { since: state[1] }
+        2 => .On { last: state[1] }
+        _ => .None
+    }
+    let news = c.look(sound & 1 != 0, sound & 2 != 0, sound & 4 != 0, now_ms)
+    let (kind, at): (u64, u64) = match c {
+        .None => (0, 0)
+        .Maybe { since } => (1, since)
+        .On { last } => (2, last)
+    }
+    state[0] = kind
+    state[1] = at
+    if news is .Some(n) { if n == .Started { 1 } else { 2 } } else { 0 }
+}
+
+priv fn meeting(s: [u64]) -> morse.call.Machine {
+    let then: morse.call.Then = match s[2] { 1 => .Drop, 2 => .Finish, _ => .Go }
+    let now: morse.call.State = match s[0] {
+        1 => .Offered { id: s[1] }
+        2 => .Opening { call: s[1], then }
+        3 => .Recording { call: s[1] }
+        _ => .Idle
+    }
+    morse.call.Machine { state: now, refused: s[3], refused_at: s[4] }
+}
+
+/// What to do about an event (0 a call started, 1 the same and it's to record by itself, 2 ended, 3 no more offers,
+/// 4 no, 5 record, 6 found, 7 opened, 8 didn't open, 9 stop) for call `id`, first thing in the lowest four bits:
+/// 1 offer, 2 withdraw, 3 join, 4 open, 5 drop, 6 finish. The caller keeps `state`: what it's doing (0 idle,
+/// 1 offered, 2 opening, 3 recording), its call, what to do once it's open, then the refused call and when.
+@export("morse_text_meeting")
+pub fn c_meeting(kind: u32, id: u64, now_ms: u64, mut state: [u64]) -> u64 {
+    if state.len < 5 { return 0 }
+    let event: morse.call.Event = match kind {
+        0 => .Started { id, by_itself: false }
+        1 => .Started { id, by_itself: true }
+        2 => .Ended { id }
+        3 => .Off
+        4 => .No
+        5 => .Record
+        6 => .Found { id }
+        7 => .Opened { ok: true }
+        8 => .Opened { ok: false }
+        9 => .Stop
+        _ => return 0
+    }
+    let m = meeting(state)
+    let out: u64 = 0
+    let shift: u64 = 0
+    for command in m.handle(event, now_ms) {
+        let code: u64 = match command { .Offer { .. } => 1, .Withdraw => 2, .Join { .. } => 3, .Open => 4, .Drop => 5, .Finish => 6 }
+        out = out | code << shift
+        shift = shift + 4
+    }
+    let (doing, call, then): (u64, u64, u64) = match m.state {
+        .Idle => (0, 0, 0)
+        .Offered { id: offered } => (1, offered, 0)
+        .Opening { call: c, then: t } => (2, c, match t { .Go => 0, .Drop => 1, .Finish => 2 })
+        .Recording { call: c } => (3, c, 0)
+    }
+    state[0] = doing
+    state[1] = call
+    state[2] = then
+    state[3] = m.refused
+    state[4] = m.refused_at
+    out
+}
+
+@export("morse_text_meeting_refuses")
+pub fn c_meeting_refuses(id: u64, now_ms: u64, state: [u64]) -> u64 {
+    if state.len >= 5 && meeting(state).refuses(id, now_ms) { 1 } else { 0 }
+}
+
+@export("morse_text_meeting_forgotten")
+pub fn c_meeting_forgotten() -> u64 { morse.call.FORGOTTEN_MS }
