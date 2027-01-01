@@ -49,6 +49,12 @@ final class MeetingDesk {
 
     func note() { if notes.noting { notes.endNote() } else { notes.startNote() } }
 
+    /// Opens a meeting, at a line of its transcript.
+    func open(_ meeting: Meeting.ID, at line: Int?) {
+        notes.show(meeting, line: line)
+        openPage()
+    }
+
     /// The pill or the notch shows meeting notes from now on.
     func show(in model: AppModel) {
         self.model = model

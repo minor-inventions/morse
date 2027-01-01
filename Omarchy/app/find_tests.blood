@@ -5,7 +5,7 @@ priv fn found() -> Vec<FoundMeeting> {
 }
 
 test "the panel opens what the morse command found, at its moment" {
-    let list = places(found())
+    let list = spots(found())
     assert list.len() == 3 && list[0].at == .Some(1122) && list[1].at is .None && list[2].meeting == "2026-12-08 09:30/ef56ab78" && list[0].who == "You"
     let c = ui.Color.srgb(10, 20, 30, 1.0)
     let s = Search { theme: Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false } }
@@ -15,14 +15,14 @@ test "the panel opens what the morse command found, at its moment" {
     // Typed on: an answer to the old question is dropped, and what's shown still opens what it says.
     s.events.push(.Typed { text: "prices" })
     let _ = s.settle(300)
-    assert s.answer(1, .Some([]), 310).is_empty() && s.found.len() == 2 && s.finder.places.len() == 3
+    assert s.answer(1, .Some([]), 310).is_empty() && s.found.len() == 2 && s.finder.found == 3
     let _ = s.settle(420)
     s.events.push(.Down)
     let _ = s.settle(425)
     let _ = s.answer(2, .Some(found()), 430)
     s.events.push(.Down)
     s.events.push(.Return)
-    assert s.settle(440) == [morse.finder.Command.Open { place: morse.finder.Place { meeting: "2026-12-16 14:00/ab12cd34", who: "Note" } }, .Close]
+    assert s.settle(440) == [morse.finder.Command.Open { index: 1 }, .Close]
     let gone = Search { theme: s.theme.clone(), text: "x" }
     gone.events.push(.Typed { text: "x" })
     let _ = gone.settle(0)
@@ -74,7 +74,7 @@ test "the chosen line is always on a page that fits" {
         for i in 0..m % 4 { said.push(FoundLine { at: .Some("0$i:00"), seconds: .Some(i * 60), speaker: "Them", text: "$word $word $word $word $word $word $word" }) }
         many.push(FoundMeeting { id: "$m", excerpts: said })
     }
-    let all = places(many).len()
+    let all = spots(many).len()
     let next: u64 = 0
     for chosen in 0..all {
         let (from, to) = page(many, chosen)

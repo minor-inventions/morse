@@ -22,6 +22,21 @@ pub struct Hit {
     excerpts: Vec<Excerpt>
 }
 
+/// Notes and summaries are lines without a time, and Markdown's own marks aren't words.
+pub fn add_notes(mut lines: Vec<Line>, speaker: str, text: str) {
+    for line in text.lines() {
+        let from: u64 = 0
+        while from < line.len() {
+            let b = line.byte(from)
+            let bullet = (b == 45 || b == 42) && from + 1 < line.len() && line.byte(from + 1) == 32
+            if b != 32 && b != 9 && b != 35 && !bullet { break }
+            from = from + 1
+        }
+        let bare = line[from..line.len()].trim()
+        if !bare.is_empty() { lines.push(Line { at: .None, speaker: speaker.clone(), text: bare.clone() }) }
+    }
+}
+
 /// Words that carry a question rather than its subject.
 priv const ASKING: str = " a about an and any are as at be been by can could did discuss discussed discussing discussion discussions do does for from had has have he her his how i if in is it its me meeting meetings mention mentioned my of on opinion opinions or our said say says she should so some summarise summarize summary talk talked tell that the their them there they think thinks this thought thoughts to told us was we were what when where which who whom whose why will with would you your "
 

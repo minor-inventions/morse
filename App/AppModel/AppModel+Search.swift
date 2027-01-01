@@ -1,9 +1,9 @@
 import MorseKeys
 
-/// The search key: opens the window that finds apps and files on this Mac.
+/// The search key: opens the window that finds apps, meetings and files on this Mac.
 extension AppModel {
     func showSearch() {
-        fileWindow.show(localFiles, library: library, embeddings: appEmbeddings)
+        fileWindow.show(localFiles, library: library, embeddings: appEmbeddings, meetings: meetings)
     }
 
     /// Why the search key can't be `key`, in a few words for under its field. Nil when it's free.

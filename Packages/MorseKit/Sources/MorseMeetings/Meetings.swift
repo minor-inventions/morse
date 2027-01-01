@@ -44,7 +44,16 @@ public final class Meetings {
     /// How the call that just ended is coming along, until the user has seen it or another call starts.
     public internal(set) var notice: Notice?
     /// The meeting open on the page.
-    public var shown: Meeting.ID?
+    public var shown: Meeting.ID? { didSet { line = nil } }
+    /// The line of its transcript to go to, for a search result.
+    public private(set) var line: Int?
+    /// Changes each time, so the same line can be gone to again.
+    public private(set) var visit = 0
+    public func show(_ id: Meeting.ID, line: Int?) {
+        shown = id
+        self.line = line
+        visit += 1
+    }
     /// Newest first.
     public internal(set) var all: [Meeting] = []
     /// The last thing that went wrong, for the page and the pill.

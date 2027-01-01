@@ -9,6 +9,10 @@ pub struct FoundLine { at: Option<str> = .None, seconds: Option<u64> = .None, sp
 @derive(std.Json)
 pub struct FoundMeeting { id: str, started: str = "", minutes: u64 = 0, excerpts: Vec<FoundLine> = [] }
 
+/// What a result opens.
+@derive(Eq)
+pub struct Spot { meeting: str, at: Option<u64> = .None, who: str = "" }
+
 pub enum FindAction { Key { event: morse.finder.Event } }
 
 pub struct Search {
@@ -30,12 +34,12 @@ priv const ROOM: u64 = 372
 priv const GIVE_UP_MS: u64 = 10_000
 
 /// What can be opened, in the order it's drawn.
-pub fn places(found: [FoundMeeting]) -> Vec<morse.finder.Place> {
-    let out: Vec<morse.finder.Place> = []
+pub fn spots(found: [FoundMeeting]) -> Vec<Spot> {
+    let out: Vec<Spot> = []
     for m in found {
         let meeting = "${m.started}/${m.id}"
-        for e in m.excerpts { out.push(morse.finder.Place { meeting: meeting.clone(), at: e.seconds.clone(), who: e.speaker.clone() }) }
-        if m.excerpts.is_empty() { out.push(morse.finder.Place { meeting }) }
+        for e in m.excerpts { out.push(Spot { meeting: meeting.clone(), at: e.seconds.clone(), who: e.speaker.clone() }) }
+        if m.excerpts.is_empty() { out.push(Spot { meeting }) }
     }
     out
 }
@@ -153,15 +157,15 @@ pub fn Search.settle(mut s: Search, now_ms: u64) -> Vec<morse.finder.Command> {
     let events = std.mem.replace(mut s.events, [])
     events.push(.Tick)
     for event in events { for command in s.finder.handle(event.clone(), now_ms) { out.push(command.clone()) } }
-    if s.finder.places.is_empty() { s.found = [] }
+    if s.finder.found == 0 { s.found = [] }
     out
 }
 
 /// What search `number` found, or nothing if it failed. Shown only if the rules want it.
 pub fn Search.answer(mut s: Search, number: u64, found: Option<Vec<FoundMeeting>>, now_ms: u64) -> Vec<morse.finder.Command> {
-    let list: Option<Vec<morse.finder.Place>> = if found is .Some(f) { .Some(places(f)) } else { .None }
+    let count: Option<u64> = if found is .Some(f) { .Some(spots(f).len()) } else { .None }
     let awaited = s.finder.awaits(number)
-    let out = s.finder.handle(.Found { number, places: list }, now_ms)
+    let out = s.finder.handle(.Found { number, count }, now_ms)
     if awaited {
         s.found = if found is .Some(f) { f.clone() } else { [] }
         s.shown = number
@@ -280,9 +284,10 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
                     instead(mut looking, look_for(app, number, text))
                     if looking is .None { let _ = s.answer(number, .None, now_ms) }
                 }
-                .Open { place } => {
-                    let at = if place.at is .Some(second) { "$second" } else { "" }
-                    open_meetings("MORSE_SHOW=${place.meeting}/$at/${place.who}")
+                .Open { index } => {
+                    let spot = spots(s.found)[index]
+                    let at = if spot.at is .Some(second) { "$second" } else { "" }
+                    open_meetings("MORSE_SHOW=${spot.meeting}/$at/${spot.who}")
                 }
                 .Close => closes = true
             }

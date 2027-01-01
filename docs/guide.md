@@ -543,8 +543,8 @@ you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Search
 
-Press **⌃⇧Space** in any app to open **Search this Mac**. It finds apps right away. Files, photos and
-recordings need a one-time setup. You can change the shortcut in **Settings → Shortcuts**.
+Press **⌃⇧Space** in any app to open **Search this Mac**. It finds apps and what was said in your
+meetings right away. Files, photos and recordings need a one-time setup. You can change the shortcut in **Settings → Shortcuts**.
 Everything you search for stays on this Mac.
 
 If you used the Assistant in an earlier version, search opens with the shortcut you had for it, or
@@ -554,6 +554,11 @@ stays off if you had none. Search isn’t affected by the Assistant having been 
 first match. Click another match to open that one. Names work without a model, an account or any
 permission. Morse checks the Applications folders for your account, all users and macOS, including
 subfolders, and running apps kept elsewhere.
+
+**Finding what was said.** Ask about a meeting in your own words, such as “What did we decide about pricing?”.
+Morse shows up to two lines from each of the three best meetings, from the transcript or the summary. Press **↓**
+and **↑** to choose one and **Return** to open the meeting at that line, or click it. It matches words, not
+meaning. **Your notes** from while you were muted are left out.
 
 With search on and EmbeddingGemma 2 downloaded, you can also describe an app: “database manager” or
 “app for annotating PDFs”. Morse uses what each app tells macOS about itself, such as its
