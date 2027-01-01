@@ -83,7 +83,7 @@ pub fn sighting(users: Users, windows: [Client], app: u64, heard: [Heard], playe
         best = now
         // Its sound is what started with it, or in its place while its page is in front. What played before isn't.
         let new: Vec<i64> = []
-        if shows(windows, user, app) { for p in user.plays { if !has(played, p) { new.push(p) } } }
+        if shows(windows, user, app) { for p in user.plays { if !has(played, p) && !mic.is_empty() && p > mic[0] { new.push(p) } } }
         if before.pid != user.pid {
             let first: Vec<i64> = []
             for h in heard { if has(mic, h.mic) { for p in h.plays { if !has(first, p) { first.push(p) } } } }
@@ -160,7 +160,7 @@ priv fn Watch.hear(mut w: Watch, users: Users, windows: [Client], now_ms: u64) {
             for h in w.heard { if h.mic == m { known = true } }
             if !known {
                 let plays: Vec<i64> = []
-                for p in u.plays { if p > m { plays.push(p) } else if !has(w.played, p) { w.played.push(p) } }
+                for p in u.plays { if p > m && !has(w.played, p) { plays.push(p) } else if !has(w.played, p) { w.played.push(p) } }
                 w.heard.push(Heard { mic: m, until_ms: now_ms + TITLE_MS, plays: move plays })
             }
             for h in w.heard { if h.mic == m && h.app is .None && h.until_ms > newest { newest = h.until_ms } }
@@ -169,7 +169,12 @@ priv fn Watch.hear(mut w: Watch, users: Users, windows: [Client], now_ms: u64) {
         for app in 0u64..3 { if page is .None && shows(windows, u, app) { page = .Some(app) } }
         for i in 0..w.heard.len() {
             let until = w.heard[i].until_ms
-            if !has(u.mic, w.heard[i].mic) || w.heard[i].app is .Some(_) || now_ms >= until { continue }
+            if w.heard[i].app is .Some(_) || now_ms >= until { continue }
+            if !has(u.mic, w.heard[i].mic) {
+                // One that's paused now opened earlier too.
+                if page is .Some(_) && until < newest { w.heard[i].until_ms = 0 }
+                continue
+            }
             // Of two that could be the page's, it's the one that opened last.
             if beside || page is .Some(_) && until < newest { w.heard[i].until_ms = 0 } else { w.heard[i].app = page }
         }
@@ -254,6 +259,16 @@ pub fn Watch.accept(w: Watch, id: u64, looked: bool) -> Option<str> {
     let now = if looked { w.streams(id) } else { Certain {} }
     if now != w.certain { now = Certain {} }
     .Some("${w.own[id - 1].pid}:${now.plays}:${now.mic}")
+}
+
+/// The user said yes to call `id`. What the window should open with, if that call is still on offer, and what to do.
+/// If they have to pick, whatever they record is their own, so nothing waits for it here.
+pub fn Watch.yes(mut w: Watch, id: u64, looked: bool, now_ms: u64, mut todo: Vec<morse.call.Command>) -> Option<str> {
+    let to = w.accept(id, looked)?
+    let picks = to.ends_with(":0:0")
+    for c in w.tell(if picks { .No } else { .Record }, now_ms) { todo.push(c) }
+    if picks { todo.push(.Open) }
+    .Some(to)
 }
 
 /// Who uses sound now, or nothing if that couldn't be told.
@@ -391,10 +406,7 @@ pub fn watch_calls() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Clock }
                 for c in w.look(users, windows, now_ms) { todo.push(c) }
                 if w.busy() { next_ms = now_ms + LOOK_MS }
             }
-            if said == .Take && asked_id != 0 && w.accept(asked_id, found is .Some(_)) is .Some(to) {
-                target = to
-                for c in w.tell(.Record, now_ms) { todo.push(c) }
-            }
+            if said == .Take && asked_id != 0 && w.yes(asked_id, found is .Some(_), now_ms, mut todo) is .Some(to) { target = to }
         }
         for command in todo {
             match command {

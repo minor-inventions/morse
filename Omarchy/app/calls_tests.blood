@@ -262,6 +262,31 @@ test "only what began with the call is recorded by itself" {
         let _ = setup.look(Users { users: [now.clone()] }, [meet(12)], t)
     }
     assert lasts(mut setup, user(12, [], [9]), false)
+    // Music that was there before, and paused when the microphone opened or a while after.
+    let played = Watch {}
+    let _ = played.look(Users { users: [user(12, [], [30])] }, [], 1_000)
+    let older = Watch {}
+    let _ = older.look(Users { users: [user(12, [7], [])] }, [meet(12)], 1_000)
+    for t in [3_000u64, 8_000] {
+        let _ = played.look(Users { users: [user(12, [7], [30])] }, [meet(12)], t)
+        let _ = older.look(Users { users: [user(12, [7], [5])] }, [meet(12)], t)
+    }
+    assert played.accept(2, true) == .Some("12:0:0") && older.accept(2, true) == .Some("12:0:0")
+}
+
+test "a yes that leaves the user to pick doesn't hold back the next call" {
+    let w = offered([8, 30])
+    let todo: Vec<morse.call.Command> = []
+    assert w.yes(2, true, 7_000, mut todo) == .Some("12:0:0") && todo == [morse.call.Command.Withdraw, .Open]
+    for t in [9_000u64, 20_000, 31_000] { let _ = w.look(Users {}, [], t) }
+    let next = Users { users: [user(12, [90], [91])] }
+    let _ = w.look(next, [meet(12)], 33_000)
+    assert w.look(next, [meet(12)], 38_000) == [morse.call.Command.Offer { id: 2 }]
+    // A certain one waits for the window to record.
+    let sure = offered([8])
+    let ready: Vec<morse.call.Command> = []
+    assert sure.yes(2, true, 7_000, mut ready) == .Some("12:8:7") && ready == [morse.call.Command.Withdraw, .Open]
+    assert sure.meeting.state is .Opening { .. }
 }
 
 test "a browser with both Meet and Teams open is asked about once" {
@@ -321,6 +346,9 @@ struct Tabs {
     paused: i64 = 0
     /// Its sound while that's paused.
     silent: i64 = 0
+    /// The other tab's while they're paused.
+    off: i64 = 0
+    rest: i64 = 0
     /// Whether the call's page was in front when its microphone opened.
     mine: bool = false
     /// Whether the call changed its streams in a way nothing could follow.
@@ -391,8 +419,16 @@ priv fn Tabs.step(mut t: Tabs) {
             t.front = false
             t.music = if t.music == 0 { t.new() } else { 0 }
         }
+        // Either pauses, or goes on. It's another window's if the call's page is in front.
+        10 => if t.music != 0 || t.off != 0 {
+            if t.music != 0 && (t.mic == 0 || !t.mine) { t.lost = true }
+            let on = t.music
+            t.music = t.off
+            t.off = on
+        }
+        11 => if t.recorder != 0 || t.rest != 0 { let on = t.recorder; t.recorder = t.rest; t.rest = on }
         // A page that comes to the front right after a microphone opened is taken for its own.
-        7 => if t.recorder == 0 || t.recorded > 5 { t.front = !t.front }
+        7 => if t.recorder == 0 && t.rest == 0 || t.recorded > 5 { t.front = !t.front }
         _ => {}
     }
     // Neither a microphone nor sound looks like the end.
