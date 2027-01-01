@@ -157,8 +157,9 @@ pub fn Story.cancelled(s: Story) -> bool {
 
 /// Morse can't listen any longer. What was said stays.
 pub fn Story.stop(mut s: Story, now_ns: u64) {
-    s.over_ns = s.open_ns
     s.add(.Stop, std.num.max<u64>(now_ns, s.latest_ns))
+    // Not before: a take that's over and still looks open gets cleared away.
+    s.over_ns = s.open_ns
 }
 
 /// The last take's words are where they belong, or nowhere.

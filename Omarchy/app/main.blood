@@ -141,7 +141,7 @@ priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Ow
     let dir = if code || origin.is_empty() || !prefs.cleanup { "" } else { cleaner_dir() }
     scope {
         let heard = fork { dictate(ears, sound, listen, dir)? }
-        let clip: Option<Clip> = if prefs.paste { before(owed) } else { .None }
+        let clip = before(owed)
         while !heard.is_finished() {
             if !screen.turn(5) { break }
         }
@@ -158,50 +158,49 @@ priv fn called_off(mut keys: Keys, mut story: Story) -> bool needs { std.sys.Fs,
     story.cancelled()
 }
 
+/// Takes cancelled words off the clipboard, unless something newer is there.
+priv fn take_back(text: str, clip: Option<Clip>) needs { std.sys.Process } {
+    if !holds(text) { return }
+    if clip is .Some(c) { let _ = copy(c) } else { clear() }
+}
+
 /// Nothing if it was called off.
 priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Written, mut owed: Option<Owed>, prefs: Preferences) -> Option<(Mode, u64)>
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
-    owed = .None
     let front = active()
     let code = if front is .Some(window) { window.takes_code() } else { false }
     let Written { take, origin, clip } = move w
     let said = take.for_window(origin, front)
     let text = morse.text.spell(said, my_words(code)).text
     let same = same_destination(origin, front)
-    // Each thing below asks another program, so a cancel may come in between.
-    if called_off(mut keys, mut story) {
-        if move clip is .Some(c) { let _ = copy(c) }
-        return .None
-    }
-    if !prefs.paste || !same {
-        if prefs.history { remember(text) }
-        let copied = copy(text_clip(text, !same))
-        return .Some((if copied { .Copied } else { .Stuck }, std.sys.Clock.now()))
-    }
+    // Each step asks another program, so a cancel may come in between.
+    if called_off(mut keys, mut story) { return .None }
+    owed = .None
     // Without the copy, pasting would paste whatever was there before.
-    let copied = copy(text_clip(text, true))
-    let now_front = active()
+    let copied = copy(text_clip(text, prefs.paste || !same))
+    let now_front: Option<Front> = if prefs.paste && same { active() } else { .None }
     if called_off(mut keys, mut story) {
-        if move clip is .Some(c) { let _ = copy(c) }
+        take_back(text, clip)
         return .None
     }
     let pressed = false
-    if front is .Some(window) && copied && now_front is .Some(current) && current.address == window.address && current.takes_code() == code {
+    if copied && front is .Some(window) && now_front is .Some(current) && current.address == window.address && current.takes_code() == code {
         pressed = press_v(window.paste_mods(), "down")
-        // It may have been pressed all the same.
-        if !pressed { let _ = press_v(window.paste_mods(), "up") }
+        let done_ns = std.sys.Clock.now()
+        // If it failed, it may have been pressed all the same.
+        while pressed && std.sys.Clock.now() < done_ns + 30_000_000 {
+            if !screen.turn(5) { break }
+        }
+        let _ = press_v(window.paste_mods(), "up")
+        if pressed {
+            if prefs.history { remember(text) }
+            if move clip is .Some(c) { owed = .Some(Owed { clip: move c, text, at_ns: done_ns + RESTORE_NS }) }
+            return .Some((.Done, done_ns))
+        }
     }
-    let pasted_ns = std.sys.Clock.now()
+    let done_ns = std.sys.Clock.now()
     if prefs.history { remember(text) }
-    let .Some(window) = front else { return .Some((.Stuck, pasted_ns)) }
-    if !pressed { return .Some((if copied { .Copied } else { .Stuck }, pasted_ns)) }
-    let up_ns = pasted_ns + 30_000_000
-    while std.sys.Clock.now() < up_ns {
-        if !screen.turn(5) { break }
-    }
-    let _ = press_v(window.paste_mods(), "up")
-    if move clip is .Some(c) { owed = .Some(Owed { clip: move c, text, at_ns: pasted_ns + RESTORE_NS }) }
-    .Some((.Done, pasted_ns))
+    .Some((if copied { .Copied } else { .Stuck }, done_ns))
 }
 
 priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.Fs, std.sys.Unix, std.sys.Net, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.sys.Signals, std.tasks.Tasks, Engine } {

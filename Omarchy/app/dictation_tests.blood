@@ -350,6 +350,12 @@ test "a recording that had to stop keeps its words, and a late toggle doesn't st
     assert story.ended() is .Some(end) && end == (Ended { by: .Finished, hands_free: true }) && !story.cancelled()
     story.add(event(.Toggle), 11_980_000_000)
     assert !story.cancelled() && !story.opens(12_200_000_000)
+    // However long since the last press.
+    let long = Story {}
+    long.add(event(.Down), 10_000_000_000)
+    assert long.opens(10_000_000_000)
+    long.stop(610_000_000_000)
+    assert long.ended() is .Some(held) && held == (Ended { by: .Finished, hands_free: false }) && !long.cancelled()
     // One after it does.
     story.add(event(.Toggle), 13_000_000_000)
     assert story.opens(13_100_000_000)
