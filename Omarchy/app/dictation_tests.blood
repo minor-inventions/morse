@@ -50,30 +50,6 @@ test "broken lines are skipped, and half a line waits" {
     assert seen == raw.len() - 2
 }
 
-test "the quiet after the last words goes, and the words stay" {
-    let take = tone(2, 0.2)
-    for _ in 0..3 * RATE { take.push(0.0) }
-    let kept = without_quiet_end(move take)
-    assert kept.len() == 3 * RATE
-    assert without_quiet_end(tone(2, 0.2)).len() == 2 * RATE
-    assert without_quiet_end(tone(2, 0.0)).len() == 2 * RATE
-    // Soft last words, wherever they fall.
-    let soft = tone(1, 0.05)
-    for i in 0..3 * RATE { soft.push(if i >= RATE + 700 && i < RATE + 700 + RATE / 5 { 0.004 } else { 0.0 }) }
-    assert without_quiet_end(move soft).len() > 3 * RATE
-}
-
-test "silence and very short takes aren't heard" {
-    assert !worth_hearing([])
-    assert !worth_hearing(tone(3, 0.0))
-    assert !worth_hearing(tone(3, 0.2)[0..RATE / 10])
-    assert worth_hearing(tone(1, 0.2))
-    // A few quiet words in a long take.
-    let long = tone(2, 0.0)
-    for i in RATE..RATE + RATE / 10 { long[i] = 0.004 }
-    assert worth_hearing(long)
-}
-
 test "the bars follow the voice" {
     assert level(0.0) == 0.0
     assert level(1.0) == 1.0
@@ -429,11 +405,4 @@ test "a cancel still counts when another late press moved the start" {
     story.add(event(.Cancel), 11_500_000_000)
     story.add(event(.Toggle), 10_000_000_000)
     assert story.cancelled()
-}
-
-test "soft words after loud ones stay" {
-    let sound = tone(1, 0.2)
-    for _ in 0..2 * RATE { sound.push(0.0) }
-    for _ in 0..RATE { sound.push(0.006) }
-    assert without_quiet_end(move sound).len() == 4 * RATE
 }

@@ -313,3 +313,15 @@ pub fn c_place(allowed: u32, secret: u32, no_field: u32, started: i32, now: i32)
 priv fn why_code(why: morse.land.Why) -> u64 {
     match why { .CopyOnly => 0, .NotAllowed => 1, .Other => 2, .Unknown => 3, .NoField => 4 }
 }
+
+/// What 16 kHz sound holds: 1 speech, 2 silence, 3 exact zeros, 4 too short. Writes where the talking
+/// starts and ends, and how much to keep.
+@export("morse_text_heard")
+pub fn c_heard(sound: [f32], mut out: [u64]) -> u64 {
+    if out.len < 3 { return 0 }
+    let h = morse.hear.heard(sound)
+    out[0] = h.from
+    out[1] = h.to
+    out[2] = h.keep
+    match h.holds { .Speech => 1, .Silence => 2, .Nothing => 3, .TooShort => 4 }
+}

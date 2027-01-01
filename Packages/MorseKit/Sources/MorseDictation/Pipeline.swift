@@ -192,12 +192,10 @@ public struct Pipeline: Sendable {
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
-        // Too short to tell a blocked mic from a quick press.
-        guard samples.count >= Audio.shortest else { return Dictation(outcome: .skip(.silence), took: nil) }
-        let level = Audio.loudness(samples)
-        if level == 0 { return Dictation(outcome: .skip(.micBlocked), took: nil) }
-        guard level >= Audio.silence else {
-            return Dictation(outcome: .skip(.silence), took: nil)
+        switch Audio.holds(samples) {
+        case .speech: break
+        case .nothing: return Dictation(outcome: .skip(.micBlocked), took: nil)
+        case .silence, .tooShort: return Dictation(outcome: .skip(.silence), took: nil)
         }
 
         let started = ContinuousClock.now

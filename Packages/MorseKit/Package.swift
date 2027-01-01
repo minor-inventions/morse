@@ -62,7 +62,7 @@ let package = Package(
         .package(url: "https://github.com/huggingface/swift-transformers.git", exact: "1.4.0"),
     ],
     targets: [
-        .target(name: "MorseCore"),
+        .target(name: "MorseCore", dependencies: ["MorseTextCore"]),
         .binaryTarget(name: "MorseTextCore", path: "Binaries/MorseTextCore.xcframework"),
         .target(name: "MorseText", dependencies: ["MorseTextCore"]),
         .target(name: "MorseAudio", dependencies: ["MorseCore"]),

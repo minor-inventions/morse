@@ -1,0 +1,34 @@
+namespace morse.hear
+
+/// Tenths of a second, each this loud.
+priv fn sound(levels: [(u64, f32)]) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for l in levels { for i in 0..l.0 * PART { out.push(if i % 2 == 0 { l.1 } else { 0.0 - l.1 }) } }
+    out
+}
+
+test "a few quiet words in a long silence are speech" {
+    let h = heard(sound([(600, 0.0003), (4, 0.003), (600, 0.0003)]))
+    assert h == Heard { holds: .Speech, from: 600 * PART, to: 604 * PART, keep: 614 * PART }
+}
+
+test "what isn't speech" {
+    assert heard(sound([(30, 0.0)])).holds == .Nothing
+    assert heard(sound([(30, 0.0015)])).holds == .Silence
+    assert heard(sound([(2, 0.1)])).holds == .TooShort
+    assert heard([]).holds == .TooShort
+    let quiet = sound([(30, 0.0015)])
+    assert heard(quiet).keep == quiet.len()
+}
+
+test "soft last words stay, on any microphone" {
+    for gain in [Gain.Close, .Far, .Faint] {
+        let g: f32 = match gain { .Close => 1.0, .Far => 0.1, .Faint => 0.03 }
+        let h = heard(sound([(20, 0.1 * g), (20, 0.0005 * g), (5, 0.007 * g), (100, 0.0005 * g)]))
+        assert h.holds == .Speech && h.to == 45 * PART && h.keep == 55 * PART
+    }
+    // However loud the start was.
+    assert heard(sound([(10, 0.3), (20, 0.0), (10, 0.006)])).to == 40 * PART
+}
+
+priv enum Gain { Close, Far, Faint }

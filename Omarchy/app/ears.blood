@@ -68,14 +68,6 @@ pub fn tidy(text: str) -> str {
     morse.text.without_hesitations(morse.text.clean(text)).trim()
 }
 
-/// Root mean square, 0 to 1.
-pub fn loudness(sound: [f32]) -> f32 {
-    if sound.len == 0 { return 0.0 }
-    let sum: f64 = 0.0
-    for s in sound { sum = sum + s.to_f64() * s.to_f64() }
-    std.f64.sqrt(sum / sound.len.to_f64()).to_f32()
-}
-
 /// A bar's height for that loudness: -55 dB is nothing, -20 dB is all of it.
 pub fn level(loud: f32) -> f32 {
     std.f32.clamp((20.0 * std.f32.log10(loud + 0.000001) + 55.0) / 35.0, 0.0, 1.0)
