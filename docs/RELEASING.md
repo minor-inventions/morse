@@ -44,11 +44,21 @@ restricted to main. Keep it separate from Apple's signing environment.
 
 Each versioned release contains a signed x86_64 Arch package, a signed `morse.db`
 repository snapshot and a signed source manifest. Its download directory is a pinned
-pacman repository. Verify the signatures before trusting assets. A rolling pacman mirror is
-a separate deployment.
+pacman repository. Verify the signatures before trusting assets.
+
+Installed copies update through pacman, from two places in the releases repo:
+
+- `omarchy/beta/morse.db` and `omarchy/stable/morse.db` on its main branch say which package
+  each channel offers. They only move forward. GitHub can serve the previous one for about five minutes.
+- The `omarchy-packages` release holds the newest 40 packages, and any a channel still offers.
+  Files there are added and later removed, never replaced. It's a prerelease, so it can't become Latest.
+
+Each publish adds the package there before it moves the channel. To hold a bad beta back, ship
+a newer one: pacman doesn't downgrade. Packages are signed; these databases aren't, as with Arch's own.
+`Omarchy/packaging/signing-key.asc` is the public key users trust. It must match the environment's.
 
 The `omarchy-v` tags in the releases repo are the only record of what's out. If a run stops
-partway, run it again: it finishes what's left, including the source tag. For a different
+partway, run it again: it finishes what's left, including the pacman channel and the source tag. For a different
 package, build a new commit.
 
 ## Mac

@@ -1,15 +1,27 @@
 """Exercise release selection, staging and retries with an in-memory release repo."""
+import base64
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import beta_publish as mac
 import omarchy_release as linux
+
+
+def database(package):
+    """What repo-add writes for one package, as far as anything here reads it."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as tar:
+        entry = tarfile.TarInfo(package.removesuffix("-x86_64.pkg.tar.zst") + "/desc")
+        tar.addfile(entry, io.BytesIO())
+    return out.getvalue()
 
 
 class Releases(unittest.TestCase):
@@ -207,6 +219,127 @@ class Releases(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.offer("beta")
         self.assertEqual(len(self.uploads), 1)
+
+
+class Repository(unittest.TestCase):
+    """What pacman downloads: a release of packages, and a database file for each channel."""
+
+    def setUp(self):
+        self.packages = None  # {name: bytes}, once the release exists
+        self.databases = {}
+        self.calls = []
+        self.lost = False
+
+    def github(self, *args, payload=None, token=None):
+        self.calls.append(args)
+        if args[:2] == ("release", "create"):
+            self.assertIn("--prerelease", args)  # never GitHub Latest
+            self.packages = {}
+            return b""
+        if args[:2] == ("release", "upload"):
+            file = Path(args[3])
+            self.assertNotIn(file.name, self.packages)
+            self.packages[file.name] = file.read_bytes()
+            return b""
+        if args[:2] == ("release", "delete-asset"):
+            del self.packages[args[3]]
+            return b""
+        if "/releases?" in args[1]:
+            if self.packages is None:
+                return b""
+            return json.dumps(dict(id=1, tag_name=linux.PACKAGES, draft=False, prerelease=True, assets=[
+                dict(name=k, state="uploaded" if v else "starter", digest="sha256:" + hashlib.sha256(v).hexdigest())
+                for k, v in self.packages.items()])).encode()
+        if "/git/trees/" in args[1]:
+            return json.dumps({"tree": [dict(path=p, sha=hashlib.sha1(v).hexdigest())
+                                        for p, v in self.databases.items()]}).encode()
+        if "/git/blobs/" in args[1]:
+            return next(v for v in self.databases.values() if hashlib.sha1(v).hexdigest() == args[1].rsplit("/", 1)[1])
+        path = args[1].split("/contents/")[1]
+        old = self.databases.get(path)
+        self.assertEqual(payload.get("sha"), old and hashlib.sha1(old).hexdigest())
+        new = base64.b64decode(payload["content"])
+        self.assertIn(linux.offered(new), self.packages)  # never offered before it can be downloaded
+        self.assertIn(linux.offered(new) + ".sig", self.packages)
+        self.databases[path] = new
+        if self.lost:
+            raise subprocess.CalledProcessError(1, "gh")
+        return b""
+
+    def deliver(self, beta, channel="beta", content=b"package", database_for=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            package = linux.filenames(beta)[0]
+            (folder / package).write_bytes(content)
+            (folder / (package + ".sig")).write_bytes(b"sig")
+            (folder / "morse.db").write_bytes(database(database_for or package))
+            linux.deliver(folder, beta, channel, self.github)
+
+    def offers(self, channel):
+        return linux.offered(self.databases[f"omarchy/{channel}/morse.db"])
+
+    def test_channels_move_separately_and_only_forward(self):
+        self.deliver("0.4.1-beta.99")
+        self.deliver("0.4.1-beta.100")  # a later build, though it sorts first as text
+        self.deliver("0.4.1-beta.99", "stable")
+        self.assertEqual(self.offers("beta"), "morse-0.4.1.100-1-x86_64.pkg.tar.zst")
+        self.assertEqual(self.offers("stable"), "morse-0.4.1.99-1-x86_64.pkg.tar.zst")
+        before = dict(self.databases)
+        for beta in ("0.4.1-beta.99", "0.4.1-beta.100"):
+            self.deliver(beta)
+            self.assertEqual(self.databases, before)
+
+    def test_never_replaces_a_package(self):
+        self.deliver("0.4.1-beta.99")
+        with self.assertRaisesRegex(ValueError, "different"):
+            self.deliver("0.4.1-beta.99", "stable", b"other")
+        self.assertNotIn("omarchy/stable/morse.db", self.databases)
+
+    def test_finishes_an_interrupted_upload(self):
+        name = linux.filenames("0.4.1-beta.99")[0]
+        self.packages = {name: b"package", name + ".sig": b""}
+        self.deliver("0.4.1-beta.99")
+        self.assertEqual(self.packages[name + ".sig"], b"sig")
+
+    def test_lost_answer_counts_only_if_it_landed(self):
+        self.lost = True
+        self.deliver("0.4.1-beta.99")
+        self.assertEqual(self.offers("beta"), "morse-0.4.1.99-1-x86_64.pkg.tar.zst")
+        github = self.github
+
+        def refuses(*args, **kwargs):
+            if "PUT" in args:
+                raise subprocess.CalledProcessError(1, "gh")
+            return github(*args, **kwargs)
+
+        self.github = refuses
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.deliver("0.4.1-beta.100")
+
+    def test_keeps_recent_packages_and_any_still_offered(self):
+        with patch.object(linux, "KEEP", 2):
+            self.deliver("0.4.1-beta.98")
+            self.deliver("0.4.1-beta.98", "stable")
+            for build in range(99, 103):
+                self.deliver(f"0.4.1-beta.{build}")
+            self.deliver("0.4.1-beta.99", "stable")  # let go of earlier, so it goes back up
+        self.assertEqual({linux.order(n.removesuffix(".sig"))[3] for n in self.packages}, {99, 101, 102})
+        self.assertEqual(len(self.packages), 6)
+
+    def test_first_publish_before_github_lists_the_release(self):
+        github = self.github
+        self.github = lambda *a, **k: b"" if "/releases?" in a[1] else github(*a, **k)
+        self.deliver("0.4.1-beta.99")
+        self.assertEqual(self.offers("beta"), "morse-0.4.1.99-1-x86_64.pkg.tar.zst")
+
+    def test_database_must_offer_this_package(self):
+        with self.assertRaisesRegex(ValueError, "different package"):
+            self.deliver("0.4.1-beta.99", database_for=linux.filenames("0.4.1-beta.98")[0])
+        self.assertIsNone(self.packages)
+        with self.assertRaises(ValueError):
+            linux.order("morse-0.4.1-1-x86_64.pkg.tar.zst")
+        with self.assertRaises(ValueError):
+            linux.order("../morse-0.4.1.99-1-x86_64.pkg.tar.zst")
 
 
 if __name__ == "__main__":

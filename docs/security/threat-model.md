@@ -595,6 +595,10 @@ direct pushes, force-pushes and deletion.
   ever goes out that nobody meant to ship.
 - A `gh` login on a developer's Mac with write access to `morse-releases` can replace
   `Morse.dmg` for new users (section 6), but can't sign an update existing copies accept.
+- Omarchy's package key and a second releases token are secrets in `omarchy-release`, under the
+  same rule: only jobs on `main`. pacman refuses a package that key didn't sign. The database naming
+  the newest package isn't signed, so that token could hide an update or offer an older signed
+  package to new users, but not a forged one.
 
 ## 11. Accounts and providers
 

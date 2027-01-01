@@ -39,6 +39,8 @@ drag Morse to **Applications** and launch it from there. You can also install wi
 brew install --cask minor-inventions/tap/morse
 ```
 
+On Omarchy, local dictation and meeting notes are in beta. [Install them with pacman](Omarchy/README.md#install).
+
 1. In [Morse 0.4.0](https://github.com/minor-inventions/morse/blob/v0.4.0/docs/guide.md), click **Set up dictation**.
    In [0.4.1-beta.666](https://github.com/minor-inventions/morse-releases/releases/tag/v0.4.1-beta.666), choose **Dictate text** and **Continue**.
    Allow **Microphone** for recording
@@ -110,8 +112,7 @@ before using Morse with sensitive information.
 
 ## Build from source
 
-For Omarchy, see the [source build and setup guide](Omarchy/README.md) for local dictation and
-meeting notes. The Omarchy app is unreleased. You can [test the Arch package locally](Omarchy/README.md#test-an-arch-package).
+For Omarchy, see its [build guide](Omarchy/README.md#build-from-source).
 
 ### Mac
 
