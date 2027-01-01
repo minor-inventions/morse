@@ -29,19 +29,20 @@ pub fn meeting_app(c: Client) -> Option<u64> {
 pub struct Seen { mic: bool = false, plays: bool = false, pid: i64 = 0 }
 
 /// The streams a call was seen with. Another tab shares its process, so what else plays there says nothing.
-pub struct Own {
-    pid: i64 = 0
-    mic: Vec<i64> = []
-    /// 0 if it played several.
-    play: i64 = 0
-}
+pub struct Own { pid: i64 = 0, mic: Vec<i64> = [], plays: Vec<i64> = [] }
 
-/// The one stream in `playing`, or 0.
-priv fn only(playing: [i64]) -> i64 { if playing.len == 1 { playing[0] } else { 0 } }
+/// The one stream in `streams`, or 0.
+priv fn only(streams: [i64]) -> i64 { if streams.len == 1 { streams[0] } else { 0 } }
 
 priv fn has(items: [i64], item: i64) -> bool {
     for i in items { if i == item { return true } }
     false
+}
+
+/// Whether all of `own` is still there. With several, the one that's left may be another tab's.
+priv fn still(own: [i64], now: [i64]) -> bool {
+    for o in own { if !has(now, o) { return false } }
+    own.len != 0
 }
 
 priv fn shows(windows: [Client], user: User, app: u64) -> bool {
@@ -55,14 +56,11 @@ pub fn sighting(users: Users, windows: [Client], app: u64, mut own: Own) -> Seen
     let found = Seen {}
     for user in users.users {
         if own.pid != 0 && own.pid != user.pid { continue }
-        let now = Seen { plays: own.play != 0 && has(user.plays, own.play), pid: user.pid }
-        for m in own.mic { if has(user.mic, m) { now.mic = true } }
-        // Which of several is the call's can't be told, but while its microphone is on, one of them is.
-        if own.play == 0 && now.mic { now.plays = !user.plays.is_empty() }
+        let now = Seen { mic: still(own.mic, user.mic), plays: still(own.plays, user.plays), pid: user.pid }
         if now.mic || now.plays { return now }
         if !shows(windows, user, app) { continue }
         if !user.mic.is_empty() && !user.plays.is_empty() {
-            own = Own { pid: user.pid, mic: user.mic.clone(), play: only(user.plays) }
+            own = Own { pid: user.pid, mic: user.mic.clone(), plays: user.plays.clone() }
             return Seen { mic: true, plays: true, pid: user.pid }
         }
         // Only one of the two can't start a call, and may be another tab's.
@@ -78,14 +76,20 @@ priv const SETTLE_MS: u64 = 10_000
 /// A recording not under way by then never opened.
 priv const OPENS_MS: u64 = 30_000
 
+/// The one stream the call plays and the one it listens with, or 0 when it takes the user to tell.
+@derive(Copy, Eq)
+pub struct Certain { plays: i64 = 0, mic: i64 = 0 }
+
 /// Everything between one look and the next. Nothing here touches the desktop.
 pub struct Watch {
     calls: [morse.call.Call; 3] = [morse.call.Call.None; 3]
     own: Vec<Own> = [Own {}, Own {}, Own {}]
     meeting: morse.call.Machine = morse.call.Machine {}
     opening_ms: u64 = 0
-    /// The one stream its app played when the call was offered, or 0.
-    playing: i64 = 0
+    /// What a yes would record: the streams of the call as it was offered.
+    certain: Certain = Certain {}
+    /// Processes that used several streams since they began to listen. From then on, one that's left says nothing.
+    mixed: Vec<i64> = []
 }
 
 /// Whether there's something to keep looking at.
@@ -98,6 +102,11 @@ pub fn Watch.busy(w: Watch) -> bool {
 pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) -> Vec<morse.call.Command> {
     let recording = users.recording
     let before = w.meeting.state
+    let mixed: Vec<i64> = []
+    for u in users.users {
+        if !u.mic.is_empty() && (has(w.mixed, u.pid) || u.mic.len() > 1 || u.plays.len() > 1) { mixed.push(u.pid) }
+    }
+    w.mixed = mixed
     let out: Vec<morse.call.Command> = []
     let news: Vec<morse.call.Event> = []
     for app in 0u64..3 {
@@ -119,7 +128,7 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
         }
     }
     for event in news { for c in w.tell(event, now_ms) { out.push(c) } }
-    if w.meeting.state is .Offered { id } && before != w.meeting.state { w.playing = w.plays(users, id) }
+    if w.meeting.state is .Offered { id } && before != w.meeting.state { w.certain = w.streams(users, id) }
     out
 }
 
@@ -128,19 +137,24 @@ pub fn Watch.tell(mut w: Watch, event: morse.call.Event, now_ms: u64) -> Vec<mor
     w.meeting.handle(event, now_ms)
 }
 
-/// The one stream the process of call `id` plays, or 0.
-priv fn Watch.plays(w: Watch, users: Users, id: u64) -> i64 {
-    for user in users.users { if user.pid == w.own[id - 1].pid { return only(user.plays) } }
-    0
+priv fn Watch.streams(w: Watch, users: Users, id: u64) -> Certain {
+    let pid = w.own[id - 1].pid
+    for user in users.users {
+        if user.pid != pid || has(w.mixed, pid) { continue }
+        let c = Certain { plays: only(user.plays), mic: only(user.mic) }
+        if c.plays != 0 && c.mic != 0 { return c }
+    }
+    Certain {}
 }
 
-/// A yes to call `id`, and what the window should record: its process and stream, or 0 for a stream only the user
-/// can pick. That's any time there's more than one, or it isn't the one that was there when Morse asked.
+/// A yes to call `id`, and what the window should record: its process and streams, or 0 for those if the user has
+/// to pick. That's whenever they weren't certain from the start until now.
 /// Nothing if that call isn't on offer any longer. `users` is who uses sound now, if that could be told.
 pub fn Watch.accept(w: Watch, id: u64, users: Option<Users>) -> Option<str> {
     if !(w.meeting.state == (morse.call.State.Offered { id })) { return .None }
-    let now = if users is .Some(u) { w.plays(u, id) } else { 0 }
-    .Some("${w.own[id - 1].pid}:${if now == w.playing { now } else { 0 }}")
+    let now = if users is .Some(u) { w.streams(u, id) } else { Certain {} }
+    if now != w.certain { now = Certain {} }
+    .Some("${w.own[id - 1].pid}:${now.plays}:${now.mic}")
 }
 
 /// Who uses sound now, or nothing if that couldn't be told.

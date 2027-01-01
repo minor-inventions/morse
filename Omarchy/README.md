@@ -121,7 +121,8 @@ recording the call and the microphone you dictate with, and stops and transcribe
 ends. Get permission first. Morse finds calls by which apps use a microphone and, while one does, by the
 titles of your windows. It doesn't keep either. In a browser, the call's tab has to be in front when it
 starts. It starts
-by itself only if the call app plays exactly one stream and your usual microphone is connected. Otherwise you pick.
+by itself only if the call app has used exactly one sound and one microphone stream all along, and your usual
+microphone is connected. Otherwise you pick.
 During a call Chromium mixes all its tabs into one stream, so music in another tab gets into the notes. Notes you start yourself don't stop by themselves.
 If the call app reopens its sound, for example for other headphones, the recording ends there and is saved.
 

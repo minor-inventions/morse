@@ -105,13 +105,14 @@ def snapshot():
     return json.loads(data)
 
 
-def select(call, mic, follow="", pid=0):
+def select(call, mic, follow="", pid=0, hears=0):
     nodes = snapshot()
     offered = {(s["id"], s["mic"]): s for s in sources(nodes)}
     chosen = {k: v for k, v in (("call", call), ("mic", mic)) if v}
     if not chosen or any((v, k == "mic") not in offered for k, v in chosen.items()):
         raise ValueError("Source unavailable")
-    if pid and not any(u["pid"] == pid and int(call or 0) in u["plays"] for u in users(nodes)["users"]):
+    # Anything else there now could be another tab's.
+    if pid and not any((u["pid"], u["plays"], u["mic"]) == (pid, [int(call or 0)], [hears]) for u in users(nodes)["users"]):
         raise ValueError("Not the call the user said yes to")
     if call and mic and offered[call, False].get("follow", "") != follow:
         raise ValueError("Call input changed")
@@ -119,7 +120,7 @@ def select(call, mic, follow="", pid=0):
     if call and mic and follow:
         monitor = next(n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
                        and str((n.get("info") or {}).get("props", {}).get("object.serial")) == follow)
-    return chosen, monitor, CallSound(pid, int(call), nodes) if pid else None
+    return chosen, monitor, CallSound(pid, int(call), hears) if pid else None
 
 
 def leading_silence(elapsed, received):
@@ -197,22 +198,16 @@ class MuteGate:
 class CallSound:
     """Whether the call the user said yes to still uses a microphone (1) or plays (2), so its end can end the notes.
     It follows that call's own streams: another tab shares its process. `capture` does the telling."""
-    def __init__(self, pid, plays, nodes):
-        self.pid, self.plays = pid, plays
-        # As it was when the recording was chosen. With two, one is another tab's, and mustn't keep the notes going.
-        mics = self.mics(nodes)
-        self.mic = mics if len(mics) == 1 else set()
+    def __init__(self, pid, plays, mic):
+        self.pid, self.plays, self.mic = pid, plays, mic
         self.now = 3
         self.failed = 0
         self.done = threading.Event()
 
-    def mics(self, nodes):
-        return {serial for u in users(nodes)["users"] if u["pid"] == self.pid for serial in u["mic"]}
-
     def look(self, nodes):
-        plays = any(u["pid"] == self.pid and self.plays in u["plays"] for u in users(nodes)["users"])
+        mine = [u for u in users(nodes)["users"] if u["pid"] == self.pid]
         self.failed = 0
-        self.now = (1 if self.mic & self.mics(nodes) else 0) + (2 if plays else 0)
+        self.now = (1 if any(self.mic in u["mic"] for u in mine) else 0) + (2 if any(self.plays in u["plays"] for u in mine) else 0)
 
     def miss(self):
         # Not knowing for long can't keep a microphone on.
@@ -319,13 +314,13 @@ def app_home():
     return Path(os.environ.get("MORSE_HOME") or Path(__file__).resolve().parent)
 
 
-def record(root, call, mic, follow="", pid=0):
+def record(root, call, mic, follow="", pid=0, hears=0):
     home = app_home()
     env = dict(os.environ, LD_LIBRARY_PATH=str(home / "lib"))
     env.setdefault("MORSE_MODEL", str(Path(os.environ.get("MORSE_MODELS", home)) / "cohere-nano.gguf"))
     if not Path(env["MORSE_MODEL"]).is_file():
         raise FileNotFoundError
-    chosen, monitor, sound = select(call, mic, follow, int(pid))
+    chosen, monitor, sound = select(call, mic, follow, int(pid), int(hears))
     began = datetime.now()
     with ExitStack() as stack:
         audio = {side: stack.enter_context(tempfile.TemporaryFile()) for side in chosen}

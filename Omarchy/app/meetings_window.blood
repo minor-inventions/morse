@@ -53,6 +53,8 @@ struct Book {
     take: i64 = 0
     /// The stream that call plays, or 0 if it has several.
     playing: i64 = 0
+    /// The stream it listens with.
+    hearing: i64 = 0
     /// Whether Morse asks when a call starts. Nothing if it can't here.
     offers: Option<bool> = .None
 }
@@ -376,7 +378,7 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
     } else {
         for a in ["record", b.dir.clone(), b.chosen.call.clone(), b.chosen.mic.clone()] { std.sys.arg(mut cmd, a) }
         if !follow.is_empty() || take != 0 { std.sys.arg(mut cmd, follow.clone()) }
-        if take != 0 { std.sys.arg(mut cmd, "$take") }
+        if take != 0 { for a in ["$take", "${b.hearing}"] { std.sys.arg(mut cmd, a) } }
     }
     let call: morse.call.Call = .On { last: std.sys.Clock.now() / 1_000_000 }
     let sound: u64 = 3
@@ -531,7 +533,7 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
     0
 }
 
-/// `take` is a call to record right away, as its process and stream (`Watch.target`), or empty.
+/// `take` is a call to record right away, as its process and streams (`Watch.accept`), or empty.
 pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, take: str) -> Option<u64>
     needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let state = std.sys.Env.var("XDG_STATE_HOME") ?? "$home/.local/state"
@@ -541,9 +543,10 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
     new_page(mut b)
     let wanted = take.split(":")
-    if wanted.len() == 2 {
+    if wanted.len() == 3 {
         b.take = std.num.parse_i64(wanted[0]) catch { _ => 0i64 }
         b.playing = std.num.parse_i64(wanted[1]) catch { _ => 0i64 }
+        b.hearing = std.num.parse_i64(wanted[2]) catch { _ => 0i64 }
     }
     let able = out_text("systemctl", ["--user", "is-enabled", CALLS]).trim()
     if able == "enabled" || able == "disabled" { b.offers = .Some(able == "enabled") }

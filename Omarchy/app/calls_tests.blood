@@ -22,7 +22,7 @@ test "a call goes on by its own sound, whatever else its browser does" {
     let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":[7],\"plays\":[8],\"pids\":[12,112]},{\"pid\":50,\"mic\":[9],\"plays\":[],\"pids\":[50]}]}")?
     let own = Own {}
     let seen = sighting(users, [meet(12)], MEET, mut own)
-    assert seen.mic && seen.plays && own.pid == 12 && own.play == 8
+    assert seen.mic && seen.plays && own.pid == 12 && own.plays == [8]
     let zoom = Own {}
     assert sighting(users, [meet(12)], 0, mut zoom).pid == 0 && zoom.pid == 0
     // Behind another tab, with music on. Then the call is over, and the music isn't it.
@@ -31,14 +31,23 @@ test "a call goes on by its own sound, whatever else its browser does" {
     assert !over.mic && !over.plays
     // It reopened its sound: only its page can say so.
     assert !sighting(Users { users: [user(12, [70], [80])] }, [], MEET, mut own).mic
-    assert sighting(Users { users: [user(12, [70], [80])] }, [meet(12)], MEET, mut own).mic && own.play == 80
+    assert sighting(Users { users: [user(12, [70], [80])] }, [meet(12)], MEET, mut own).mic && own.plays == [80]
+}
+
+test "with several streams, only all of them together are the call" {
+    let own = Own {}
+    let _ = sighting(Users { users: [user(12, [7, 70], [8, 30])] }, [meet(12)], MEET, mut own)
+    // Muted, which can let go of the microphone, or the other tab's is off.
+    assert sighting(Users { users: [user(12, [], [8, 30])] }, [], MEET, mut own).plays
+    let over = sighting(Users { users: [user(12, [70], [30])] }, [], MEET, mut own)
+    assert !over.mic && !over.plays
 }
 
 test "with a call in each of two browsers, an offer stays with its own" {
     let calls = [meet(10), meet(11)]
     let own = Own {}
     assert sighting(Users { users: [user(11, [], [3]), user(10, [1], [2])] }, calls, MEET, mut own).pid == 10
-    assert sighting(Users { users: [user(11, [4], [3]), user(10, [1], [2])] }, calls, MEET, mut own).pid == 10 && own.play == 2
+    assert sighting(Users { users: [user(11, [4], [3]), user(10, [1], [2])] }, calls, MEET, mut own).pid == 10 && own.plays == [2]
 }
 
 test "the window starts only with the right sound and microphone" {
@@ -92,17 +101,31 @@ test "one offer for a call, and none while a meeting is recorded" {
     assert stuck.meeting.state == .Idle
 }
 
-test "a yes records only a sound that can't be anything else" {
-    let w = offered([8])
-    assert w.accept(2, .Some(in_meet())) == .Some("12:8")
-    // Another sound since, another one instead, or no way to tell.
-    assert w.accept(2, .Some(Users { users: [user(12, [7], [8, 30])] })) == .Some("12:0")
-    assert w.accept(2, .Some(Users { users: [user(12, [7], [30])] })) == .Some("12:0")
-    assert w.accept(2, .None) == .Some("12:0")
-    // Two when it asked: the one that's left may be the wrong one.
-    assert offered([20, 21]).accept(2, .Some(Users { users: [user(12, [7], [21])] })) == .Some("12:0")
-    // It was asked about Meet. Zoom came on meanwhile.
-    assert w.accept(1, .Some(in_meet())) is .None
+/// The answer to a yes at 8 s, after each of `later` was seen.
+priv fn yes(mut w: Watch, later: Vec<User>) -> Option<str> {
+    let now = Users {}
+    for u in later { now = Users { users: [u.clone()] }; let _ = w.look(now, [meet(12)], 8_000) }
+    w.accept(2, .Some(now))
+}
+
+test "a yes records by itself only what was certain all along" {
+    let sure = offered([8])
+    assert yes(mut sure, [user(12, [7], [8])]) == .Some("12:8:7")
+    for changed in [user(12, [7], [8, 30]), user(12, [7], [30]), user(12, [70], [8]), user(12, [7, 70], [8])] {
+        let w = offered([8])
+        assert yes(mut w, [changed.clone()]) == .Some("12:0:0")
+    }
+    // Two for a while, before or after it asked: the one that's left may be the wrong one.
+    let after = offered([8])
+    assert yes(mut after, [user(12, [7], [8, 30]), user(12, [7], [8])]) == .Some("12:0:0")
+    let before = offered([8, 30])
+    assert yes(mut before, [user(12, [7], [30])]) == .Some("12:0:0")
+    let early = Watch {}
+    let _ = early.look(Users { users: [user(12, [7], [8, 30])] }, [meet(12)], 1_000)
+    for t in [3_000u64, 5_000, 7_000, 9_000, 11_000, 13_000] { let _ = early.look(Users { users: [user(12, [7], [30])] }, [meet(12)], t) }
+    assert early.accept(2, .Some(Users { users: [user(12, [7], [30])] })) == .Some("12:0:0")
+    // It couldn't be told, or it was asked about Meet and Zoom came on meanwhile.
+    assert sure.accept(2, .None) == .Some("12:0:0") && sure.accept(1, .Some(in_meet())) is .None
 }
 
 test "an answer is read whenever it comes" {
