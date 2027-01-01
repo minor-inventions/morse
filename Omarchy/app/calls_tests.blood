@@ -280,6 +280,26 @@ test "only what began with the call is recorded by itself" {
         for t in [41_000u64, 46_000] { let _ = again.look(Users { users: [user(12, [mic], [8])] }, [meet(12)], t) }
         assert again.accept(2, true) == .Some("12:0:0")
     }
+    // Or it paused just then, and went on behind another tab.
+    let late = Watch {}
+    for (t, now, front) in [(1_000u64, user(12, [7], [8]), true), (3_000, user(12, [], [8]), true), (5_000, user(12, [9], []), true), (7_000, user(12, [9], [8]), false), (12_000, user(12, [9], [8]), false)] {
+        let windows: Vec<Client> = if front { [meet(12)] } else { [] }
+        let _ = late.look(Users { users: [now.clone()] }, windows, t)
+    }
+    assert late.accept(2, true) == .Some("12:0:0")
+    // The user came back with other streams before they answered.
+    let rejoined = offered([8])
+    let _ = rejoined.look(Users {}, [meet(12)], 8_000)
+    assert yes(mut rejoined, [user(12, [90], [91])]) == .Some("12:0:0")
+}
+
+test "a recording that never opened doesn't hide the next call" {
+    let zoom = Client { class: "zoom", title: "Zoom Meeting", pid: 150 }
+    let w = offered([8])
+    let _ = w.tell(.Record, 7_000)
+    let asked: Vec<morse.call.Command> = []
+    for i in 6u64..40 { for c in w.look(Users { users: [user(50, [40], [41])] }, [zoom.clone()], i * 2_000) { asked.push(c) } }
+    assert asked == [morse.call.Command.Offer { id: 1 }]
 }
 
 test "another app's microphone takes nothing from a call" {
@@ -484,7 +504,8 @@ priv fn trouble(seed: u64) -> str {
         // It sleeps while no app listens, whatever plays.
         idle = if t.mic == 0 && t.recorder == 0 && t.memo == 0 && !w.busy() { idle + 1 } else { 0 }
         if idle > 5 { continue }
-        let windows: Vec<Client> = if t.front { [meet(12)] } else { [] }
+        let listens = t.mic != 0 || t.recorder != 0 || t.memo != 0
+        let windows: Vec<Client> = if t.front && listens { [meet(12)] } else { [] }
         let wrong = ""
         for c in w.look(t.users(), windows, now) {
             if c is .Offer { .. } {

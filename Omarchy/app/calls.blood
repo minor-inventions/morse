@@ -202,10 +202,10 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
     for u in users.users {
         if u.mic.is_empty() { continue }
         let e = habit(w.habits, u)
-        let begins = true
-        for b in w.habits { if b.pid == u.pid { begins = false } }
-        // What played before it listened may be anyone's, unless it came with this microphone.
-        if begins && has(w.played, e.first.plays) {
+        let first = true
+        for b in w.habits { if b.pid == u.pid && b.first.plays != 0 { first = false } }
+        // The first it plays may be anyone's if it played before, unless it came with this microphone.
+        if first && has(w.played, e.first.plays) {
             let own = false
             for h in w.heard { if h.mic == e.first.mic && has(h.plays, e.first.plays) { own = true } }
             if !own { e.sure = false }
@@ -240,7 +240,11 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
     for u in users.users { for p in u.plays { if !has(w.played, p) { w.played.push(p) } } }
     // The window records, so what it does is told here as it's seen.
     match w.meeting.state {
-        .Opening { .. } => if recording { news.push(.Opened { ok: true }) } else if now_ms >= w.opening_ms + OPENS_MS { news.push(.Opened { ok: false }) }
+        .Opening { call, .. } => if recording { news.push(.Opened { ok: true }) } else if now_ms >= w.opening_ms + OPENS_MS {
+            news.push(.Opened { ok: false })
+            // Another call may have started meanwhile.
+            for a in 0u64..3 { if a + 1 != call && w.calls[a] is .On { .. } { news.push(.Started { id: a + 1, by_itself: false }) } }
+        }
         .Recording { .. } => if !recording { news.push(.Stop) }
         _ => if recording {
             // Started by hand, so there's nothing left to open.
@@ -409,9 +413,9 @@ pub fn watch_calls() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Clock }
                 held = false
                 for user in users.users { if !user.mic.is_empty() { held = true } }
             }
-            // Window titles are only read while an app listens or a call goes on. They stay here.
+            // Window titles are only read while an app listens. They stay here.
             // A stuck hyprctl is stopped, where its socket would keep this waiting.
-            if found is .Some(_) && (held || w.busy()) {
+            if found is .Some(_) && held {
                 let listed: Option<Vec<Client>> = try std.json.decode<Vec<Client>>(out_text("hyprctl", ["-j", "clients"]))
                 if move listed is .Some(l) { windows = move l } else { found = .None; held = true }
             }
