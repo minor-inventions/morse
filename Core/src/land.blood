@@ -64,19 +64,25 @@ pub enum Event {
 pub enum Command {
     /// Answer with `Looked`.
     Look
-    /// On the clipboard, to stay. `hidden` from clipboard history, unless the user asked for a copy.
-    Leave { hidden: bool }
-    /// On the clipboard, hidden, for the paste that follows. Keep what was there.
-    Lend
+    /// On the clipboard. `hidden` from clipboard history, unless the user asked for a copy. Keep what was there.
+    Put { hidden: bool }
     /// Answer with `Pressed`.
     Press
-    /// Put back what was on the clipboard.
+    /// Put back what was on the clipboard, if the words are there.
     TakeBack
     Done { end: End }
 }
 
 @derive(Copy, Eq)
-pub enum State { Ready, Leaving { why: Why }, Lending { secret: bool }, Lent { secret: bool }, Pressing { secret: bool }, Over }
+pub enum State {
+    Ready
+    /// Waiting for the clipboard. To paste, or only to copy, and why.
+    Putting { secret: bool, why: Option<Why> }
+    /// Looking once more, as the clipboard can take a while.
+    Checking { secret: bool, why: Option<Why>, ok: bool }
+    Pressing { secret: bool }
+    Over
+}
 
 @derive(Copy, Eq)
 pub struct Landing { state: State = .Ready }
@@ -87,36 +93,31 @@ pub fn Landing.handle(mut l: Landing, event: Event) -> Vec<Command> {
         .Ready => match event {
             .Looked { seen } => {
                 if seen.cancelled { return l.end(.Cancelled) }
-                match place(seen) {
-                    .Paste => {
-                        l.state = .Lending { secret: seen.secret }
-                        [.Lend]
-                    }
-                    .Copy { why } => {
-                        l.state = .Leaving { why }
-                        [.Leave { hidden: why != .CopyOnly }]
-                    }
-                    .Discard { why } => l.end(.Discarded { why })
+                let why: Option<Why> = match place(seen) {
+                    .Paste => .None
+                    .Copy { why: w } => .Some(w)
+                    .Discard { why: w } => return l.end(.Discarded { why: w })
                 }
+                l.state = .Putting { secret: seen.secret, why }
+                [.Put { hidden: why != .Some(.CopyOnly) }]
             }
             _ => []
         }
-        .Leaving { why } => match event {
-            .Put { ok } => l.end(if ok { .Copied { why } } else { .CopyFailed })
-            _ => []
-        }
-        .Lending { secret } => match event {
-            // Without the copy, the paste key would paste whatever was there before.
-            .Put { ok: false } => l.end(.CopyFailed)
-            .Put { ok: true } => {
-                l.state = .Lent { secret }
+        .Putting { secret, why } => match event {
+            .Put { ok } => {
+                // A copy is all the user wanted, and it's in their clipboard history now.
+                if why == .Some(.CopyOnly) { return l.end(if ok { .Copied { why: .CopyOnly } } else { .CopyFailed }) }
+                l.state = .Checking { secret, why, ok }
                 [.Look]
             }
             _ => []
         }
-        .Lent { secret: was } => match event {
+        .Checking { secret: was, why, ok } => match event {
             .Looked { seen: now } => {
                 if now.cancelled { return l.undo(.Cancelled) }
+                // Without the copy, the paste key would paste whatever was there before.
+                if !ok { return if was || now.secret { l.undo(.CopyFailed) } else { l.end(.CopyFailed) } }
+                if why is .Some(w) { return if now.secret { l.undo(.Discarded { why: w }) } else { l.end(.Copied { why: w }) } }
                 let seen = now
                 // Leaving a password field doesn't make what was said there less secret.
                 if was { seen.secret = true }
@@ -125,8 +126,8 @@ pub fn Landing.handle(mut l: Landing, event: Event) -> Vec<Command> {
                         l.state = .Pressing { secret: seen.secret }
                         [.Press]
                     }
-                    .Copy { why } => l.end(.Copied { why })
-                    .Discard { why } => l.undo(.Discarded { why })
+                    .Copy { why: w } => l.end(.Copied { why: w })
+                    .Discard { why: w } => l.undo(.Discarded { why: w })
                 }
             }
             _ => []

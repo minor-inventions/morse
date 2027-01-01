@@ -165,9 +165,8 @@ priv fn take_back(text: str, clip: Option<Clip>) needs { std.sys.Process } {
 }
 
 /// What Core asks before pasting or copying (land.blood).
-priv fn look(mut keys: Keys, mut story: Story, w: Written, code: bool, prefs: Preferences) -> morse.land.Seen
-    needs { std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Clock, std.sys.Signals } {
-    let now = active()
+priv fn look(mut keys: Keys, mut story: Story, w: Written, now: Option<Front>, code: bool, prefs: Preferences) -> morse.land.Seen
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Signals } {
     // The same window can turn into something else, such as a browser showing another page.
     let same = same_destination(w.origin, now) && now is .Some(window) && window.takes_code() == code
     morse.land.Seen {
@@ -185,29 +184,27 @@ priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Wr
     let text = morse.text.spell(w.take.for_window(w.origin, front), my_words(code)).text
     let landing = morse.land.Landing {}
     let steps: Vec<morse.land.Command> = [.Look]
-    let done_ns = std.sys.Clock.now()
+    let looked = false
+    let pressed_ns: u64 = 0
     loop {
         let step: Option<morse.land.Command> = try steps.remove(0)
         let .Some(command) = step else { return .None }
         let event: Option<morse.land.Event> = match command {
-            .Look => .Some(.Looked { seen: look(mut keys, mut story, w, code, prefs) })
-            .Leave { hidden } => {
-                owed = .None
-                let ok = copy(text_clip(text, hidden))
-                done_ns = std.sys.Clock.now()
-                .Some(.Put { ok })
+            .Look => {
+                // The first time, as it was just now. How the words are spelled and pasted depends on it too.
+                let now = if looked { active() } else { front.clone() }
+                looked = true
+                .Some(.Looked { seen: look(mut keys, mut story, w, now, code, prefs) })
             }
-            .Lend => {
+            .Put { hidden } => {
                 owed = .None
-                let ok = copy(text_clip(text, true))
-                done_ns = std.sys.Clock.now()
-                .Some(.Put { ok })
+                .Some(.Put { ok: copy(text_clip(text, hidden)) })
             }
             .Press => {
                 let mods = if front is .Some(window) { window.paste_mods() } else { "" }
                 let ok = press_v(mods, "down")
-                done_ns = std.sys.Clock.now()
-                while ok && std.sys.Clock.now() < done_ns + 30_000_000 {
+                pressed_ns = std.sys.Clock.now()
+                while ok && std.sys.Clock.now() < pressed_ns + 30_000_000 {
                     if !screen.turn(5) { break }
                 }
                 // If it failed, it may have been pressed all the same.
@@ -220,6 +217,7 @@ priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Wr
             }
             .Done { end } => {
                 if end is .Cancelled | .Discarded { .. } { return .None }
+                let done_ns = if end == .Pasted { pressed_ns } else { std.sys.Clock.now() }
                 if prefs.history { remember(text) }
                 if end == .Pasted && w.clip is .Some(c) { owed = .Some(Owed { clip: c.clone(), text, at_ns: done_ns + RESTORE_NS }) }
                 let mode: Mode = match end {

@@ -16,9 +16,69 @@ priv fn events() -> Vec<Event> {
     out
 }
 
-/// What a clipboard and a keyboard that obey have been through.
+/// What really happened, by the events alone: what the rules claim is checked against it.
 @derive(Copy)
-priv struct World { lent: bool = false, left: bool = false, pressed: bool = false, secret: bool = false, over: bool = false }
+priv struct World {
+    asked: bool = false
+    /// Whether the words are on the clipboard. A write that failed may have got there all the same.
+    there: bool = false
+    put: Option<bool> = .None
+    hidden: bool = false
+    pressing: bool = false
+    secret: bool = false
+}
+
+/// What has to come of `event`, whatever the rules are made of.
+priv fn check(w: World, event: Event, out: [Command]) -> World {
+    let world = w
+    match event {
+        .Looked { seen } => if seen.secret { world.secret = true }
+        .Put { ok } => {
+            world.put = .Some(ok)
+            world.there = true
+        }
+        .Pressed { .. } => {}
+    }
+    let end: Option<End> = .None
+    for c in out {
+        assert end is .None
+        match c {
+            .Look => assert event is .Put { .. }
+            .Put { hidden } => {
+                // Only a copy the user asked for, where they asked for it, goes in clipboard history.
+                assert !world.asked && event is .Looked { seen } && !seen.cancelled && (!seen.secret || place(seen) == .Paste) && hidden == (place(seen) != .Copy { why: .CopyOnly })
+                world.asked = true
+                world.hidden = hidden
+            }
+            .Press => {
+                // Right after a look at the same window, with the words really on the clipboard, and only once.
+                assert world.put == .Some(true) && !world.pressing
+                assert event is .Looked { seen } && place(seen) == .Paste && !seen.cancelled
+                world.pressing = true
+            }
+            .TakeBack => {
+                assert world.there
+                world.there = false
+            }
+            .Done { end: e } => end = .Some(e)
+        }
+    }
+    if event is .Looked { seen } && seen.cancelled { assert end == .Some(.Cancelled) && !world.there }
+    if event is .Pressed { ok } { assert end == .Some(if ok { End.Pasted } else { .PressFailed }) }
+    if end is .Some(e) {
+        match e {
+            .Pasted => assert event == .Pressed { ok: true }
+            .PressFailed => assert event == .Pressed { ok: false }
+            .CopyFailed => assert world.put == .Some(false)
+            .Copied { .. } => assert world.put == .Some(true) && !world.pressing && !world.secret
+            .Discarded { .. } => assert world.secret && !world.there
+            .Cancelled => assert event is .Looked { seen } && seen.cancelled
+        }
+        // Secret words only stay where they were pasted.
+        if world.secret && world.there { assert e == .Pasted }
+    }
+    world
+}
 
 /// Every story there can be: at most four events change anything, and the rest are ignored.
 priv fn follow(l: Landing, w: World, left: u64) -> u64 {
@@ -26,53 +86,20 @@ priv fn follow(l: Landing, w: World, left: u64) -> u64 {
     if left == 0 { return stories }
     for event in events() {
         let next = l
-        let world = w
         let out = next.handle(event)
         // Something out of place changes nothing.
         if out.is_empty() {
             assert next == l
             continue
         }
-        if event is .Looked { seen } && seen.secret { world.secret = true }
-        for c in out {
-            assert !world.over
-            match c {
-                .Look => assert world.lent
-                .Lend => {
-                    assert !world.lent && event is .Looked { seen } && place(seen) == .Paste && !seen.cancelled
-                    world.lent = true
-                }
-                .Leave { .. } => {
-                    assert !world.secret && event is .Looked { seen } && !seen.cancelled
-                    world.left = true
-                }
-                .Press => {
-                    // Right after a look at the same window, with the words on the clipboard, and only once.
-                    assert world.lent && !world.pressed
-                    assert event is .Looked { seen } && place(seen) == .Paste && !seen.cancelled
-                    world.pressed = true
-                }
-                .TakeBack => {
-                    assert world.lent
-                    world.lent = false
-                }
-                .Done { end } => {
-                    world.over = true
-                    if end == .Pasted { assert world.pressed }
-                    if end == .Cancelled { assert !world.lent && !world.left && !world.pressed }
-                    // Secret words never stay behind, unless they were pasted or never got there.
-                    if world.secret && world.lent { assert end == .Pasted || end == .CopyFailed }
-                }
-            }
-        }
-        assert world.over == (next.state == .Over)
+        let world = check(w, event, out)
         stories = stories + follow(next, world, left - 1)
     }
     stories
 }
 
 test "a cancelled or secret dictation never ends up where it shouldn't" {
-    assert follow(Landing {}, World {}, 5) > 300
+    assert follow(Landing {}, World {}, 5) > 1000
 }
 
 test "once it's over nothing happens" {
