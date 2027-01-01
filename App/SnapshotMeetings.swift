@@ -52,8 +52,12 @@
                 }
                 notes.shown = nil
                 let editor = MeetingNotepad()
+                var sample = launch
+                sample.seconds = 25
+                notes.previewEditor(sample)
                 for expanded in [false, true] {
-                    notes.previewEditor(launch, expanded: expanded)
+                    notes.quickNote()
+                    if !expanded { notes.highlightDraft = "Ask Sam about the launch email." }
                     editor.update(notes, anchor: window.frame, atTop: false)
                     if let panel = editor.previewWindow {
                         await shot(panel, "meetings-" + (expanded ? "notepad" : "quick-note") + name, folder)

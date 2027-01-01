@@ -56,6 +56,38 @@ struct MeetingHighlightTests {
         #expect(!restored.markdown.contains("Private thought"))
     }
 
+    @MainActor @Test func quickAndFloatingEditorsShareOneRecordingAndDraft() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = Meetings(
+            library: MeetingLibrary(root: root), defaults: .standard,
+            transcriber: { { _ in "" } }, writers: { _ in [] })
+        app.quickNote()
+        #expect(app.highlightEditor == .closed)
+        app.recording = Meeting(platform: nil, started: .now)
+        app.recording?.seconds = 5
+        app.highlight()
+        app.recording?.seconds = 6
+        app.quickNote()
+        app.highlightDraft = "Follow up"
+        app.quickNote()
+        #expect(app.highlightEditor == .pad && app.draftTime == 5)
+        app.shrinkNotes()
+        app.hideNotes()
+        app.recording?.seconds = 30
+        app.quickNote()
+        #expect(app.highlightDraft == "Follow up")
+        app.saveNote()
+        #expect(app.highlightEditor == .closed)
+        #expect(app.recording?.highlights.map(\.note) == ["Follow up"])
+        app.quickNote()
+        app.highlightDraft = "Second thought"
+        app.hideNotes()
+        app.highlightEvent(.finish)
+        #expect(app.recording?.highlights.map(\.time) == [5, 30])
+        #expect(app.highlightDraft.isEmpty && app.draftTime == nil)
+    }
+
     @MainActor @Test func highlightsSurviveWriteUpAndEditsButStayOutOfTheFile() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -77,6 +109,10 @@ struct MeetingHighlightTests {
         let id = meeting.id
         let mark = stored.highlights[0].id
         #expect(app.editHighlight(id, highlight: mark, note: "PRIVATE edit"))
+        #expect(!app.editHighlight(id, highlight: mark, note: "Invalid", line: -1))
+        #expect(app.editHighlight(id, highlight: mark, note: "PRIVATE edit", line: 1))
+        #expect(folder.load()?.highlights.first?.line == 1)
+        #expect(app.editHighlight(id, highlight: mark, note: "PRIVATE edit", line: 0))
         #expect(app.addHighlight(id, line: 1))
         #expect(!app.addHighlight(id, line: 1))
         #expect(!app.addHighlight(id, line: -1))

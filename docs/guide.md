@@ -813,7 +813,8 @@ Esc hides either view and keeps your draft. Morse saves an unfinished note when 
 
 **Review highlights.** After the call, open **Your highlights** in the meeting to see marked speech
 and your private notes. Choose an excerpt to jump to the transcript. You can mark other lines,
-edit a note or remove a highlight. Choose **Write again with…** to use your changes in a new summary.
+edit a note or remove a highlight. If Morse picked the wrong speaker, choose **Add note** or
+**Edit note**, then **Previous** or **Next** to move the highlight and its note. Choose **Write again with…** to use your changes in a new summary.
 In **Meetings → All highlights**, search meeting titles and highlighted speech across calls.
 Private notes stay out of search, **Copy**, Markdown and summaries.
 

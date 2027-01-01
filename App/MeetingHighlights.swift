@@ -175,23 +175,55 @@ private struct HighlightNoteButton: View {
     let mark: MeetingHighlight
     @State private var editing = false
     @State private var draft = ""
+    @State private var line: Int?
     @State private var failed = false
     @State private var clearing = false
 
+    @ViewBuilder private var passage: some View {
+        HStack(spacing: Look.Space.x8) {
+            Text("Highlighted speech").font(Look.section)
+            Spacer()
+            if let line, meeting.transcript.indices.contains(line) {
+                Button("Previous") { self.line = line - 1 }.morseButton().disabled(line == 0)
+                Button("Next") { self.line = line + 1 }.morseButton()
+                    .disabled(line + 1 >= meeting.transcript.count)
+            } else {
+                Button("Choose closest line") {
+                    line = meeting.transcript.indices.min {
+                        abs(meeting.transcript[$0].start - mark.time) < abs(meeting.transcript[$1].start - mark.time)
+                    }
+                }.morseButton()
+            }
+        }
+        if let line, meeting.transcript.indices.contains(line) {
+            let said = meeting.transcript[line]
+            Text("\(said.speaker) · \(Meeting.clock(said.start))").font(Look.callout).foregroundStyle(Look.quiet)
+            ScrollView {
+                Text(verbatim: said.text).font(Look.reading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(height: 90)
+        }
+    }
+
     private func save(_ text: String) {
-        failed = !notes.editHighlight(meeting.id, highlight: mark.id, note: text)
+        failed = !notes.editHighlight(meeting.id, highlight: mark.id, note: text, line: line)
         if !failed { editing = false }
     }
 
     var body: some View {
         Button(mark.note.isEmpty ? "Add note" : "Edit note") {
             draft = mark.note
+            line = mark.line
             failed = false
             editing = true
         }
         .morseButton()
         .sheet(isPresented: $editing) {
             VStack(alignment: .leading, spacing: Look.Space.x12) {
+                if !meeting.transcript.isEmpty {
+                    passage
+                    Hairline()
+                }
                 Text("Private note").font(Look.section)
                 TextField("Add a note", text: $draft, axis: .vertical)
                     .lineLimit(2...8).font(Look.reading).textFieldStyle(.roundedBorder)
@@ -213,7 +245,10 @@ private struct HighlightNoteButton: View {
                     Button("Cancel") { editing = false }.morseButton().keyboardShortcut(.cancelAction)
                     Button("Save") { save(draft) }
                         .morseButton(primary: true).keyboardShortcut(.defaultAction)
-                        .disabled(draft == mark.note || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(
+                            (draft == mark.note && line == mark.line)
+                                || (!mark.note.isEmpty && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        )
                 }
             }
             .font(Look.body)

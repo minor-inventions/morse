@@ -37,7 +37,7 @@ public final class Meetings {
     public internal(set) var recording: Meeting?
     var highlighter = HighlightSession()
     @ObservationIgnored public var onHighlight: ((MeetingHighlight, Bool) -> Void)?
-    var recordingTime: Double? { live?.seconds }
+    var recordingTime: Double? { live?.seconds ?? recording?.seconds }
     /// The user is muted in the call being recorded: what they say now is left out, unless they're `noting`.
     public private(set) var muted = false
     /// The user pressed the button to say a note to themselves.
@@ -363,14 +363,10 @@ public final class Meetings {
     }
 
     #if DEBUG
-        public func previewEditor(_ sample: Meeting?, expanded: Bool = false) {
+        public func previewEditor(_ sample: Meeting?) {
             guard live == nil else { return }
             recording = sample
             highlighter = HighlightSession()
-            guard let sample else { return }
-            var marks = sample.highlights
-            highlighter.apply(expanded ? .expand : .quick, at: 25, to: &marks)
-            highlighter.draft = "Ask Sam about the launch email."
         }
 
         /// Made-up meetings, for snapshots.

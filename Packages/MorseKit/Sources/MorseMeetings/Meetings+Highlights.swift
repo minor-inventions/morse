@@ -54,9 +54,13 @@ extension Meetings {
     }
 
     @discardableResult
-    public func editHighlight(_ id: Meeting.ID, highlight: UUID, note: String) -> Bool {
+    public func editHighlight(_ id: Meeting.ID, highlight: UUID, note: String, line: Int? = nil) -> Bool {
         updateHighlights(id) { meeting in
             guard let index = meeting.highlights.firstIndex(where: { $0.id == highlight }) else { return false }
+            if let line {
+                guard meeting.transcript.indices.contains(line) else { return false }
+                meeting.highlights[index].line = line
+            }
             meeting.highlights[index].note = note.trimmingCharacters(in: .whitespacesAndNewlines)
             return true
         }
