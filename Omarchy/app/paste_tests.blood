@@ -59,11 +59,11 @@ priv layer PretendDesktop: Desktop, Pretend {
 
 priv const PAGE: str = "page"
 
-priv fn page() -> Option<Front> { .Some(Front { address: PAGE, class: "chromium" }) }
-priv fn chat() -> Option<Front> { .Some(Front { address: "chat", class: "signal" }) }
-priv fn terminal() -> Option<Front> { .Some(Front { address: PAGE, class: "foot", tags: ["terminal*"] }) }
+priv fn in_page() -> Option<Front> { .Some(Front { address: PAGE, class: "chromium" }) }
+priv fn in_chat() -> Option<Front> { .Some(Front { address: "chat", class: "signal" }) }
+priv fn in_terminal() -> Option<Front> { .Some(Front { address: PAGE, class: "foot", tags: ["terminal*"] }) }
 /// A browser page in front, with something already copied.
-priv fn desk() -> Desk { Desk { front: page(), clip: .Some(text_clip("mine", false)) } }
+priv fn desk() -> Desk { Desk { front: in_page(), clip: .Some(text_clip("mine", false)) } }
 
 /// Delivers "send it", cleaned up as "Send it.", said with the page in front. `cancel_at` is which look finds it cancelled.
 priv fn land(mut owed: Option<Owed>, cancel_at: u64 = 0, prefs: Preferences = Preferences {}, partial: bool = false) -> Option<morse.land.End>
@@ -97,7 +97,7 @@ test "words are pasted, and what was copied before comes back" {
 @tag("native")
 test "a terminal gets the words as said, with its own paste key" {
     provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
-        Pretend.set(Desk { front: terminal(), ..desk() })
+        Pretend.set(Desk { front: in_terminal(), ..desk() })
         let owed: Option<Owed> = .None
         assert land(mut owed) == .Some(.Pasted)
         let after = Pretend.get()
@@ -111,7 +111,7 @@ test "nothing is pasted once the window changed, even at the last moment" {
         let other = morse.land.End.Copied { why: .Other }
         let gone = morse.land.End.Copied { why: .Unknown }
         // The same window can become a terminal, where pasting could run something.
-        for (now, end) in [(chat(), other), (terminal(), other), (.None, gone)] {
+        for (now, end) in [(in_chat(), other), (in_terminal(), other), (.None, gone)] {
             for switches in [When.Copying, .Checking] {
                 Pretend.set(Desk { switches, next: now.clone(), ..desk() })
                 let owed: Option<Owed> = .None
@@ -120,7 +120,7 @@ test "nothing is pasted once the window changed, even at the last moment" {
                 assert after.keys.is_empty() && after.text() == "Send it." && owed is .None
             }
         }
-        for (now, end) in [(chat(), other), (.None, gone)] {
+        for (now, end) in [(in_chat(), other), (.None, gone)] {
             Pretend.set(Desk { front: now.clone(), ..desk() })
             let owed: Option<Owed> = .None
             assert land(mut owed) == .Some(end)
