@@ -111,7 +111,7 @@ def select(call, mic, follow="", pid=0):
     chosen = {k: v for k, v in (("call", call), ("mic", mic)) if v}
     if not chosen or any((v, k == "mic") not in offered for k, v in chosen.items()):
         raise ValueError("Source unavailable")
-    if pid and offered.get((call, False), {}).get("pid") != pid:
+    if pid and not any(u["pid"] == pid and int(call or 0) in u["plays"] for u in users(nodes)["users"]):
         raise ValueError("Not the call the user said yes to")
     if call and mic and offered[call, False].get("follow", "") != follow:
         raise ValueError("Call input changed")
@@ -119,7 +119,7 @@ def select(call, mic, follow="", pid=0):
     if call and mic and follow:
         monitor = next(n["id"] for n in nodes if n.get("type") == "PipeWire:Interface:Node"
                        and str((n.get("info") or {}).get("props", {}).get("object.serial")) == follow)
-    return chosen, monitor
+    return chosen, monitor, CallSound(pid, int(call), nodes) if pid else None
 
 
 def leading_silence(elapsed, received):
@@ -197,21 +197,22 @@ class MuteGate:
 class CallSound:
     """Whether the call the user said yes to still uses a microphone (1) or plays (2), so its end can end the notes.
     It follows that call's own streams: another tab shares its process. `capture` does the telling."""
-    def __init__(self, pid, plays):
+    def __init__(self, pid, plays, nodes):
         self.pid, self.plays = pid, plays
-        self.mic = None
+        # As it was when the recording was chosen. With two, one is another tab's, and mustn't keep the notes going.
+        mics = self.mics(nodes)
+        self.mic = mics if len(mics) == 1 else set()
         self.now = 3
         self.failed = 0
         self.done = threading.Event()
 
+    def mics(self, nodes):
+        return {serial for u in users(nodes)["users"] if u["pid"] == self.pid for serial in u["mic"]}
+
     def look(self, nodes):
-        mine = [u for u in users(nodes)["users"] if u["pid"] == self.pid]
-        mics = {serial for u in mine for serial in u["mic"]}
-        if self.mic is None:
-            # With two, one is another tab's, and mustn't keep the notes going.
-            self.mic = mics if len(mics) == 1 else set()
+        plays = any(u["pid"] == self.pid and self.plays in u["plays"] for u in users(nodes)["users"])
         self.failed = 0
-        self.now = (1 if self.mic & mics else 0) + (2 if any(self.plays in u["plays"] for u in mine) else 0)
+        self.now = (1 if self.mic & self.mics(nodes) else 0) + (2 if plays else 0)
 
     def miss(self):
         # Not knowing for long can't keep a microphone on.
@@ -229,15 +230,14 @@ class CallSound:
                 return
 
 
-def capture(chosen, audio, follow, monitor, pid=0):
+def capture(chosen, audio, follow, monitor, sound=None):
     gate = MuteGate(monitor, follow)
     gate.muted = bool(follow)
     decoder = codecs.getincrementaldecoder("utf8")()
     pending = ""
     with ExitStack() as stack:
-        sound, told = None, None
-        if pid:
-            sound = CallSound(pid, int(chosen["call"]))
+        told = None
+        if sound:
             stack.callback(sound.done.set)
             threading.Thread(target=sound.watch, daemon=True).start()
         events = stack.enter_context(selectors.DefaultSelector())
@@ -325,8 +325,7 @@ def record(root, call, mic, follow="", pid=0):
     env.setdefault("MORSE_MODEL", str(Path(os.environ.get("MORSE_MODELS", home)) / "cohere-nano.gguf"))
     if not Path(env["MORSE_MODEL"]).is_file():
         raise FileNotFoundError
-    pid = int(pid)
-    chosen, monitor = select(call, mic, follow, pid)
+    chosen, monitor, sound = select(call, mic, follow, int(pid))
     began = datetime.now()
     with ExitStack() as stack:
         audio = {side: stack.enter_context(tempfile.TemporaryFile()) for side in chosen}
@@ -338,7 +337,7 @@ def record(root, call, mic, follow="", pid=0):
             except BlockingIOError:
                 print("busy", flush=True)
                 return
-            if not capture(chosen, audio, follow if monitor is not None else "", monitor, pid):
+            if not capture(chosen, audio, follow if monitor is not None else "", monitor, sound):
                 return
         print("writing", flush=True)
         tracks = {}

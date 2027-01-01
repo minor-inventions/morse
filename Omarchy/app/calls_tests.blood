@@ -12,34 +12,33 @@ test "a call is told from other windows" {
     }
 }
 
-test "a browser's sound comes from a helper, and the call goes on behind another tab" {
-    let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":[7],\"plays\":[8],\"pids\":[12,11,10]},{\"pid\":50,\"mic\":[9],\"plays\":[],\"pids\":[50]}]}")?
-    let meet = [Client { class: "chromium", title: "Meet – abc-defg-hij", pid: 10 }]
-    let seen = sightings(users, meet, [0; 3])
-    assert seen[1].mic && seen[1].plays && seen[1].pid == 12 && seen[0].pid == 0 && seen[2].pid == 0
-    let other = [Client { class: "chromium", title: "Mail", pid: 10 }]
-    assert sightings(users, other, [0; 3])[1].pid == 0 && sightings(users, other, [0, 12, 0])[1].pid == 12
+priv fn user(pid: i64, move mic: Vec<i64>, move plays: Vec<i64>) -> User {
+    User { pid, pids: [pid, pid + 100], mic: move mic, plays: move plays }
+}
+priv fn meet(pid: i64) -> Client { Client { class: "chromium", title: "Meet – abc-defg-hij", pid: pid + 100 } }
+priv const MEET: u64 = 1
+
+test "a call goes on by its own sound, whatever else its browser does" {
+    let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":[7],\"plays\":[8],\"pids\":[12,112]},{\"pid\":50,\"mic\":[9],\"plays\":[],\"pids\":[50]}]}")?
+    let own = Own {}
+    let seen = sighting(users, [meet(12)], MEET, mut own)
+    assert seen.mic && seen.plays && own.pid == 12 && own.play == 8
+    let zoom = Own {}
+    assert sighting(users, [meet(12)], 0, mut zoom).pid == 0 && zoom.pid == 0
+    // Behind another tab, with music on. Then the call is over, and the music isn't it.
+    assert sighting(Users { users: [user(12, [7], [30])] }, [], MEET, mut own).mic
+    let over = sighting(Users { users: [user(12, [], [30])] }, [meet(12)], MEET, mut own)
+    assert !over.mic && !over.plays
+    // It reopened its sound: only its page can say so.
+    assert !sighting(Users { users: [user(12, [70], [80])] }, [], MEET, mut own).mic
+    assert sighting(Users { users: [user(12, [70], [80])] }, [meet(12)], MEET, mut own).mic && own.play == 80
 }
 
 test "with a call in each of two browsers, an offer stays with its own" {
-    let calls = [Client { class: "chromium", title: "Meet – abc-defg-hij", pid: 10 }, Client { class: "firefox", title: "Meet – xyz", pid: 11 }]
-    let two = Users { users: [User { pid: 11, pids: [11], plays: [3] }, User { pid: 10, pids: [10], mic: [1], plays: [2] }] }
-    assert sightings(two, calls, [0; 3])[1].pid == 10
-    let both = Users { users: [User { pid: 10, pids: [10], mic: [1], plays: [2] }, User { pid: 11, pids: [11], mic: [4], plays: [3] }] }
-    assert sightings(both, calls, [0, 10, 0])[1].pid == 10 && sightings(both, calls, [0, 11, 0])[1].pid == 11
-}
-
-test "a yes records the call's own sound, or asks which it is" {
-    let w = Watch {}
-    let _ = w.look(in_meet(true, true), false, 1_000)
-    let _ = w.look(in_meet(true, true), false, 6_000)
-    // Joining chimes, music starts in another tab, and the call goes on.
-    w.narrow(Users { users: [User { pid: 12, plays: [20, 21] }, User { pid: 13, plays: [30] }] }, true)
-    assert w.target() == "12:0"
-    w.narrow(Users { users: [User { pid: 12, plays: [20, 22] }, User { pid: 13, plays: [30] }] }, false)
-    assert w.target() == "12:20"
-    w.narrow(Users { users: [User { pid: 12, plays: [22] }] }, false)
-    assert w.target() == "12:0"
+    let calls = [meet(10), meet(11)]
+    let own = Own {}
+    assert sighting(Users { users: [user(11, [], [3]), user(10, [1], [2])] }, calls, MEET, mut own).pid == 10
+    assert sighting(Users { users: [user(11, [4], [3]), user(10, [1], [2])] }, calls, MEET, mut own).pid == 10 && own.play == 2
 }
 
 test "the window starts only with the right sound and microphone" {
@@ -61,30 +60,49 @@ test "the window starts only with the right sound and microphone" {
     }
 }
 
-priv fn in_meet(mic: bool, plays: bool) -> [Seen; 3] { [Seen {}, Seen { mic, plays, pid: 12 }, Seen {}] }
+priv fn in_meet() -> Users { Users { users: [user(12, [7], [8])] } }
+
+/// Meet on offer, with what it played then.
+priv fn offered(move plays: Vec<i64>) -> Watch {
+    let w = Watch {}
+    let users = Users { users: [user(12, [7], move plays)] }
+    assert w.look(users, [meet(12)], 1_000).is_empty() && w.busy()
+    assert w.look(users, [meet(12)], 6_000) == [morse.call.Command.Offer { id: 2 }]
+    w
+}
 
 test "one offer for a call, and none while a meeting is recorded" {
-    let w = Watch {}
-    assert w.look(in_meet(true, true), false, 1_000).is_empty() && w.busy()
-    assert w.look(in_meet(true, true), false, 6_000) == [morse.call.Command.Offer { id: 2 }]
-    assert w.look(in_meet(true, true), false, 8_000).is_empty()
+    let w = offered([8])
+    assert w.look(in_meet(), [], 8_000).is_empty()
     // Yes: the window opens, records, and stops by itself.
     assert w.tell(.Record, 9_000) == [morse.call.Command.Withdraw, .Open]
-    assert w.look(in_meet(true, true), false, 10_000).is_empty() && w.look(in_meet(true, true), true, 12_000).is_empty()
-    assert w.meeting.state == .Recording { call: 2 }
-    assert w.look([Seen {}; 3], false, 40_000) == [morse.call.Command.Finish] && !w.busy()
-    // Started by hand before the offer was answered.
-    let hand = Watch {}
-    let _ = hand.look(in_meet(true, true), false, 1_000)
-    let _ = hand.look(in_meet(true, true), false, 6_000)
-    assert hand.look(in_meet(true, true), true, 8_000) == [morse.call.Command.Withdraw]
+    let on = in_meet()
+    on.recording = true
+    assert w.look(in_meet(), [], 10_000).is_empty() && w.look(on, [], 12_000).is_empty()
+    assert w.meeting.state == (morse.call.State.Recording { call: 2 })
+    assert w.look(Users {}, [], 40_000) == [morse.call.Command.Finish] && !w.busy()
+    // Started by hand before the offer was answered: a yes that comes late opens nothing.
+    let hand = offered([8])
+    assert hand.look(on, [], 8_000) == [morse.call.Command.Withdraw]
+    assert hand.accept(2, .Some(on)) is .None
     // A window that never recorded doesn't keep the next call from being offered.
-    let stuck = Watch {}
-    let _ = stuck.look(in_meet(true, true), false, 1_000)
-    let _ = stuck.look(in_meet(true, true), false, 6_000)
+    let stuck = offered([8])
     let _ = stuck.tell(.Record, 7_000)
-    let _ = stuck.look(in_meet(true, true), false, 37_000)
+    let _ = stuck.look(in_meet(), [], 37_000)
     assert stuck.meeting.state == .Idle
+}
+
+test "a yes records only a sound that can't be anything else" {
+    let w = offered([8])
+    assert w.accept(2, .Some(in_meet())) == .Some("12:8")
+    // Another sound since, another one instead, or no way to tell.
+    assert w.accept(2, .Some(Users { users: [user(12, [7], [8, 30])] })) == .Some("12:0")
+    assert w.accept(2, .Some(Users { users: [user(12, [7], [30])] })) == .Some("12:0")
+    assert w.accept(2, .None) == .Some("12:0")
+    // Two when it asked: the one that's left may be the wrong one.
+    assert offered([20, 21]).accept(2, .Some(Users { users: [user(12, [7], [21])] })) == .Some("12:0")
+    // It was asked about Meet. Zoom came on meanwhile.
+    assert w.accept(1, .Some(in_meet())) is .None
 }
 
 test "an answer is read whenever it comes" {

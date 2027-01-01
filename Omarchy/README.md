@@ -75,9 +75,10 @@ beta=$(cd .. && python3 scripts/omarchy_release.py preview)
 
 The package puts binaries in `/usr/lib/morse` and commands in `/usr/bin`.
 Models stay in `~/.local/share/morse`. A source installation can shadow the packaged commands
-and service. Before switching, stop dictation while idle and move the user-installed
+and service. Before switching, run
+`systemctl --user disable --now morse-dictation morse-calls` while idle and move the user-installed
 `morse`, `omarchy-dictation-morse` and `omarchy-install-dictation-morse` commands and
-the user service aside. Keep the models, configuration and meetings. After installation
+both user services (`morse-dictation.service` and `morse-calls.service` in `~/.config/systemd/user`) aside. Keep the models, configuration and meetings. After installation
 choose `omarchy default dictation morse` to set up downloads and shortcuts.
 Restart the service after an upgrade when you are done recording.
 
@@ -119,8 +120,9 @@ at first. A notification then asks once per call, about five seconds in. **Take 
 recording the call and the microphone you dictate with, and stops and transcribes by itself when the call
 ends. Get permission first. Morse finds calls by which apps use a microphone and, while one does, by the
 titles of your windows. It doesn't keep either. In a browser, the call's tab has to be in front when it
-starts. Morse
-records only the sound that was playing when it asked. If that isn't clear, or your microphone isn't connected, you pick.
+starts. It starts
+by itself only if the call app plays exactly one stream and your usual microphone is connected. Otherwise you pick.
+During a call Chromium mixes all its tabs into one stream, so music in another tab gets into the notes. Notes you start yourself don't stop by themselves.
 If the call app reopens its sound, for example for other headphones, the recording ends there and is saved.
 
 Or start by hand:
