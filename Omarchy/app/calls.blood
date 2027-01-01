@@ -29,7 +29,13 @@ pub fn meeting_app(c: Client) -> Option<u64> {
 pub struct Seen { mic: bool = false, plays: bool = false, pid: i64 = 0 }
 
 /// The streams a call was seen with. Another tab shares its process, so what else plays there says nothing.
-pub struct Own { pid: i64 = 0, mic: Vec<i64> = [], plays: Vec<i64> = [] }
+pub struct Own {
+    pid: i64 = 0
+    mic: Vec<i64> = []
+    plays: Vec<i64> = []
+    /// Every microphone stream there was beside it, and its own.
+    heard: Vec<i64> = []
+}
 
 /// The one stream in `streams`, or 0.
 priv fn only(streams: [i64]) -> i64 { if streams.len == 1 { streams[0] } else { 0 } }
@@ -50,23 +56,28 @@ priv fn shows(windows: [Client], user: User, app: u64) -> bool {
     false
 }
 
-/// Whether `now` has any that weren't in `own`.
-priv fn fresh(own: [i64], now: [i64]) -> bool {
-    for n in now { if !has(own, n) { return true } }
+/// Whether `now` has one that wasn't in either.
+priv fn fresh(now: [i64], own: [i64], old: [i64]) -> bool {
+    for n in now { if !has(own, n) && !has(old, n) { return true } }
     false
 }
 
-/// How a call goes on: by its own streams, even when another tab hides its page. If it reopened them, they are new
-/// and its page has to be in front to tell.
-pub fn sighting(users: Users, windows: [Client], app: u64, mut own: Own) -> Seen {
+/// How a call goes on: by its own streams, even when another tab hides its page. A call starts, or goes on with
+/// other streams, when its page is in front and it opens a microphone. One that was open already, or in an
+/// earlier call (`old`), is another tab's.
+pub fn sighting(users: Users, windows: [Client], app: u64, old: [i64], mut own: Own) -> Seen {
     let found = Seen {}
     for user in users.users {
         if own.pid != 0 && own.pid != user.pid { continue }
+        let opened = fresh(user.mic, own.heard, old)
         let now = Seen { mic: still(own.mic, user.mic), plays: still(own.plays, user.plays), pid: user.pid }
-        if now.mic || now.plays { return now }
+        if now.mic || now.plays {
+            for m in user.mic { if !has(own.heard, m) { own.heard.push(m) } }
+            return now
+        }
         if !shows(windows, user, app) { continue }
-        if fresh(own.mic, user.mic) && fresh(own.plays, user.plays) {
-            own = Own { pid: user.pid, mic: user.mic.clone(), plays: user.plays.clone() }
+        if opened && !user.plays.is_empty() {
+            own = Own { pid: user.pid, mic: user.mic.clone(), plays: user.plays.clone(), heard: user.mic.clone() }
             return Seen { mic: true, plays: true, pid: user.pid }
         }
         // Only one of the two can't start a call, and may be another tab's.
@@ -110,6 +121,8 @@ pub struct Watch {
     /// What a yes would record: the streams of the call as it was offered.
     certain: Certain = Certain {}
     habits: Vec<Habit> = []
+    /// The microphone streams of calls that are over.
+    old: Vec<i64> = []
 }
 
 /// Whether there's something to keep looking at.
@@ -136,10 +149,11 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
             for other in 0u64..3 { if other != app && w.own[other].pid == u.pid { taken = true } }
             if !taken { free.users.push(u.clone()) }
         }
-        let seen = sighting(free, windows, app, mut w.own[app])
+        let seen = sighting(free, windows, app, w.old, mut w.own[app])
         let said = call.look(seen.mic, seen.plays, false, now_ms)
         w.calls[app] = call
         if said is .Some(n) { news.push(if n == .Started { .Started { id: app + 1, by_itself: false } } else { .Ended { id: app + 1 } }) }
+        if said == .Some(.Ended) { for m in w.own[app].heard { w.old.push(m) } }
         if call == .None { w.own[app] = Own {} }
     }
     // The window records, so what it does is told here as it's seen.
