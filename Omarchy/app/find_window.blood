@@ -170,7 +170,14 @@ pub fn Search.answer(mut s: Search, number: u64, found: Option<Vec<FoundMeeting>
 }
 
 /// A search under way.
-priv struct Looking { child: std.sys.IoChild, number: u64, since_ms: u64, said: std.bytes.Bytes }
+priv struct Looking {
+    child: std.sys.IoChild
+    number: u64
+    since_ms: u64
+    said: std.bytes.Bytes
+    /// It said all it had to. What a search that never ends said counts for nothing.
+    whole: bool = false
+}
 
 priv fn look_for(app: str, number: u64, text: str) -> Option<Looking> needs { std.sys.Process, std.sys.Clock } {
     let cmd = std.sys.command("$app/morse-command")
@@ -183,12 +190,14 @@ priv fn look_for(app: str, number: u64, text: str) -> Option<Looking> needs { st
 /// Whether it's finished, or never will be.
 priv fn Looking.done(mut l: Looking, now_ms: u64) -> bool {
     let got = try { l.child.read_stdout_within(mut l.said, 1_000_000)? } catch { std.sys.IoError { kind, .. } => if kind is .TimedOut { 1u64 } else { 0u64 } }
-    got == 0 || now_ms > l.since_ms + GIVE_UP_MS
+    l.whole = got == 0
+    l.whole || now_ms > l.since_ms + GIVE_UP_MS
 }
 
 priv fn Looking.end(move l: Looking) -> Option<Vec<FoundMeeting>> needs { std.sys.Process } {
-    let Looking { child, said, .. } = move l
+    let Looking { child, said, whole, .. } = move l
     child.abort()
+    if !whole { return .None }
     try std.json.decode<Vec<FoundMeeting>>(said.to_str() catch { _ => "" })
 }
 
@@ -212,7 +221,16 @@ priv fn find_step(mut win: ui.Window, mut scene: ui.Scene<FindAction>, mut s: Se
     true
 }
 
-pub fn find_window(home: str) -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+pub fn find_window(home: str) -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
+    // The shortcut pressed again ends it this way, and a search must not be left behind.
+    let watched: Option<std.sys.SignalWatcher> = try std.sys.Signals.open([.Term, .Int, .Hup])
+    let .Some(signals) = move watched else { return 2 }
+    let code = find_loop(home, signals)
+    let _ = try signals.close()
+    code
+}
+
+priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     let .Some(theme) = read_look(home, .None) else { return 2 }
     let app = app_dir()
     let s = Search { theme }
@@ -224,6 +242,8 @@ pub fn find_window(home: str) -> u8 needs { ui.WindowHost, ui.WaylandHost, std.s
     let looking: Option<Looking> = .None
     loop {
         if !find_step(mut win, mut scene, mut s, looking is .Some(_) || s.finder.wakes() is .Some(_)) { break }
+        let told: Option<Option<std.sys.Signal>> = try std.sys.Signals.try_recv(signals)
+        if told is .Some(.Some(_)) { break }
         let now_ms = std.sys.Clock.now() / 1_000_000
         let commands: Vec<morse.finder.Command> = []
         if !s.events.is_empty() || s.finder.wakes() is .Some(_) {

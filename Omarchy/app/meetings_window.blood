@@ -208,7 +208,7 @@ priv fn detail(mut v: ui.View<BookAction>, b: Book) {
         book_text(mut v, "transcript", "TRANSCRIPT", t.accent, 13.0)
         if !b.turns.is_empty() { control(mut v, "generate", if b.doc.summary.is_empty() { "Summarize locally" } else { "Regenerate" }, t, false, .Summary) }
     }
-    v.scroll("lines${b.selected}${b.page}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
+    v.scroll("lines${b.selected}${b.page}${if b.here is .Some(_) { "here" } else { "" }}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
         if b.page == 0 && b.here is .None && !b.doc.summary.is_empty() {
             book_text(mut v, "generated", "AI SUMMARY  ·  GEMMA", t.accent, 13.0)
             book_text(mut v, "summary", b.doc.summary, t.ink, 14.0)
