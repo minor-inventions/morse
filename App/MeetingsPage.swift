@@ -8,6 +8,8 @@ import SwiftUI
 struct MeetingsPage: View {
     let model: AppModel
     let notes: Meetings
+    @State var highlightsOnly = false
+    @State private var query = ""
     @State private var deleting: Meeting?
 
     var body: some View {
@@ -21,13 +23,24 @@ struct MeetingsPage: View {
                     recordButton
                 }
                 .padding(.horizontal, inset)
+                if meeting == nil {
+                    Picker("Show", selection: $highlightsOnly) {
+                        Text("All meetings").tag(false)
+                        Text("All highlights").tag(true)
+                    }
+                    .labelsHidden().pickerStyle(.segmented).fixedSize()
+                    .padding(.horizontal, inset)
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: Look.Space.x16) {
                         if let problem = notes.problem { self.problem(problem) }
                         if let meeting {
-                            MeetingDetail(model: model, meeting: meeting, notes: notes, back: { notes.shown = nil }) {
-                                deleting = meeting
-                            }
+                            MeetingDetail(
+                                model: model, meeting: meeting, notes: notes,
+                                backTitle: highlightsOnly ? "All highlights" : "All meetings",
+                                back: { notes.shown = nil }, delete: { deleting = meeting })
+                        } else if highlightsOnly {
+                            AllMeetingHighlights(notes: notes, query: $query)
                         } else {
                             SummaryRow(model: model) {
                                 MainWindow.settings.show(.summaries, returningTo: .meetings)
@@ -51,7 +64,7 @@ struct MeetingsPage: View {
                             Text(
                                 (notes.notesWhenMuted
                                     ? "Morse keeps everything you say while muted under Your notes, even to someone in the room."
-                                    : "Morse leaves out what you say while muted, unless you choose Add a note.")
+                                    : "Morse leaves out what you say while muted, unless you choose Voice note.")
                                     + " When he isn’t busy with something else, his red dot shows a crossed-out microphone while you’re muted, or a pencil during a note. If it doesn’t, Morse can’t tell you’re muted, and your words go in the transcript."
                             )
                             .font(Look.callout).foregroundStyle(Look.quiet)
@@ -70,6 +83,8 @@ struct MeetingsPage: View {
                     .padding(.horizontal, inset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .id(highlightsOnly)
+                .id(meeting?.id)
                 .modifier(GoesToLine(meeting: meeting, line: notes.line, visit: notes.visit))
             }
         }
@@ -152,6 +167,7 @@ private struct MeetingDetail: View {
     let model: AppModel
     let meeting: Meeting
     let notes: Meetings
+    let backTitle: String
     let back: () -> Void
     let delete: () -> Void
     @State private var visit = SummaryVisit()
@@ -173,7 +189,7 @@ private struct MeetingDetail: View {
 
     var body: some View {
         HStack(spacing: Look.Space.x8) {
-            Button("All meetings", action: back).morseButton()
+            Button(backTitle, action: back).morseButton()
             Spacer(minLength: 0)
             if meeting.stage == .done {
                 Button("Copy") {
@@ -227,6 +243,7 @@ private struct MeetingDetail: View {
             }
         }
         if let text = meeting.notes { NotesText(text: text) }
+        MeetingHighlights(meeting: meeting, notes: notes)
         if let asides = meeting.asides, !asides.isEmpty {
             Hairline()
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.x12) {
@@ -250,26 +267,11 @@ private struct MeetingDetail: View {
         if !meeting.transcript.isEmpty {
             Hairline()
             Text("Transcript").font(Look.section).accessibilityAddTraits(.isHeader)
+            let marks = Dictionary(grouping: meeting.highlights, by: \.line)
             LazyVStack(alignment: .leading, spacing: Look.Space.x12) {
                 ForEach(meeting.transcript.indices.map { TranscriptLine(index: $0) }) { place in
-                    let line = meeting.transcript[place.index]
-                    let found = place.index == notes.line
-                    VStack(alignment: .leading, spacing: Look.Space.x2) {
-                        HStack(spacing: Look.Space.x6) {
-                            Text(line.speaker).font(Look.bodyStrong)
-                            Text(Meeting.clock(line.start)).font(Look.callout, tabular: true)
-                                .foregroundStyle(Look.quiet)
-                        }
-                        Text(line.text).font(Look.reading).lineSpacing(Look.readingLeading).textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .background {
-                        if found {
-                            RoundedRectangle(cornerRadius: Look.Radius.sm).fill(Look.selected)
-                                .padding(-Look.Space.x6)
-                        }
-                    }
-                    .accessibilityAddTraits(found ? .isSelected : [])
+                    MeetingTranscriptRow(
+                        notes: notes, meeting: meeting, index: place.index, marks: marks[place.index] ?? [])
                 }
             }
         }

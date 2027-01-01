@@ -15,6 +15,10 @@ final class MeetingDesk {
     private(set) var shown: Pill.Meet?
     private var closing: Task<Void, Never>?
     private var seen = Pill.Meet.Seen()
+    private let notepad = MeetingNotepad()
+    private var editor = HighlightEditor.closed
+    private var current: Meeting.ID?
+    private var feedback: Task<Void, Never>?
     /// Shows the Meetings page. Only a view can open a window, so `OpensSettings` sets it.
     var openPage: () -> Void = {}
 
@@ -49,6 +53,34 @@ final class MeetingDesk {
 
     func note() { if notes.noting { notes.endNote() } else { notes.startNote() } }
 
+    func highlight() { notes.highlight() }
+
+    func quickNote() {
+        if notes.highlightEditor == .pad { return notepad.focus() }
+        notes.quickNote()
+    }
+
+    private func positionNotes() {
+        guard let pill = model?.pill else { return }
+        notepad.update(notes, anchor: pill.meetingAnchor, atTop: pill.atTop)
+    }
+
+    private func confirm(_ value: Pill.Meet.Feedback) {
+        guard notes.recording != nil else { return }
+        feedback?.cancel()
+        shown?.feedback = value
+        shown?.opened = true
+        model?.showPill()
+        AccessibilityNotification.Announcement(value.words).post()
+        feedback = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self, !Task.isCancelled else { return }
+            shown?.feedback = nil
+            shown?.opened = editor == .quick
+            model?.showPill()
+        }
+    }
+
     /// Opens a meeting, at a line of its transcript.
     func open(_ meeting: Meeting.ID, at line: Int?) {
         notes.show(meeting, line: line)
@@ -59,7 +91,14 @@ final class MeetingDesk {
     func show(in model: AppModel) {
         self.model = model
         model.pill.model.meet = { [weak self] in self?.act($0) }
-        if AppDefaults.launch.acceptsInput { follow() }
+        guard AppDefaults.launch.acceptsInput else { return }
+        model.pill.onPlace = { [weak self] in
+            if self?.editor != .closed { self?.positionNotes() }
+        }
+        notes.onHighlight = { [weak self] mark, saved in
+            self?.confirm(saved ? .saved : .highlighted(mark.emphasis))
+        }
+        follow()
     }
 
     private func act(_ action: Pill.MeetAction) {
@@ -67,6 +106,8 @@ final class MeetingDesk {
         case .take: Task { await notes.record() }
         case .decline: notes.dismissOffer()
         case .stop: notes.stop()
+        case .highlight: highlight()
+        case .quickNote: quickNote()
         case .addNote: notes.startNote()
         case .endNote: notes.endNote()
         case .dismiss: dismiss()
@@ -83,10 +124,23 @@ final class MeetingDesk {
     }
 
     private func follow() {
-        withObservationTracking {
-            update(Pill.Meet.State(notes))
+        let (state, id, next) = withObservationTracking {
+            (Pill.Meet.State(notes), notes.recording?.id, notes.highlightEditor)
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
+        }
+        let changed = id != current
+        if changed {
+            feedback?.cancel()
+            current = id
+            model?.useMeetingKeys()
+        }
+        update(state)
+        if changed || editor != next {
+            editor = next
+            if next == .quick { shown?.opened = true }
+            model?.showPill()
+            positionNotes()
         }
     }
 
@@ -100,7 +154,7 @@ final class MeetingDesk {
             closing = Task { [weak self] in
                 try? await Task.sleep(for: shown.opensFor)
                 guard let self, !Task.isCancelled else { return }
-                self.shown?.opened = false
+                self.shown?.opened = editor == .quick || self.shown?.feedback != nil
                 model?.showPill()
             }
         }

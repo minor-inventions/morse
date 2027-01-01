@@ -42,6 +42,44 @@ struct MeetingNotesTests {
         #expect(sent[0].prompt.hasPrefix("Priya: Point number 0\n"))
     }
 
+    @Test func highlightsEmphasizeSpeechWithoutSendingPersonalNotes() async throws {
+        let model = Model { _ in Self.reply }
+        let marks = [
+            MeetingHighlight(time: 0.5, note: "PRIVATE", emphasis: 0.25, line: 0),
+            MeetingHighlight(time: 2.3, emphasis: 1, line: 2),
+            MeetingHighlight(time: 2.7, note: "PRIVATE", emphasis: 0.25, line: 2),
+        ]
+        _ = try await MeetingNotes(engine: model).write(said(3), highlights: marks)
+        let sent = try #require(await model.prompts.first)
+        #expect(
+            sent.prompt == """
+                [highlight +] Priya: Point number 0
+                Priya: Point number 1
+                [highlight ++++] Priya: Point number 2
+                """)
+        #expect(!sent.instructions.contains("PRIVATE"))
+        #expect(sent.instructions.contains("agreement"))
+    }
+
+    @Test func unmappedHighlightsLeaveThePromptAlone() async throws {
+        let model = Model { _ in Self.reply }
+        let marks = [
+            MeetingHighlight(time: 0, note: "PRIVATE"),
+            MeetingHighlight(time: 22, note: "PRIVATE", line: 1),
+        ]
+        _ = try await MeetingNotes(engine: model).write(said(1), highlights: marks)
+        let sent = try #require(await model.prompts.first)
+        #expect(sent.instructions == MeetingNotes.write)
+        #expect(sent.prompt == "Priya: Point number 0")
+    }
+
+    @Test func copiedEmphasisMarkersStayOutOfTheSharedPage() async throws {
+        let model = Model { _ in "Title: [highlight +] Launch\n## Summary\n[highlight +] We ship Friday." }
+        let written = try await MeetingNotes(engine: model).write(said(1), highlights: [.init(time: 0, line: 0)])
+        #expect(written?.title == "Launch")
+        #expect(written?.notes == "## Summary\nWe ship Friday.")
+    }
+
     @Test func aLongMeetingIsCondensedFirstAndNoRequestIsTooBig() async throws {
         let model = Model { $0 == MeetingNotes.write ? Self.reply : "- shipped" }
         let written = try await MeetingNotes(engine: model, section: 500).write(said(200))
@@ -51,6 +89,23 @@ struct MeetingNotesTests {
         #expect(sent.allSatisfy { $0.prompt.count <= 500 })
         #expect(sent.last?.instructions == MeetingNotes.write)
         #expect(sent.dropLast().contains { $0.prompt.contains("Point number 199") })
+    }
+
+    @Test func condensationPreservesEmphasisWithinTheRequestBudget() async throws {
+        let model = Model { $0.hasPrefix(MeetingNotes.condense) ? "- [highlight ++] a point" : Self.reply }
+        let marks = [MeetingHighlight(time: 179.5, note: "PRIVATE", emphasis: 0.5, line: 179)]
+        _ = try await MeetingNotes(engine: model, section: 500).write(said(200), highlights: marks)
+        let sent = await model.prompts
+        let section = try #require(sent.first { $0.prompt.contains("[highlight ++] Priya: Point number 179") })
+        #expect(section.instructions.contains("Keep the markers"))
+        #expect(sent.last?.prompt.contains("[highlight ++]") == true)
+        #expect(sent.allSatisfy { !$0.prompt.contains("PRIVATE") && !$0.instructions.contains("PRIVATE") })
+        #expect(
+            sent.allSatisfy {
+                let original =
+                    $0.instructions.hasPrefix(MeetingNotes.condense) ? MeetingNotes.condense : MeetingNotes.write
+                return $0.prompt.count + $0.instructions.count <= 500 + original.count
+            })
     }
 
     @Test func aModelThatWontBeBriefStillFinishes() async throws {

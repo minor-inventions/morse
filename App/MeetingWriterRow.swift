@@ -55,7 +55,7 @@ struct MeetingWriterRow: View {
                 title: Self.pickerTitle, rows: options.map { .choice(id: $0.id, name: $0.title) }, current: nil,
                 search: PaperSearch(prompt: "Search models", noun: "models"),
                 note: options.contains { $0.provider != nil }
-                    ? "Choosing a provider’s model sends it this meeting’s text, with what everyone said and their names. The audio is never sent."
+                    ? "Choosing a provider’s model sends it this meeting’s text, including people’s words, names and which lines you emphasized. Audio and private notes stay on this Mac."
                     : nil
             ) { pick in
                 if case .choice(let id) = pick, let writer = settings.rewriteWriters.first(where: { $0.id == id }) {

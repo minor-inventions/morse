@@ -76,6 +76,30 @@ extension MeetingWriterChoiceTests {
         #expect(!raw.contains(try #require(settings.summary.grant).uuidString))
     }
 
+    @Test func summariesAndRewritesSendEmphasisButNoPersonalNotes() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let sent = SummaryRequestTests.Sent()
+        let settings = try openAI(sent)
+        try #require(settings.selectSummary(SummaryChoiceTests.terra(settings)))
+        var meeting = try finished(notes: nil, grant: settings.summary.grant)
+        meeting.highlights = [.init(time: 2, note: "SECRET-TYPED", emphasis: 1, line: 0)]
+        try library.folder(meeting.id).save(meeting)
+        let notes = app(settings)
+        await notes.addNotes(to: meeting.id)
+        let writer = try #require(settings.rewriteWriters.first { $0.provider != nil })
+        await notes.rewrite(meeting.id, with: writer)?.value
+
+        #expect(sent.all.count == 2)
+        for request in sent.all {
+            let raw = String(decoding: try #require(request.httpBody), as: UTF8.self)
+            #expect(raw.contains("[highlight ++++] Priya: We ship Friday."))
+            #expect(!raw.contains("SECRET-TYPED") && !raw.contains("SECRET-ASIDE"))
+        }
+        let saved = try #require(library.all().first)
+        #expect(saved.highlights == meeting.highlights)
+        #expect(!saved.markdown.contains("SECRET-TYPED") && !saved.markdown.contains("SECRET-ASIDE"))
+    }
+
     @Test func permissionIsWhatTheMeetingWasRecordedWithWhateverTheClockSays() async throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let sent = SummaryRequestTests.Sent()

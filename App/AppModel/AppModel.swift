@@ -89,11 +89,19 @@ final class AppModel {
     }
 
     /// Opens the search window. Saved, and used straight away when changed. Nil is off.
-    var searchKey = Shortcut.savedSearch(in: AppDefaults.shared) {
+    var searchKey: Shortcut? {
         didSet {
             guard searchKey != oldValue else { return }
             Shortcut.saveSearch(searchKey, in: AppDefaults.shared)
             useSearchKey()
+        }
+    }
+
+    var meetingKeys: MeetingKeys {
+        didSet {
+            guard meetingKeys != oldValue else { return }
+            meetingKeys.save(to: AppDefaults.shared)
+            useMeetingKeys()
         }
     }
 
@@ -169,7 +177,13 @@ final class AppModel {
         dictation = DictationSession(
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         meetings = MeetingDesk(speech: speechModels, library: library, providers: providers)
-        keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
+        let savedKeys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
+        keys = savedKeys
+        let search = Shortcut.savedSearch(in: AppDefaults.shared)
+        searchKey = search
+        var taken = Set(savedKeys.active.values)
+        if let search { taken.insert(search) }
+        meetingKeys = MeetingKeys.load(from: AppDefaults.shared).available(excluding: taken)
         history = HistoryStore(
             defaults: AppDefaults.shared,
             folder: AppDefaults.snapshotting
@@ -195,6 +209,8 @@ final class AppModel {
         localFiles.refreshIfIdle()
         Task { await library.refresh() }
         keyMonitor.onSearch = { [weak self] in self?.showSearch() }
+        keyMonitor.onHighlight = { [weak self] in self?.meetings.highlight() }
+        keyMonitor.onQuickNote = { [weak self] in self?.meetings.quickNote() }
         useKeys()
         if AppDefaults.launch != .companion {
             Task { await prepare() }

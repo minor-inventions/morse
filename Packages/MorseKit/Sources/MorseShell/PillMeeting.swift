@@ -20,10 +20,28 @@ extension Pill {
         /// Where what the user says goes now.
         public enum Voice: Equatable, Sendable { case heard, muted, note }
 
+        /// Safe to show on a shared screen. A note's contents stay in its editor.
+        public enum Feedback: Equatable, Sendable {
+            case highlighted(Double)
+            case saved
+
+            public var words: String {
+                switch self {
+                case .highlighted: "Highlighted"
+                case .saved: "Note saved"
+                }
+            }
+        }
+
         public let state: State
         public var opened: Bool
+        public var feedback: Feedback?
 
-        public init(_ state: State, opened: Bool) { (self.state, self.opened) = (state, opened) }
+        public init(_ state: State, opened: Bool, feedback: Feedback? = nil) {
+            self.state = state
+            self.opened = opened
+            self.feedback = feedback
+        }
 
         /// How long a new state stays open: long enough to answer, or to notice.
         public var opensFor: Duration {
@@ -47,14 +65,14 @@ extension Pill {
             }
         }
 
-        /// What can be pressed, the likeliest last.
+        /// Keep the two shortcuts together, in the same order, whatever the call's mute state.
         public var actions: [MeetAction] {
             switch state {
             case .offer: [.decline, .take]
             case .starting: []
-            case .recording(_, .heard): [.stop]
-            case .recording(_, .muted): [.stop, .addNote]
-            case .recording(_, .note): [.endNote]
+            case .recording(_, .heard): [.highlight, .quickNote, .stop]
+            case .recording(_, .muted): [.highlight, .quickNote, .addNote, .stop]
+            case .recording(_, .note): [.highlight, .quickNote, .endNote, .stop]
             case .writing: [.dismiss]
             case .ready: [.dismiss, .open]
             case .failed(_, let opens): opens ? [.dismiss, .open] : [.dismiss]
@@ -63,7 +81,13 @@ extension Pill {
 
         /// The one to press next, if any. Stopping and dismissing never call for it.
         public var primary: MeetAction? {
-            actions.last.flatMap { $0 == .stop || $0 == .dismiss ? nil : $0 }
+            switch state {
+            case .recording(_, .note): .endNote
+            case .recording: .highlight
+            case .offer: .take
+            case .ready, .failed(_, opens: true): .open
+            case .starting, .writing, .failed: nil
+            }
         }
 
         /// What a recording has already opened for. People mute all the time, so each change opens once in a
@@ -83,14 +107,16 @@ extension Pill {
     }
 
     public enum MeetAction: Hashable, Sendable {
-        case take, decline, stop, addNote, endNote, open, dismiss
+        case take, decline, stop, highlight, quickNote, addNote, endNote, open, dismiss
 
         public var title: String {
             switch self {
             case .take: "Take notes"
             case .decline: "Not now"
             case .stop: "Stop"
-            case .addNote: "Add a note"
+            case .highlight: "Highlight"
+            case .quickNote: "Quick note"
+            case .addNote: "Voice note"
             case .endNote: "Done"
             case .open: "Open"
             case .dismiss: "Dismiss"

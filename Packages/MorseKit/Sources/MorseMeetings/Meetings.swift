@@ -34,7 +34,10 @@ public final class Meetings {
     public private(set) var offer: Call?
     @ObservationIgnored private var rules = MeetingRules()
     /// The meeting being recorded, and when it began.
-    public private(set) var recording: Meeting?
+    public internal(set) var recording: Meeting?
+    var highlighter = HighlightSession()
+    @ObservationIgnored public var onHighlight: ((MeetingHighlight, Bool) -> Void)?
+    var recordingTime: Double? { live?.seconds }
     /// The user is muted in the call being recorded: what they say now is left out, unless they're `noting`.
     public private(set) var muted = false
     /// The user pressed the button to say a note to themselves.
@@ -181,6 +184,7 @@ public final class Meetings {
     /// What the user says until `endNote`, while muted, is kept as their own note.
     public func startNote(early: Double = 0) {
         guard muted, !noting, let live else { return }
+        if early == 0 { highlightEvent(.voice) }
         noting = true
         recording?.timeline.startNote(at: max(0, live.seconds - early))
         saveProgress()
@@ -292,13 +296,20 @@ public final class Meetings {
     }
 
     /// So a crash loses the end of a call, not its names. Also call it when the app quits.
-    public func saveProgress() {
-        guard var meeting = recording, let live else { return }
+    @discardableResult
+    public func saveProgress() -> Bool {
+        guard var meeting = recording, let live else { return false }
         meeting.seconds = live.seconds
         meeting.missedCall = !live.heardCall
         // Until `stop` saves it whole: a full disk can stop that save too.
         meeting.cutShort = true
-        try? library.folder(meeting.id).save(meeting)
+        do {
+            try library.folder(meeting.id).save(meeting)
+            return true
+        } catch {
+            problem = "Morse couldn’t save meeting progress. Check your free disk space."
+            return false
+        }
     }
 
     private func recordingFailed() {
@@ -314,6 +325,7 @@ public final class Meetings {
 
     private func finish() {
         endNote()
+        highlightEvent(.finish)
         guard var meeting = recording, let live else { return }
         looks?.cancel()
         looks = nil
@@ -351,6 +363,16 @@ public final class Meetings {
     }
 
     #if DEBUG
+        public func previewEditor(_ sample: Meeting?, expanded: Bool = false) {
+            guard live == nil else { return }
+            recording = sample
+            highlighter = HighlightSession()
+            guard let sample else { return }
+            var marks = sample.highlights
+            highlighter.apply(expanded ? .expand : .quick, at: 25, to: &marks)
+            highlighter.draft = "Ask Sam about the launch email."
+        }
+
         /// Made-up meetings, for snapshots.
         public func showForSnapshot(_ meetings: [Meeting] = []) { all = meetings }
     #endif

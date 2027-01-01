@@ -1,0 +1,68 @@
+import Foundation
+import Testing
+
+@testable import MorseMeetings
+
+struct MeetingHighlightTests {
+    @Test func burstThenQuickNoteAndExpandKeepFirstTap() throws {
+        var session = HighlightSession()
+        var marks: [MeetingHighlight] = []
+        session.apply(.tap, at: 10, to: &marks)
+        session.apply(.tap, at: 10.3, to: &marks)
+        let first = try #require(marks.first)
+        #expect(first.emphasis > 0.25)
+        session.apply(.quick, at: 11, to: &marks)
+        session.draft = "Check with Priya"
+        session.apply(.quick, at: 12, to: &marks)
+        #expect(session.editor == .pad)
+        session.apply(.tap, at: 15, to: &marks)
+        session.apply(.save, at: 20, to: &marks)
+        #expect(session.editor == .pad)
+        #expect(session.draft.isEmpty)
+        #expect(marks.map(\.time) == [10, 15])
+        #expect(marks.map(\.note) == ["Check with Priya", ""])
+        #expect(marks[0].id == first.id && marks[0].emphasis == first.emphasis)
+    }
+
+    @Test func stopSavesHiddenDraftAndClearsTheRecording() {
+        var session = HighlightSession()
+        var marks: [MeetingHighlight] = []
+        session.apply(.quick, at: 0, to: &marks)
+        session.draft = "Private"
+        session.apply(.hide, at: 2, to: &marks)
+        session.apply(.finish, at: 42, to: &marks)
+        #expect(marks.map(\.time) == [0])
+        #expect(marks.map(\.note) == ["Private"])
+        #expect(session.editor == .closed && session.draft.isEmpty && session.draftTime == nil)
+    }
+
+    @MainActor @Test func highlightsSurviveWriteUpAndEditsButStayOutOfTheFile() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = MeetingLibrary(root: root)
+        var meeting = Meeting(platform: nil, started: .now)
+        let old = try JSONEncoder().encode(meeting)
+        #expect(try JSONDecoder().decode(Meeting.self, from: old).highlights.isEmpty)
+        meeting.stage = .done
+        meeting.transcript = [
+            Said(start: 10, end: 14, speaker: "Maya", text: "Ship Friday."),
+            Said(start: 14, end: 17, speaker: "Ben", text: "Moving on."),
+        ]
+        meeting.highlights = [MeetingHighlight(time: 15, note: "PRIVATE"), MeetingHighlight(time: 40)]
+        meeting.resolveHighlights()
+        let folder = try library.create(meeting)
+        let stored = try #require(folder.load())
+        #expect(stored.highlights.map(\.line) == [0, nil])
+        let app = Meetings(library: library, defaults: .standard, transcriber: { { _ in "" } }, writers: { _ in [] })
+        let id = meeting.id
+        let mark = stored.highlights[0].id
+        #expect(app.editHighlight(id, highlight: mark, note: "PRIVATE edit"))
+        #expect(app.addHighlight(id, line: 1))
+        #expect(!app.addHighlight(id, line: 1))
+        #expect(!app.addHighlight(id, line: -1))
+        #expect(folder.load()?.highlights.first?.note == "PRIVATE edit")
+        #expect(try !String(contentsOf: folder.notes, encoding: .utf8).contains("PRIVATE"))
+        #expect(app.removeHighlight(id, highlight: mark))
+        #expect(folder.load()?.highlights.map(\.line) == [1, nil])
+    }
+}

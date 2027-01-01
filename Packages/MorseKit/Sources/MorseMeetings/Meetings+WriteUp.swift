@@ -57,6 +57,7 @@ extension Meetings {
             guard all.contains(where: { $0.id == id }) else { return }
             meeting.transcript = written.said
             meeting.asides = written.asides
+            meeting.resolveHighlights()
             meeting.stage = .done
             try folder.save(meeting)
             folder.deleteAudio()
@@ -93,7 +94,9 @@ extension Meetings {
         var fallback: Meeting.Fallback?
         for writer in writers(meeting.grant) where wanted() {
             do {
-                guard let written = try await MeetingNotes(writer: writer, wanted: wanted).write(meeting.transcript)
+                guard
+                    let written = try await MeetingNotes(writer: writer, wanted: wanted).write(
+                        meeting.transcript, highlights: meeting.highlights)
                 else { continue }
                 return try keep(written, by: writer, instead: fallback, for: id)
             } catch {

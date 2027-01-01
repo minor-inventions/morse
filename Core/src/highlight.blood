@@ -1,0 +1,127 @@
+namespace morse.highlight
+
+/// All times are milliseconds from the start of this recording.
+pub const BURST: u64 = 1100
+pub const ATTACH: u64 = 5000
+
+@derive(Copy, Eq)
+pub enum Event { Tap, Quick, Expand, Shrink, Hide, Clear, Typing, Save, Finish, Voice }
+
+@derive(Copy, Eq)
+pub enum Editor { Closed, Quick, Pad }
+
+@derive(Copy, Eq)
+pub enum Effect {
+    None
+    Note { at: u64 }
+    Mark { at: u64, strength: u64 }
+    Emphasize { at: u64, strength: u64 }
+}
+
+@derive(Copy, Eq)
+pub struct Machine {
+    editor: Editor = .Closed
+    /// Time plus one. A draft at the very start of a call still has an anchor.
+    draft: u64 = 0
+    start: u64 = 0
+    last: u64 = 0
+    strength: u64 = 0
+}
+
+pub fn Machine.handle(mut m: Machine, event: Event, now: u64) -> Effect {
+    let gap = now.saturating_sub(m.last)
+    let recent = m.strength > 0 && gap <= ATTACH
+    match event {
+        .Quick | .Expand | .Typing => {
+            if event == .Quick { m.editor = if m.editor == .Closed { .Quick } else { .Pad } }
+            if event == .Expand { m.editor = .Pad }
+            if m.draft == 0 && m.editor != .Closed {
+                m.draft = (if recent { m.start } else { now }) + 1
+            }
+            return .None
+        }
+        .Shrink => { if m.editor == .Pad { m.editor = .Quick }; return .None }
+        .Hide => { m.editor = .Closed; return .None }
+        .Clear => { m.draft = 0; return .None }
+        .Save | .Finish => {
+            let at = m.draft
+            m.draft = 0
+            if m.editor == .Quick { m.editor = .Closed }
+            if event == .Finish { m = Machine {} }
+            if at == 0 { return .None }
+            return .Note { at: at - 1 }
+        }
+        .Voice => {
+            if recent { return .None }
+            return .Mark { at: now, strength: 250 }
+        }
+        .Tap => {}
+    }
+    m.last = now
+    if m.strength > 0 && gap <= BURST {
+        // Shorter gaps add more ink, with diminishing returns as it fills.
+        m.strength = m.strength + (1000 - m.strength) * (2 * BURST - gap) / (4 * BURST)
+        return .Emphasize { at: m.start, strength: m.strength }
+    }
+    m.start = now
+    m.strength = 250
+    .Mark { at: now, strength: m.strength }
+}
+
+/// Start/end pairs in transcript order. Look just behind the tap for the speaker we reacted to.
+/// Return the one-based line, or zero if nothing nearby was captured.
+pub fn target(at: u64, spans: [u64]) -> u64 {
+    let aim = at.saturating_sub(1600)
+    let result: u64 = 0
+    let best: u64 = 12_001
+    for j in 0u64..(spans.len / 2) {
+        let start = spans[2 * j]
+        let end = spans[2 * j + 1]
+        if start > at || end < start || at.saturating_sub(end) > 12_000 { continue }
+        let distance = start.saturating_sub(aim) + aim.saturating_sub(end)
+        if distance <= best {
+            best = distance
+            result = j + 1
+        }
+    }
+    result
+}
+
+namespace morse.cabi
+
+@export("morse_text_highlight_line")
+pub fn c_highlight_line(at: u64, spans: [u64]) -> u64 { morse.highlight.target(at, spans) }
+
+/// The first five words carry one recording's state. The last two carry the effect's time and ink.
+@export("morse_text_highlight")
+pub fn c_highlight(kind: u32, now: u64, mut s: [u64]) -> u64 {
+    if s.len != 7 { return 0 }
+    let m = morse.highlight.Machine {
+        editor: match s[0] { 1 => .Quick, 2 => .Pad, _ => .Closed },
+        draft: s[1], start: s[2], last: s[3], strength: s[4]
+    }
+    let event: morse.highlight.Event = match kind {
+        0 => .Tap
+        1 => .Quick
+        2 => .Expand
+        3 => .Shrink
+        4 => .Hide
+        5 => .Clear
+        6 => .Typing
+        7 => .Save
+        8 => .Finish
+        9 => .Voice
+        _ => return 0
+    }
+    let effect = m.handle(event, now)
+    s[0] = match m.editor { .Closed => 0, .Quick => 1, .Pad => 2 }
+    s[1] = m.draft
+    s[2] = m.start
+    s[3] = m.last
+    s[4] = m.strength
+    match effect {
+        .None => 0
+        .Note { at } => { s[5] = at; s[6] = 250; 1 }
+        .Mark { at, strength } | .Emphasize { at, strength } => { s[5] = at; s[6] = strength; 2 }
+    }
+}

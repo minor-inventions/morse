@@ -9,6 +9,8 @@ extension KeyboardShortcuts.Name {
     static let dictateTap = Self("dictateTap")
     /// Named for the Assistant that used it before.
     static let search = Self("controlMac")
+    static let meetingHighlight = Self("meetingHighlight")
+    static let meetingQuickNote = Self("meetingQuickNote")
     /// Esc, registered only while Morse is listening, so it doesn't also
     /// reach the app in front.
     static let cancelListening = Self("cancelListening")
@@ -37,6 +39,8 @@ final class KeyMonitor {
     /// whichever is listening.
     var onEvent: (Trigger.Event, Action?) -> Void = { _, _ in }
     var onSearch: () -> Void = {}
+    var onHighlight: () -> Void = {}
+    var onQuickNote: () -> Void = {}
 
     private let enabled = AppDefaults.launch.acceptsInput
 
@@ -46,6 +50,7 @@ final class KeyMonitor {
             guard enabled else { return }
             let names = KeyboardShortcuts.Name.actionKeys + [.cancelListening, .search]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
+            registerMeetingKeys()
         }
     }
 
@@ -65,9 +70,21 @@ final class KeyMonitor {
     private var lone: [Role: LoneKey] = [:]
     private var combos: [KeyboardShortcuts.Name: Role] = [:]
     private var monitors: [Any] = []
+    private var meetingKeys: MeetingKeys?
+    private var pressed = Set<KeyboardShortcuts.Name>()
 
     init() {
         guard enabled else { return }
+        // KeyboardShortcuts remembers registrations, even after a quit in the middle of a call.
+        registerMeetingKeys()
+        for name in [KeyboardShortcuts.Name.meetingHighlight, .meetingQuickNote] {
+            KeyboardShortcuts.onKeyDown(for: name) { [weak self] in
+                guard let self, meetingKeys != nil, !paused, pressed.insert(name).inserted else { return }
+                otherInput()
+                if name == .meetingHighlight { onHighlight() } else { onQuickNote() }
+            }
+            KeyboardShortcuts.onKeyUp(for: name) { [weak self] in self?.pressed.remove(name) }
+        }
         KeyboardShortcuts.onKeyDown(for: .search) { [weak self] in
             self?.otherInput()
             self?.onSearch()
@@ -84,6 +101,23 @@ final class KeyMonitor {
     func useSearch(_ shortcut: Shortcut?) {
         guard enabled else { return }
         KeyboardShortcuts.setShortcut(shortcut?.hotkey, for: .search)
+    }
+
+    func useMeetingKeys(_ keys: MeetingKeys?) {
+        guard enabled, meetingKeys != keys else { return }
+        meetingKeys = keys
+        registerMeetingKeys()
+    }
+
+    private func registerMeetingKeys() {
+        func register(_ name: KeyboardShortcuts.Name, _ key: Shortcut?) {
+            let hotkey = paused ? nil : key?.hotkey
+            guard KeyboardShortcuts.getShortcut(for: name) != hotkey else { return }
+            pressed.remove(name)
+            KeyboardShortcuts.setShortcut(hotkey, for: name)
+        }
+        register(.meetingHighlight, meetingKeys?.highlight)
+        register(.meetingQuickNote, meetingKeys?.quickNote)
     }
 
     /// Watching every key and click is only needed for a lone modifier, to

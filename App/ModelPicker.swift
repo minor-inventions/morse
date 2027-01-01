@@ -23,7 +23,7 @@ struct ModelPicker: View {
         }
         if task == .summaries {
             Text(
-                "Choose an online model and Morse sends it the text of future meetings, including what other people said and their names. The audio stays on this Mac. If that model can’t write a summary, this Mac does."
+                "Choose an online model and Morse sends it the text of future meetings, including people’s words, names and which lines you emphasized. Audio and private notes stay on this Mac. If that model can’t write a summary, this Mac does."
             )
             .font(Look.body).fixedSize(horizontal: false, vertical: true)
         }

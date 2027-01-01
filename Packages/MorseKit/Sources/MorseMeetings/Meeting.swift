@@ -21,6 +21,21 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     /// Notes the user said to themselves while muted in the call. Kept out of the transcript, the
     /// summary and `markdown`, which get shared.
     public var asides: [Said]?
+    private var savedHighlights: [MeetingHighlight]?
+    public var highlights: [MeetingHighlight] {
+        get { savedHighlights ?? [] }
+        set { savedHighlights = newValue.isEmpty ? nil : newValue }
+    }
+
+    mutating func resolveHighlights() {
+        guard var marks = savedHighlights else { return }
+        let spans = transcript.flatMap {
+            [HighlightSession.milliseconds($0.start), HighlightSession.milliseconds($0.end)]
+        }
+        for i in marks.indices { marks[i].line = HighlightSession.target(at: marks[i].time, spans: spans) }
+        savedHighlights = marks
+    }
+
     /// Markdown. Nil when no model could write them.
     public var notes: String?
     /// The model that wrote `notes`. Nil in meetings from before Morse kept it.

@@ -1,5 +1,6 @@
 import MorseAgentWaiting
 import MorseDictation
+import MorseKeys
 import MorseMacPaste
 import MorseShell
 import SwiftUI
@@ -56,15 +57,17 @@ struct StatusView: View {
                 }
                 Hairline().padding(.vertical, 6)
             }
-            MenuItem(model.meetings.notes.recording == nil ? "Take Meeting Notes Now" : "Stop Taking Notes") {
-                StatusMenu.dismiss()
-                model.meetings.toggle()
-            }
-            if model.meetings.notes.muted || model.meetings.notes.noting {
-                MenuItem(model.meetings.notes.noting ? "Finish Your Note" : "Add a Note While Muted") {
-                    StatusMenu.dismiss()
-                    model.meetings.note()
+            if model.meetings.notes.recording != nil {
+                MenuItem("Highlight", shortcut: model.meetingKeys.highlight?.label) { model.meetings.highlight() }
+                MenuItem("Quick Note", shortcut: model.meetingKeys.quickNote?.label) { model.meetings.quickNote() }
+                if model.meetings.notes.muted || model.meetings.notes.noting {
+                    MenuItem(model.meetings.notes.noting ? "Finish Voice Note" : "Voice Note") {
+                        model.meetings.note()
+                    }
                 }
+            }
+            MenuItem(model.meetings.notes.recording == nil ? "Take Meeting Notes Now" : "Stop Taking Notes") {
+                model.meetings.toggle()
             }
             MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
             MenuItem("Export Diagnostics…") {

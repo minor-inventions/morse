@@ -109,12 +109,12 @@ struct MeetRow: View {
     let model: PillPanel.Model
 
     var body: some View {
-        HStack(spacing: Look.Space.x8) {
+        HStack(spacing: Look.Space.x6) {
             if case .recording(let since, _) = meet.state {
                 // As without a meeting, a click on him starts dictation.
                 Button(action: model.click) {
-                    HStack(spacing: Look.Space.x6) {
-                        Text(meet.words).font(Look.bodyMedium).fixedSize()
+                    VStack(spacing: 0) {
+                        Text(meet.words).font(Look.callout).lineLimit(1)
                         MeetClock(since: since)
                     }
                     .contentShape(Rectangle())
@@ -128,13 +128,43 @@ struct MeetRow: View {
                 Button {
                     model.meet(action)
                 } label: {
-                    Text(action.title).font(Look.bodyMedium).fixedSize()
-                        .litButton(action == meet.primary ? .ready : meet.primary == nil ? .press : .still)
-                        .contentShape(Capsule())
+                    label(action).contentShape(Capsule())
                 }
+                .accessibilityLabel(action.title)
             }
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private func label(_ action: Pill.MeetAction) -> some View {
+        switch action {
+        case .highlight:
+            // Reserve the confirmation's width. A second tap should land on exactly the same control.
+            Text("Highlighted").hidden().overlay {
+                if case .highlighted = meet.feedback { Text("Highlighted") } else { Text(action.title) }
+            }
+            .font(Look.label).fixedSize()
+            .foregroundStyle(Look.capsule)
+            .padding(.horizontal, Look.Space.x8).padding(.vertical, Look.Space.x6)
+            .background {
+                Capsule().fill(Look.capsuleInk)
+                if case .highlighted(let emphasis) = meet.feedback {
+                    Capsule().fill(Look.setupGold.opacity(0.35 + 0.65 * emphasis))
+                }
+            }
+        case .quickNote:
+            Text("Saved").hidden().overlay { Text(meet.feedback == .saved ? "Saved" : "Note") }
+                .font(Look.label).fixedSize().litButton()
+        case .addNote, .endNote:
+            Text(Pill.MeetAction.addNote.title).hidden().overlay { Text(action.title) }
+                .font(Look.label).fixedSize().litButton(action == meet.primary ? .ready : .press)
+        case .stop:
+            Text(action.title).font(Look.label).fixedSize()
+                .padding(.horizontal, Look.Space.x8).padding(.vertical, Look.Space.x6)
+        default:
+            Text(action.title).font(Look.bodyMedium).fixedSize()
+                .litButton(action == meet.primary ? .ready : meet.primary == nil ? .press : .still)
+        }
     }
 }
 

@@ -1,4 +1,6 @@
 # Only on the Mac
+Packages/MorseKit/Sources/MorseMeetings/MeetingHighlight.swift: bridges Core highlight events to the Mac meeting record and editor
+Packages/MorseKit/Sources/MorseMeetings/Meetings+Highlights.swift: binds the Mac recorder and SwiftUI editor to Core and persists local edits in MeetingLibrary
 Packages/MorseKit/Sources/MorseText/CallLines.swift: hands a call's lines to Core and reads back which to show
 Packages/MorseKit/Sources/MorseKeys/Trigger.swift: carries key events to Core and its commands back
 Packages/MorseKit/Sources/MorseText/Finder.swift: carries the search window's events to Core and its commands back

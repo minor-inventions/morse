@@ -9,11 +9,16 @@
         func shootMeetings(_ window: NSWindow, into folder: URL) async {
             let notes = model.meetings.notes
             let people = [Person(name: "Alex Kim", isMe: true), Person(name: "Priya Shah"), Person(name: "Sam Lee")]
-            let launch = Self.launch(people)
-            let oneSided = Meetings.sample(
+            var launch = Self.launch(people)
+            launch.highlights = [
+                MeetingHighlight(time: 10, note: "Check with Legal before Friday.", emphasis: 0.9, line: 0),
+                MeetingHighlight(time: 21, line: 2),
+            ]
+            var oneSided = Meetings.sample(
                 "Zoom call", platform: "zoom", people: [],
                 transcript: [Said(start: 2, end: 5, speaker: "You", text: "Can you hear me?")], notes: nil,
                 missedCall: true)
+            oneSided.highlights = [MeetingHighlight(time: 5, line: 0)]
             AppDefaults.shared.set(MainView.Page.meetings.rawValue, forKey: MainWindow.pageKey)
             for (name, contrast, dark) in Look.snapshotLooks where !contrast {
                 Look.snapshotLook(contrast: contrast, dark: dark)
@@ -28,21 +33,34 @@
                 notes.watching = false
                 notes.automatic = false
                 notes.notesWhenMuted = false
-                for (label, id, line) in [
-                    ("notes", launch.id, nil), ("one-sided", oneSided.id, nil), ("found", launch.id, 2),
-                ] {
-                    notes.show(id, line: line)
+                let pages: [(String, Meeting.ID?, Int?)] = [
+                    ("highlights", nil, nil), ("notes", launch.id, nil), ("one-sided", oneSided.id, nil),
+                    ("found", launch.id, 2),
+                ]
+                for (label, id, line) in pages {
+                    if let id { notes.show(id, line: line) } else { notes.shown = nil }
                     let page = NSWindow(
                         contentRect: NSRect(x: 0, y: 0, width: 820, height: 640), styleMask: [.titled],
                         backing: .buffered, defer: false)
                     page.isReleasedWhenClosed = false
                     page.contentView = NSHostingView(
-                        rootView: MeetingsPage(model: model, notes: notes).background(Look.paper))
+                        rootView: MeetingsPage(model: model, notes: notes, highlightsOnly: id == nil)
+                            .background(Look.paper))
                     page.orderFrontRegardless()
                     await shot(page, "meetings-\(label)\(name)", folder)
                     page.close()
                 }
                 notes.shown = nil
+                let editor = MeetingNotepad()
+                for expanded in [false, true] {
+                    notes.previewEditor(launch, expanded: expanded)
+                    editor.update(notes, anchor: window.frame, atTop: false)
+                    if let panel = editor.previewWindow {
+                        await shot(panel, "meetings-" + (expanded ? "notepad" : "quick-note") + name, folder)
+                    }
+                }
+                notes.previewEditor(nil)
+                editor.update(notes, anchor: window.frame, atTop: false)
                 await shootMeets(name, folder)
             }
             Look.snapshotLook(contrast: false, dark: nil)
@@ -97,14 +115,17 @@
             top.atTop = true
             let notch = NotchPanel(model: top, onPointer: {})
             defer { notch.hide(now: true) }
-            for (label, state) in states {
-                for opened in [true, false] {
-                    let pill = Pill.meeting(Pill.Meet(state, opened: opened)), name = label + (opened ? "" : "-small")
-                    await shot(model.snapshotPill(pill, level: 0), "meetings-pill-\(name)\(look)", folder)
-                    _ = top.stage.show(pill, landed: false)
-                    notch.place(housing)
-                    await shot(notch.window, "meetings-notch-\(name)\(look)", folder)
-                }
+            var faces = states.flatMap { label, state in
+                [(label, Pill.Meet(state, opened: true)), (label + "-small", Pill.Meet(state, opened: false))]
+            }
+            faces.append(
+                ("highlight", .init(.recording(since: since, .muted), opened: true, feedback: .highlighted(0.9))))
+            for (name, meet) in faces {
+                let pill = Pill.meeting(meet)
+                await shot(model.snapshotPill(pill, level: 0), "meetings-pill-\(name)\(look)", folder)
+                _ = top.stage.show(pill, landed: false)
+                notch.place(housing)
+                await shot(notch.window, "meetings-notch-\(name)\(look)", folder)
             }
             await shootBehind(top, notch, look, folder)
         }

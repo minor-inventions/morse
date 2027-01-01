@@ -29,12 +29,36 @@ struct PillMeetingTests {
         #expect(stage.meet?.opened == false)
     }
 
-    @Test func aNoteNeedsTheButtonOnlyWhileMuted() {
-        #expect(muted.actions == [.stop, .addNote])
-        #expect(muted.primary == .addNote)
-        #expect(Pill.Meet(.recording(since: .now, .heard), opened: true).actions == [.stop])
-        #expect(Pill.Meet(.recording(since: .now, .heard), opened: true).primary == nil)
-        #expect(Pill.Meet(.recording(since: .now, .note), opened: true).actions == [.endNote])
+    @Test func onlyTheVoiceNoteNeedsMute() {
+        let heard = Pill.Meet(.recording(since: .now, .heard), opened: true)
+        let noting = Pill.Meet(.recording(since: .now, .note), opened: true)
+        #expect(heard.actions == [.highlight, .quickNote, .stop])
+        #expect(muted.actions == [.highlight, .quickNote, .addNote, .stop])
+        #expect(noting.actions == [.highlight, .quickNote, .endNote, .stop])
+        #expect(heard.primary == .highlight)
+        #expect(muted.primary == .highlight)
+        #expect(noting.primary == .endNote)
+        for state in [Pill.Meet.State.offer("Zoom"), .starting, .writing, .ready("Review"), .failed("", opens: true)] {
+            let controls = Pill.Meet(state, opened: true).actions
+            #expect(!controls.contains(.highlight))
+            #expect(!controls.contains(.quickNote))
+        }
+    }
+
+    @Test func feedbackLeavesTheVoiceStateAndActionsInPlace() {
+        var meet = muted
+        meet.feedback = .highlighted(0.25)
+        #expect(meet.feedback?.words == "Highlighted")
+        let once = meet
+        meet.feedback = .highlighted(0.75)
+        #expect(meet != once)
+        #expect(meet.actions == muted.actions)
+        #expect(meet.words == "You’re muted")
+        meet.feedback = .saved
+        #expect(meet.feedback?.words == "Note saved")
+        #expect(meet.actions == muted.actions)
+        meet.feedback = nil
+        #expect(meet == muted)
     }
 
     @Test func mutingAgainAndAgainOpensThemOnce() {
