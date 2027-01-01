@@ -221,9 +221,9 @@ priv fn detail(mut v: ui.View<BookAction>, b: Book) {
             book_text(mut v, "text$i", line.text, t.ink, 15.0)
         }
     }
-    if b.turns.len() > 40 || b.page > 0 {
+    if b.turns.len() > 40 || b.page > 0 || b.here is .Some(_) {
         v.row("paging", ui.Box { gap: 8.0 }) { mut v =>
-            if b.page > 0 { control(mut v, "prev", "Previous", t, false, .Jump { page: b.page.saturating_sub(40) }) }
+            if b.page > 0 || b.here is .Some(_) { control(mut v, "prev", if b.page > 40 { "Previous" } else { "From the start" }, t, false, .Jump { page: b.page.saturating_sub(40) }) }
             if b.page + 40 < b.turns.len() { control(mut v, "next", "Next", t, false, .Jump { page: b.page + 40 }) }
         }
     }
@@ -513,6 +513,7 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         let note = b.doc.note.clone()
         if result is .Some(.Code { code: 0 }) && !messages.trim().is_empty() && b.doc.store(b.dir, b.selected, note, messages.trim()) {
             b.page = 0
+            b.here = .None
             b.notice = "Summary saved. Check it against the transcript."
         } else { b.notice = "Summary failed. The transcript is still saved." }
         return true
@@ -559,18 +560,17 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
     0
 }
 
-/// Shows the meeting whose name ends in `wanted`, as the `morse` command gives it, such as "ab12cd34@1122": a line or
-/// so before that second.
+/// Shows a line or so before what was found, as the search panel asks: when the meeting started, its ID, the second
+/// and who spoke then, such as "2026-12-16 14:00/ab12cd34/1122/You". The last two are empty for the whole meeting.
 fn Book.go(mut b: Book, wanted: str) needs { std.sys.Fs } {
-    let parts = wanted.split("@")
+    let parts = wanted.split("/")
     for name in b.names.clone() {
-        if name.len() != 33 || name[20..28] != parts[0] { continue }
+        if parts.len() != 4 || name.len() != 33 || name[20..28] != parts[1] || name[0..16].clone().replace(".", ":") != parts[0] { continue }
         show_meeting(mut b, name)
         // No need to look for audio to record.
         b.action = .None
-        if parts.len() != 2 || b.turns.is_empty() { return }
-        let at = std.num.parse_u64(parts[1]) catch { _ => return }
-        let here = morse.meeting.moment(b.turns, at)
+        if parts[2].is_empty() || b.turns.is_empty() { return }
+        let here = morse.meeting.moment(b.turns, std.num.parse_u64(parts[2]) catch { _ => return }, parts[3])
         b.here = .Some(here)
         b.page = here.saturating_sub(1)
         return

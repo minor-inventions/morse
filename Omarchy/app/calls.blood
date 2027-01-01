@@ -347,7 +347,7 @@ priv fn show(mut offer: Option<Offer>, move next: Option<Offer>) needs { std.sys
 pub fn open_meetings(asked: str) needs { std.sys.Process, std.sys.Env } {
     let app = app_dir()
     let args: Vec<str> = ["--user", "--quiet", "--collect", "--setenv=$asked"]
-    for name in ["MORSE_HOME", "MORSE_MODELS", "MORSE_MODEL", "LD_LIBRARY_PATH"] {
+    for name in ["XDG_STATE_HOME", "MORSE_HOME", "MORSE_MODELS", "MORSE_MODEL", "LD_LIBRARY_PATH"] {
         if std.sys.Env.var(name) is .Some(value) { args.push("--setenv=$name=$value") }
     }
     args.push("--property=LimitCORE=0")

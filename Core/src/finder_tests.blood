@@ -75,6 +75,8 @@ test "a search that failed can be tried again, a click opens, and Escape closes"
     let g = answered()
     assert g.handle(.Click { index: 2 }, 150).is_empty()
     assert g.handle(.Click { index: 0 }, 150) == [Command.Open { place: two()[0].clone() }, .Close]
+    let s = answered()
+    assert s.handle(.Show { index: 2 }, 150).is_empty() && s.chosen == 0 && s.handle(.Show { index: 1 }, 150).is_empty() && s.chosen == 1
     let h = answered()
     assert h.handle(.Escape, 150) == [Command.Close]
 }

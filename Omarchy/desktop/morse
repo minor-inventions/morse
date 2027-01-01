@@ -36,20 +36,25 @@ settings|meetings)
     exec "$home/morse" "--$1"
     ;;
 find)
-    # Pressed again, the shortcut closes the panel that's open.
     open=${XDG_RUNTIME_DIR:?}/morse-find
-    exec 9<>"$open"
-    if ! flock -n 9; then
-        read -r pid <"$open"
-        [[ $pid =~ ^[0-9]+$ && $(cat "/proc/$pid/comm" 2>/dev/null) == morse ]] && kill "$pid"
-        exit
-    fi
-    echo $$ >"$open"
     ulimit -c 0
     home=${MORSE_HOME:-$HOME/.local/share/morse}
     export LD_LIBRARY_PATH="$home/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export MORSE_HOME="$home"
-    exec "$home/morse" --find
+    # `flock` holds the lock itself (-o), so nothing the panel starts can keep it.
+    flock -n -o -E 75 "$open.lock" bash -c 'echo $$ >"$1" && exec "$2/morse" --find' morse-find "$open" "$home"
+    code=$?
+    [[ $code == 75 ]] || exit "$code"
+    # Pressed again, the shortcut closes the panel that's open. It may have only just started.
+    for _ in {1..20}; do
+        read -r pid <"$open"
+        if [[ $pid =~ ^[0-9]+$ ]] && mapfile -d '' -t argv <"/proc/$pid/cmdline" && [[ ${argv[0]##*/} == morse && ${argv[1]} == --find ]]; then
+            kill "$pid"
+            exit
+        fi
+        sleep 0.05
+    done 2>/dev/null
+    exit
     ;;
 down|up|toggle|cancel) ;;
 search|show|mcp)

@@ -9,13 +9,13 @@ pub struct Turn {
     pub began: Vec<u64> = []
 }
 
-/// The turn that has what began in second `at`, or else the last before it.
-pub fn moment(turns: [Turn], at: u64) -> u64 {
+/// The turn that has what `who` began in second `at`, or else the last before it.
+pub fn moment(turns: [Turn], at: u64, who: str) -> u64 {
     let before: u64 = 0
     for i in 0..turns.len {
         for ms in turns[i].began {
-            if ms / 1000 == at { return i }
-            if ms / 1000 < at { before = i }
+            if ms / 1000 == at && turns[i].speaker == who { return i }
+            if ms / 1000 <= at { before = i }
         }
     }
     before
