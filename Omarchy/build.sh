@@ -64,7 +64,8 @@ rm "$vendor/lib/contract.json"
 
 # Blood UI finds wgpu-native through the compiler, so it gets a wrapper, with the compiler's own
 # headers beside it: Blood refuses any others. A bare "-v" only asks which compiler this is. The
-# plain settings are for conda's clang, which otherwise looks for a C library of its own.
+# plain settings are for conda's clang, which otherwise looks for a C library of its own. Blood
+# passes lld-only flags when it picks lld, so the system linker is only the default.
 if [[ ${1:-} != test ]]; then
     python3 -I -m zipfile -e "$cache/wgpu-native-29.0.1.1.zip" "$work/wgpu"
     mkdir -p "$work/cc/bin" "$work/cc/lib"
@@ -74,7 +75,9 @@ if [[ ${1:-} != test ]]; then
     cat >"$work/cc/bin/clang" <<CC
 #!/bin/sh
 if [ "\$1" = -v ] && [ \$# -le 2 ]; then exec "$clang" $plain "\$@"; fi
-exec "$clang" $plain --ld-path=/usr/bin/ld -DUI_LINUX_HAS_WGPU=1 -I"$work/cc/include" -L"$work/wgpu/lib" "\$@"
+linker=--ld-path=/usr/bin/ld
+for arg; do case "\$arg" in -fuse-ld=*|--ld-path=*) linker= ;; esac; done
+exec "$clang" $plain \$linker -DUI_LINUX_HAS_WGPU=1 -I"$work/cc/include" -L"$work/wgpu/lib" "\$@"
 CC
     chmod +x "$work/cc/bin/clang"
     export BLOOD_CC=$work/cc/bin/clang
