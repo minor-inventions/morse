@@ -170,7 +170,7 @@ This command prints the transcript without adding a meeting to the library.
 
 ## Logs
 
-Dictation writes one line per take to the system journal, and nowhere else:
+Dictation writes one line per take to the system journal, and nowhere else. A cancelled take leaves none.
 
 ```sh
 journalctl --user -u morse-dictation --since -7d
@@ -182,11 +182,11 @@ journalctl --user -u morse-dictation --since -7d
 - **Never kept:** sound, what you said, your words, the clipboard, window names or the microphone's name.
 - **How long:** as long as the rest of your journal, which the system limits by size. A service can't set its
   own limit there. To keep a month at most, for every app, set `MaxRetentionSec=1month` in
-  `/etc/systemd/journald.conf`.
+  `/etc/systemd/journald.conf`, then run `sudo systemctl restart systemd-journald`.
 - **Crashes:** the journal records them, but Morse turns off memory dumps, which could hold what you said.
-  To debug a crash with made-up speech, run `systemctl --user edit morse-dictation`, add `[Service]` and
-  `LimitCORE=infinity`, then restart the service. Afterwards, undo it with
-  `systemctl --user revert morse-dictation`.
+  To debug a crash with made-up speech, run `systemctl --user edit morse-dictation`, add `LimitCORE=infinity`
+  under `[Service]`, then run `systemctl --user restart morse-dictation`. Afterwards, edit it again to remove
+  that line and restart again. Until you restart, a crash still saves what you said.
 
 Nothing is sent anywhere. Read the lines before you share them: they show when you dictated.
 
