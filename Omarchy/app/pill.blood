@@ -9,10 +9,10 @@ priv const HOP_NS: u64 = 900_000_000
 priv const THEME_NS: u64 = 250_000_000
 
 @derive(Copy, Eq)
-pub enum Mode { Loading, Listening, Working, Done, Copied, Stuck, Problem, NoMic, NoEngine }
+pub enum Mode { Loading, Listening, Working, Done, Copied, Stuck, Problem, NoMic, NoEngine, NoSound, Quiet, LostMic, Partial }
 
-/// Whether the take came to nothing you can paste.
-pub fn Mode.failed(m: Mode) -> bool { m == .Stuck || m == .Problem || m == .NoMic || m == .NoEngine }
+/// Whether something went wrong.
+pub fn Mode.failed(m: Mode) -> bool { m is .Stuck | .Problem | .NoMic | .NoEngine | .NoSound | .Quiet | .LostMic | .Partial }
 
 /// How a take ended, for the log: never what was said.
 pub fn Mode.logged(m: Mode) -> str {
@@ -22,7 +22,11 @@ pub fn Mode.logged(m: Mode) -> str {
         .Stuck => "couldn't copy"
         .NoMic => "no microphone"
         .NoEngine => "speech engine failed"
-        _ => "heard nothing"
+        .NoSound => "digital silence"
+        .Quiet => "too quiet"
+        .LostMic => "microphone went away"
+        .Partial => "microphone went away, copied a part"
+        _ => "no words"
     }
 }
 
@@ -106,16 +110,15 @@ priv fn shown(p: Pill) -> f32 {
 
 priv fn draw(p: Pill, mut v: ui.View<Msg>) {
     let ink = match p.mode {
-        .Stuck | .Problem | .NoMic | .NoEngine => p.look.urgent
         .Done | .Copied => p.look.good
-        _ => p.look.accent
+        m => if m.failed() { p.look.urgent } else { p.look.accent }
     }
     let mood = match p.mode {
         .Loading => Mood.Asleep
         .Listening => Mood.Listening
         .Working => Mood.Writing
         .Done | .Copied => Mood.Done
-        .Stuck | .Problem | .NoMic | .NoEngine => Mood.Rest
+        _ => Mood.Rest
     }
     let since = ((p.now_ns - p.mode_ns) / 1_000_000 % 4000).to_f32() / 1000.0
     let t = if mood == .Rest { 0.0 } else if mood == .Done { since + 0.3 } else { since }
@@ -127,9 +130,13 @@ priv fn draw(p: Pill, mut v: ui.View<Msg>) {
         .Done => "Pasted"
         .Copied => "Copied"
         .Stuck => "Couldn’t copy"
-        .Problem => "Didn’t catch that"
+        .Problem => "Didn’t catch any words"
         .NoMic => "Couldn’t start the mic"
         .NoEngine => "Couldn’t transcribe that"
+        .NoSound => "No sound from the mic"
+        .Quiet => "Didn’t hear anything"
+        .LostMic => "Mic disconnected"
+        .Partial => "Mic disconnected, copied"
     }
     let at = shown(p)
     let body = v.style(ui.Style {
@@ -248,8 +255,7 @@ pub fn Screen.turn(mut s: Screen, most_ms: u64) -> bool needs { ui.WindowHost, s
     if s.still { return true }
     let settled = match s.pill.mode {
         .Done | .Copied => now - s.pill.mode_ns > HOP_NS
-        .Stuck | .Problem | .NoMic | .NoEngine => true
-        _ => false
+        m => m.failed()
     }
     s.still = (!s.pill.up || settled) && s.pill.now_ns - s.pill.moved_ns > MOVE_NS
     s.scene.invalidate()

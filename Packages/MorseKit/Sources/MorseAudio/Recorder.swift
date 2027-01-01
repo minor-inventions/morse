@@ -39,7 +39,7 @@ public final class Recorder: @unchecked Sendable {
 
     private struct Take {
         /// Five ordinary chunks missing from the recording, even after the tail wait.
-        static let gap = 0.5
+        static let gap = Audio.gap
         var samples: [Float] = []
         var resampler: Resampler?
         /// Nil until the source has opened, and again after stop.
@@ -151,7 +151,7 @@ public final class Recorder: @unchecked Sendable {
     }
 
     /// How long without frames a recording counts as stalled.
-    static let stalledAfter = 3.0
+    static let stalledAfter = Audio.stalledAfter
 
     /// `stalledAfter` without frames. Quiet frames
     /// still advance the clock, even when every sample is exactly zero.

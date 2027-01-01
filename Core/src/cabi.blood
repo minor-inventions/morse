@@ -311,7 +311,7 @@ pub fn c_place(allowed: u32, secret: u32, no_field: u32, started: i32, now: i32)
 }
 
 priv fn why_code(why: morse.land.Why) -> u64 {
-    match why { .CopyOnly => 0, .NotAllowed => 1, .Other => 2, .Unknown => 3, .NoField => 4 }
+    match why { .CopyOnly => 0, .NotAllowed => 1, .Other => 2, .Unknown => 3, .NoField => 4, .Partial => 5 }
 }
 
 /// What 16 kHz sound holds: 1 speech, 2 silence, 3 exact zeros, 4 too short. Writes where the talking
@@ -325,3 +325,61 @@ pub fn c_heard(sound: [f32], mut out: [u64]) -> u64 {
     out[2] = h.keep
     match h.holds { .Speech => 1, .Silence => 2, .Nothing => 3, .TooShort => 4 }
 }
+
+/// What to do about an event (0 begin, 1 no microphone, 2 stalled, 3 release, 4 cancel or over, 5 closed, 6 closed
+/// with a hole), first thing in the lowest four bits: 1 open, 2 close, 3 drop, 4 write, 5 write part of it, 6 done.
+/// The caller keeps `state`: the latest take, then what it's doing (0 free, 1 recording, 2 closing, 4 writing,
+/// one more for part of a take).
+@export("morse_text_take")
+pub fn c_take(kind: u32, take: u64, mut state: [u64]) -> u64 {
+    if state.len < 2 { return 0 }
+    let event: morse.take.Event = match kind {
+        0 => .Begin
+        1 => .NoMic
+        2 => .Stalled
+        3 => .Release
+        4 => .Cancel
+        5 => .Closed { hole: false }
+        6 => .Closed { hole: true }
+        _ => return 0
+    }
+    let partial = state[1] & 1 != 0
+    let now: morse.take.State = match state[1] {
+        1 => .Recording
+        2 | 3 => .Closing { partial }
+        4 | 5 => .Writing { partial }
+        _ => .Free
+    }
+    let m = morse.take.Machine { take: state[0], state: now }
+    let out: u64 = 0
+    let shift: u64 = 0
+    for command in m.handle(take, event) {
+        let code: u64 = match command {
+            .Open => 1
+            .Close => 2
+            .Drop => 3
+            .Write { partial: part } => if part { 5 } else { 4 }
+            .Deliver { .. } => 0
+            .Done { .. } => 6
+        }
+        out = out | code << shift
+        shift = shift + 4
+    }
+    state[0] = m.take
+    state[1] = match m.state {
+        .Free => 0
+        .Recording => 1
+        .Closing { partial: part } => if part { 3 } else { 2 }
+        .Writing { partial: part } => if part { 5 } else { 4 }
+        .Landing => 0
+    }
+    out
+}
+
+/// In nanoseconds: how much sound can be missing before a take has a hole in it, then how long without any
+/// before the microphone is gone.
+@export("morse_text_take_gap")
+pub fn c_take_gap() -> u64 { morse.take.GAP_NS }
+
+@export("morse_text_take_stalled")
+pub fn c_take_stalled() -> u64 { morse.take.STALLED_NS }

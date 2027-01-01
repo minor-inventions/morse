@@ -217,7 +217,7 @@ private final class Wire: HTTP {
 
         let job = DictationSession.ReleasedTake(session)
         session.takes.release(take)
-        session.takes.supply(.init(take: job, samples: [], interrupted: false, levels: nil), for: take)
+        session.takes.supply(.init(take: job, samples: [], levels: nil), for: take)
         _ = session.takes.next()
         let cleanup = try #require(session.cleanupForTake(job))
         _ = try await cleanup.preparedForCleanup(sleeper: ManualClock())

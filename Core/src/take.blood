@@ -1,0 +1,140 @@
+namespace morse.take
+
+// One dictation from opening the microphone to its words, or to why there are none. The app says what
+// happened and does what comes back. Only one at a time: the next starts once this one is over.
+
+/// With this much missing from the sound, there may be a hole in what was said.
+pub const GAP_NS: u64 = 500_000_000
+/// After this long without any, even silence, the microphone is gone.
+pub const STALLED_NS: u64 = 3_000_000_000
+
+/// What writing it down came to.
+@derive(Copy, Eq)
+pub enum Got { Words, NoWords, NoSpeech { holds: morse.hear.Holds }, Failed }
+
+/// Everything but `Begin` is about one take, and says which.
+@derive(Copy, Eq)
+pub enum Event {
+    /// The user wants to talk.
+    Begin
+    /// The microphone didn't open.
+    NoMic
+    /// No sound for `STALLED_NS`, or the microphone went away.
+    Stalled
+    /// The user is done talking.
+    Release
+    Cancel
+    /// The microphone is closed. `hole` if `GAP_NS` or more is missing.
+    Closed { hole: bool }
+    Wrote { got: Got }
+    /// The words are where they belong, or nowhere (land.blood).
+    Landed
+}
+
+@derive(Copy, Eq)
+pub enum End {
+    Cancelled
+    NoMic
+    /// Exact zeros: the microphone is muted or blocked.
+    NoSound
+    Quiet
+    NoWords
+    Failed
+    /// The microphone went away, and nothing could be saved.
+    LostMic
+    Landed
+}
+
+@derive(Copy, Eq)
+pub enum Command {
+    Open
+    /// Answer with `Closed`.
+    Close
+    /// Close it and forget the sound.
+    Drop
+    /// Answer with `Wrote`. Part of a take stays on this computer: no provider, no cleanup.
+    Write { partial: bool }
+    /// Answer with `Landed`. Part of a take is only ever copied, never pasted or kept: half a command could do harm.
+    Deliver { partial: bool }
+    Done { end: End }
+}
+
+@derive(Copy, Eq)
+pub enum State {
+    Free
+    Recording
+    Closing { partial: bool }
+    Writing { partial: bool }
+    Landing
+}
+
+@derive(Copy, Eq)
+pub struct Machine {
+    /// The latest take, counted from 1.
+    take: u64 = 0
+    state: State = .Free
+}
+
+/// What to do about `event`, in order. One for a take that's over changes nothing.
+pub fn Machine.handle(mut m: Machine, take: u64, event: Event) -> Vec<Command> {
+    if event == .Begin {
+        if m.state != .Free { return [] }
+        m.take = m.take + 1
+        m.state = .Recording
+        return [.Open]
+    }
+    if take != m.take { return [] }
+    match m.state {
+        .Free => []
+        .Recording => match event {
+            .NoMic => m.end(.NoMic)
+            .Cancel => {
+                m.state = .Free
+                [.Drop, .Done { end: .Cancelled }]
+            }
+            .Release | .Stalled => {
+                m.state = .Closing { partial: event == .Stalled }
+                [.Close]
+            }
+            _ => []
+        }
+        .Closing { partial } => match event {
+            // It can turn out only now that it never opened.
+            .NoMic => m.end(.NoMic)
+            .Cancel => m.end(.Cancelled)
+            .Closed { hole } => {
+                m.state = .Writing { partial: partial || hole }
+                [.Write { partial: partial || hole }]
+            }
+            _ => []
+        }
+        .Writing { partial } => match event {
+            .Cancel => m.end(.Cancelled)
+            .Wrote { got: .Words } => {
+                m.state = .Landing
+                [.Deliver { partial }]
+            }
+            .Wrote { got } => m.end(if partial { .LostMic } else { without_words(got) })
+            _ => []
+        }
+        .Landing => match event {
+            .Cancel => m.end(.Cancelled)
+            .Landed => m.end(.Landed)
+            _ => []
+        }
+    }
+}
+
+priv fn without_words(got: Got) -> End {
+    match got {
+        .NoSpeech { holds: .Nothing } => .NoSound
+        .NoSpeech { .. } => .Quiet
+        .Failed => .Failed
+        _ => .NoWords
+    }
+}
+
+priv fn Machine.end(mut m: Machine, end: End) -> Vec<Command> {
+    m.state = .Free
+    [.Done { end }]
+}

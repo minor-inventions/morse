@@ -84,4 +84,19 @@ import Testing
         #expect(takes.next() == nil)
         #expect(takes.begin() == 4)
     }
+
+    @Test("A microphone that broke off leaves only part of a take, whichever way that was noticed")
+    func partial() {
+        for (stalled, hole) in [(false, false), (true, false), (false, true), (true, true)] {
+            var takes = TakeQueue<String>()
+            #expect(takes.begin() == 1)
+            takes.release(1, stalled: stalled)
+            takes.supply("words", for: 1, hole: hole)
+            #expect(takes.isPartial == (stalled || hole))
+            #expect(takes.next() == "words")
+            #expect(takes.processing == 1)
+            takes.remove(1)
+            #expect(!takes.isPartial && takes.begin() == 2)
+        }
+    }
 }

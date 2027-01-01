@@ -1,4 +1,5 @@
 import MorseContext
+import MorseTextCore
 
 /// One privacy decision shared by the recording and the released job. Leaving a password
 /// field can't undo it.
@@ -26,60 +27,53 @@ public final class TakePrivacy {
     }
 }
 
-/// One take at a time: it records, is released when the key comes up (before the
-/// recorder stops, asynchronously), then runs through the final pipeline. The next take
-/// can start once this one is done.
+/// One take at a time: it records, is released when the key comes up (before the recorder
+/// stops, asynchronously), then runs through the final pipeline. The next take can start once
+/// this one is done. Decided in Core (take.blood), for Omarchy too. This holds what was recorded.
 public struct TakeQueue<Job> {
-    private struct Released {
-        let id: Int
-        var job: Job?
-    }
-    private var released: Released?
-    public private(set) var lastID = 0
-    public private(set) var recording: Int?
-    public private(set) var processing: Int?
-    public var isEmpty: Bool { recording == nil && released == nil }
+    private enum Event: UInt32 { case begin, noMic, stalled, release, cancel, closed, closedWithHole }
+
+    /// Core's, kept here between events: the latest take, and what it's doing.
+    private var machine: [UInt64] = [0, 0]
+    private var job: Job?
 
     public init() {}
 
-    public mutating func begin() -> Int? {
-        guard isEmpty else { return nil }
-        lastID += 1
-        recording = lastID
-        return lastID
+    private mutating func tell(_ event: Event, _ id: Int = 0) -> UInt64 {
+        morse_text_take(event.rawValue, UInt64(id), &machine, machine.count)
     }
 
-    public mutating func release(_ id: Int) {
-        guard recording == id else { return }
-        recording = nil
-        released = Released(id: id)
-    }
+    public var lastID: Int { Int(machine[0]) }
+    public var isEmpty: Bool { machine[1] == 0 }
+    public var recording: Int? { machine[1] == 1 ? lastID : nil }
+    private var closing: Bool { machine[1] == 2 || machine[1] == 3 }
+    private var writing: Bool { machine[1] == 4 || machine[1] == 5 }
+    public var processing: Int? { writing && job == nil ? lastID : nil }
+    /// The microphone broke off, so it's only part of what was said: to copy, never to paste.
+    public var isPartial: Bool { machine[1] == 5 }
 
-    public func awaitingAudio(_ id: Int) -> Bool {
-        processing != id && released?.id == id && released?.job == nil
-    }
+    public mutating func begin() -> Int? { tell(.begin) == 1 ? lastID : nil }
 
-    public mutating func supply(_ job: Job, for id: Int) {
-        guard awaitingAudio(id) else { return }
-        released?.job = job
+    /// `stalled` if the microphone went away, rather than the user being done.
+    public mutating func release(_ id: Int, stalled: Bool = false) { _ = tell(stalled ? .stalled : .release, id) }
+
+    public func awaitingAudio(_ id: Int) -> Bool { closing && id == lastID }
+
+    /// `hole` if some of the sound is missing.
+    public mutating func supply(_ job: Job, for id: Int, hole: Bool = false) {
+        if tell(hole ? .closedWithHole : .closed, id) != 0 { self.job = job }
     }
 
     public mutating func next() -> Job? {
-        guard processing == nil, let released, let job = released.job else { return nil }
-        processing = released.id
-        self.released?.job = nil
+        defer { job = nil }
         return job
     }
 
+    /// It's over, however it ended.
     @discardableResult
     public mutating func remove(_ id: Int) -> Bool {
-        if recording == id {
-            recording = nil
-            return true
-        }
-        guard released?.id == id else { return false }
-        if processing == id { processing = nil }
-        released = nil
+        guard tell(.cancel, id) != 0 else { return false }
+        job = nil
         return true
     }
 }

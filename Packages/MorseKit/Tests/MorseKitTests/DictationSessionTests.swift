@@ -31,7 +31,7 @@ import Testing
         let id = try #require(started)
         let take = DictationSession.ReleasedTake(session)
         session.takes.release(id)
-        session.takes.supply(.init(take: take, samples: [], interrupted: false, levels: nil), for: id)
+        session.takes.supply(.init(take: take, samples: [], levels: nil), for: id)
         let recording = session.takes.next()
         return try #require(recording).take
     }
@@ -286,7 +286,7 @@ import Testing
             let job = try release(session)
             let samples = [Float](repeating: amplitude, count: 16000)
             await session.transcribe(
-                .init(take: job, samples: samples, interrupted: false, levels: TakeLevels(samples)))
+                .init(take: job, samples: samples, levels: TakeLevels(samples)))
             #expect(job.result == (amplitude == 0 ? .digitalSilence : .noWords))
         }
     }
@@ -298,7 +298,7 @@ import Testing
         let job = try release(session)
         let samples: [Float] = [0, 1, -1, 1]
         let recording = DictationSession.Recording(
-            take: job, samples: samples, interrupted: false, levels: TakeLevels(samples))
+            take: job, samples: samples, levels: TakeLevels(samples))
         job.trace.measure("transcribe") {}
         job.trace.measure("sensitive arbitrary label") {}
         job.result = .noWords
@@ -321,7 +321,7 @@ import Testing
         let secret = DictationSession.ReleasedTake(session)
         secret.result = .completed
         _ = secret.privacy.check(current: nil, passwordField: true) { _ in false }
-        await session.diagnose(.init(take: secret, samples: samples, interrupted: false, levels: nil))
+        await session.diagnose(.init(take: secret, samples: samples, levels: nil))
         #expect(store.records.isEmpty)
     }
 }

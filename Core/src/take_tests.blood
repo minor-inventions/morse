@@ -1,0 +1,115 @@
+namespace morse.take
+
+priv fn events() -> Vec<Event> {
+    let out: Vec<Event> = [.Begin, .NoMic, .Stalled, .Release, .Cancel, .Closed { hole: false }, .Closed { hole: true }, .Landed]
+    for got in [Got.Words, .NoWords, .Failed] { out.push(.Wrote { got }) }
+    for holds in [morse.hear.Holds.Speech, .Silence, .Nothing, .TooShort] { out.push(.Wrote { got: .NoSpeech { holds } }) }
+    out
+}
+
+/// What really happened to the take under way, by the events and commands alone.
+@derive(Copy, Eq)
+priv struct World {
+    /// Takes begun.
+    begun: u64 = 0
+    active: bool = false
+    open: bool = false
+    /// Asked to write down, or to deliver, and not done yet.
+    writing: bool = false
+    delivering: bool = false
+    broken: bool = false
+}
+
+/// The promises, whatever the rules are made of.
+priv fn check(before: World, take: u64, event: Event, out: [Command]) -> World {
+    let w = before
+    let mine = take == before.begun && before.active
+    if event == .Begin && !before.active {
+        assert out == [Command.Open]
+        return World { begun: before.begun + 1, active: true, open: true }
+    }
+    // Late news about another take, or a second press, changes nothing.
+    if event == .Begin || !mine {
+        assert out.len == 0
+        return w
+    }
+    if before.open && event == .Stalled { w.broken = true }
+    if !before.open && !before.writing && !before.delivering && event is .Closed { hole: true } { w.broken = true }
+    for command in out {
+        // Nothing comes after the end.
+        assert w.active
+        match command {
+            .Open => assert false
+            .Close => {
+                assert w.open && event is .Release | .Stalled
+                w.open = false
+            }
+            .Drop => {
+                assert w.open && event == .Cancel
+                w.open = false
+            }
+            .Write { partial } => {
+                assert !w.open && event is .Closed { .. } && !w.writing && !w.delivering && partial == w.broken
+                w.writing = true
+            }
+            .Deliver { partial } => {
+                assert w.writing && event == (Event.Wrote { got: .Words }) && partial == w.broken
+                w.writing = false
+                w.delivering = true
+            }
+            .Done { end } => {
+                // The microphone never outlives its take, unless it didn't open at all.
+                assert !w.open || event == .NoMic
+                assert (end == .Cancelled) == (event == .Cancel)
+                assert (end == .NoMic) == (event == .NoMic)
+                assert (end == .Landed) == (event == .Landed && before.delivering)
+                if event is .Wrote { got } { assert before.writing && got != .Words && (end == .LostMic) == w.broken }
+                w = World { begun: w.begun }
+            }
+        }
+    }
+    // A cancel always ends it.
+    if event == .Cancel { assert !w.active }
+    w
+}
+
+test "whatever happens in whatever order, a take keeps its promises" {
+    // Every event for this take, the one before and the one after, from everything that can come about.
+    let seen: Vec<(Machine, World)> = [(Machine {}, World {})]
+    let at: u64 = 0
+    while at < seen.len() {
+        let (m, w) = seen[at]
+        at = at + 1
+        if w.begun > 2 { continue }
+        for event in events() {
+            for take in w.begun.saturating_sub(1)..w.begun + 2 {
+                let next = m
+                let out = next.handle(take, event)
+                let world = check(w, take, event, out.view_of())
+                assert (next.state == .Free) == !world.active && next.take == world.begun
+                let known = false
+                for (a, b) in seen { if a == next && b == world { known = true } }
+                if !known { seen.push((next, world)) }
+            }
+        }
+    }
+    assert seen.len() > 12
+}
+
+test "a take always gets through" {
+    for hole in [false, true] {
+        let m = Machine {}
+        assert m.handle(0, .Begin) == [Command.Open] && m.handle(1, .Release) == [Command.Close]
+        assert m.handle(1, .Closed { hole }) == [Command.Write { partial: hole }]
+        assert m.handle(1, .Wrote { got: .Words }) == [Command.Deliver { partial: hole }]
+        assert m.handle(1, .Landed) == [Command.Done { end: .Landed }]
+        assert m.handle(1, .Begin) == [Command.Open] && m.take == 2
+    }
+}
+
+test "why there are no words" {
+    for (got, end) in [(Got.NoSpeech { holds: .Nothing }, End.NoSound), (.NoSpeech { holds: .Silence }, .Quiet), (.NoSpeech { holds: .TooShort }, .Quiet), (.NoWords, .NoWords), (.Failed, .Failed)] {
+        let m = Machine { take: 4, state: .Writing { partial: false } }
+        assert m.handle(4, .Wrote { got }) == [Command.Done { end }]
+    }
+}
