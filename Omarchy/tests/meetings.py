@@ -43,11 +43,48 @@ class Recording(unittest.TestCase):
         plays["info"]["state"] = "suspended"
         hears["info"]["props"]["application.process.id"] = plays["info"]["props"]["application.process.id"] = os.getpid()
         found = meetings.users([plays, hears])
-        self.assertEqual([(u["mic"], u["plays"]) for u in found["users"]], [(True, False)])
+        self.assertEqual([(u["mic"], u["plays"]) for u in found["users"]], [([78], [])])
         self.assertEqual(found["users"][0]["pids"][:2], [os.getpid(), os.getppid()])
         for name, recording in (("Dictation", False), ("-", True)):
             hears["info"]["props"].update({"application.name": "Morse", "media.name": name})
             self.assertEqual(meetings.users([plays, hears]), {"recording": recording, "users": []})
+
+    def test_notes_end_with_their_own_call_whatever_else_the_browser_plays(self):
+        def nodes(*streams):
+            found = [node(f"Stream/{kind}/Audio", serial) for kind, serial in streams]
+            for n in found:
+                n["info"]["state"] = "running"
+            return found
+        call = meetings.CallSound(333, 77)
+        for streams, now in (([("Input", 78), ("Output", 77), ("Output", 90)], 3), ([("Input", 78), ("Output", 90)], 1),
+                             ([("Input", 91), ("Output", 90)], 0), ([("Output", 77)], 2)):
+            call.look(nodes(*streams))
+            self.assertEqual(call.now, now)
+        for now in (2, 2, 2, 2, 0):
+            call.miss()
+            self.assertEqual(call.now, now)
+        two = meetings.CallSound(333, 77)
+        two.look(nodes(("Input", 78), ("Input", 79), ("Output", 77)))
+        two.look(nodes(("Input", 79)))
+        self.assertEqual(two.now, 0)
+
+    def test_only_one_recording_at_a_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "cohere-nano.gguf").touch()
+            with patch.dict(os.environ, MORSE_HOME=folder, MORSE_MODELS=folder), \
+                    patch.object(meetings, "snapshot", return_value=[node("Audio/Source", 77)]), \
+                    patch.object(meetings, "capture") as capture, patch("builtins.print") as said, \
+                    open(Path(folder) / "recording.lock", "w") as other:
+                meetings.fcntl.flock(other, meetings.fcntl.LOCK_EX)
+                meetings.record(Path(folder) / "meetings", "", "77")
+                capture.assert_not_called()
+                said.assert_called_once_with("busy", flush=True)
+
+    def test_an_accepted_call_must_still_be_the_same_app(self):
+        with patch.object(meetings, "snapshot", return_value=[node("Stream/Output/Audio", 77)]):
+            self.assertEqual(meetings.select("77", "", "", 333)[0], {"call": "77"})
+            with self.assertRaises(ValueError):
+                meetings.select("77", "", "", 334)
 
     def test_gone_or_changed_source_fails_before_recording(self):
         with patch.object(meetings, "snapshot", return_value=[node("Audio/Source", 77)]):

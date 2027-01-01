@@ -44,7 +44,7 @@ on Omarchy's own hook for it by renaming
 `~/.config/omarchy/hooks/pre-refresh-pacman.d/add-custom-repo.sample` to drop `.sample`.
 
 `omarchy default dictation superwhisper` goes back. To remove Morse, run that, then
-`systemctl --user disable --now morse-dictation` and `sudo pacman -R morse`. Your settings,
+`systemctl --user disable --now morse-dictation morse-calls` and `sudo pacman -R morse`. Your settings,
 models and meetings stay.
 
 ## Build from source
@@ -119,7 +119,9 @@ at first. A notification then asks once per call, about five seconds in. **Take 
 recording the call and the microphone you dictate with, and stops and transcribes by itself when the call
 ends. Get permission first. Morse finds calls by which apps use a microphone and, while one does, by the
 titles of your windows. It doesn't keep either. In a browser, the call's tab has to be in front when it
-starts. If the call app reopens its sound, for example for other headphones, the recording ends there and is saved.
+starts. Morse
+records only the sound that was playing when it asked. If that isn't clear, or your microphone isn't connected, you pick.
+If the call app reopens its sound, for example for other headphones, the recording ends there and is saved.
 
 Or start by hand:
 
@@ -146,7 +148,7 @@ Or start by hand:
 Morse uses private temporary audio files until transcription finishes. A failure can lose the take.
 Only timestamped transcripts, notes and summaries persist, as plain text in owner-only JSON files under
 `$XDG_STATE_HOME/morse/meetings` (normally `~/.local/state/morse/meetings`). They survive uninstall.
-Detection runs only while choosing sources. There is no speaker recognition or automatic recording.
+Detection runs only while choosing sources, or in the background if you asked to be asked. There is no speaker recognition or automatic recording.
 
 To try a fresh build from the Omarchy directory with the installed speech model, run
 `MORSE_HOME="$PWD/.build/out" MORSE_MODEL="$HOME/.local/share/morse/cohere-nano.gguf" desktop/morse meetings`.

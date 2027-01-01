@@ -13,12 +13,52 @@ test "a call is told from other windows" {
 }
 
 test "a browser's sound comes from a helper, and the call goes on behind another tab" {
-    let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":true,\"plays\":true,\"pids\":[12,11,10]},{\"pid\":50,\"mic\":true,\"plays\":false,\"pids\":[50]}]}")?
+    let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":[7],\"plays\":[8],\"pids\":[12,11,10]},{\"pid\":50,\"mic\":[9],\"plays\":[],\"pids\":[50]}]}")?
     let meet = [Client { class: "chromium", title: "Meet – abc-defg-hij", pid: 10 }]
     let seen = sightings(users, meet, [0; 3])
     assert seen[1].mic && seen[1].plays && seen[1].pid == 12 && seen[0].pid == 0 && seen[2].pid == 0
     let other = [Client { class: "chromium", title: "Mail", pid: 10 }]
     assert sightings(users, other, [0; 3])[1].pid == 0 && sightings(users, other, [0, 12, 0])[1].pid == 12
+}
+
+test "with a call in each of two browsers, an offer stays with its own" {
+    let calls = [Client { class: "chromium", title: "Meet – abc-defg-hij", pid: 10 }, Client { class: "firefox", title: "Meet – xyz", pid: 11 }]
+    let two = Users { users: [User { pid: 11, pids: [11], plays: [3] }, User { pid: 10, pids: [10], mic: [1], plays: [2] }] }
+    assert sightings(two, calls, [0; 3])[1].pid == 10
+    let both = Users { users: [User { pid: 10, pids: [10], mic: [1], plays: [2] }, User { pid: 11, pids: [11], mic: [4], plays: [3] }] }
+    assert sightings(both, calls, [0, 10, 0])[1].pid == 10 && sightings(both, calls, [0, 11, 0])[1].pid == 11
+}
+
+test "a yes records the call's own sound, or asks which it is" {
+    let w = Watch {}
+    let _ = w.look(in_meet(true, true), false, 1_000)
+    let _ = w.look(in_meet(true, true), false, 6_000)
+    // Joining chimes, music starts in another tab, and the call goes on.
+    w.narrow(Users { users: [User { pid: 12, plays: [20, 21] }, User { pid: 13, plays: [30] }] }, true)
+    assert w.target() == "12:0"
+    w.narrow(Users { users: [User { pid: 12, plays: [20, 22] }, User { pid: 13, plays: [30] }] }, false)
+    assert w.target() == "12:20"
+    w.narrow(Users { users: [User { pid: 12, plays: [22] }] }, false)
+    assert w.target() == "12:0"
+}
+
+test "the window starts only with the right sound and microphone" {
+    let c = ui.Color.srgb(10, 20, 30, 1.0)
+    let b = Book { theme: Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }, dir: "", adapter: "" }
+    b.sources = [
+        AudioSource { id: "20", label: "Chromium", mic: false, pid: 12 }, AudioSource { id: "22", label: "Chromium", mic: false, pid: 12 },
+        AudioSource { id: "5", label: "Built-in", mic: true, name: "built-in" }, AudioSource { id: "6", label: "Headset", mic: true, name: "headset" },
+    ]
+    for (take, playing, preferred, system, call, mic) in [
+        (12i64, 20i64, "headset", "built-in", "20", "6"), (12, 20, "", "built-in", "20", "5"),
+        (12, 20, "unplugged", "built-in", "", ""), (12, 20, "", "", "", ""), (12, 0, "headset", "built-in", "", ""), (13, 20, "headset", "built-in", "", ""),
+    ] {
+        b.take = take
+        b.playing = playing
+        b.action = .None
+        b.take_call(preferred, system)
+        assert b.chosen.call == call && b.chosen.mic == mic && (b.action is .Start) == !call.is_empty() && (b.take != 0) == !call.is_empty()
+    }
 }
 
 priv fn in_meet(mic: bool, plays: bool) -> [Seen; 3] { [Seen {}, Seen { mic, plays, pid: 12 }, Seen {}] }

@@ -28,7 +28,7 @@ priv enum BookAction {
 @derive(Copy, Eq)
 priv enum Stage { Idle, Connecting, Recording, Ended, Writing, Closing, Summarizing }
 
-priv struct Book {
+struct Book {
     buddy: Buddy = Buddy {}
     theme: Look
     dir: str
@@ -51,6 +51,8 @@ priv struct Book {
     action: BookAction = .None
     /// The call the user said yes to, by its process. It stops by itself.
     take: i64 = 0
+    /// The stream that call plays, or 0 if it has several.
+    playing: i64 = 0
     /// Whether Morse asks when a call starts. Nothing if it can't here.
     offers: Option<bool> = .None
 }
@@ -272,19 +274,20 @@ priv fn apply_sources(mut b: Book, raw: str) {
     }
 }
 
-/// Starts on the call the user said yes to, with the microphone they dictate with, or else the system's.
-priv fn Book.take_call(mut b: Book, system: str) needs { std.sys.Fs, std.sys.Env } {
-    let mine = current_preferences().mic
+/// Starts on the call the user said yes to, with the microphone they dictate with. If either isn't certain, the
+/// user picks: a guess could record something else.
+fn Book.take_call(mut b: Book, preferred: str, system: str) {
+    let wanted = if preferred.is_empty() { system } else { preferred }
     b.chosen = Sources {}
     for source in b.sources {
-        if !source.mic && source.pid == b.take { b.chosen.call = source.id.clone() }
-        if source.mic && (source.name == mine || b.chosen.mic.is_empty() && source.name == system) { b.chosen.mic = source.id.clone() }
+        if !source.mic && source.pid == b.take && source.id == "${b.playing}" { b.chosen.call = source.id.clone() }
+        if source.mic && source.name == wanted { b.chosen.mic = source.id.clone() }
     }
-    if b.chosen.call.is_empty() {
-        b.take = 0
-        b.chosen = Sources {}
-        b.notice = "That call isn’t making sound any longer. Choose audio to record."
-    } else { b.action = .Start }
+    if !b.chosen.call.is_empty() && !b.chosen.mic.is_empty() { b.action = .Start; return }
+    b.notice = if b.chosen.call.is_empty() { "Morse can’t tell which sound is the call’s. Choose it, then start." }
+        else { "The microphone you dictate with isn’t connected. Choose one, then start." }
+    b.take = 0
+    b.chosen = Sources {}
 }
 
 priv fn show_meeting(mut b: Book, name: str) needs { std.sys.Fs } {
@@ -491,7 +494,8 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         b.names = saved_meetings(b.dir)
         b.offset = 0
         show_meeting(mut b, lines[lines.len() - 1])
-    } else if discarded { b.notice = "Recording discarded." }
+    } else if messages.contains("busy\n") { b.notice = "Morse is already recording in another window." }
+    else if discarded { b.notice = "Recording discarded." }
     else if messages.contains("writing") { b.notice = "Transcription failed. Audio was discarded." }
     else { b.notice = "Check the speech model and refresh your audio sources." }
     true
@@ -527,8 +531,8 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
     0
 }
 
-/// `take` is the process of a call to record right away, or 0.
-pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, take: i64) -> Option<u64>
+/// `take` is a call to record right away, as its process and stream (`Watch.target`), or empty.
+pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, take: str) -> Option<u64>
     needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let state = std.sys.Env.var("XDG_STATE_HOME") ?? "$home/.local/state"
     let dir = "$state/morse/meetings"
@@ -536,7 +540,11 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
     let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
     new_page(mut b)
-    b.take = take
+    let wanted = take.split(":")
+    if wanted.len() == 2 {
+        b.take = std.num.parse_i64(wanted[0]) catch { _ => 0i64 }
+        b.playing = std.num.parse_i64(wanted[1]) catch { _ => 0i64 }
+    }
     let able = out_text("systemctl", ["--user", "is-enabled", CALLS]).trim()
     if able == "enabled" || able == "disabled" { b.offers = .Some(able == "enabled") }
     let models = std.sys.Env.var("MORSE_MODELS") ?? app
@@ -563,7 +571,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
                 let raw = pending.join_ok()
                 if b.action is .None {
                     apply_sources(mut b, raw)
-                    if b.take != 0 { b.take_call(out_text("pactl", ["get-default-source"]).trim()) }
+                    if b.take != 0 { b.take_call(current_preferences().mic, out_text("pactl", ["get-default-source"]).trim()) }
                 }
             }
             if !open { break }

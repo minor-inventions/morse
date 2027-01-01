@@ -82,7 +82,7 @@ def family(pid):
 
 
 def users(nodes):
-    """Who uses a microphone or plays sound now, and whether Morse is recording a meeting. Never the sound itself."""
+    """Who uses a microphone or plays sound now, by stream, and whether Morse is recording a meeting. Never the sound."""
     found, recording = {}, False
     for node in nodes:
         if node.get("type") != "PipeWire:Interface:Node":
@@ -95,8 +95,8 @@ def users(nodes):
         if props.get("application.name") == "Morse":
             recording = recording or props.get("media.name") != "Dictation"
         elif info.get("state") == "running":
-            user = found.setdefault(pid, {"pid": pid, "mic": False, "plays": False})
-            user["mic" if kind == "Stream/Input/Audio" else "plays"] = True
+            user = found.setdefault(pid, {"pid": pid, "mic": [], "plays": []})
+            user["mic" if kind == "Stream/Input/Audio" else "plays"].append(props.get("object.serial") or 0)
     return {"recording": recording, "users": [dict(u, pids=family(u["pid"])) for u in found.values()]}
 
 
@@ -105,12 +105,14 @@ def snapshot():
     return json.loads(data)
 
 
-def select(call, mic, follow=""):
+def select(call, mic, follow="", pid=0):
     nodes = snapshot()
     offered = {(s["id"], s["mic"]): s for s in sources(nodes)}
     chosen = {k: v for k, v in (("call", call), ("mic", mic)) if v}
     if not chosen or any((v, k == "mic") not in offered for k, v in chosen.items()):
         raise ValueError("Source unavailable")
+    if pid and offered.get((call, False), {}).get("pid") != pid:
+        raise ValueError("Not the call the user said yes to")
     if call and mic and offered[call, False].get("follow", "") != follow:
         raise ValueError("Call input changed")
     monitor = None
@@ -192,18 +194,39 @@ class MuteGate:
         return bytes(skip) + chunk[skip:]
 
 
-def report_sound(pid, done):
-    """Says when the call starts or stops using its microphone (1) or playing (2), so the window knows it's over."""
-    last = None
-    while not done.wait(2):
-        try:
-            mine = [u for u in users(snapshot())["users"] if u["pid"] == pid]
-        except (OSError, ValueError, subprocess.SubprocessError):
-            continue
-        now = sum((1 if u["mic"] else 0) + (2 if u["plays"] else 0) for u in mine)
-        if now != last:
-            print(f"sound {now}", flush=True)
-            last = now
+class CallSound:
+    """Whether the call the user said yes to still uses a microphone (1) or plays (2), so its end can end the notes.
+    It follows that call's own streams: another tab shares its process. `capture` does the telling."""
+    def __init__(self, pid, plays):
+        self.pid, self.plays = pid, plays
+        self.mic = None
+        self.now = 3
+        self.failed = 0
+        self.done = threading.Event()
+
+    def look(self, nodes):
+        mine = [u for u in users(nodes)["users"] if u["pid"] == self.pid]
+        mics = {serial for u in mine for serial in u["mic"]}
+        if self.mic is None:
+            # With two, one is another tab's, and mustn't keep the notes going.
+            self.mic = mics if len(mics) == 1 else set()
+        self.failed = 0
+        self.now = (1 if self.mic & mics else 0) + (2 if any(self.plays in u["plays"] for u in mine) else 0)
+
+    def miss(self):
+        # Not knowing for long can't keep a microphone on.
+        self.failed += 1
+        if self.failed >= 5:
+            self.now = 0
+
+    def watch(self):
+        while True:
+            try:
+                self.look(snapshot())
+            except (OSError, ValueError, subprocess.SubprocessError):
+                self.miss()
+            if self.done.wait(2):
+                return
 
 
 def capture(chosen, audio, follow, monitor, pid=0):
@@ -212,10 +235,11 @@ def capture(chosen, audio, follow, monitor, pid=0):
     decoder = codecs.getincrementaldecoder("utf8")()
     pending = ""
     with ExitStack() as stack:
+        sound, told = None, None
         if pid:
-            done = threading.Event()
-            stack.callback(done.set)
-            threading.Thread(target=report_sound, args=(pid, done), daemon=True).start()
+            sound = CallSound(pid, int(chosen["call"]))
+            stack.callback(sound.done.set)
+            threading.Thread(target=sound.watch, daemon=True).start()
         events = stack.enter_context(selectors.DefaultSelector())
         events.register(sys.stdin, selectors.EVENT_READ, None)
         if follow:
@@ -240,6 +264,9 @@ def capture(chosen, audio, follow, monitor, pid=0):
         while True:
             if not ready and time.monotonic() > deadline:
                 raise TimeoutError
+            if sound and sound.now != told:
+                told = sound.now
+                print(f"sound {told}", flush=True)
             for key, _ in events.select(0.25):
                 if key.data is None:
                     command = sys.stdin.buffer.raw.readline()
@@ -298,12 +325,21 @@ def record(root, call, mic, follow="", pid=0):
     env.setdefault("MORSE_MODEL", str(Path(os.environ.get("MORSE_MODELS", home)) / "cohere-nano.gguf"))
     if not Path(env["MORSE_MODEL"]).is_file():
         raise FileNotFoundError
-    chosen, monitor = select(call, mic, follow)
+    pid = int(pid)
+    chosen, monitor = select(call, mic, follow, pid)
     began = datetime.now()
     with ExitStack() as stack:
         audio = {side: stack.enter_context(tempfile.TemporaryFile()) for side in chosen}
-        if not capture(chosen, audio, follow if monitor is not None else "", monitor, int(pid)):
-            return
+        root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        # One recording at a time, whichever window started it.
+        with open(root.parent / "recording.lock", "w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("busy", flush=True)
+                return
+            if not capture(chosen, audio, follow if monitor is not None else "", monitor, pid):
+                return
         print("writing", flush=True)
         tracks = {}
         for side, f in audio.items():
