@@ -83,7 +83,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-20 makepkg pacman-package-manager fakeroot libarchive-tools \
-            libwayland-dev libxkbcommon-dev libxcb-randr0-dev libharfbuzz-dev libfontconfig-dev fonts-dejavu-core
+            libwayland-dev libxkbcommon-dev libxcb-randr0-dev libharfbuzz-dev libfontconfig-dev fonts-dejavu-core \
+            libvulkan1 mesa-vulkan-drivers # The runner has no GPU: Mesa draws the launch test on the CPU.
       - name: Test, build and launch the extracted package with synthetic data
         env:
           BETA: ${{ needs.decide.outputs.beta }}
