@@ -26,11 +26,11 @@ test "keys mean what they mean on the Mac, even when they're read late" {
     assert ends([(0, "down"), (1500, "toggle")]) == ([End.Finished], false)
 }
 
-test "old presses and broken lines are skipped, and half a line waits" {
+test "broken lines are skipped, and half a line waits" {
     let raw = std.bytes.of_str("4242\ndown 1000000\nup 1000000\nnonsense\ndown x\ntoggle 9000000\nca")
     let (keys, seen) = presses(raw, 5, 50_000_000_000, 9_500_000_000)
-    assert keys.len() == 2 && keys[0].key == .Up && keys[1].key == .Toggle
-    assert keys[1].at_ns == 49_500_000_000
+    assert keys.len() == 3 && keys[0].key == .Down && keys[1].key == .Up && keys[2].key == .Toggle
+    assert keys[2].at_ns == 49_500_000_000
     assert seen == raw.len() - 2
 }
 
@@ -169,4 +169,59 @@ test "a completed edit belongs only to the original prose window" {
     assert t.for_window("page", .Some(Front { address: "term", class: "foot" })) == t.raw
     assert t.for_window("page", .Some(Front { address: "page", class: "Code" })) == t.raw
     assert t.for_window("page", .None) == t.raw
+}
+
+/// The rules after `batches`, each read on its own.
+priv fn replay(batches: Vec<Vec<Pressed>>) -> (Vec<End>, morse.key.Machine) {
+    let order = Order {}
+    let machine = rules()
+    let out: Vec<End> = []
+    for batch in batches {
+        for p in order.sort(batch) { if tell(mut machine, event(p.key), p.at_ns) is .Some(end) { out.push(end.by) } }
+    }
+    (out, machine)
+}
+
+test "a release or cancel that overtakes its press still counts" {
+    let down = Pressed { key: .Down, at_ns: 10_000_000_000 }
+    let up = Pressed { key: .Up, at_ns: 10_900_000_000 }
+    let cancel = Pressed { key: .Cancel, at_ns: 10_900_000_000 }
+    for early in [up, cancel] {
+        let (_, together) = replay([[early, down]])
+        let (_, apart) = replay([[early], [down]])
+        assert !together.listening() && !apart.listening()
+    }
+    // A tap still starts it, and the next tap ends it.
+    let soon = Pressed { key: .Up, at_ns: 10_100_000_000 }
+    let (_, tapped) = replay([[soon], [down]])
+    assert tapped.hands_free()
+    let (ended, again) = replay([[soon], [down], [Pressed { key: .Down, at_ns: 15_000_000_000 }, Pressed { key: .Up, at_ns: 15_100_000_000 }]])
+    assert ended == [End.Finished] && !again.listening()
+}
+
+test "only a recent press opens the microphone after Morse was busy" {
+    let first = Pressed { key: .Toggle, at_ns: 10_000_000_000 }
+    let (_, one) = replay([[first]])
+    assert !stale(one, 11_900_000_000) && stale(one, 12_500_000_000)
+    let (_, two) = replay([[first, Pressed { key: .Toggle, at_ns: 11_500_000_000 }]])
+    assert !two.listening()
+}
+
+test "talking as the time runs out keeps it listening, and cancel then cancels" {
+    let due = 10_000_000_000 + morse.key.SILENCE_NS
+    for end in [(Key.Cancel, End.Cancelled), (Key.Toggle, End.Finished)] {
+        let (_, m) = replay([[Pressed { key: .Toggle, at_ns: 10_000_000_000 }]])
+        let checked: u64 = 0
+        report_sound(mut m, tone(1, 0.05), mut checked, due + 1)
+        let .Some(got) = tell(mut m, event(end.0), due + 1) else { assert false }
+        assert got.by == end.1 && !m.listening()
+    }
+    // A bump in a quiet second isn't talking, however little of it is new.
+    let (_, m) = replay([[Pressed { key: .Toggle, at_ns: 10_000_000_000 }]])
+    let sound = tone(2, 0.0)
+    for _ in 0..RATE / 50 { sound.push(0.02) }
+    let checked = 2 * RATE
+    report_sound(mut m, sound, mut checked, due + 1)
+    let .Some(got) = tell(mut m, .Tick, due + 1) else { assert false }
+    assert got.by == .Finished
 }

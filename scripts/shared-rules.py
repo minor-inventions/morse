@@ -56,9 +56,13 @@ def main() -> int:
         return 0
     sources = ROOT / "Packages/MorseKit/Sources"
     files = {str(path.relative_to(ROOT)) for path in sources.rglob("*.swift")}
-    # Nothing to compare with in the change that adds the list, or without the main branch here.
-    main = subprocess.run(["git", "show", "origin/main:Core/swift.txt"], cwd=ROOT, capture_output=True, text=True, check=False)
-    found = problems((ROOT / "Core/swift.txt").read_text(), files, main.stdout if main.returncode == 0 else "")
+    def git(*args: str) -> str:
+        """Nothing without the main branch here."""
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False).stdout
+
+    # The change that adds the list compares with the Swift already on main.
+    before = git("show", "origin/main:Core/swift.txt") or OLD + "\n" + git("ls-tree", "-r", "--name-only", "origin/main", "Packages/MorseKit/Sources")
+    found = problems((ROOT / "Core/swift.txt").read_text(), files, before if before.strip() != OLD else "")
     for line in found:
         print(line)
     return 1 if found else 0

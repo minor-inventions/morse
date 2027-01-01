@@ -15,10 +15,63 @@ pub struct Keys {
     /// How much of the file has been read.
     priv seen: u64 = 0
     priv waiting: Vec<Pressed> = []
+    priv order: Order = Order {}
 }
 
-/// A press older than this, from while Morse was busy, is forgotten: nobody still expects it to listen.
+/// Each shortcut runs its own `morse`, so on a busy computer a release can get here before its press.
+/// When the latest of each happened.
+pub struct Order { down_ns: u64 = 0, up_ns: u64 = 0, cancel_ns: u64 = 0 }
+
+/// `fresh` as it happened, allowing for what already came too early.
+pub fn Order.sort(mut o: Order, fresh: Vec<Pressed>) -> Vec<Pressed> {
+    let sorted: Vec<Pressed> = []
+    for p in fresh {
+        let before: Vec<Pressed> = []
+        let after: Vec<Pressed> = []
+        for q in sorted { if q.at_ns <= p.at_ns { before.push(q) } else { after.push(q) } }
+        before.push(p)
+        for q in after { before.push(q) }
+        sorted = move before
+    }
+    let out: Vec<Pressed> = []
+    for p in sorted {
+        match p.key {
+            .Down => {
+                if p.at_ns < o.cancel_ns { continue }
+                out.push(p)
+                o.down_ns = std.num.max<u64>(o.down_ns, p.at_ns)
+                // Its release came first and did nothing, so it has to come again.
+                if p.at_ns < o.up_ns { out.push(Pressed { key: .Up, at_ns: o.up_ns }) }
+            }
+            .Up => {
+                // A later press already stood in for it.
+                if p.at_ns < o.down_ns { continue }
+                o.up_ns = p.at_ns
+                out.push(p)
+            }
+            .Cancel => {
+                o.cancel_ns = std.num.max<u64>(o.cancel_ns, p.at_ns)
+                out.push(p)
+            }
+            .Toggle => if p.at_ns >= o.cancel_ns { out.push(p) }
+            .Quit => out.push(p)
+        }
+    }
+    out
+}
+
+/// A press older than this, from while Morse was busy, no longer opens the microphone: nobody still expects it to.
 priv const STALE_NS: u64 = 2_000_000_000
+
+/// Whether the rules want to listen because of a press that's too old. Every press is replayed first, so
+/// one that already ended a take still ends it.
+pub fn stale(m: morse.key.Machine, now_ns: u64) -> bool {
+    match m.state {
+        .Pressing { since, .. } | .Holding { since, .. } => since + STALE_NS < now_ns
+        .HandsFree { heard } | .Stopping { heard, .. } => heard + STALE_NS < now_ns
+        _ => false
+    }
+}
 
 priv fn keys_path() -> Option<str> needs { std.sys.Env } {
     let .Some(run) = std.sys.Env.var_non_empty("XDG_RUNTIME_DIR") else { return .None }
@@ -66,7 +119,7 @@ pub fn Keys.next(mut k: Keys) -> Option<Pressed> needs { std.sys.Fs, std.sys.Clo
         if bytes is .Some(raw) {
             let (fresh, seen) = presses(raw.view_of(), k.seen, std.sys.Clock.now(), std.sys.Clock.wall().ns)
             k.seen = seen
-            for p in fresh { k.waiting.push(p) }
+            for p in k.order.sort(fresh) { k.waiting.push(p) }
         }
     }
     try k.waiting.remove(0)
@@ -93,7 +146,6 @@ pub fn presses(raw: [u8], seen: u64, now_ns: u64, wall_ns: i64) -> (Vec<Pressed>
         let wall_us = (wall_ns / 1000).to_u64()
         // If the computer's clock was set back, now is the best guess.
         let ago = if at_us < wall_us { (wall_us - at_us) * 1000 } else { 0 }
-        if ago > STALE_NS && (key == .Down || key == .Toggle) { continue }
         out.push(Pressed { key, at_ns: now_ns - std.num.min<u64>(ago, now_ns) })
     }
     (out, from)
