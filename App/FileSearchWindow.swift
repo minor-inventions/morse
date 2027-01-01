@@ -131,6 +131,7 @@ private struct SearchResults: View {
                     // Typing Japanese or Chinese, they choose a spelling.
                     if (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true { return .ignored }
                     finder.handle(key.key == .upArrow ? .up : .down)
+                    if finder.picked { opensWhenListed = nil }
                     if let line = finder.chosenLine {
                         AccessibilityNotification.Announcement(line.aloud).post()
                     } else if apps.indices.contains(finder.chosen) {
