@@ -7,6 +7,7 @@ whose commit passed the checks in the merge queue; a stable release only from a 
 checks passed on that commit (exit status)."""
 import base64
 from datetime import datetime, timezone
+import hashlib
 import html
 import itertools
 import json
@@ -182,8 +183,7 @@ def publish(folder, version, build, github=gh, track="beta", notes=""):
     released = released_version(stable)
     if parse_version(released) >= parse_version(version.split("-")[0]):
         raise ValueError(f"Morse {released} is already out, so this beta can't become it")
-    github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}",
-           "--prerelease", "--latest=false", "--notes", notes or f"Morse {version}", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
+    upload(github, f"v{version}", f"Morse {version}", notes, [folder / "Morse.dmg", folder / "appcast.xml"], prerelease=True)
     # A feed outage must never free a published tag for a different binary.
     advance_feed(github, xml, version, sha, path)
 
@@ -292,13 +292,59 @@ def download(item):
 
 
 def existing(tag, github=gh):
-    """The release at this tag, or None. A failed read raises; it never looks like "not there"."""
-    try:
-        return json.loads(github("release", "view", tag, "--repo", REPO, "--json", "isDraft,isPrerelease,assets"))
-    except subprocess.CalledProcessError as error:
-        if b"release not found" not in (error.stderr or b""):
-            raise
-        return None
+    """The release at this tag, or its draft, or None. Lists them all, because `gh release view`
+    can say "not found" when reading a draft failed."""
+    lines = github("api", f"repos/{REPO}/releases?per_page=100", "--paginate",
+                   "--jq", ".[] | {id, tag_name, draft, prerelease, assets: [.assets[] | {name, state, digest}]}")
+    found = [release for release in map(json.loads, lines.splitlines()) if release["tag_name"] == tag]
+    published = [release for release in found if not release["draft"]]
+    if not published and len(found) > 1:
+        raise ValueError(f"More than one draft of {tag}. Delete them, never a published release, and run this again")
+    return next(iter(published or found), None)
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def matches(found, files, prerelease, draft=False):
+    return (bool(found) and found["draft"] in (False, draft) and found["prerelease"] == prerelease
+            and {a["name"]: a.get("digest") for a in found["assets"]}
+            == {p.name: "sha256:" + digest(p) for p in files})
+
+
+def different(tag):
+    return ValueError(f"Refusing to replace {tag}: its files differ. If it is an unfinished draft, "
+                      "delete the draft and run this again. Never delete a published release")
+
+
+def upload(github, tag, title, notes, files, prerelease=False, latest=False):
+    """Publish exactly these files at this tag, or finish doing so. They go up as a draft first:
+    when `gh release create` loses the answer to its last step, it deletes the release, even one
+    that went live. From then on it's that one release by id: a tag can have other drafts."""
+    found = existing(tag, github)
+    if found is None:
+        refs = json.loads(github("api", f"repos/{REPO}/git/matching-refs/tags/{tag}"))
+        if any(ref["ref"] == f"refs/tags/{tag}" for ref in refs):
+            raise ValueError(f"{tag} was published and lost its release. Never reuse it: ship a later beta, or a later stable version")
+        github("release", "create", tag, "--repo", REPO, "--draft", *(["--prerelease"] if prerelease else []),
+               "--title", title, "--notes", notes or title, *map(str, files))
+        for seconds in range(6):  # a new draft can take a moment to be listed
+            time.sleep(seconds)
+            found = existing(tag, github)
+            if found:
+                break
+    if not matches(found, files, prerelease, draft=True):
+        raise different(tag)
+    if found["draft"]:
+        release = f"repos/{REPO}/releases/{found['id']}"
+        try:
+            github("api", release, "--method", "PATCH", "-F", "draft=false", "-f", f"make_latest={str(latest).lower()}")
+        except subprocess.CalledProcessError:
+            if json.loads(github("api", release))["draft"]:
+                raise
+        if not matches(json.loads(github("api", release)), files, prerelease):
+            raise different(tag)
 
 
 def promote(folder, version, build, notes, github=gh):
@@ -308,19 +354,18 @@ def promote(folder, version, build, notes, github=gh):
     require_requested_run()
     xml = validate_stable(folder, version, build)
     release = existing(f"v{version}", github)
-    if release is not None:
-        assets = {asset["name"]: asset["size"] for asset in release["assets"]}
+    if release is not None and not release["draft"]:
+        assets = {asset["name"]: asset["digest"] for asset in release["assets"]}
         published = github("release", "download", f"v{version}", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
-        if (release["isDraft"] or release["isPrerelease"] or download(published) != download(xml)
-                or assets.get("Morse.dmg") != (folder / "Morse.dmg").stat().st_size):
+        if (release["prerelease"] or download(published) != download(xml)
+                or assets.get("Morse.dmg") != "sha256:" + digest(folder / "Morse.dmg")):
             raise ValueError(f"Morse {version} is already out, but not as these files")
         print(f"Morse {version} was already published")
         return
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
     if build_number(stable) >= build_number(xml):
         raise ValueError("The stable release is already at this build or newer")
-    github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}", "--latest",
-           "--notes", notes.strip() or f"Morse {version}", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
+    upload(github, f"v{version}", f"Morse {version}", notes.strip(), [folder / "Morse.dmg", folder / "appcast.xml"], latest=True)
 
 
 if __name__ == "__main__":

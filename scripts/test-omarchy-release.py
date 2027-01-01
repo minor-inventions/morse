@@ -25,20 +25,12 @@ class Releases(unittest.TestCase):
                 linux.tag(version, "beta")
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name)
         self.version = "0.4.1-beta.695"
         self.commit = "a" * 40
         self.uploads = {}
         self.drafts = set()
         self.lost = None  # a command GitHub carries out, but whose answer never arrives
-        for name in linux.filenames(self.version):
-            (self.folder / name).write_bytes(name.encode())
-        self.meta = linux.manifest(self.folder, self.version, self.commit)
-        (self.folder / "manifest.json").write_text(json.dumps(self.meta))
-        for name in [*linux.filenames(self.version), "manifest.json"]:
-            (self.folder / (name + ".sig")).write_bytes(b"sig")
+        self.build(self.version)
 
     def github(self, *args, payload=None, token=None):
         if args[:2] == ("release", "create"):
@@ -48,23 +40,24 @@ class Releases(unittest.TestCase):
             self.uploads[args[2]] = {Path(x).name: Path(x).read_bytes() for x in args if x.startswith("/")}
             self.drafts.add(args[2])
             return b""
-        if args[:2] == ("release", "edit"):
-            self.assertIn("--draft=false", args)
-            self.assertIn("--latest=false", args)
-            self.drafts.remove(args[2])
-            if self.lost == "edit":
-                self.lost = None
-                raise subprocess.CalledProcessError(1, "gh", stderr=b"HTTP 502")
-            return b""
-        if args[:2] == ("release", "view"):
-            if args[2] not in self.uploads:
-                raise subprocess.CalledProcessError(1, "gh", stderr=b"release not found")
-            return json.dumps(dict(isDraft=args[2] in self.drafts, isPrerelease="-beta." in args[2],
-                assets=[dict(name=k, digest="sha256:" + hashlib.sha256(v).hexdigest())
-                        for k, v in self.uploads[args[2]].items()])).encode()
         self.assertEqual(args[0], "api")
         if self.lost == "refs":
             raise subprocess.CalledProcessError(1, "gh", stderr=b"HTTP 502")
+        if "/releases" in args[1]:
+            releases = [dict(id=n, tag_name=name, draft=name in self.drafts, prerelease="-beta." in name, assets=[
+                            dict(name=k, state="uploaded" if v else "starter", digest="sha256:" + hashlib.sha256(v).hexdigest())
+                            for k, v in files.items()]) for n, (name, files) in enumerate(self.uploads.items())]
+            if "/releases?" in args[1]:
+                return b"".join(json.dumps(release).encode() + b"\n" for release in releases)
+            release = releases[int(args[1].rsplit("/", 1)[1])]
+            if "PATCH" in args:
+                self.assertIn("draft=false", args)
+                self.assertIn("make_latest=false", args)
+                self.drafts.remove(release["tag_name"])
+                if self.lost == "publish":
+                    self.lost = None
+                    raise subprocess.CalledProcessError(1, "gh", stderr=b"HTTP 502")
+            return json.dumps(release).encode()
         prefix = args[1].split("/git/matching-refs/tags/")[1]
         return json.dumps([{"ref": "refs/tags/" + t} for t in self.uploads
                            if t.startswith(prefix) and t not in self.drafts]).encode()
@@ -95,7 +88,6 @@ class Releases(unittest.TestCase):
         (self.folder / "manifest.json").write_text(json.dumps(self.meta))
         for name in [*linux.filenames(version), "manifest.json"]:
             (self.folder / (name + ".sig")).write_bytes(b"sig")
-        return self.folder, self.meta
 
     def test_stable_closes_its_version_to_later_betas(self):
         self.offer("beta")
@@ -110,9 +102,7 @@ class Releases(unittest.TestCase):
 
     def test_lost_publish_answer_keeps_the_release(self):
         for channel in ("beta", "stable"):
-            self.lost = "edit"
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.offer(channel)
+            self.lost = "publish"
             self.offer(channel)
         self.assertFalse(self.drafts)
 
@@ -131,14 +121,17 @@ class Releases(unittest.TestCase):
 
     def test_rebuild_over_an_incomplete_beta_draft_says_what_to_do(self):
         name = "omarchy-v" + self.version
-        self.uploads[name] = {"morse.db": b"db"}
+        whole = {asset: b"x" for asset in linux.assets(self.version)}
         self.drafts.add(name)
         env = dict(RELEASES_TOKEN="token", SIGNING_KEY="key", BETA=self.version, COMMIT=self.commit, PROMOTE="",
                    RUNNER_TEMP=str(self.folder), SIGNING_PUBLIC_KEY="key", SIGNING_FINGERPRINT="A" * 40)
         with patch.dict(os.environ, env), patch.object(linux, "plan", return_value=(self.version, self.commit)), \
-                patch.object(mac, "gh", self.github), patch("sys.argv", ["omarchy_release.py", "publish"]), \
-                self.assertRaisesRegex(ValueError, "delete the draft"):
-            linux.main()
+                patch.object(mac, "gh", self.github), patch("sys.argv", ["omarchy_release.py", "publish"]):
+            # A file GitHub never received, and one it only reserved a name for.
+            for files in ({"morse.db": b"db"}, whole | {"morse.db.sig": b""}):
+                self.uploads[name] = files
+                with patch.dict(os.environ, env), self.assertRaisesRegex(ValueError, "delete the draft"):
+                    linux.main()
 
     def test_draft_beta_cannot_be_promoted(self):
         self.offer("beta")
