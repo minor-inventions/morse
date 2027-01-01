@@ -134,6 +134,8 @@ pub struct Watch {
     own: Vec<Own> = [Own {}, Own {}, Own {}]
     meeting: morse.call.Machine = morse.call.Machine {}
     opening_ms: u64 = 0
+    /// Calls that started while a window was opening, which nobody was asked about.
+    missed: [bool; 3] = [false; 3]
     /// What a yes would record: the streams of the call as it was offered.
     certain: Certain = Certain {}
     habits: Vec<Habit> = []
@@ -227,6 +229,7 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
         let seen = sighting(free, windows, app, w.heard, w.played, call is .On { .. }, mut w.own[app])
         let said = call.look(seen.mic, seen.plays, false, now_ms)
         w.calls[app] = call
+        if said == .Some(.Started) { w.missed[app] = w.meeting.state is .Opening { .. } }
         if said is .Some(n) { news.push(if n == .Started { .Started { id: app + 1, by_itself: false } } else { .Ended { id: app + 1 } }) }
         // Once it's over, none of its streams starts another.
         if said == .Some(.Ended) {
@@ -240,12 +243,12 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
     for u in users.users { for p in u.plays { if !has(w.played, p) { w.played.push(p) } } }
     // The window records, so what it does is told here as it's seen.
     match w.meeting.state {
-        .Opening { call, .. } => if recording { news.push(.Opened { ok: true }) } else if now_ms >= w.opening_ms + OPENS_MS {
+        .Opening { .. } => if recording { news.push(.Opened { ok: true }) } else if now_ms >= w.opening_ms + OPENS_MS {
             news.push(.Opened { ok: false })
-            // Another call may have started meanwhile.
-            for a in 0u64..3 { if a + 1 != call && w.calls[a] is .On { .. } { news.push(.Started { id: a + 1, by_itself: false }) } }
+            for a in 0u64..3 { if w.missed[a] && w.calls[a] is .On { .. } { news.push(.Started { id: a + 1, by_itself: false }) } }
         }
-        .Recording { .. } => if !recording { news.push(.Stop) }
+        // Over before anything that started since.
+        .Recording { .. } => if !recording { for c in w.tell(.Stop, now_ms) { out.push(c) } }
         _ => if recording {
             // Started by hand, so there's nothing left to open.
             for c in w.tell(.Record, now_ms) { if c != .Open { out.push(c) } }

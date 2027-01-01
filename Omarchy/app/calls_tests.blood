@@ -302,6 +302,25 @@ test "a recording that never opened doesn't hide the next call" {
     assert asked == [morse.call.Command.Offer { id: 1 }]
 }
 
+test "a failed start asks again about nothing that was declined, and a stop comes before the next call" {
+    let zoom = Client { class: "zoom", title: "Zoom Meeting", pid: 150 }
+    let both = Users { users: [user(12, [7], [8]), user(50, [40], [41])] }
+    let w = offered([8])
+    let _ = w.tell(.No, 7_000)
+    let _ = w.look(both, [meet(12), zoom.clone()], 8_000)
+    assert w.look(both, [meet(12), zoom.clone()], 13_000) == [morse.call.Command.Offer { id: 1 }]
+    let _ = w.tell(.Record, 14_000)
+    for i in 8u64..40 { assert w.look(both, [meet(12), zoom.clone()], i * 2_000).is_empty() }
+    // A recording by hand ends in the same look that a call is sure.
+    let hand = Watch {}
+    let on = in_meet()
+    on.recording = true
+    let _ = hand.look(on, [meet(12)], 1_000)
+    assert hand.meeting.state is .Recording { .. }
+    let asked = hand.look(in_meet(), [meet(12)], 6_000)
+    assert asked.len() != 0 && asked[asked.len() - 1] == (morse.call.Command.Offer { id: 2 })
+}
+
 test "another app's microphone takes nothing from a call" {
     let zoom = Client { class: "zoom", title: "Zoom Meeting", pid: 150 }
     let w = Watch {}
