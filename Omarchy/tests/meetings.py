@@ -28,6 +28,15 @@ class Recording(unittest.TestCase):
             {"id": "77", "label": "App", "mic": False},
         ])
 
+    def test_a_browser_that_listens_may_be_in_a_call_but_its_mute_is_unknown(self):
+        # As Chromium shows up in a call.
+        plays, hears = node("Stream/Output/Audio", 77), node("Stream/Input/Audio", 78)
+        plays["info"]["props"]["application.name"] = "Chromium"
+        hears["info"]["props"]["application.name"] = "Chromium input"
+        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False, "call": True}])
+        hears["info"]["props"]["application.process.id"] = 334
+        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False}])
+
     def test_gone_or_changed_source_fails_before_recording(self):
         with patch.object(meetings, "snapshot", return_value=[node("Audio/Source", 77)]):
             for call, mic in [("77", ""), ("78", "77"), ("", "")]:

@@ -32,6 +32,15 @@ def paired(nodes, props):
             return inputs[0]
 
 
+def listens(nodes, props):
+    """Whether the app playing this also uses a microphone. Chromium records as "Chromium input", and a mute on
+    the page never gets here, so this is only a hint: `paired` decides whose mute to follow."""
+    pid = props.get("application.process.id")
+    used = ((n.get("info") or {}).get("props", {}) for n in nodes if n.get("type") == "PipeWire:Interface:Node")
+    return pid is not None and any(
+        p.get("media.class") == "Stream/Input/Audio" and p.get("application.process.id") == pid for p in used)
+
+
 def sources(nodes):
     choices = []
     for node in nodes:
@@ -50,7 +59,7 @@ def sources(nodes):
                 companion = paired(nodes, props)
                 if companion:
                     choice["follow"] = str(companion["info"]["props"]["object.serial"])
-                if companion or props.get("media.role") in {"Communication", "Phone"}:
+                if companion or listens(nodes, props) or props.get("media.role") in {"Communication", "Phone"}:
                     choice["call"] = True
             choices.append(choice)
     return choices
