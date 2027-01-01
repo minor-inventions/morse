@@ -1,0 +1,95 @@
+/// Offers to take notes when a call starts. It only runs if the user turned that on, sleeps until an app uses
+/// a microphone, and looks at who uses sound, never at the sound. When to offer is decided in Core (call.blood).
+namespace morse_omarchy
+
+@derive(std.Json)
+pub struct User { pid: i64, pids: Vec<i64> = [], mic: bool = false, plays: bool = false }
+
+@derive(std.Json)
+pub struct Users { recording: bool = false, users: Vec<User> = [] }
+
+@derive(std.Json)
+pub struct Client { class: str = "", title: str = "", pid: i64 = 0 }
+
+/// The meeting apps Morse knows, as on the Mac. Their place here is how Core knows a call.
+pub const APPS: [str; 3] = ["Zoom", "Google Meet", "Microsoft Teams"]
+
+/// Which one a window shows, by its place in `APPS`, if any. A web app has its address for a class.
+pub fn meeting_app(c: Client) -> Option<u64> {
+    let class = std.text.lower(c.class)
+    if class == "zoom" || class.contains("zoom.us__wc") || c.title.contains("Zoom Meeting") || c.title.contains("Zoom Webinar") { return .Some(0) }
+    // Its first page is called "Google Meet", a call "Meet – " and its name.
+    if class.contains("meet.google.com") || c.title.starts_with("Meet – ") || c.title.starts_with("Meet - ") { return .Some(1) }
+    if class.contains("teams.microsoft.com") || class.contains("teams.live.com") || class.contains("teams-for-linux") || c.title.contains("| Microsoft Teams") { return .Some(2) }
+    .None
+}
+
+/// One of `APPS`, as it uses sound now.
+@derive(Copy)
+pub struct Seen { mic: bool = false, plays: bool = false, pid: i64 = 0 }
+
+/// `going` is which were in a call already: another tab can hide the page, and the call goes on.
+pub fn sightings(users: Users, windows: [Client], going: [i64; 3]) -> [Seen; 3] {
+    let out: [Seen; 3] = [Seen {}; 3]
+    for user in users.users {
+        for app in 0u64..3 {
+            let here = going[app] == user.pid
+            for w in windows {
+                if here { break }
+                for pid in user.pids { if pid == w.pid && meeting_app(w) == .Some(app) { here = true } }
+            }
+            if !here { continue }
+            out[app] = Seen { mic: out[app].mic || user.mic, plays: out[app].plays || user.plays, pid: user.pid }
+        }
+    }
+    out
+}
+
+priv const LOOK_NS: u64 = 2_000_000_000
+/// A recording not under way by then never opened.
+priv const OPENS_MS: u64 = 30_000
+
+/// Everything between one look and the next. Nothing here touches the desktop.
+pub struct Watch {
+    calls: [morse.call.Call; 3] = [morse.call.Call.None; 3]
+    pids: [i64; 3] = [0; 3]
+    meeting: morse.call.Machine = morse.call.Machine {}
+    opening_ms: u64 = 0
+}
+
+/// Whether there's something to keep looking at.
+pub fn Watch.busy(w: Watch) -> bool {
+    for c in w.calls { if c != .None { return true } }
+    w.meeting.state != .Idle
+}
+
+/// What the offer, the window and this look at the sound come to.
+pub fn Watch.look(mut w: Watch, seen: [Seen; 3], recording: bool, now_ms: u64) -> Vec<morse.call.Command> {
+    let out: Vec<morse.call.Command> = []
+    let news: Vec<morse.call.Event> = []
+    for app in 0u64..3 {
+        let call = w.calls[app]
+        let said = call.look(seen[app].mic, seen[app].plays, false, now_ms)
+        w.calls[app] = call
+        if seen[app].pid != 0 { w.pids[app] = seen[app].pid }
+        if said is .Some(n) { news.push(if n == .Started { .Started { id: app + 1, by_itself: false } } else { .Ended { id: app + 1 } }) }
+        if call == .None { w.pids[app] = 0 }
+    }
+    // The window records, so what it does is told here as it's seen.
+    match w.meeting.state {
+        .Opening { .. } => if recording { news.push(.Opened { ok: true }) } else if now_ms >= w.opening_ms + OPENS_MS { news.push(.Opened { ok: false }) }
+        .Recording { .. } => if !recording { news.push(.Stop) }
+        _ => if recording {
+            // Started by hand.
+            out.append(w.tell(.Record, now_ms))
+            out.append(w.tell(.Opened { ok: true }, now_ms))
+        }
+    }
+    for event in news { out.append(w.tell(event, now_ms)) }
+    out
+}
+
+pub fn Watch.tell(mut w: Watch, event: morse.call.Event, now_ms: u64) -> Vec<morse.call.Command> {
+    if event == .Record { w.opening_ms = now_ms }
+    w.meeting.handle(event, now_ms)
+}

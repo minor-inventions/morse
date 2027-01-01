@@ -55,7 +55,10 @@ def sources(nodes):
         name = props.get("node.description" if mic else "application.name") or props.get("node.name")
         if name:
             choice = {"id": str(serial), "label": " ".join(name.split())[:40], "mic": mic}
-            if not mic:
+            if mic:
+                choice["name"] = props.get("node.name") or ""
+            else:
+                choice["pid"] = props.get("application.process.id") or 0
                 companion = paired(nodes, props)
                 if companion:
                     choice["follow"] = str(companion["info"]["props"]["object.serial"])
@@ -63,6 +66,37 @@ def sources(nodes):
                     choice["call"] = True
             choices.append(choice)
     return choices
+
+
+def family(pid):
+    """A browser plays sound from a helper: its window belongs to a process above."""
+    pids = []
+    while pid and pid > 1 and pid not in pids:
+        pids.append(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return pids
+
+
+def users(nodes):
+    """Who uses a microphone or plays sound now, and whether Morse is recording a meeting. Never the sound itself."""
+    found, recording = {}, False
+    for node in nodes:
+        if node.get("type") != "PipeWire:Interface:Node":
+            continue
+        info = node.get("info") or {}
+        props = info.get("props", {})
+        kind, pid = props.get("media.class"), props.get("application.process.id")
+        if kind not in ("Stream/Input/Audio", "Stream/Output/Audio") or not isinstance(pid, int):
+            continue
+        if props.get("application.name") == "Morse":
+            recording = recording or props.get("media.name") != "Dictation"
+        elif info.get("state") == "running":
+            user = found.setdefault(pid, {"pid": pid, "mic": False, "plays": False})
+            user["mic" if kind == "Stream/Input/Audio" else "plays"] = True
+    return {"recording": recording, "users": [dict(u, pids=family(u["pid"])) for u in found.values()]}
 
 
 def snapshot():
@@ -302,6 +336,8 @@ if __name__ == "__main__":
     try:
         if sys.argv[1] == "sources":
             print(json.dumps(sources(snapshot())))
+        elif sys.argv[1] == "users":
+            print(json.dumps(users(snapshot())))
         elif sys.argv[1] == "summary":
             print(summarize(app_home(), sys.stdin.read()))
         elif sys.argv[1] == "record":

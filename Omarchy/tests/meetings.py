@@ -24,8 +24,8 @@ class Recording(unittest.TestCase):
     def test_never_offers_a_whole_output_or_window_title(self):
         nodes = [node("Audio/Sink", 22), node("Audio/Source", 53), node("Stream/Output/Audio", 77)]
         self.assertEqual(meetings.sources(nodes), [
-            {"id": "53", "label": "test", "mic": True},
-            {"id": "77", "label": "App", "mic": False},
+            {"id": "53", "label": "test", "mic": True, "name": "test"},
+            {"id": "77", "label": "App", "mic": False, "pid": 333},
         ])
 
     def test_a_browser_that_listens_may_be_in_a_call_but_its_mute_is_unknown(self):
@@ -33,9 +33,21 @@ class Recording(unittest.TestCase):
         plays, hears = node("Stream/Output/Audio", 77), node("Stream/Input/Audio", 78)
         plays["info"]["props"]["application.name"] = "Chromium"
         hears["info"]["props"]["application.name"] = "Chromium input"
-        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False, "call": True}])
+        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False, "pid": 333, "call": True}])
         hears["info"]["props"]["application.process.id"] = 334
-        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False}])
+        self.assertEqual(meetings.sources([plays, hears]), [{"id": "77", "label": "Chromium", "mic": False, "pid": 333}])
+
+    def test_who_uses_the_sound_leaves_out_morse_and_what_is_paused(self):
+        plays, hears = node("Stream/Output/Audio", 77), node("Stream/Input/Audio", 78)
+        hears["info"]["state"] = "running"
+        plays["info"]["state"] = "suspended"
+        hears["info"]["props"]["application.process.id"] = plays["info"]["props"]["application.process.id"] = os.getpid()
+        found = meetings.users([plays, hears])
+        self.assertEqual([(u["mic"], u["plays"]) for u in found["users"]], [(True, False)])
+        self.assertEqual(found["users"][0]["pids"][:2], [os.getpid(), os.getppid()])
+        for name, recording in (("Dictation", False), ("-", True)):
+            hears["info"]["props"].update({"application.name": "Morse", "media.name": name})
+            self.assertEqual(meetings.users([plays, hears]), {"recording": recording, "users": []})
 
     def test_gone_or_changed_source_fails_before_recording(self):
         with patch.object(meetings, "snapshot", return_value=[node("Audio/Source", 77)]):
