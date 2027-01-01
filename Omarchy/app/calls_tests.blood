@@ -39,7 +39,8 @@ test "with several streams, only all of them together are the call" {
     let _ = sighting(Users { users: [user(12, [7, 70], [8, 30])] }, [meet(12)], MEET, mut own)
     // Muted, which can let go of the microphone, or the other tab's is off.
     assert sighting(Users { users: [user(12, [], [8, 30])] }, [], MEET, mut own).plays
-    let over = sighting(Users { users: [user(12, [70], [30])] }, [], MEET, mut own)
+    // The page can still be there once it's over.
+    let over = sighting(Users { users: [user(12, [70], [30])] }, [meet(12)], MEET, mut own)
     assert !over.mic && !over.plays
 }
 
@@ -93,7 +94,7 @@ test "one offer for a call, and none while a meeting is recorded" {
     // Started by hand before the offer was answered: a yes that comes late opens nothing.
     let hand = offered([8])
     assert hand.look(on, [], 8_000) == [morse.call.Command.Withdraw]
-    assert hand.accept(2, .Some(on)) is .None
+    assert hand.accept(2, true) is .None
     // A window that never recorded doesn't keep the next call from being offered.
     let stuck = offered([8])
     let _ = stuck.tell(.Record, 7_000)
@@ -105,7 +106,18 @@ test "one offer for a call, and none while a meeting is recorded" {
 priv fn yes(mut w: Watch, later: Vec<User>) -> Option<str> {
     let now = Users {}
     for u in later { now = Users { users: [u.clone()] }; let _ = w.look(now, [meet(12)], 8_000) }
-    w.accept(2, .Some(now))
+    w.accept(2, true)
+}
+
+test "a browser with both Meet and Teams open is asked about once" {
+    let teams = Client { class: "chromium", title: "Calendar | Microsoft Teams", pid: 112 }
+    let both = Watch {}
+    let asked: u64 = 0
+    for t in [1_000u64, 3_000, 5_000, 7_000, 9_000] { asked += both.look(in_meet(), [meet(12), teams.clone()], t).len() }
+    assert asked == 1
+    let later = offered([8])
+    let _ = later.tell(.No, 7_000)
+    for t in [9_000u64, 11_000, 13_000, 15_000, 17_000] { assert later.look(in_meet(), [teams.clone()], t).is_empty() }
 }
 
 test "a yes records by itself only what was certain all along" {
@@ -123,9 +135,22 @@ test "a yes records by itself only what was certain all along" {
     let early = Watch {}
     let _ = early.look(Users { users: [user(12, [7], [8, 30])] }, [meet(12)], 1_000)
     for t in [3_000u64, 5_000, 7_000, 9_000, 11_000, 13_000] { let _ = early.look(Users { users: [user(12, [7], [30])] }, [meet(12)], t) }
-    assert early.accept(2, .Some(Users { users: [user(12, [7], [30])] })) == .Some("12:0:0")
+    assert early.accept(2, true) == .Some("12:0:0")
+    // One in the place of the other, with a gap or without, before it asked.
+    for gap in [false, true] {
+        let w = Watch {}
+        let _ = w.look(in_meet(), [meet(12)], 1_000)
+        if gap { let _ = w.look(Users { users: [user(12, [7], [])] }, [meet(12)], 2_000) }
+        for t in [3_000u64, 5_000, 7_000, 9_000, 11_000, 13_000] { let _ = w.look(Users { users: [user(12, [7], [30])] }, [meet(12)], t) }
+        assert w.accept(2, true) == .Some("12:0:0")
+    }
+    // Alone in the call at first.
+    let alone = Watch {}
+    let _ = alone.look(Users { users: [user(12, [7], [])] }, [meet(12)], 1_000)
+    for t in [3_000u64, 5_000, 7_000, 9_000] { let _ = alone.look(in_meet(), [meet(12)], t) }
+    assert alone.accept(2, true) == .Some("12:8:7")
     // It couldn't be told, or it was asked about Meet and Zoom came on meanwhile.
-    assert sure.accept(2, .None) == .Some("12:0:0") && sure.accept(1, .Some(in_meet())) is .None
+    assert sure.accept(2, false) == .Some("12:0:0") && sure.accept(1, true) is .None
 }
 
 test "an answer is read whenever it comes" {

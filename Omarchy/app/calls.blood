@@ -50,8 +50,14 @@ priv fn shows(windows: [Client], user: User, app: u64) -> bool {
     false
 }
 
-/// How a call goes on: by its own streams, even when another tab hides its page. If it reopened them, its page
-/// has to be in front to tell.
+/// Whether `now` has any that weren't in `own`.
+priv fn fresh(own: [i64], now: [i64]) -> bool {
+    for n in now { if !has(own, n) { return true } }
+    false
+}
+
+/// How a call goes on: by its own streams, even when another tab hides its page. If it reopened them, they are new
+/// and its page has to be in front to tell.
 pub fn sighting(users: Users, windows: [Client], app: u64, mut own: Own) -> Seen {
     let found = Seen {}
     for user in users.users {
@@ -59,7 +65,7 @@ pub fn sighting(users: Users, windows: [Client], app: u64, mut own: Own) -> Seen
         let now = Seen { mic: still(own.mic, user.mic), plays: still(own.plays, user.plays), pid: user.pid }
         if now.mic || now.plays { return now }
         if !shows(windows, user, app) { continue }
-        if !user.mic.is_empty() && !user.plays.is_empty() {
+        if fresh(own.mic, user.mic) && fresh(own.plays, user.plays) {
             own = Own { pid: user.pid, mic: user.mic.clone(), plays: user.plays.clone() }
             return Seen { mic: true, plays: true, pid: user.pid }
         }
@@ -80,6 +86,21 @@ priv const OPENS_MS: u64 = 30_000
 @derive(Copy, Eq)
 pub struct Certain { plays: i64 = 0, mic: i64 = 0 }
 
+/// What a process used since it began to listen. Any change or gap could be another tab, so from then on it takes
+/// the user to tell, until it stops listening.
+@derive(Copy)
+pub struct Habit { pid: i64, first: Certain, sure: bool = true }
+
+pub fn habit(before: [Habit], user: User) -> Habit {
+    let now = Certain { plays: only(user.plays), mic: only(user.mic) }
+    let e = Habit { pid: user.pid, first: now }
+    for b in before { if b.pid == user.pid { e = b } }
+    // Nobody else may have made a sound yet.
+    if e.first.plays == 0 { e.first.plays = now.plays }
+    if now.mic == 0 || user.plays.len() > 1 || now != e.first { e.sure = false }
+    e
+}
+
 /// Everything between one look and the next. Nothing here touches the desktop.
 pub struct Watch {
     calls: [morse.call.Call; 3] = [morse.call.Call.None; 3]
@@ -88,8 +109,7 @@ pub struct Watch {
     opening_ms: u64 = 0
     /// What a yes would record: the streams of the call as it was offered.
     certain: Certain = Certain {}
-    /// Processes that used several streams since they began to listen. From then on, one that's left says nothing.
-    mixed: Vec<i64> = []
+    habits: Vec<Habit> = []
 }
 
 /// Whether there's something to keep looking at.
@@ -102,16 +122,21 @@ pub fn Watch.busy(w: Watch) -> bool {
 pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) -> Vec<morse.call.Command> {
     let recording = users.recording
     let before = w.meeting.state
-    let mixed: Vec<i64> = []
-    for u in users.users {
-        if !u.mic.is_empty() && (has(w.mixed, u.pid) || u.mic.len() > 1 || u.plays.len() > 1) { mixed.push(u.pid) }
-    }
-    w.mixed = mixed
+    let habits: Vec<Habit> = []
+    for u in users.users { if !u.mic.is_empty() { habits.push(habit(w.habits, u)) } }
+    w.habits = habits
     let out: Vec<morse.call.Command> = []
     let news: Vec<morse.call.Event> = []
     for app in 0u64..3 {
         let call = w.calls[app]
-        let seen = sighting(users, windows, app, mut w.own[app])
+        // One browser's sound is one call, whatever else its windows show.
+        let free = Users {}
+        for u in users.users {
+            let taken = false
+            for other in 0u64..3 { if other != app && w.own[other].pid == u.pid { taken = true } }
+            if !taken { free.users.push(u.clone()) }
+        }
+        let seen = sighting(free, windows, app, mut w.own[app])
         let said = call.look(seen.mic, seen.plays, false, now_ms)
         w.calls[app] = call
         if said is .Some(n) { news.push(if n == .Started { .Started { id: app + 1, by_itself: false } } else { .Ended { id: app + 1 } }) }
@@ -128,7 +153,7 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
         }
     }
     for event in news { for c in w.tell(event, now_ms) { out.push(c) } }
-    if w.meeting.state is .Offered { id } && before != w.meeting.state { w.certain = w.streams(users, id) }
+    if w.meeting.state is .Offered { id } && before != w.meeting.state { w.certain = w.streams(id) }
     out
 }
 
@@ -137,22 +162,17 @@ pub fn Watch.tell(mut w: Watch, event: morse.call.Event, now_ms: u64) -> Vec<mor
     w.meeting.handle(event, now_ms)
 }
 
-priv fn Watch.streams(w: Watch, users: Users, id: u64) -> Certain {
-    let pid = w.own[id - 1].pid
-    for user in users.users {
-        if user.pid != pid || has(w.mixed, pid) { continue }
-        let c = Certain { plays: only(user.plays), mic: only(user.mic) }
-        if c.plays != 0 && c.mic != 0 { return c }
-    }
+priv fn Watch.streams(w: Watch, id: u64) -> Certain {
+    for e in w.habits { if e.pid == w.own[id - 1].pid && e.sure && e.first.plays != 0 { return e.first } }
     Certain {}
 }
 
 /// A yes to call `id`, and what the window should record: its process and streams, or 0 for those if the user has
 /// to pick. That's whenever they weren't certain from the start until now.
-/// Nothing if that call isn't on offer any longer. `users` is who uses sound now, if that could be told.
-pub fn Watch.accept(w: Watch, id: u64, users: Option<Users>) -> Option<str> {
+/// Nothing if that call isn't on offer any longer. `looked` is whether the last look could tell.
+pub fn Watch.accept(w: Watch, id: u64, looked: bool) -> Option<str> {
     if !(w.meeting.state == (morse.call.State.Offered { id })) { return .None }
-    let now = if users is .Some(u) { w.streams(u, id) } else { Certain {} }
+    let now = if looked { w.streams(id) } else { Certain {} }
     if now != w.certain { now = Certain {} }
     .Some("${w.own[id - 1].pid}:${now.plays}:${now.mic}")
 }
@@ -286,7 +306,7 @@ pub fn watch_calls() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Clock }
                 for c in w.look(users, windows, now_ms) { todo.push(c) }
                 if w.busy() { next_ms = now_ms + LOOK_MS }
             }
-            if said == .Take && asked_id != 0 && w.accept(asked_id, found) is .Some(to) {
+            if said == .Take && asked_id != 0 && w.accept(asked_id, found is .Some(_)) is .Some(to) {
                 target = to
                 for c in w.tell(.Record, now_ms) { todo.push(c) }
             }
