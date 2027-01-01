@@ -94,10 +94,10 @@ class Recording(unittest.TestCase):
         self.assertTrue(loud.due(32))
         self.assertFalse(loud.due(90))
         # In pieces shorter than what's judged, and never one side's with the other's.
-        loud.hear("mic", talk[:1601])
-        loud.hear("call", talk[:1599])
+        loud.hear("mic", talk[:1600])
+        loud.hear("call", talk[:1600])
         self.assertFalse(loud.due(100))
-        loud.hear("mic", talk[1601:])
+        loud.hear("mic", talk[1600:])
         self.assertTrue(loud.due(100))
         # It pauses just before a piece is whole, and quietly fills it up much later.
         loud.hear("mic", talk[:3072])
