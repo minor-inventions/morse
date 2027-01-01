@@ -218,7 +218,7 @@ private struct MarkBurst: View {
                         Capsule()
                             .frame(width: 1.6, height: 4 * pose.spark)
                             .offset(y: -pose.radius)
-                            .rotationEffect(.degrees(Double(i) * 60 + 30))
+                            .rotationEffect(.degrees(Double(i % 3) * 32 + (i < 3 ? 58 : 238)))
                     }
                     .opacity(pose.spark)
                 }
@@ -226,6 +226,7 @@ private struct MarkBurst: View {
             .foregroundStyle(Look.capsule)
             .frame(width: Look.Space.x32, height: Look.Space.x32)
         }
+        .frame(width: Look.Space.x32, height: Look.Space.x32)
         .task(id: at) {
             let elapsed = Date.now.timeIntervalSince(at)
             let pose = Pill.Meet.MarkReaction(emphasis: emphasis, elapsed: elapsed, reduced: reduced)

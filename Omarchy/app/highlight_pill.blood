@@ -26,7 +26,7 @@ priv fn bookmark(mut c: ui.canvas.Ctx, ink: ui.Color, pose: morse.highlight.Reac
     let spark = pose.spark.to_f32()
     let pen = ui.canvas.StrokeStyle { ink: ink.with_alpha(spark), width: 1.6, caps: ui.CAP_ROUND }
     for i in 0u64..6 {
-        let angle = i.to_f32() * 1.04719755
+        let angle = (i % 3).to_f32() * 0.56 - 0.56 + (i / 3).to_f32() * 3.14159265
         let x = std.f32.cos(angle)
         let y = std.f32.sin(angle)
         let inner = pose.radius.to_f32() - 1.6 * spark
@@ -111,9 +111,8 @@ pub fn draw_highlight_pill(b: Book, mut v: ui.View<BookAction>) {
         v.describe_label(if b.live.saved { "Note saved. $status" } else if b.live.ink != 0 { "Marked. $status" } else { status })
         v.describe_live_polite()
         v.text_box("clock", if tip.is_empty() { clock.clone() } else { tip.clone() }, .Fill, .Hug, text)
-        let pose = morse.highlight.reaction(b.live.ink, b.live.mark_age(), b.buddy.reduced)
         meeting_icon(mut v, "highlight", "Mark this moment", .Highlight, if b.live.ink == 0 { t.accent } else { t.bg },
-            fill, radius, .Highlight, pose)
+            fill, radius, .Highlight, b.live.pose)
         meeting_icon(mut v, "quick", "Quick note", if b.live.saved { .Check } else { .Note }, if b.live.saved { t.good } else { t.ink }, soft, radius, .Quick)
         if voice {
             meeting_icon(mut v, "voice", if b.live.voicing { "Finish voice note" } else { "Voice note" },

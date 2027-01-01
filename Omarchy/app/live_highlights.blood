@@ -7,6 +7,7 @@ struct LiveHighlights {
     previous: str = ""
     now: u64 = 0
     ink: u64 = 0
+    pose: morse.highlight.Reaction = morse.highlight.Reaction {}
     saved: bool = false
     until: u64 = 0
     voicing: bool = false
@@ -18,8 +19,10 @@ struct LiveHighlights {
     revision: u64 = 0
 }
 
-fn LiveHighlights.mark_age(h: LiveHighlights) -> u64 {
-    h.now.saturating_sub(h.machine.last)
+fn LiveHighlights.animate_mark(mut h: LiveHighlights, reduced: bool) -> bool {
+    let previous = h.pose
+    h.pose = morse.highlight.reaction(h.ink, h.now.saturating_sub(h.machine.last), reduced)
+    h.pose != previous
 }
 
 fn LiveHighlights.react(mut h: LiveHighlights, move action: BookAction) {

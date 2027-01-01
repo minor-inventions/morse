@@ -34,7 +34,7 @@ pub fn reaction(strength: u64, elapsed: u64, reduced: bool) -> Reaction {
         dy: (2.5 + 1.5 * energy) * (drop - 1.0) + 1.3 * hit - (0.6 + 1.2 * energy) * back,
         lean: (0.045 + 0.24 * energy) * (hit - 0.5 * back),
         spark: burst * (0.52 + 0.48 * energy),
-        radius: 9.0 + 4.0 * ease(elapsed, 40, 320),
+        radius: 11.7 + 2.1 * ease(elapsed, 40, 185),
     }
 }
 

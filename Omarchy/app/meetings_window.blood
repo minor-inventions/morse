@@ -603,6 +603,7 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
             b.live.ink = if name == "mark-single" { 250 } else { 990 }
             b.live.machine.last = b.live.now - 130
         }
+        let _ = b.live.animate_mark(b.buddy.reduced)
         if name == "quick-note" {
             b.live.react(.Quick)
             b.live.react(.EditNote { value: "Ask Sam about the launch email." })
