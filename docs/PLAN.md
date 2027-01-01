@@ -10,8 +10,8 @@ Morse is for dictation and meeting notes, with search over what's on the compute
 Assistant (Ask Morse, Do it, chat, drawings, calendar changes) is gone from the Mac app:
 neither Sree nor Savi used it much, and it was the largest part of the app.
 [Why, and what would change that](../.out-of-scope/assistant.md). [SCOPE.md](../SCOPE.md) says
-what is being built. Search opens from the Assistant's old shortcut, in its own window. A small launcher
-panel that also finds past meetings is next.
+what is being built. Search opens from the Assistant's old shortcut, in its own window. It also finds
+past meetings.
 
 ## Status, 2026-12-30
 

@@ -70,6 +70,7 @@ struct MeetingsPage: View {
                     .padding(.horizontal, inset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .modifier(GoesToLine(meeting: meeting, line: notes.line, visit: notes.visit))
             }
         }
         .font(Look.body)
@@ -250,7 +251,9 @@ private struct MeetingDetail: View {
             Hairline()
             Text("Transcript").font(Look.section).accessibilityAddTraits(.isHeader)
             LazyVStack(alignment: .leading, spacing: Look.Space.x12) {
-                ForEach(Array(meeting.transcript.enumerated()), id: \.offset) { _, line in
+                ForEach(meeting.transcript.indices.map { TranscriptLine(index: $0) }) { place in
+                    let line = meeting.transcript[place.index]
+                    let found = place.index == notes.line
                     VStack(alignment: .leading, spacing: Look.Space.x2) {
                         HStack(spacing: Look.Space.x6) {
                             Text(line.speaker).font(Look.bodyStrong)
@@ -260,6 +263,45 @@ private struct MeetingDetail: View {
                         Text(line.text).font(Look.reading).lineSpacing(Look.readingLeading).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .background {
+                        if found {
+                            RoundedRectangle(cornerRadius: Look.Radius.sm).fill(Look.selected)
+                                .padding(-Look.Space.x6)
+                        }
+                    }
+                    .accessibilityAddTraits(found ? .isSelected : [])
+                }
+            }
+        }
+    }
+}
+
+/// A line of the transcript, to scroll to. The page numbers other lines too.
+private struct TranscriptLine: Identifiable {
+    let index: Int
+    var id: String { "line \(index)" }
+}
+
+/// Scrolls to the line a search found.
+private struct GoesToLine: ViewModifier {
+    let meeting: Meeting?
+    let line: Int?
+    let visit: Int
+
+    private struct Place: Equatable {
+        let meeting: Meeting.ID?
+        let line: Int?
+        let visit: Int
+    }
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { scroll in
+            content.task(id: Place(meeting: meeting?.id, line: line, visit: visit)) {
+                guard let meeting, let line, meeting.transcript.indices.contains(line) else { return }
+                // Lines are laid out as they come into view, so the first try can land short of it.
+                for _ in 0..<3 {
+                    scroll.scrollTo(TranscriptLine(index: line).id, anchor: .center)
+                    do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
                 }
             }
         }

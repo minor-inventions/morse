@@ -1,6 +1,9 @@
 # Only on the Mac
 Packages/MorseKit/Sources/MorseText/CallLines.swift: hands a call's lines to Core and reads back which to show
 Packages/MorseKit/Sources/MorseKeys/Trigger.swift: carries key events to Core and its commands back
+Packages/MorseKit/Sources/MorseText/Finder.swift: carries the search window's events to Core and its commands back
+Packages/MorseKit/Sources/MorseText/MeetingSearch.swift: hands meetings to Core's search and reads back what it found
+Packages/MorseKit/Sources/MorseMeetings/MeetingFinder.swift: runs Core's search panel for SwiftUI: its timer, its thread and the lines to draw
 # Written before the rule
 Packages/MorseKit/Sources/MorseAgentWaiting/AgentSignal.swift
 Packages/MorseKit/Sources/MorseAgentWaiting/GoingBack.swift

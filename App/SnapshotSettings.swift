@@ -1,5 +1,6 @@
 #if DEBUG
     import AppKit
+    import MorseMeetings
     import MorseSearch
     import MorseShell
 
@@ -26,14 +27,16 @@
             Look.snapshotLook(contrast: false, dark: nil)
         }
 
-        /// The search window over made-up apps. Search of files stays off, as on a new Mac.
+        /// The search window over made-up apps and meetings. Search of files stays off, as on a new Mac.
         func shootSearch(_ folder: URL) async {
+            model.meetings.notes.showForSnapshot([Self.launch([])])
+            defer { model.meetings.notes.showForSnapshot() }
             for (name, contrast, dark) in Look.snapshotLooks {
                 Look.snapshotLook(contrast: contrast, dark: dark)
-                for (state, query) in [("empty", ""), ("apps", "ca"), ("none", "zzz")] {
+                for (state, query) in [("empty", ""), ("apps", "ca"), ("meetings", "ship friday"), ("none", "zzz")] {
                     model.fileWindow.show(
-                        model.localFiles, library: model.library, embeddings: model.appEmbeddings, query: query,
-                        installed: AppInventory.builtIn)
+                        model.localFiles, library: model.library, embeddings: model.appEmbeddings,
+                        meetings: model.meetings, query: query, installed: AppInventory.builtIn)
                     try? await Task.sleep(for: .milliseconds(600))
                     if let window = model.fileWindow.window {
                         save(window, to: folder.appendingPathComponent("search-\(state)\(name).png"))

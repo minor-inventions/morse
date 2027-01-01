@@ -75,7 +75,8 @@ pasting it into the new app.
 
 **In builds from source, and in the next beta.** Press <kbd>Control</kbd> +
 <kbd>Shift</kbd> + <kbd>Space</kbd>, type part of an app’s name and press
-<kbd>Return</kbd> to open it. Opening apps needs no setup.
+<kbd>Return</kbd> to open it. Or ask what was said in a meeting, and open it where
+it was said. Neither needs setup.
 
 To find files, photos and recordings too, choose **Set up search…** and pick
 the folders Morse may look in. After a one-time model download, you can also

@@ -1,13 +1,11 @@
 namespace morse.finder
 
-priv fn two() -> Vec<Place> { [Place { meeting: "a", at: .Some(1122) }, Place { meeting: "b" }] }
-
 /// Typed "price" at 0, asked and answered with two places.
 priv fn answered() -> Finder {
     let f = Finder {}
     let _ = f.handle(.Typed { text: "price" }, 0)
     let _ = f.handle(.Tick, 120)
-    let _ = f.handle(.Found { number: 1, places: .Some(two()) }, 140)
+    let _ = f.handle(.Found { number: 1, count: .Some(2) }, 140)
     f
 }
 
@@ -17,12 +15,12 @@ test "it searches once typing settles, and Return opens what's chosen" {
     assert f.handle(.Typed { text: " price " }, 100).is_empty() && f.handle(.Tick, 219).is_empty()
     assert f.handle(.Tick, 220) == [Command.Ask { number: 1, text: "price" }] && f.says == .Looking && f.wakes() is .None
     assert f.handle(.Tick, 400).is_empty() && f.handle(.Typed { text: "price " }, 400).is_empty()
-    assert f.handle(.Found { number: 1, places: .Some(two()) }, 410).is_empty() && f.says == .Nothing
+    assert f.handle(.Found { number: 1, count: .Some(2) }, 410).is_empty() && f.says == .Nothing
     let _ = f.handle(.Up, 420)
     assert f.chosen == 0
     for _ in 0..3 { let _ = f.handle(.Down, 430) }
     assert f.chosen == 1
-    assert f.handle(.Return, 440) == [Command.Open { place: Place { meeting: "b" } }, .Close]
+    assert f.handle(.Return, 440) == [Command.Open { index: 1 }, .Close]
     assert f.handle(.Return, 441).is_empty() && f.handle(.Escape, 442).is_empty()
 }
 
@@ -31,13 +29,13 @@ test "an old answer never shows for a new question" {
     let _ = f.handle(.Down, 150)
     let _ = f.handle(.Typed { text: "prices" }, 200)
     // What was found stays on screen meanwhile.
-    assert f.places.len() == 2 && f.handle(.Tick, 320) == [Command.Ask { number: 2, text: "prices" }] && f.says == .Nothing
+    assert f.found == 2 && f.handle(.Tick, 320) == [Command.Ask { number: 2, text: "prices" }] && f.says == .Nothing
     let _ = f.handle(.Typed { text: "pricey" }, 330)
-    assert f.handle(.Found { number: 2, places: .Some([]) }, 340).is_empty() && f.says == .Nothing
+    assert f.handle(.Found { number: 2, count: .Some(0) }, 340).is_empty() && f.says == .Nothing
     let _ = f.handle(.Tick, 450)
-    assert f.handle(.Found { number: 2, places: .Some([]) }, 455).is_empty() && f.places.len() == 2
-    let _ = f.handle(.Found { number: 3, places: .Some([]) }, 460)
-    assert f.places.is_empty() && f.says == .NoMatch && f.chosen == 0
+    assert f.handle(.Found { number: 2, count: .Some(0) }, 455).is_empty() && f.found == 2
+    let _ = f.handle(.Found { number: 3, count: .Some(0) }, 460)
+    assert f.found == 0 && f.says == .NoMatch && f.chosen == 0
     let _ = f.handle(.Typed { text: "" }, 500)
     assert f.says == .Nothing && f.wakes() is .None && f.handle(.Return, 510).is_empty()
 }
@@ -46,16 +44,16 @@ test "Return before the answer opens the first thing it finds, for what was type
     let f = answered()
     let _ = f.handle(.Typed { text: "launch" }, 200)
     assert f.handle(.Return, 210) == [Command.Ask { number: 2, text: "launch" }] && f.handle(.Return, 215).is_empty()
-    assert f.handle(.Found { number: 2, places: .Some(two()) }, 230) == [Command.Open { place: two()[0].clone() }, .Close]
+    assert f.handle(.Found { number: 2, count: .Some(2) }, 230) == [Command.Open { index: 0 }, .Close]
     let g = answered()
     let _ = g.handle(.Typed { text: "launch" }, 200)
     let _ = g.handle(.Return, 210)
     let _ = g.handle(.Typed { text: "launches" }, 220)
     let _ = g.handle(.Tick, 340)
-    assert g.handle(.Found { number: 3, places: .Some(two()) }, 350).is_empty()
+    assert g.handle(.Found { number: 3, count: .Some(2) }, 350).is_empty()
     let _ = g.handle(.Typed { text: "nothing" }, 400)
     let _ = g.handle(.Return, 410)
-    assert g.handle(.Found { number: 4, places: .Some([]) }, 420).is_empty() && g.says == .NoMatch
+    assert g.handle(.Found { number: 4, count: .Some(0) }, 420).is_empty() && g.says == .NoMatch
     assert g.handle(.Return, 430).is_empty()
 }
 
@@ -63,20 +61,125 @@ test "a search that failed can be tried again, a click opens, and Escape closes"
     let f = answered()
     let _ = f.handle(.Typed { text: "launch" }, 200)
     let _ = f.handle(.Tick, 320)
-    assert f.handle(.Found { number: 2, places: .None }, 330).is_empty() && f.says == .Failed && f.places.is_empty()
+    assert f.handle(.Found { number: 2, count: .None }, 330).is_empty() && f.says == .Failed && f.found == 0
     assert f.handle(.Return, 340) == [Command.Ask { number: 3, text: "launch" }] && f.says == .Looking
     // Return tried again, and that's all it did.
     let r = answered()
     let _ = r.handle(.Typed { text: "launch" }, 200)
     let _ = r.handle(.Return, 210)
-    let _ = r.handle(.Found { number: 2, places: .None }, 220)
+    let _ = r.handle(.Found { number: 2, count: .None }, 220)
     let _ = r.handle(.Return, 230)
-    assert r.handle(.Found { number: 3, places: .Some(two()) }, 240).is_empty() && r.places.len() == 2
+    assert r.handle(.Found { number: 3, count: .Some(2) }, 240).is_empty() && r.found == 2
     let g = answered()
     assert g.handle(.Click { index: 2 }, 150).is_empty()
-    assert g.handle(.Click { index: 0 }, 150) == [Command.Open { place: two()[0].clone() }, .Close]
+    assert g.handle(.Click { index: 0 }, 150) == [Command.Open { index: 0 }, .Close]
     let s = answered()
     assert s.handle(.Show { index: 2 }, 150).is_empty() && s.chosen == 0 && s.handle(.Show { index: 1 }, 150).is_empty() && s.chosen == 1
     let h = answered()
     assert h.handle(.Escape, 150) == [Command.Close]
+}
+
+test "what's ready comes first, and Return opens it without waiting" {
+    let f = Finder {}
+    let _ = f.handle(.Typed { text: "cal" }, 0)
+    let _ = f.handle(.Ready { count: 2 }, 0)
+    assert f.handle(.Return, 10) == [Command.Open { index: 0 }, .Close]
+    let g = Finder {}
+    let _ = g.handle(.Typed { text: "cal" }, 0)
+    let _ = g.handle(.Ready { count: 2 }, 0)
+    let _ = g.handle(.Tick, 120)
+    let _ = g.handle(.Down, 125)
+    // Lines found don't move the choice off an app, and another app doesn't move it off a line.
+    let _ = g.handle(.Found { number: 1, count: .Some(3) }, 130)
+    assert g.chosen == 1
+    for _ in 0..2 { let _ = g.handle(.Down, 140) }
+    assert g.chosen == 3
+    let _ = g.handle(.Ready { count: 4 }, 150)
+    assert g.chosen == 5
+    let _ = g.handle(.Ready { count: 0 }, 160)
+    assert g.chosen == 1 && g.found == 3
+    for _ in 0..9 { let _ = g.handle(.Down, 170) }
+    assert g.chosen == 2 && g.handle(.Return, 180) == [Command.Open { index: 2 }, .Close]
+    // Typing starts over, and an app that's gone isn't chosen.
+    let h = answered()
+    let _ = h.handle(.Down, 150)
+    let _ = h.handle(.Typed { text: "prices" }, 200)
+    // What's still on screen keeps its highlight.
+    assert h.chosen == 1
+    let _ = h.handle(.Ready { count: 3 }, 201)
+    assert h.chosen == 0
+    let _ = h.handle(.Down, 202)
+    let _ = h.handle(.Down, 203)
+    let _ = h.handle(.Ready { count: 1 }, 204)
+    assert h.chosen == 0
+    // Return before the answer, with nothing ready then: the first line found, past what's ready since.
+    let e = answered()
+    let _ = e.handle(.Typed { text: "launch" }, 200)
+    let _ = e.handle(.Return, 210)
+    let _ = e.handle(.Ready { count: 1 }, 220)
+    assert e.handle(.Found { number: 2, count: .Some(2) }, 230) == [Command.Open { index: 1 }, .Close]
+}
+
+test "an app that comes late doesn't take over from a line the user picked" {
+    let f = answered()
+    let _ = f.handle(.Down, 150)
+    let _ = f.handle(.Up, 151)
+    let _ = f.handle(.Ready { count: 2 }, 160)
+    assert f.chosen == 2 && f.handle(.Return, 170) == [Command.Open { index: 2 }, .Close]
+    let g = answered()
+    let _ = g.handle(.Ready { count: 2 }, 160)
+    assert g.chosen == 0 && g.handle(.Return, 170) == [Command.Open { index: 0 }, .Close]
+    // With nothing there to pick, a key picks nothing.
+    let h = Finder {}
+    let _ = h.handle(.Down, 0)
+    assert !h.picked
+    let _ = h.handle(.Ready { count: 2 }, 1)
+    assert h.chosen == 0
+}
+
+test "when there's something else to search, it asks again and a Return still counts" {
+    let f = answered()
+    let asked = f.handle(.Changed, 200)
+    assert asked == [Command.Ask { number: 2, text: f.text.clone() }] && f.found == 0 && f.chosen == 0
+    assert !f.awaits(1) && f.awaits(2)
+    let _ = f.handle(.Return, 210)
+    let _ = f.handle(.Changed, 220)
+    assert f.handle(.Found { number: 2, count: .Some(1) }, 230).is_empty()
+    assert f.handle(.Found { number: 3, count: .Some(1) }, 240) == [Command.Open { index: 0 }, .Close]
+    let empty = Finder {}
+    assert empty.handle(.Changed, 0).is_empty()
+}
+
+test "whatever happens in whatever order, what's chosen is there, and an app that matches opens first" {
+    let seed: u64 = 7
+    for round in 0u64..400 {
+        let f = Finder {}
+        let asked: u64 = 0
+        for step in 0u64..40 {
+            seed = (seed * 48271) % 2147483647
+            let n = seed / 16 % 4
+            let typed = f.text.clone()
+            let before = (f.chosen, f.picked, f.ready)
+            let event: Event = match seed % 9 {
+                0 => .Typed { text: "$n" }
+                1 => .Tick
+                2 => .Found { number: asked, count: .Some(n) }
+                3 => .Found { number: asked, count: .None }
+                4 => .Ready { count: n }
+                5 => .Up
+                6 => .Down
+                7 => .Changed
+                _ => if n == 0 { .Return } else { .Show { index: n } }
+            }
+            let out = f.handle(event.clone(), round * 10_000 + step * 70)
+            for command in out {
+                if command is .Ask { number, .. } { asked = number }
+                if command is .Open { index } { assert index < f.ready + f.found && index == f.chosen }
+            }
+            assert f.chosen < std.num.max<u64>(f.ready + f.found, 1)
+            if event is .Ready { count } { if count != 0 && !f.picked && !before.1 { assert f.chosen == 0 || before.0 < before.2 } }
+            if f.text != typed && f.ready != 0 && !f.picked { assert f.chosen == 0 || f.chosen >= f.ready }
+            if f.over { break }
+        }
+    }
 }

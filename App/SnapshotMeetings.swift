@@ -9,7 +9,48 @@
         func shootMeetings(_ window: NSWindow, into folder: URL) async {
             let notes = model.meetings.notes
             let people = [Person(name: "Alex Kim", isMe: true), Person(name: "Priya Shah"), Person(name: "Sam Lee")]
-            let launch = Meetings.sample(
+            let launch = Self.launch(people)
+            let oneSided = Meetings.sample(
+                "Zoom call", platform: "zoom", people: [],
+                transcript: [Said(start: 2, end: 5, speaker: "You", text: "Can you hear me?")], notes: nil,
+                missedCall: true)
+            AppDefaults.shared.set(MainView.Page.meetings.rawValue, forKey: MainWindow.pageKey)
+            for (name, contrast, dark) in Look.snapshotLooks where !contrast {
+                Look.snapshotLook(contrast: contrast, dark: dark)
+                notes.showForSnapshot()
+                await shot(window, "meetings-empty\(name)", folder)
+                notes.showForSnapshot([launch, oneSided])
+                await shot(window, "meetings-list\(name)", folder)
+                notes.watching = true
+                notes.automatic = true
+                notes.notesWhenMuted = true
+                await shot(window, "meetings-automatic\(name)", folder)
+                notes.watching = false
+                notes.automatic = false
+                notes.notesWhenMuted = false
+                for (label, id, line) in [
+                    ("notes", launch.id, nil), ("one-sided", oneSided.id, nil), ("found", launch.id, 2),
+                ] {
+                    notes.show(id, line: line)
+                    let page = NSWindow(
+                        contentRect: NSRect(x: 0, y: 0, width: 820, height: 640), styleMask: [.titled],
+                        backing: .buffered, defer: false)
+                    page.isReleasedWhenClosed = false
+                    page.contentView = NSHostingView(
+                        rootView: MeetingsPage(model: model, notes: notes).background(Look.paper))
+                    page.orderFrontRegardless()
+                    await shot(page, "meetings-\(label)\(name)", folder)
+                    page.close()
+                }
+                notes.shown = nil
+                await shootMeets(name, folder)
+            }
+            Look.snapshotLook(contrast: false, dark: nil)
+            model.snapshotPillDone()
+        }
+
+        static func launch(_ people: [Person]) -> Meeting {
+            Meetings.sample(
                 "Friday launch plan", platform: "meet", people: people,
                 transcript: [
                     Said(
@@ -29,41 +70,6 @@
                 asides: [
                     Said(start: 13, end: 17, speaker: "You", text: "Ask Sam for the numbers from the last launch.")
                 ])
-            let oneSided = Meetings.sample(
-                "Zoom call", platform: "zoom", people: [],
-                transcript: [Said(start: 2, end: 5, speaker: "You", text: "Can you hear me?")], notes: nil,
-                missedCall: true)
-            AppDefaults.shared.set(MainView.Page.meetings.rawValue, forKey: MainWindow.pageKey)
-            for (name, contrast, dark) in Look.snapshotLooks where !contrast {
-                Look.snapshotLook(contrast: contrast, dark: dark)
-                notes.showForSnapshot()
-                await shot(window, "meetings-empty\(name)", folder)
-                notes.showForSnapshot([launch, oneSided])
-                await shot(window, "meetings-list\(name)", folder)
-                notes.watching = true
-                notes.automatic = true
-                notes.notesWhenMuted = true
-                await shot(window, "meetings-automatic\(name)", folder)
-                notes.watching = false
-                notes.automatic = false
-                notes.notesWhenMuted = false
-                for (label, id) in [("notes", launch.id), ("one-sided", oneSided.id)] {
-                    notes.shown = id
-                    let page = NSWindow(
-                        contentRect: NSRect(x: 0, y: 0, width: 820, height: 640), styleMask: [.titled],
-                        backing: .buffered, defer: false)
-                    page.isReleasedWhenClosed = false
-                    page.contentView = NSHostingView(
-                        rootView: MeetingsPage(model: model, notes: notes).background(Look.paper))
-                    page.orderFrontRegardless()
-                    await shot(page, "meetings-\(label)\(name)", folder)
-                    page.close()
-                }
-                notes.shown = nil
-                await shootMeets(name, folder)
-            }
-            Look.snapshotLook(contrast: false, dark: nil)
-            model.snapshotPillDone()
         }
 
         /// Each thing meeting notes say, in the bottom pill and in the notch, open and small.

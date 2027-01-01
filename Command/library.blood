@@ -85,7 +85,7 @@ priv fn mac(name: str, raw: [u8]) -> Option<Meeting> needs { Place } {
         let at = whole(line.start)
         lines.push(morse.search.Line { at: .Some(at), speaker: line.speaker.clone(), text: line.text.clone() })
     }
-    if file.notes is .Some(notes) { untimed(mut lines, "Notes", notes) }
+    if file.notes is .Some(notes) { morse.search.add_notes(mut lines, "Notes", notes) }
     .Some(Meeting {
         id: short(name), name: name.clone(), title: file.title.clone()
         started: Place.clock_at(file.started.to_i64() + 978307200)
@@ -105,27 +105,12 @@ priv fn omarchy(name: str, raw: [u8]) -> Option<Meeting> {
         last = at
         lines.push(morse.search.Line { at: .Some(at), speaker: turn.speaker.clone(), text: turn.text.clone() })
     }
-    untimed(mut lines, "Note", file.note)
-    untimed(mut lines, "Summary", file.summary)
+    morse.search.add_notes(mut lines, "Note", file.note)
+    morse.search.add_notes(mut lines, "Summary", file.summary)
     .Some(Meeting {
         id: short(name), name: name.clone(), title: "Meeting"
         started: "${name[0..10]} ${name[11..13]}:${name[14..16]}", minutes: last / 60 + 1, lines
     })
-}
-
-priv fn untimed(mut lines: Vec<morse.search.Line>, speaker: str, text: str) {
-    for line in text.lines() {
-        // Markdown's own marks aren't words.
-        let from: u64 = 0
-        while from < line.len() {
-            let b = line.byte(from)
-            let bullet = (b == 45 || b == 42) && from + 1 < line.len() && line.byte(from + 1) == 32
-            if b != 32 && b != 9 && b != 35 && !bullet { break }
-            from = from + 1
-        }
-        let bare = line[from..line.len()].trim()
-        if !bare.is_empty() { lines.push(morse.search.Line { at: .None, speaker: speaker.clone(), text: bare.clone() }) }
-    }
 }
 
 /// The eight characters that name a meeting: a Mac ID's first, or the last of Omarchy's "2026-12-16 14.00.00-ab12cd34".

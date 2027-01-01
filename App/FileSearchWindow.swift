@@ -1,9 +1,10 @@
-import AVKit
+import AppKit
+import MorseMeetings
 import MorseSearch
 import MorseSpeech
 import SwiftUI
 
-/// Finds apps, files, photos and recordings on this Mac. Results stay in a local, non-restorable window.
+/// Finds apps, meetings, files, photos and recordings on this Mac. Results stay in a local, non-restorable window.
 /// Only a click or Return can open one.
 @MainActor
 final class FileSearchWindow: NSObject, NSWindowDelegate {
@@ -16,19 +17,19 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
 
     /// `installed`: made-up apps for a picture of the window. Otherwise the ones on this Mac.
     func show(
-        _ files: LocalFiles, library: LocalLibrary, embeddings: AppEmbeddings, query: String = "",
-        installed: [InstalledApp]? = nil
+        _ files: LocalFiles, library: LocalLibrary, embeddings: AppEmbeddings, meetings: MeetingDesk,
+        query: String = "", installed: [InstalledApp]? = nil
     ) {
         if !files.monitoring { files.refreshIfIdle() }
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { previous = front }
-        let panel = window ?? make(files, library, embeddings, query, installed)
+        let panel = window ?? make(files, library, embeddings, meetings, query, installed)
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
     }
 
     private func make(
-        _ files: LocalFiles, _ library: LocalLibrary, _ embeddings: AppEmbeddings, _ query: String,
-        _ installed: [InstalledApp]?
+        _ files: LocalFiles, _ library: LocalLibrary, _ embeddings: AppEmbeddings, _ meetings: MeetingDesk,
+        _ query: String, _ installed: [InstalledApp]?
     ) -> NSWindow {
         let panel = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: Look.formWidth, height: Look.settingsHeight),
@@ -39,12 +40,12 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.contentView = NSHostingView(
             rootView: SearchResults(
-                files: files, library: library, embeddings: embeddings, text: query, installed: installed ?? [],
-                looksForApps: installed == nil
+                files: files, library: library, embeddings: embeddings, meetings: meetings, text: query,
+                installed: installed ?? [], looksForApps: installed == nil
             ) { [weak self, weak panel] opened in
                 // A slow launch can outlive its window. Leave one opened since alone.
                 guard let self, let panel, panel === window else { return }
-                // The app they opened stays in front.
+                // What they opened stays in front.
                 if opened { previous = nil }
                 close()
             })
@@ -71,12 +72,14 @@ private struct SearchResults: View {
     let files: LocalFiles
     let library: LocalLibrary
     let embeddings: AppEmbeddings
+    let meetings: MeetingDesk
     @State var text: String
     @State var installed: [InstalledApp]
     let looksForApps: Bool
-    /// True after opening an app.
+    /// True after opening an app or a meeting.
     let close: (Bool) -> Void
     @State private var appMatches = AppMatches()
+    @State private var finder = MeetingFinder()
     /// Return was pressed for this before the list of apps was ready.
     @State private var opensWhenListed: String?
     @State private var unopened: String?
@@ -112,18 +115,45 @@ private struct SearchResults: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
-            TextField("Search apps, files, photos and recordings", text: $text)
+            TextField("Search apps, meetings, files, photos and recordings", text: $text)
                 .textFieldStyle(.roundedBorder).focused($focused)
                 .onAppear { focused = true }
                 .onSubmit {
-                    if let app = apps.first { open(app) } else if installed.isEmpty { opensWhenListed = text }
+                    // Fast typing can report its last change after Return.
+                    tell()
+                    if looksForApps, installed.isEmpty, !finder.picked {
+                        opensWhenListed = text
+                    } else {
+                        finder.handle(.submit)
+                    }
                 }
-                // Fast typing can report its last change after Return.
-                .onChange(of: text) { if opensWhenListed != text { opensWhenListed = nil } }
+                .onKeyPress(keys: [.upArrow, .downArrow]) { key in
+                    // Typing Japanese or Chinese, they choose a spelling.
+                    if (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true { return .ignored }
+                    finder.handle(key.key == .upArrow ? .up : .down)
+                    if let line = finder.chosenLine {
+                        AccessibilityNotification.Announcement(line.aloud).post()
+                    } else if apps.indices.contains(finder.chosen) {
+                        AccessibilityNotification.Announcement("Open " + apps[finder.chosen].name).post()
+                    }
+                    return .handled
+                }
+                .onChange(of: text, initial: true) {
+                    if opensWhenListed != text { opensWhenListed = nil }
+                    tell()
+                }
+                .onChange(of: apps) { tell() }
             if !apps.isEmpty {
                 VStack(spacing: 0) {
-                    ForEach(apps) { app in AppMatch(app: app, first: app == apps.first) { open(app) } }
+                    ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
+                        AppMatch(app: app, chosen: index == finder.chosen) { open(app) }
+                    }
                 }
+            }
+            if !finder.lines.isEmpty {
+                MeetingMatches(finder: finder)
+            } else if finder.failed {
+                Text("Couldn’t search your meetings.").settingsNote()
             }
             HStack {
                 if files.enabled { FileIndexStatus(files: files) }
@@ -153,7 +183,9 @@ private struct SearchResults: View {
                 } else if failed {
                     ContentUnavailableView("Search unavailable", systemImage: "exclamationmark.triangle")
                 } else if matches.isEmpty {
-                    ContentUnavailableView("No matches", systemImage: "magnifyingglass")
+                    ContentUnavailableView(
+                        apps.isEmpty && finder.lines.isEmpty ? "No matches" : "No matching files",
+                        systemImage: "magnifyingglass")
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 0) {
@@ -209,10 +241,16 @@ private struct SearchResults: View {
         .padding(Look.Space.x20)
         .frame(minWidth: Look.formWidth * 0.7, minHeight: Look.settingsHeight / 2)
         .onExitCommand { close(false) }
+        .onChange(of: meetings.notes.all, initial: true) { finder.use(meetings.notes.all) }
+        .onChange(of: finder.outcome) { act() }
+        .onDisappear { finder.stop() }
         .task {
             guard looksForApps else { return }
             installed = await AppInventory.installed()
-            if !Task.isCancelled, opensWhenListed == text, let app = apps.first { open(app) }
+            if !Task.isCancelled, opensWhenListed == text {
+                tell()
+                finder.handle(.submit)
+            }
             opensWhenListed = nil
         }
         .task(id: AppMatches.Lookup(text, in: installed, index: appIndex)) { await describe() }
@@ -279,6 +317,22 @@ private struct SearchResults: View {
         } catch {}
     }
 
+    private func tell() {
+        finder.handle(.typed(text))
+        finder.handle(.ready(apps.count))
+    }
+
+    private func act() {
+        switch finder.outcome {
+        case .ready(let index): if apps.indices.contains(index) { open(apps[index]) }
+        case .line(let line):
+            meetings.open(line.meeting, at: line.line)
+            close(true)
+        case .closed: close(false)
+        case nil: break
+        }
+    }
+
     private func open(_ app: InstalledApp) {
         Task {
             if await app.open() {
@@ -286,6 +340,8 @@ private struct SearchResults: View {
             } else {
                 installed.removeAll { $0 == app }
                 unopened = app.name
+                finder.again()
+                tell()
             }
         }
     }
@@ -298,32 +354,6 @@ private struct SearchResults: View {
         do {
             _ = try await NSWorkspace.shared.open([url], withApplicationAt: photos, configuration: .init())
         } catch { revealFailed = true }
-    }
-}
-
-/// An app that matches. Return opens the first.
-private struct AppMatch: View {
-    let app: InstalledApp
-    let first: Bool
-    let open: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: Look.Space.x12) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().scaledToFit()
-                    .frame(width: Look.Row.regular, height: Look.Row.regular).accessibilityHidden(true)
-                Text(app.name).font(Look.rowTitle).lineLimit(1)
-                Spacer(minLength: 0)
-                if first { Text("↩ Open").font(Look.callout).foregroundStyle(Look.windowHint) }
-            }
-            .padding(Look.Space.x6)
-            .background(first ? Look.selected : hovered ? Look.hover : .clear, in: .rect(cornerRadius: Look.Radius.sm))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .accessibilityLabel("Open " + app.name)
     }
 }
 
@@ -344,43 +374,6 @@ private struct FileThumbnail: View {
         .accessibilityHidden(true)
         .task(id: item.modified) {
             preview = await files.thumbnail(item)
-        }
-    }
-}
-
-private struct MediaPreview: View {
-    let files: LocalFiles
-    let item: FileItem
-    @State private var player: AVPlayer?
-    @State private var failed = false
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: Look.Space.x12) {
-            HStack {
-                Text(item.url.lastPathComponent).font(Look.rowTitle).lineLimit(1).truncationMode(.middle)
-                Spacer()
-                Button("Done") { dismiss() }.morseButton().keyboardShortcut(.cancelAction)
-            }
-            if let player {
-                VideoPlayer(player: player)
-                    .frame(height: item.kind == "video" ? Look.formWidth * 9 / 16 : Look.Row.regular * 2)
-            } else if failed {
-                Text("Can’t play this recording. Check that it’s still available on this Mac.").settingsNote()
-            } else {
-                ProgressView("Loading recording…")
-            }
-        }
-        .frame(width: Look.formWidth)
-        .padding(Look.Space.x16)
-        .task {
-            guard let ready = await files.player(for: item), !Task.isCancelled else { failed = true; return }
-            player = ready
-            ready.play()
-        }
-        .onDisappear {
-            player?.pause()
-            player = nil
         }
     }
 }
