@@ -58,10 +58,22 @@ def assets(beta):
         yield name + ".sig"
 
 
-def matches(found, files, prerelease):
-    return (bool(found) and not found["isDraft"] and found["isPrerelease"] == prerelease
+def matches(found, files, prerelease, draft=False):
+    return (bool(found) and found["isDraft"] in (False, draft) and found["isPrerelease"] == prerelease
             and {a["name"]: a.get("digest") for a in found["assets"]}
             == {p.name: "sha256:" + digest(p) for p in files})
+
+
+def different(name):
+    return ValueError(f"Refusing to replace {name}: its files differ. If it is an unfinished draft, "
+                      "delete the draft and run this again. Never delete a published release")
+
+
+def released(name, github):
+    """Whether this tag is public. Drafts have no tag, and unlike `release view` a failed
+    read can't pass for a missing release."""
+    refs = json.loads(github("api", f"repos/{REPO}/git/matching-refs/tags/{name}"))
+    return any(ref["ref"] == f"refs/tags/{name}" for ref in refs)
 
 
 def offer(folder, meta, channel, notes, github=release.gh):
@@ -82,6 +94,8 @@ def offer(folder, meta, channel, notes, github=release.gh):
         return
     if current:
         old, number = fields(current["beta"])
+        if channel == "stable" and number > build and matches(release.existing(name, github), files, False):
+            return  # Already out, and since passed by a newer one. The workflow can still tag its source.
         if (number >= build or release.parse_version(old) > release.parse_version(version)
                 or (channel == "stable" and old == version)):
             raise ValueError("Omarchy already offers this version or newer")
@@ -93,16 +107,21 @@ def offer(folder, meta, channel, notes, github=release.gh):
                 raise ValueError("Omarchy stable already supersedes this beta")
         # The stable release goes out before its pointer and source tag, so it alone says a version is taken.
         taken = tag(beta, "stable")
-        if release.existing(taken, github):
+        if released(taken, github):
             raise ValueError(f"{taken} is already published. Run its promotion again to finish it")
     found = release.existing(name, github)
     if found is None:
-        github("release", "create", name, "--repo", REPO, "--latest=false",
+        # As a draft first: when `gh release create` loses the answer to its last step, it deletes
+        # the release, even one that went live.
+        github("release", "create", name, "--repo", REPO, "--draft",
                *(["--prerelease"] if channel == "beta" else []),
                "--title", "Morse for Omarchy " + name[len(PREFIX):], "--notes", notes or name,
                *map(str, files))
-    elif not matches(found, files, channel == "beta"):
-        raise ValueError("Refusing to replace an existing Omarchy release")
+        found = release.existing(name, github)
+    if not matches(found, files, channel == "beta", draft=True):
+        raise different(name)
+    if found["isDraft"]:
+        github("release", "edit", name, "--repo", REPO, "--draft=false", "--latest=false")
     content = json.dumps(entry, sort_keys=True).encode()
     body = dict(message=f"Offer {name}", branch="main", content=base64.b64encode(content).decode())
     if sha:
@@ -192,7 +211,10 @@ def main():
     # A retry after a partial publish must verify and reuse the first signed package.
     github = lambda *args, **kwargs: release.gh(*args, token=publisher, **kwargs)
     source = tag(beta, "beta")
-    if requested or release.existing(source, github):
+    found = release.existing(source, github)
+    if found and {a["name"] for a in found["assets"]} != set(assets(beta)):
+        raise different(source)
+    if requested or found:
         folder = Path(os.environ["RUNNER_TEMP"]) / "published"
         github("release", "download", source, "--repo", REPO, "--dir", str(folder),
                *(flag for name in assets(beta) for flag in ("--pattern", name)))

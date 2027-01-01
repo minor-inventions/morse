@@ -50,7 +50,9 @@ the signatures before trusting assets. A rolling pacman mirror is a separate dep
 A retry can re-use an already published, matching snapshot if the pointer update failed.
 For a different package, build a new commit. If promotion published the stable release but
 failed before its pointer or source tag, new betas of that version stop until you run the
-same `just omarchy-stable` again.
+same `just omarchy-stable` again. Files upload to a draft, which goes public once they all
+match. If an interrupted upload left an incomplete draft, the run says so: delete that draft,
+never a published release, and run it again.
 
 ## Mac
 
