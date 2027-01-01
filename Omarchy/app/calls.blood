@@ -28,14 +28,8 @@ pub fn meeting_app(c: Client) -> Option<u64> {
 @derive(Copy)
 pub struct Seen { mic: bool = false, plays: bool = false, pid: i64 = 0 }
 
-/// The streams a call was seen with. Another tab shares its process, so what else plays there says nothing.
-pub struct Own {
-    pid: i64 = 0
-    mic: Vec<i64> = []
-    plays: Vec<i64> = []
-    /// Every microphone stream there was beside it, and its own.
-    heard: Vec<i64> = []
-}
+/// The streams of a call. Another tab shares its process, so what else there is says nothing.
+pub struct Own { pid: i64 = 0, mic: Vec<i64> = [], plays: Vec<i64> = [] }
 
 /// The one stream in `streams`, or 0.
 priv fn only(streams: [i64]) -> i64 { if streams.len == 1 { streams[0] } else { 0 } }
@@ -56,34 +50,26 @@ priv fn shows(windows: [Client], user: User, app: u64) -> bool {
     false
 }
 
-/// Whether `now` has one that wasn't in either.
-priv fn fresh(now: [i64], own: [i64], old: [i64]) -> bool {
-    for n in now { if !has(own, n) && !has(old, n) { return true } }
-    false
-}
-
-/// How a call goes on: by its own streams, even when another tab hides its page. A call starts, or goes on with
-/// other streams, when its page is in front and it opens a microphone. One that was open already, or in an
-/// earlier call (`old`), is another tab's.
-pub fn sighting(users: Users, windows: [Client], app: u64, old: [i64], mut own: Own) -> Seen {
-    let found = Seen {}
+/// How a call goes on: by its own streams, even when another tab hides its page. A microphone is a call's if the
+/// call's page was in front when it opened: `opened` are the streams of which that can still be said.
+pub fn sighting(users: Users, windows: [Client], app: u64, opened: [i64], mut own: Own) -> Seen {
     for user in users.users {
         if own.pid != 0 && own.pid != user.pid { continue }
-        let opened = fresh(user.mic, own.heard, old)
-        let now = Seen { mic: still(own.mic, user.mic), plays: still(own.plays, user.plays), pid: user.pid }
-        if now.mic || now.plays {
-            for m in user.mic { if !has(own.heard, m) { own.heard.push(m) } }
-            return now
+        let mic = still(own.mic, user.mic)
+        if !mic && shows(windows, user, app) {
+            let new: Vec<i64> = []
+            for m in user.mic { if has(opened, m) { new.push(m) } }
+            if !new.is_empty() {
+                own = Own { pid: user.pid, mic: move new, plays: if still(own.plays, user.plays) { own.plays.clone() } else { [] } }
+                mic = true
+            }
         }
-        if !shows(windows, user, app) { continue }
-        if opened && !user.plays.is_empty() {
-            own = Own { pid: user.pid, mic: user.mic.clone(), plays: user.plays.clone(), heard: user.mic.clone() }
-            return Seen { mic: true, plays: true, pid: user.pid }
-        }
-        // Only one of the two can't start a call, and may be another tab's.
-        if own.pid == 0 && !user.mic.is_empty() { found = Seen { mic: true, plays: false, pid: user.pid } }
+        if own.pid != user.pid { continue }
+        // Until someone else makes a sound there's nothing to hear.
+        if mic && own.plays.is_empty() { own.plays = user.plays.clone() }
+        return Seen { mic, plays: still(own.plays, user.plays) || mic && !user.plays.is_empty(), pid: user.pid }
     }
-    found
+    Seen {}
 }
 
 priv const LOOK_MS: u64 = 2_000
@@ -112,6 +98,12 @@ pub fn habit(before: [Habit], user: User) -> Habit {
     e
 }
 
+@derive(Copy)
+pub struct Heard { mic: i64, until_ms: u64 }
+
+/// A page can get its title after it opens the microphone.
+priv const TITLE_MS: u64 = 10_000
+
 /// Everything between one look and the next. Nothing here touches the desktop.
 pub struct Watch {
     calls: [morse.call.Call; 3] = [morse.call.Call.None; 3]
@@ -121,14 +113,19 @@ pub struct Watch {
     /// What a yes would record: the streams of the call as it was offered.
     certain: Certain = Certain {}
     habits: Vec<Habit> = []
-    /// The microphone streams of calls that are over.
-    old: Vec<i64> = []
+    /// Every microphone stream so far, and until when it can turn out to be a call's.
+    heard: Vec<Heard> = []
 }
 
 /// Whether there's something to keep looking at.
 pub fn Watch.busy(w: Watch) -> bool {
     for c in w.calls { if c != .None { return true } }
     w.meeting.state != .Idle
+}
+
+priv fn hears(users: Users, pid: i64, mic: i64) -> bool {
+    for u in users.users { if u.pid == pid && has(u.mic, mic) { return true } }
+    false
 }
 
 /// What the offer, the window and this look at the sound come to.
@@ -138,6 +135,15 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
     let habits: Vec<Habit> = []
     for u in users.users { if !u.mic.is_empty() { habits.push(habit(w.habits, u)) } }
     w.habits = habits
+    let opened: Vec<i64> = []
+    for u in users.users {
+        for m in u.mic {
+            let known = false
+            for h in w.heard { if h.mic == m { known = true } }
+            if !known { w.heard.push(Heard { mic: m, until_ms: now_ms + TITLE_MS }) }
+        }
+    }
+    for h in w.heard { if now_ms < h.until_ms { opened.push(h.mic) } }
     let out: Vec<morse.call.Command> = []
     let news: Vec<morse.call.Event> = []
     for app in 0u64..3 {
@@ -149,12 +155,13 @@ pub fn Watch.look(mut w: Watch, users: Users, windows: [Client], now_ms: u64) ->
             for other in 0u64..3 { if other != app && w.own[other].pid == u.pid { taken = true } }
             if !taken { free.users.push(u.clone()) }
         }
-        let seen = sighting(free, windows, app, w.old, mut w.own[app])
+        let seen = sighting(free, windows, app, opened, mut w.own[app])
         let said = call.look(seen.mic, seen.plays, false, now_ms)
         w.calls[app] = call
         if said is .Some(n) { news.push(if n == .Started { .Started { id: app + 1, by_itself: false } } else { .Ended { id: app + 1 } }) }
-        if said == .Some(.Ended) { for m in w.own[app].heard { w.old.push(m) } }
-        if call == .None { w.own[app] = Own {} }
+        // What opens beside a call's microphone isn't the call's, nor what it had before.
+        if seen.mic { for i in 0..w.heard.len() { if hears(users, seen.pid, w.heard[i].mic) { w.heard[i].until_ms = 0 } } }
+        if call == .None && !seen.mic { w.own[app] = Own {} }
     }
     // The window records, so what it does is told here as it's seen.
     match w.meeting.state {
@@ -309,14 +316,20 @@ pub fn watch_calls() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Clock }
             looked_ms = now_ms
             next_ms = now_ms + (if now_ms < until_ms { LOOK_MS } else { GLANCE_MS })
             let found = who(adapter)
+            let windows: Vec<Client> = []
             // Not knowing isn't the same as no one: keep looking.
             if found is .None { held = true }
             if found is .Some(users) {
                 held = false
                 for user in users.users { if !user.mic.is_empty() { held = true } }
-                // Window titles are only read while an app listens or a call goes on. They stay here.
-                // A stuck hyprctl is stopped, where its socket would keep this waiting.
-                let windows: Vec<Client> = if held || w.busy() { std.json.decode<Vec<Client>>(out_text("hyprctl", ["-j", "clients"])) catch { _ => [] } } else { [] }
+            }
+            // Window titles are only read while an app listens or a call goes on. They stay here.
+            // A stuck hyprctl is stopped, where its socket would keep this waiting.
+            if found is .Some(_) && (held || w.busy()) {
+                let listed: Option<Vec<Client>> = try std.json.decode<Vec<Client>>(out_text("hyprctl", ["-j", "clients"]))
+                if move listed is .Some(l) { windows = move l } else { found = .None; held = true }
+            }
+            if found is .Some(users) {
                 for c in w.look(users, windows, now_ms) { todo.push(c) }
                 if w.busy() { next_ms = now_ms + LOOK_MS }
             }

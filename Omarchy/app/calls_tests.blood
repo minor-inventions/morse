@@ -21,22 +21,22 @@ priv const MEET: u64 = 1
 test "a call goes on by its own sound, whatever else its browser does" {
     let users = std.json.decode<Users>("{\"recording\":false,\"users\":[{\"pid\":12,\"mic\":[7],\"plays\":[8],\"pids\":[12,112]},{\"pid\":50,\"mic\":[9],\"plays\":[],\"pids\":[50]}]}")?
     let own = Own {}
-    let seen = sighting(users, [meet(12)], MEET, [], mut own)
+    let seen = sighting(users, [meet(12)], MEET, [7, 9], mut own)
     assert seen.mic && seen.plays && own.pid == 12 && own.plays == [8]
     let zoom = Own {}
-    assert sighting(users, [meet(12)], 0, [], mut zoom).pid == 0 && zoom.pid == 0
+    assert sighting(users, [meet(12)], 0, [7, 9], mut zoom).pid == 0 && zoom.pid == 0
     // Behind another tab, with music on. Then the call is over, and the music isn't it.
     assert sighting(Users { users: [user(12, [7], [30])] }, [], MEET, [], mut own).mic
     let over = sighting(Users { users: [user(12, [], [30])] }, [meet(12)], MEET, [], mut own)
     assert !over.mic && !over.plays
     // It reopened its sound: only its page can say so.
-    assert !sighting(Users { users: [user(12, [70], [80])] }, [], MEET, [], mut own).mic
-    assert sighting(Users { users: [user(12, [70], [80])] }, [meet(12)], MEET, [], mut own).mic && own.plays == [80]
+    assert !sighting(Users { users: [user(12, [70], [80])] }, [], MEET, [70], mut own).mic
+    assert sighting(Users { users: [user(12, [70], [80])] }, [meet(12)], MEET, [70], mut own).mic && own.plays == [80]
 }
 
 test "with several streams, only all of them together are the call" {
     let own = Own {}
-    let _ = sighting(Users { users: [user(12, [7, 70], [8, 30])] }, [meet(12)], MEET, [], mut own)
+    let _ = sighting(Users { users: [user(12, [7, 70], [8, 30])] }, [meet(12)], MEET, [7, 70], mut own)
     // Muted, which can let go of the microphone, or the other tab's is off.
     assert sighting(Users { users: [user(12, [], [8, 30])] }, [], MEET, [], mut own).plays
     // The page can still be there once it's over.
@@ -47,8 +47,8 @@ test "with several streams, only all of them together are the call" {
 test "with a call in each of two browsers, an offer stays with its own" {
     let calls = [meet(10), meet(11)]
     let own = Own {}
-    assert sighting(Users { users: [user(11, [], [3]), user(10, [1], [2])] }, calls, MEET, [], mut own).pid == 10
-    assert sighting(Users { users: [user(11, [4], [3]), user(10, [1], [2])] }, calls, MEET, [], mut own).pid == 10 && own.plays == [2]
+    assert sighting(Users { users: [user(11, [], [3]), user(10, [1], [2])] }, calls, MEET, [1], mut own).pid == 10
+    assert sighting(Users { users: [user(11, [4], [3]), user(10, [1], [2])] }, calls, MEET, [1, 4], mut own).pid == 10 && own.plays == [2]
 }
 
 test "the window starts only with the right sound and microphone" {
@@ -127,6 +127,34 @@ test "what another tab leaves on is neither the call nor the next one" {
     let next = Users { users: [user(12, [70, 90], [30])] }
     assert later.look(next, [meet(12)], 101_000).is_empty()
     assert later.look(next, [meet(12)], 106_000) == [morse.call.Command.Offer { id: 2 }]
+}
+
+test "a microphone is the call's whose page was in front when it opened" {
+    let alone = Users { users: [user(12, [7], [])] }
+    // Joined early, and waited in another tab.
+    let early = Watch {}
+    let _ = early.look(alone, [meet(12)], 1_000)
+    for i in 1u64..30 { assert early.look(alone, [], i * 5_000).is_empty() }
+    assert early.look(in_meet(), [], 150_000).is_empty()
+    assert early.look(in_meet(), [], 155_000) == [morse.call.Command.Offer { id: 2 }] && early.accept(2, true) == .Some("12:8:7")
+    // A recorder in some tab, and then a meeting page that isn't in a call.
+    let other = Watch {}
+    for i in 0u64..3 { let _ = other.look(in_meet(), [], i * 5_000) }
+    for i in 3u64..30 { assert other.look(in_meet(), [meet(12)], i * 5_000).is_empty() }
+    // The title can take a moment.
+    let slow = Watch {}
+    let _ = slow.look(in_meet(), [], 1_000)
+    let _ = slow.look(in_meet(), [meet(12)], 3_000)
+    assert slow.look(in_meet(), [meet(12)], 8_000) == [morse.call.Command.Offer { id: 2 }]
+}
+
+test "another tab's microphone stays another tab's when the call reopens its own" {
+    let w = offered([8])
+    let _ = w.tell(.No, 7_000)
+    let _ = w.look(Users { users: [user(12, [7, 70], [8])] }, [meet(12)], 8_000)
+    let _ = w.look(Users { users: [user(12, [71], [80])] }, [meet(12)], 10_000)
+    for i in 6u64..40 { assert w.look(Users { users: [user(12, [70], [30])] }, [meet(12)], i * 2_000).is_empty() }
+    assert w.calls[MEET] == .None
 }
 
 test "a browser with both Meet and Teams open is asked about once" {
