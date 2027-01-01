@@ -12,9 +12,13 @@ priv const SHORTEST: u64 = 4000
 priv const SILENCE: f32 = 0.002
 /// Talking is this many times louder than the room, as soft last words are on any microphone.
 priv const ABOVE_ROOM: f32 = 2.0
-/// And at least this much of the loudest moment. But from a quarter of it, or from `CERTAIN`, it always counts:
-/// someone who never pauses leaves no room to hear.
+/// And at least this much of the loudest moment.
 priv const LEAST: f32 = 0.05
+/// But what's loud enough to be speech always counts, however loud a bump before it was. Only a room about as
+/// loud as that raises it, to this many times the room (of 1.5 to 2 on real speech, the least that still cuts
+/// every quiet end), and to at most this much of the loudest moment or this loud: someone who never pauses
+/// leaves no room to hear.
+priv const OVER_ROOM: f32 = 1.6
 priv const PLENTY: f32 = 0.25
 priv const CERTAIN: f32 = 0.005
 
@@ -58,7 +62,9 @@ pub fn heard(sound: [f32]) -> Heard {
     let loudest: f32 = 0.0
     let at: u64 = 0
     while at < sound.len {
-        let level = loudness(sound[at..std.num.min<u64>(at + PART, sound.len)])
+        let part = sound[at..std.num.min<u64>(at + PART, sound.len)]
+        // The last one can be a sliver, and a click in it isn't speech.
+        let level = loudness(part) * (part.len.to_f32() / PART.to_f32()).sqrt()
         levels.push(level)
         if level > loudest { loudest = level }
         at = at + PART
@@ -66,8 +72,9 @@ pub fn heard(sound: [f32]) -> Heard {
     if sound.len < SHORTEST { return Heard { holds: .TooShort, keep: sound.len } }
     if loudest == 0.0 { return Heard { holds: .Nothing, keep: sound.len } }
     if loudest < SILENCE { return Heard { holds: .Silence, keep: sound.len } }
-    let enough = std.num.max<f32>(loudest * LEAST, room(levels) * ABOVE_ROOM)
-    enough = std.num.min<f32>(enough, std.num.min<f32>(loudest * PLENTY, CERTAIN))
+    let around = room(levels)
+    let most = std.num.max<f32>(SILENCE, std.num.min<f32>(around * OVER_ROOM, std.num.min<f32>(loudest * PLENTY, CERTAIN)))
+    let enough = std.num.min<f32>(most, std.num.max<f32>(loudest * LEAST, around * ABOVE_ROOM))
     let first: Option<u64> = .None
     let last: u64 = 0
     for i in 0..levels.len() {

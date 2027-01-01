@@ -31,4 +31,28 @@ test "soft last words stay, on any microphone" {
     assert heard(sound([(10, 0.3), (20, 0.0), (10, 0.006)])).to == 40 * PART
 }
 
+test "a bump doesn't hide what comes after it" {
+    let h = heard(sound([(1, 0.1), (5, 0.0002), (20, 0.003), (50, 0.0002)]))
+    assert h.to == 26 * PART
+}
+
+test "a steady hum isn't talking" {
+    let h = heard(sound([(100, 0.005), (1100, 0.0014)]))
+    assert h.to == 100 * PART && h.keep == 110 * PART
+    // Nor one just about as loud as speech.
+    assert heard(sound([(100, 0.05), (1100, 0.0021)])).to == 100 * PART
+}
+
+test "a click at the very end isn't speech" {
+    let quiet = sound([(10, 0.0002)])
+    for _ in 0..16 { quiet.push(0.012) }
+    assert heard(quiet).holds == .Silence
+}
+
+test "soft last words count wherever they fall" {
+    let take = sound([(10, 0.05), (30, 0.0)])
+    for i in 0..2 * PART { take[26700 + i] = 0.004 }
+    assert heard(take).keep >= 26700 + 2 * PART + RATE
+}
+
 priv enum Gain { Close, Far, Faint }
