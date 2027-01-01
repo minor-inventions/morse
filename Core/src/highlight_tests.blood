@@ -46,3 +46,33 @@ test "find what prompted the tap even after the next person starts, never an unr
     assert target(17_500, spans) == 1
     assert target(23_000, []) == 0
 }
+
+test "rapid taps share a mark up to the burst boundary, quicker taps carry more weight" {
+    let slow = Machine {}
+    let fast = Machine {}
+    slow.handle(.Tap, 10)
+    fast.handle(.Tap, 10)
+    slow.handle(.Tap, 10 + BURST)
+    fast.handle(.Tap, 110)
+    assert slow.start == 10 && slow.strength > 250
+    assert fast.strength > slow.strength
+    slow.handle(.Tap, 11 + 2 * BURST)
+    assert slow.start == 11 + 2 * BURST && slow.strength == 250
+}
+
+test "voice and quick notes only attach to a recent highlight, clearing releases the draft" {
+    let m = Machine {}
+    m.handle(.Tap, 100)
+    assert m.handle(.Voice, 100 + ATTACH) == (Effect.Mark { at: 100, strength: 250 })
+    m.handle(.Quick, 100 + ATTACH)
+    assert m.draft == 101
+    m.handle(.Expand, 101 + ATTACH)
+    m.handle(.Shrink, 102 + ATTACH)
+    assert m.editor == .Quick
+    m.handle(.Clear, 103 + ATTACH)
+    m.handle(.Typing, 104 + ATTACH)
+    assert m.handle(.Save, 10_000) == (Effect.Note { at: 104 + ATTACH })
+    assert m.handle(.Voice, 10_001) == (Effect.Mark { at: 10_001, strength: 250 })
+    assert m.handle(.Finish, 11_000) == .None
+    assert m == (Machine {})
+}

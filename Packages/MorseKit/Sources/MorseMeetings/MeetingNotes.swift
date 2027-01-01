@@ -45,7 +45,7 @@ struct MeetingNotes: Sendable {
         let keep = Self.emphasis + " Keep the markers beside their points."
         let omit = Self.emphasis + " Omit the markers from the notes."
         let overhead = max(keep.count, omit.count)
-        let marked = !weights.isEmpty && writer.section > overhead
+        let marked = writer.includesHighlights && !weights.isEmpty && writer.section > overhead
         let room = writer.section - (marked ? overhead : 0)
         let condense = marked ? Self.condense + keep : Self.condense
         let instructions = marked ? Self.write + omit : Self.write

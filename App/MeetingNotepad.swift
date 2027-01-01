@@ -201,11 +201,16 @@ private struct NotepadView: View {
                                     )
                                     .frame(height: Look.Space.x8)
                                 }
-                            if mark.note.isEmpty {
-                                Label("Highlighted", systemImage: "highlighter").foregroundStyle(Look.quiet)
-                            } else {
-                                Text(verbatim: mark.note).textSelection(.enabled)
-                                    .fixedSize(horizontal: false, vertical: true)
+                            VStack(alignment: .leading, spacing: Look.Space.x4) {
+                                if !mark.note.isEmpty {
+                                    Text(verbatim: mark.note).textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                if notes.recording?.hasVoiceNote(for: mark.id) == true {
+                                    Label("Voice note", systemImage: "mic").foregroundStyle(Look.quiet)
+                                } else if mark.note.isEmpty {
+                                    Label("Highlighted", systemImage: "highlighter").foregroundStyle(Look.quiet)
+                                }
                             }
                         }
                     }

@@ -184,9 +184,9 @@ public final class Meetings {
     /// What the user says until `endNote`, while muted, is kept as their own note.
     public func startNote(early: Double = 0) {
         guard muted, !noting, let live else { return }
-        if early == 0 { highlightEvent(.voice) }
+        let mark = early == 0 ? highlightEvent(.voice) : nil
         noting = true
-        recording?.timeline.startNote(at: max(0, live.seconds - early))
+        recording?.timeline.startNote(at: max(0, live.seconds - early), highlight: mark)
         saveProgress()
     }
 

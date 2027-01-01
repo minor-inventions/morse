@@ -36,6 +36,26 @@ struct MeetingHighlightTests {
         #expect(session.editor == .closed && session.draft.isEmpty && session.draftTime == nil)
     }
 
+    @Test func spokenNoteLinksToTheSameHighlightWithoutMovingPrivateSpeechIntoTheTranscript() throws {
+        var meeting = Meeting(platform: nil, started: .now)
+        var session = HighlightSession()
+        let mark = try #require(session.apply(.tap, at: 10, to: &meeting.highlights))
+        let spoken = try #require(session.apply(.voice, at: 12, to: &meeting.highlights))
+        #expect(mark.id == spoken.id)
+        meeting.timeline.startNote(at: 12, highlight: spoken.id)
+        meeting.timeline.endNote(at: 16)
+        meeting.timeline.startNote(at: 21)
+        meeting.timeline.endNote(at: 24)
+        meeting.asides = [
+            Said(start: 12, end: 15, speaker: "You", text: "Private thought"),
+            Said(start: 21, end: 23, speaker: "You", text: "Automatic aside"),
+        ]
+        let restored = try JSONDecoder().decode(Meeting.self, from: JSONEncoder().encode(meeting))
+        #expect(restored.voiceNotes(for: mark.id).map(\.text) == ["Private thought"])
+        #expect(restored.highlights.count == 1 && restored.transcript.isEmpty)
+        #expect(!restored.markdown.contains("Private thought"))
+    }
+
     @MainActor @Test func highlightsSurviveWriteUpAndEditsButStayOutOfTheFile() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -60,7 +80,7 @@ struct MeetingHighlightTests {
         #expect(app.addHighlight(id, line: 1))
         #expect(!app.addHighlight(id, line: 1))
         #expect(!app.addHighlight(id, line: -1))
-        #expect(folder.load()?.highlights.first?.note == "PRIVATE edit")
+        #expect(folder.load()?.highlights.first(where: { $0.id == mark })?.note == "PRIVATE edit")
         #expect(try !String(contentsOf: folder.notes, encoding: .utf8).contains("PRIVATE"))
         #expect(app.removeHighlight(id, highlight: mark))
         #expect(folder.load()?.highlights.map(\.line) == [1, nil])

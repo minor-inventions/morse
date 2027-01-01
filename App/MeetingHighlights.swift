@@ -149,6 +149,15 @@ private struct HighlightActions: View {
                 Text(verbatim: mark.note).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
         }
+        let spoken = meeting.voiceNotes(for: mark.id)
+        if !spoken.isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
+                Label("Voice note", systemImage: "lock").font(Look.callout).foregroundStyle(Look.quiet)
+                    .fixedSize()
+                Text(verbatim: spoken.map(\.text).joined(separator: "\n")).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
         HStack(spacing: Look.Space.x8) {
             if showTime {
                 Text(Meeting.clock(mark.time)).font(Look.callout, tabular: true).foregroundStyle(Look.quiet)

@@ -36,6 +36,11 @@ page offers to try one until they answer. Morse offers when a call starts and re
 or without asking if they turned that on. The user can also start it for any app, by click. Live transcripts,
 telling voices apart, other meeting apps and sharing notes wait.
 
+On Mac, mark what someone just said from the keyboard, pill or notch. Rapid taps add emphasis.
+Type a private note in place or expand the floating notepad. Muting also allows a voice note.
+Review highlights in context or across meetings. The summary model can weigh marked speech.
+Typed and spoken notes stay out of the summary, exports and agent results.
+
 ## Search
 
 Find files, photos, recordings and apps on this computer, by name or by description. It's in the Mac app

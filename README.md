@@ -94,8 +94,12 @@ When you join a Zoom, Google Meet or Microsoft Teams call, Morse offers to recor
 your microphone and what your Mac plays. No bot joins the call. In other apps,
 choose **Take notes now**.
 
+In the Mac source build, press <kbd>⌃⇧B</kbd> to highlight what someone just said.
+Press <kbd>⌃⇧N</kbd> for a private note and again to open the floating notepad.
+After the call, find those moments in **Meetings → All highlights**.
+
 Morse writes the transcript, summary and to-dos on your Mac. You can choose a model from
-ChatGPT or another provider for summaries instead, which sends it the meeting's text. Morse deletes the audio
+ChatGPT or another provider for summaries instead, which sends it the transcript with highlight emphasis. Private notes stay on your Mac. Morse deletes the audio
 after saving the transcript. If transcription fails, the recording stays on your Mac
 so you can retry or delete the meeting. In the next beta, you or your agent can search every meeting
 with the `morse` command. [How meeting notes work](docs/guide.md#meetings)

@@ -27,15 +27,17 @@ extension Meetings {
         highlightEvent(.save)
     }
 
-    func highlightEvent(_ event: HighlightSession.Event) {
-        guard let seconds = recordingTime, var marks = recording?.highlights else { return }
+    @discardableResult
+    func highlightEvent(_ event: HighlightSession.Event) -> UUID? {
+        guard let seconds = recordingTime, var marks = recording?.highlights else { return nil }
         let result = highlighter.apply(event, at: seconds, to: &marks)
         if event == .finish { highlighter = HighlightSession() }
-        guard let result else { return }
+        guard let result else { return nil }
         recording?.highlights = marks
-        if event != .finish, saveProgress(), event != .voice {
+        if event != .finish, event != .voice, saveProgress() {
             onHighlight?(result, event == .save)
         }
+        return result.id
     }
 
     @discardableResult

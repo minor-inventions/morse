@@ -76,6 +76,25 @@ extension MeetingWriterChoiceTests {
         #expect(!raw.contains(try #require(settings.summary.grant).uuidString))
     }
 
+    @Test func earlierProviderPermissionCoversOnlySpeech() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let sent = SummaryRequestTests.Sent()
+        let settings = try openAI(sent)
+        try #require(settings.selectSummary(SummaryChoiceTests.terra(settings)))
+        let data = try #require(fixture.defaults.data(forKey: "meetingSummary"))
+        var saved = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        saved.removeValue(forKey: "sharesHighlights")
+        fixture.defaults.set(try JSONSerialization.data(withJSONObject: saved), forKey: "meetingSummary")
+        let reopened = try openAI(sent)
+        var meeting = try finished(notes: nil, grant: settings.summary.grant)
+        meeting.highlights = [.init(time: 2, note: "SECRET-TYPED", line: 0)]
+        try library.folder(meeting.id).save(meeting)
+        await app(reopened).addNotes(to: meeting.id)
+        let messages = try #require(try sent.body()["messages"] as? [[String: String]])
+        #expect(messages.last?["content"] == "Priya: We ship Friday.")
+        #expect(messages.first?["content"] == MeetingNotes.write)
+    }
+
     @Test func summariesAndRewritesSendEmphasisButNoPersonalNotes() async throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let sent = SummaryRequestTests.Sent()

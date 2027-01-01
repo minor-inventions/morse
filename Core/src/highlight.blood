@@ -52,7 +52,7 @@ pub fn Machine.handle(mut m: Machine, event: Event, now: u64) -> Effect {
             return .Note { at: at - 1 }
         }
         .Voice => {
-            if recent { return .None }
+            if recent { return .Mark { at: m.start, strength: m.strength } }
             return .Mark { at: now, strength: 250 }
         }
         .Tap => {}

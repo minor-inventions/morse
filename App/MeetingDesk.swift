@@ -76,7 +76,7 @@ final class MeetingDesk {
             try? await Task.sleep(for: .seconds(2))
             guard let self, !Task.isCancelled else { return }
             shown?.feedback = nil
-            shown?.opened = editor == .quick
+            shown?.opened = closing != nil || editor == .quick
             model?.showPill()
         }
     }
@@ -138,7 +138,10 @@ final class MeetingDesk {
         update(state)
         if changed || editor != next {
             editor = next
-            if next == .quick { shown?.opened = true }
+            if case .recording = state {
+                let open = closing != nil || next == .quick || shown?.feedback != nil
+                shown?.opened = open
+            }
             model?.showPill()
             positionNotes()
         }
@@ -148,13 +151,18 @@ final class MeetingDesk {
         guard state != shown?.state else { return }
         let opens = state.map { seen.opens($0) } ?? true
         announce(state, after: shown?.state, opens: opens)
-        if opens { closing?.cancel() }
+        if opens {
+            closing?.cancel()
+            closing = nil
+        }
         shown = state.map { Pill.Meet($0, opened: opens || shown?.opened == true) }
         if opens, let shown {
             closing = Task { [weak self] in
                 try? await Task.sleep(for: shown.opensFor)
                 guard let self, !Task.isCancelled else { return }
-                self.shown?.opened = editor == .quick || self.shown?.feedback != nil
+                closing = nil
+                let open = editor == .quick || self.shown?.feedback != nil
+                self.shown?.opened = open
                 model?.showPill()
             }
         }

@@ -27,6 +27,18 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
         set { savedHighlights = newValue.isEmpty ? nil : newValue }
     }
 
+    public func hasVoiceNote(for highlight: UUID) -> Bool {
+        timeline.notes?.contains { $0.highlight == highlight } == true
+    }
+
+    public func voiceNotes(for highlight: UUID) -> [Said] {
+        guard let spans = timeline.notes?.filter({ $0.highlight == highlight }), !spans.isEmpty else { return [] }
+        return (asides ?? []).filter { line in
+            let middle = (line.start + line.end) / 2
+            return spans.contains { $0.start <= middle && middle <= ($0.end ?? .infinity) }
+        }
+    }
+
     mutating func resolveHighlights() {
         guard var marks = savedHighlights else { return }
         let spans = transcript.flatMap {

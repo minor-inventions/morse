@@ -16,6 +16,7 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
     struct Note: Codable, Equatable, Sendable {
         let start: Double
         var end: Double?
+        var highlight: UUID?
     }
 
     /// The app lights a tile a moment after the voice starts.
@@ -41,7 +42,9 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
         return zip(known, known.dropFirst()).filter { $0.muted != $1.muted }.map { ($0.time + $1.time) / 2 }
     }
 
-    mutating func startNote(at time: Double) { notes = (notes ?? []) + [Note(start: time)] }
+    mutating func startNote(at time: Double, highlight: UUID? = nil) {
+        notes = (notes ?? []) + [Note(start: time, highlight: highlight)]
+    }
 
     mutating func endNote(at time: Double) {
         guard let last = notes?.indices.last, notes?[last].end == nil else { return }
