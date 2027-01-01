@@ -31,6 +31,10 @@ struct MeetingFinderTests {
         finder.handle(.typed(text))
         try await clock.waitForTimers(1)
         clock.advance(by: .milliseconds(120))
+        try await settled(finder)
+    }
+
+    func settled(_ finder: MeetingFinder) async throws {
         // timing-ok: a capped poll for a search on another thread.
         for _ in 0..<1000 where finder.searching { try await Task.sleep(for: .milliseconds(5)) }
         #expect(!finder.searching)
@@ -77,6 +81,31 @@ struct MeetingFinderTests {
         #expect(finder.lines.isEmpty && !finder.failed)
     }
 
+    @Test func anOldClickOpensNothing() async throws {
+        let finder = finder([meeting("One", ["A banana."]), meeting("Two", ["An orange."])])
+        try await search(finder, "banana")
+        let old = try #require(finder.lines.first)
+        try await search(finder, "orange")
+        finder.open(old)
+        #expect(finder.outcome == nil)
+        // A space Core doesn't count as one.
+        try await search(finder, " \u{FE0F}")
+        finder.handle(.submit)
+        #expect(finder.outcome != .ready(0))
+    }
+
+    @Test func aTranscriptThatArrivesIsSearched() async throws {
+        var call = meeting("Call", [])
+        let finder = finder([call])
+        try await search(finder, "pricing")
+        #expect(finder.lines.isEmpty)
+        call.transcript = [Said(start: 0, end: 1, speaker: "Priya", text: "Flat pricing.")]
+        finder.use([call])
+        finder.handle(.submit)
+        try await settled(finder)
+        #expect(finder.outcome == .line(try #require(finder.lines.first)))
+    }
+
     @Test func aDeletedMeetingGoesAtOnce() async throws {
         let one = meeting("One", ["Flat pricing."])
         let two = meeting("Two", ["Tiered pricing."])
@@ -85,7 +114,7 @@ struct MeetingFinderTests {
         #expect(Set(finder.lines.map(\.meeting)) == [one.id, two.id])
         finder.use([two])
         #expect(finder.lines.isEmpty)
-        try await search(finder, "pricing")
+        try await settled(finder)
         #expect(finder.lines.map(\.meeting) == [two.id])
         // Nothing typed, nothing shown.
         finder.handle(.typed(" "))

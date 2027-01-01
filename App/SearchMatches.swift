@@ -44,7 +44,7 @@ struct MeetingMatches: View {
                             .font(Look.callout).foregroundStyle(Look.quiet).lineLimit(1).layoutPriority(1)
                     }
                     .padding(.horizontal, Look.Space.x6)
-                    .padding(.top, line.id == 0 ? 0 : Look.Space.x6)
+                    .padding(.top, line == finder.lines.first ? 0 : Look.Space.x6)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                 }

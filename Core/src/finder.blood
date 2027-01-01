@@ -14,6 +14,8 @@ pub enum Event {
     Found { number: u64, count: Option<u64> }
     /// How many results are there without a search, such as apps by name. They come before what's found.
     Ready { count: u64 }
+    /// What there is to search isn't what it was, so nothing found still counts.
+    Changed
     Up
     Down
     Return
@@ -50,6 +52,8 @@ pub struct Finder {
     waiting: bool = false
     /// Return was pressed before the answer to what's typed came.
     eager: bool = false
+    /// The user picked `chosen`, rather than it being the first.
+    pub picked: bool = false
     over: bool = false
 }
 
@@ -65,6 +69,7 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             f.waiting = false
             f.eager = false
             f.chosen = 0
+            f.picked = false
             if text.is_empty() {
                 f.due = .None
                 f.show(0, .Nothing)
@@ -81,14 +86,21 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
             []
         }
         .Ready { count } => {
-            // What was chosen stays chosen.
-            if f.chosen >= f.ready { if f.chosen != 0 { f.chosen = f.chosen - f.ready + count } } else if f.chosen >= count { f.chosen = 0 }
+            // What was chosen stays chosen. The first of what's found wasn't, until the user picks it.
+            if f.chosen >= f.ready {
+                if f.chosen != 0 || f.picked && f.found != 0 { f.chosen = f.chosen - f.ready + count }
+            } else if f.chosen >= count { f.chosen = 0; f.picked = false }
             f.ready = count
             []
         }
-        .Up => { f.chosen = f.chosen.saturating_sub(1); [] }
-        .Down => { if f.chosen + 1 < f.ready + f.found { f.chosen += 1 }; [] }
-        .Show { index } => { if index < f.ready + f.found { f.chosen = index }; [] }
+        .Changed => {
+            f.show(0, .Nothing)
+            // A Return still waiting gets its answer from what's there now.
+            if f.text.is_empty() { [] } else { f.ask() }
+        }
+        .Up => { f.picked = true; f.chosen = f.chosen.saturating_sub(1); [] }
+        .Down => { f.picked = true; if f.chosen + 1 < f.ready + f.found { f.chosen += 1 }; [] }
+        .Show { index } => { if index < f.ready + f.found { f.chosen = index; f.picked = true }; [] }
         .Return => {
             // What's ready is for what's typed now.
             if f.chosen < f.ready { return f.open(f.chosen) }
@@ -105,7 +117,7 @@ pub fn Finder.handle(mut f: Finder, event: Event, now: u64) -> Vec<Command> {
 
 priv fn Finder.show(mut f: Finder, found: u64, says: Says) {
     f.found = found
-    if f.chosen >= f.ready { f.chosen = 0 }
+    if f.chosen >= f.ready { f.chosen = 0; f.picked = false }
     f.says = says
 }
 

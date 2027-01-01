@@ -13,6 +13,8 @@ public struct Finder: Sendable {
         case up, down, submit
         case click(Int)
         case escape
+        /// There's something else to search than before.
+        case changed
     }
 
     public enum Command: Equatable, Sendable {
@@ -28,6 +30,9 @@ public struct Finder: Sendable {
     public init() {}
 
     public var ready: Int { Int(machine[0]) }
+    public var found: Int { Int(machine[1]) }
+    /// The user picked `chosen`, rather than it being the first.
+    public var picked: Bool { machine[6] & 8 != 0 }
     public var chosen: Int { Int(machine[2]) }
     public var failed: Bool { machine[3] == 3 }
     /// An answer to what's typed is still to come.
@@ -54,6 +59,7 @@ public struct Finder: Sendable {
         case .submit: kind = 7
         case .click(let index): (kind, number) = (8, UInt64(index))
         case .escape: kind = 10
+        case .changed: kind = 11
         }
         var said = Core.with(before) { old, oldCount in
             Core.with(text) { new, newCount in

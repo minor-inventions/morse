@@ -546,12 +546,12 @@ priv fn finder(s: [u64], text: str) -> morse.finder.Finder {
     morse.finder.Finder {
         text: text.trim(), ready: s[0], found: s[1], chosen: s[2], says, number: s[4]
         due: if s[5] == 0 { .None } else { .Some(s[5] - 1) }
-        waiting: s[6] & 1 != 0, eager: s[6] & 2 != 0, over: s[6] & 4 != 0
+        waiting: s[6] & 1 != 0, eager: s[6] & 2 != 0, over: s[6] & 4 != 0, picked: s[6] & 8 != 0
     }
 }
 
 /// What the search panel does about an event (0 typed, 1 tick, 2 found `count`, 3 a search failed, 4 `count` ready,
-/// 5 up, 6 down, 7 Return, 8 click, 9 show, 10 Escape), first thing in the lowest two bits: 1 ask, 2 open, 3 close.
+/// 5 up, 6 down, 7 Return, 8 click, 9 show, 10 Escape, 11 there's something else to search), first thing in the lowest two bits: 1 ask, 2 open, 3 close.
 /// `number` is which search, or which result for 8 and 9. `text` is what's in the field, and `before` what it was.
 /// The caller keeps `state`: how many are ready, how many found, the chosen one (also the one to open), what to say
 /// (1 looking, 2 no match, 3 failed), the last search, when to tick plus 1 or 0 for never, then flags.
@@ -572,6 +572,7 @@ pub fn c_finder(kind: u32, number: u64, count: u64, before: [u8], text: [u8], no
         8 => .Click { index: number }
         9 => .Show { index: number }
         10 => .Escape
+        11 => .Changed
         _ => return 0
     }
     let f = finder(state, was)
@@ -588,7 +589,7 @@ pub fn c_finder(kind: u32, number: u64, count: u64, before: [u8], text: [u8], no
     state[3] = match f.says { .Nothing => 0, .Looking => 1, .NoMatch => 2, .Failed => 3 }
     state[4] = f.number
     state[5] = if f.due is .Some(at) { at + 1 } else { 0 }
-    state[6] = (if f.waiting { 1u64 } else { 0 }) | (if f.eager { 2u64 } else { 0 }) | (if f.over { 4u64 } else { 0 })
+    state[6] = (if f.waiting { 1u64 } else { 0 }) | (if f.eager { 2u64 } else { 0 }) | (if f.over { 4u64 } else { 0 }) | (if f.picked { 8u64 } else { 0 })
     out
 }
 

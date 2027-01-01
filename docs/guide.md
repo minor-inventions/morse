@@ -557,7 +557,7 @@ subfolders, and running apps kept elsewhere.
 
 **Finding what was said.** Ask about a meeting in your own words, such as “What did we decide about pricing?”.
 Morse shows up to two lines from each of the three best meetings, from the transcript or the summary. Press **↓**
-and **↑** to choose one and **Return** to open the meeting at that line, or click it. It matches words, not
+and **↑** to choose one and **Return** to open its meeting, or click it. A line from the transcript opens there. It matches words, not
 meaning. **Your notes** from while you were muted are left out.
 
 With search on and EmbeddingGemma 2 downloaded, you can also describe an app: “database manager” or

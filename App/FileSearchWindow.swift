@@ -119,7 +119,7 @@ private struct SearchResults: View {
                 .textFieldStyle(.roundedBorder).focused($focused)
                 .onAppear { focused = true }
                 .onSubmit {
-                    if looksForApps, installed.isEmpty, finder.chosen == 0 {
+                    if looksForApps, installed.isEmpty, !finder.picked {
                         opensWhenListed = text
                     } else {
                         submit()

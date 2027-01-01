@@ -9,7 +9,8 @@ import Observation
 @Observable
 public final class MeetingFinder {
     public struct Line: Equatable, Identifiable, Sendable {
-        public let id: Int
+        /// Its search and its place there, so a click meant for an older result opens nothing.
+        public let id: [UInt64]
         /// The first from its meeting.
         public let leads: Bool
         public let meeting: Meeting.ID
@@ -47,30 +48,36 @@ public final class MeetingFinder {
 
     /// Counts what's ready, then `lines`.
     public var chosen: Int { finder.chosen }
-    public var chosenLine: Line? { lines.first { finder.ready + $0.id == chosen } }
+    public var chosenLine: Line? {
+        chosen < finder.ready || chosen - finder.ready >= lines.count ? nil : lines[chosen - finder.ready]
+    }
+    public var picked: Bool { finder.picked }
     public var failed: Bool { finder.failed }
     var searching: Bool { finder.looking }
 
     public func handle(_ event: Finder.Event) {
-        for command in finder.handle(event, at: now) {
+        let commands = finder.handle(event, at: now)
+        if finder.found == 0 { lines = [] }
+        for command in commands {
             switch command {
             case .ask(let number): ask(number)
             case .open(let index):
-                outcome = index < finder.ready ? .ready(index) : .line(lines[index - finder.ready])
+                outcome = index < finder.ready ? .ready(index) : chosenLine.map(Outcome.line)
             case .close: if outcome == nil { outcome = .closed }
             }
         }
-        if finder.text.allSatisfy(\.isWhitespace) { lines = [] }
         wait()
     }
 
-    public func open(_ line: Line) { handle(.click(finder.ready + line.id)) }
+    public func open(_ line: Line) {
+        if let index = lines.firstIndex(of: line) { handle(.click(finder.ready + index)) }
+    }
 
-    /// What to search. Lines from a deleted meeting go at once.
+    /// What to search. Lines from before it changed go at once: their meeting may be deleted or written up again.
     public func use(_ meetings: [Meeting]) {
-        let same = meetings.map(\.id) == self.meetings.map(\.id)
+        guard meetings != self.meetings else { return }
         self.meetings = meetings
-        if !same { again() }
+        handle(.changed)
     }
 
     /// Starts over with what's typed, as when what was chosen didn't open.
@@ -105,7 +112,8 @@ public final class MeetingFinder {
         let (question, meetings) = (finder.text, meetings)
         search?.cancel()
         search = Task { [weak self] in
-            let found = await Task.detached(priority: .userInitiated) { Self.find(question, in: meetings) }.value
+            let found = await Task.detached(priority: .userInitiated) { Self.find(question, in: meetings, number) }
+                .value
             guard !Task.isCancelled, let self, finder.awaits(number) else { return }
             lines = found ?? []
             handle(.found(search: number, found?.count))
@@ -113,7 +121,7 @@ public final class MeetingFinder {
     }
 
     /// Notes said while muted stay out, as they do from everything that gets shared.
-    private nonisolated static func find(_ question: String, in meetings: [Meeting]) -> [Line]? {
+    private nonisolated static func find(_ question: String, in meetings: [Meeting], _ search: UInt64) -> [Line]? {
         let documents = meetings.map { meeting in
             MeetingSearch.Document(
                 title: meeting.title, lines: meeting.transcript.map { ($0.speaker, $0.text) },
@@ -123,7 +131,8 @@ public final class MeetingFinder {
         return all.enumerated().map { index, found in
             let meeting = meetings[found.document]
             return Line(
-                id: index, leads: index == 0 || all[index - 1].document != found.document, meeting: meeting.id,
+                id: [search, UInt64(index)], leads: index == 0 || all[index - 1].document != found.document,
+                meeting: meeting.id,
                 title: meeting.title, started: meeting.started, line: found.line,
                 at: found.line.map { meeting.transcript[$0].start }, speaker: found.speaker, text: found.text)
         }
