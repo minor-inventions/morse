@@ -1,0 +1,200 @@
+/// Delivering words to a pretend desktop: what gets pasted, and what's on the clipboard afterwards.
+namespace morse_omarchy
+
+priv struct Desk {
+    front: Option<Front> = .None
+    clip: Option<Clip> = .None
+    /// Whether `next` comes to the front while the words are being copied.
+    switches: bool = false
+    next: Option<Front> = .None
+    copies: bool = true
+    presses: bool = true
+    pasted: Vec<str> = []
+    /// Each key change, in order.
+    keys: Vec<str> = []
+}
+
+priv fn Desk.text(d: Desk) -> str {
+    if d.clip is .Some(c) { std.text.from_utf8_slice(c.bytes) catch { _ => "" } } else { "" }
+}
+
+/// Changes the pretend desktop, or looks at it.
+priv service Pretend {
+    fn set(desk: Desk)
+    fn get() -> Desk
+}
+
+priv layer PretendDesktop: Desktop, Pretend {
+    let desk: std.sync.Mutex<Desk> = std.sync.Mutex.new(Desk {})
+    fn set(next: Desk) { desk.with { mut d => d = next.clone() } }
+    fn get() -> Desk { desk.with { d => d.clone() } }
+    fn active() -> Option<Front> { desk.with { d => d.front.clone() } }
+    fn clipboard() -> Option<Clip> { desk.with { d => d.clip.clone() } }
+    fn holds(text: str) -> bool { desk.with { d => d.text() == text } }
+    fn clear() { desk.with { mut d => d.clip = .None } }
+    fn copy(clip: Clip) -> bool {
+        desk.with { mut d =>
+            if d.switches { d.front = d.next.clone() }
+            if d.copies { d.clip = .Some(clip.clone()) }
+            d.copies
+        }
+    }
+    fn press_v(mods: str, state: str) -> bool {
+        desk.with { mut d =>
+            d.keys.push("$mods $state")
+            if d.presses && state == "down" { d.pasted.push(d.text()) }
+            d.presses
+        }
+    }
+}
+
+priv const PAGE: str = "page"
+
+priv fn page() -> Option<Front> { .Some(Front { address: PAGE, class: "chromium" }) }
+priv fn chat() -> Option<Front> { .Some(Front { address: "chat", class: "signal" }) }
+priv fn terminal() -> Option<Front> { .Some(Front { address: PAGE, class: "foot", tags: ["terminal*"] }) }
+/// A browser page in front, with something already copied.
+priv fn desk() -> Desk { Desk { front: page(), clip: .Some(text_clip("mine", false)) } }
+
+/// Delivers "send it", cleaned up as "Send it.", said with the page in front. `cancel_at` is which look finds it cancelled.
+priv fn land(mut owed: Option<Owed>, cancel_at: u64 = 0, prefs: Preferences = Preferences {}, partial: bool = false) -> Option<morse.land.End>
+    needs { Desktop, std.sys.Fs, std.sys.Env, std.sys.Clock } {
+    let w = Written { take: Transcript { raw: "send it", edit: "Send it." }, origin: PAGE, clip: if prefs.paste { before(owed) } else { .None } }
+    let looks: u64 = 0
+    let landed = deliver(|| {
+        looks = looks + 1
+        looks == cancel_at
+    }, || {}, move w, mut owed, prefs, partial)
+    if landed is .Some((end, _)) { .Some(end) } else { .None }
+}
+
+@tag("native")
+test "words are pasted, and what was copied before comes back" {
+    provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
+        Pretend.set(Desk { clip: .Some(Clip { kind: "image/png", bytes: [1, 2], private: true }), ..desk() })
+        let owed: Option<Owed> = .None
+        assert land(mut owed) == .Some(.Pasted)
+        let after = Pretend.get()
+        assert after.pasted == ["Send it."] && after.keys == ["CTRL down", "CTRL up"]
+        // Out of clipboard history while it's only passing through.
+        assert after.clip is .Some(passing) && passing.private
+        put_back(mut owed)
+        assert owed is .None
+        assert Pretend.get().clip is .Some(back) && back.kind == "image/png" && back.bytes == [1, 2] && back.private
+    }
+}
+
+@tag("native")
+test "a terminal gets the words as said, with its own paste key" {
+    provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
+        Pretend.set(Desk { front: terminal(), ..desk() })
+        let owed: Option<Owed> = .None
+        assert land(mut owed) == .Some(.Pasted)
+        let after = Pretend.get()
+        assert after.pasted == ["send it"] && after.keys == ["CTRL SHIFT down", "CTRL SHIFT up"]
+    }
+}
+
+@tag("native")
+test "nothing is pasted once the window changed, even while copying" {
+    provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
+        let other = morse.land.End.Copied { why: .Other }
+        let gone = morse.land.End.Copied { why: .Unknown }
+        // The same window can become a terminal, where pasting could run something.
+        for (now, end) in [(chat(), other), (terminal(), other), (.None, gone)] {
+            Pretend.set(Desk { switches: true, next: now.clone(), ..desk() })
+            let owed: Option<Owed> = .None
+            assert land(mut owed) == .Some(end)
+            let after = Pretend.get()
+            assert after.keys.is_empty() && after.text() == "Send it." && owed is .None
+        }
+        for (now, end) in [(chat(), other), (.None, gone)] {
+            Pretend.set(Desk { front: now.clone(), ..desk() })
+            let owed: Option<Owed> = .None
+            assert land(mut owed) == .Some(end)
+            // The cleanup was only for the window it was said in.
+            assert Pretend.get().keys.is_empty() && Pretend.get().text() == "send it"
+        }
+    }
+}
+
+@tag("native")
+test "a cancelled dictation leaves the clipboard as it was" {
+    provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
+        for look in [1u64, 2] {
+            Pretend.set(desk())
+            let owed: Option<Owed> = .None
+            assert land(mut owed, look) is .None
+            assert Pretend.get().text() == "mine" && Pretend.get().keys.is_empty() && owed is .None
+        }
+        Pretend.set(Desk { clip: .None, ..desk() })
+        let owed: Option<Owed> = .None
+        assert land(mut owed, 2) is .None
+        assert Pretend.get().clip is .None
+    }
+}
+
+@tag("native")
+test "a copy or paste key that fails never claims to have pasted" {
+    provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
+        Pretend.set(Desk { copies: false, ..desk() })
+        let owed: Option<Owed> = .None
+        // The paste key would paste what was there before.
+        assert land(mut owed) == .Some(.CopyFailed)
+        assert Pretend.get().keys.is_empty() && Pretend.get().text() == "mine"
+        Pretend.set(Desk { presses: false, ..desk() })
+        assert land(mut owed) == .Some(.PressFailed)
+        // Let go all the same, with the words there to paste by hand.
+        assert Pretend.get().keys == ["CTRL down", "CTRL up"] && Pretend.get().text() == "Send it." && owed is .None
+    }
+}
+
+@tag("native")
+test "only what Morse put on the clipboard is replaced" {
+    provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
+        Pretend.set(desk())
+        let owed: Option<Owed> = .None
+        // Twice quickly: the second finds the first's words there.
+        assert land(mut owed) == .Some(.Pasted) && land(mut owed) == .Some(.Pasted)
+        put_back(mut owed)
+        assert Pretend.get().text() == "mine"
+        // The user copied something new right after.
+        assert land(mut owed) == .Some(.Pasted)
+        let _ = Desktop.copy(text_clip("newer", false))
+        put_back(mut owed)
+        assert Pretend.get().text() == "newer"
+    }
+}
+
+@tag("native")
+test "only whole dictations are pasted and kept, and only if you want" {
+    provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
+        std.sys.Env.Test.set("XDG_CONFIG_HOME", "/config")
+        std.sys.Fs.create_dir_mode("/config", 448)?
+        std.sys.Fs.create_dir_mode("/config/morse", 448)?
+        assert save_local("settings", "history=on\n")
+        let keep = Preferences { history: true }
+        let owed: Option<Owed> = .None
+        Pretend.set(desk())
+        assert land(mut owed, 0, keep, true) == .Some(.Copied { why: .Partial })
+        assert Pretend.get().keys.is_empty() && (local_file("history") ?? "").is_empty()
+        Pretend.set(desk())
+        assert land(mut owed, 0, Preferences { paste: false, ..keep }) == .Some(.Copied { why: .CopyOnly })
+        // Asked for, so clipboard history may keep it.
+        assert Pretend.get().keys.is_empty() && Pretend.get().clip is .Some(c) && !c.private
+        assert (local_file("history") ?? "").trim() == "Send it."
+    }
+}
+
+test "the log says why words were copied" {
+    let reasons = Set.new<str>()
+    for end in [morse.land.End.Copied { why: .CopyOnly }, .Copied { why: .Other }, .Copied { why: .Unknown }, .PressFailed] {
+        assert shown_landed(end) == .Copied && !why_copied(end).is_empty()
+        reasons.insert(why_copied(end))
+    }
+    assert reasons.len() == 4
+    // These say it all in the word itself.
+    for (end, mode) in [(morse.land.End.Pasted, Mode.Done), (.CopyFailed, .Stuck), (.Copied { why: .Partial }, .Partial)] {
+        assert shown_landed(end) == mode && why_copied(end).is_empty()
+    }
+}
