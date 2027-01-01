@@ -147,13 +147,12 @@ priv fn take_back(text: str, clip: Option<Clip>) needs { std.sys.Process } {
 }
 
 /// What Core asks before pasting or copying (land.blood).
-priv fn look(mut keys: Keys, mut story: Story, w: Written, now: Option<Front>, code: bool, prefs: Preferences, partial: bool) -> morse.land.Seen
-    needs { std.sys.Fs, std.sys.Clock, std.sys.Signals } {
+priv fn look(cancelled: bool, w: Written, now: Option<Front>, code: bool, prefs: Preferences, partial: bool) -> morse.land.Seen {
     // The same window can turn into something else, such as a browser showing another page.
     let same = same_destination(w.origin, now) && now is .Some(window) && window.takes_code() == code
     morse.land.Seen {
         front: if w.origin.is_empty() || now is .None { .Unknown } else if same { .Same } else { .Other }
-        cancelled: called_off(mut keys, mut story)
+        cancelled
         copy_only: !prefs.paste
         partial
     }
@@ -174,10 +173,12 @@ priv fn deliver(mut screen: Screen, mut keys: Keys, mut story: Story, move w: Wr
         let .Some(command) = step else { return .None }
         let event: Option<morse.land.Event> = match command {
             .Look => {
+                // This can wait for a late press, so the window in front comes after it.
+                let off = called_off(mut keys, mut story)
                 // The first time, as it was just now. How the words are spelled and pasted depends on it too.
                 let now = if looked { active() } else { front.clone() }
                 looked = true
-                .Some(.Looked { seen: look(mut keys, mut story, w, now, code, prefs, partial) })
+                .Some(.Looked { seen: look(off, w, now, code, prefs, partial) })
             }
             .Put { hidden } => {
                 owed = .None

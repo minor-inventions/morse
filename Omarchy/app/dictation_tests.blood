@@ -442,4 +442,13 @@ test "a cancel while it's being written calls off that take, not the next" {
     assert story.cancelled()
     story.add(event(.Down), 11_500_000_000)
     assert !story.cancelled()
+    // Nor when it gets here together with the release.
+    let quick = Story {}
+    quick.add(event(.Down), 10_000_000_000)
+    assert quick.opens(10_000_000_000)
+    quick.add(event(.Up), 11_000_000_000)
+    quick.add(event(.Cancel), 11_100_000_000)
+    assert quick.ended() is .Some(first) && first.by == .Finished && quick.cancelled()
+    quick.add(event(.Down), 11_050_000_000)
+    assert !quick.cancelled()
 }
