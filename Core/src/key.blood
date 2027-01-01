@@ -1,0 +1,222 @@
+namespace morse.key
+
+// The dictation key, for every Morse. Each app reports what happened and when, and does what comes
+// back: open the microphone, finish, or throw it away. Nothing here reads a clock or a device, so
+// the same events always give the same answer.
+//
+// With one key, a short press is a tap (hands-free until the next tap) and a longer one a hold
+// (until it comes up). With two, one only holds and the other only taps.
+//
+// A modifier on its own (right Option, Fn) is "lone": typing ⌥e must never open the microphone, so a
+// press waits until it's clearly for Morse. `app` is the one in front then. If that changed while
+// waiting, the press is dropped.
+
+/// Presses shorter than this are taps.
+pub const TAP_MS: u64 = 300
+/// Hands-free finishes by itself after this long without sound.
+pub const SILENCE_MS: u64 = 120000
+/// A hold this long is meant, so a mouse click no longer cancels it.
+priv const DELIBERATE_MS: u64 = 1000
+
+@derive(Copy, Eq)
+pub enum Layout { One { lone: bool }, Two { hold_lone: bool, tap_lone: bool } }
+
+/// Which of the chosen keys. With one, it's always `Main`.
+@derive(Copy, Eq)
+pub enum Key { Main, Hold, Tap }
+
+@derive(Copy, Eq)
+pub enum Event {
+    Down { key: Key }
+    Up { key: Key }
+    /// Another key joined in, so this was a shortcut.
+    Interrupted { key: Key }
+    MouseDown { key: Key }
+    Escape
+    /// Whether the last second had sound in it. Sent while hands-free.
+    Sound { loud: bool }
+    /// Time passed. Sent at `deadline`.
+    Tick
+    /// A click on the pill, or one shortcut for both starting and finishing.
+    Click
+    PracticeDown
+    PracticeUp
+}
+
+@derive(Copy, Eq)
+pub enum Command { Listen, Finish, Discard }
+
+@derive(Copy, Eq)
+pub enum State {
+    Idle
+    /// Down, and not yet clear whether it's a hold or a tap. `app` only while it waits to listen.
+    Pressing { key: Key, since: u64, app: Option<i32> }
+    Practice
+    Holding { key: Key, since: u64 }
+    HandsFree { heard: u64 }
+    /// Hands-free with the key down again: coming up finishes.
+    Stopping { key: Key, heard: u64 }
+}
+
+@derive(Copy, Eq)
+pub struct Machine { layout: Layout, state: State = .Idle }
+
+pub fn Machine.listening(m: Machine) -> bool {
+    match m.state {
+        .Idle => false
+        .Pressing { app, .. } => app is .None
+        .Practice | .Holding { .. } | .HandsFree { .. } | .Stopping { .. } => true
+    }
+}
+
+pub fn Machine.hands_free(m: Machine) -> bool { m.state is .HandsFree { .. } | .Stopping { .. } }
+
+/// When to send `Tick`, if time alone could decide something.
+pub fn Machine.deadline(m: Machine) -> Option<u64> {
+    match m.state {
+        .Pressing { key, since, .. } => if m.can_hold(key) { .Some(since + TAP_MS) } else { .None }
+        .HandsFree { heard } => .Some(heard + SILENCE_MS)
+        .Stopping { heard, .. } => .Some(heard + SILENCE_MS)
+        _ => .None
+    }
+}
+
+/// Whether `handle` needs to know which app is in front.
+pub fn Machine.asks_app(m: Machine, event: Event) -> bool {
+    if m.state is .Pressing { app: .Some(_), .. } { return true }
+    // Not only when idle: hands-free may have run out just before this press.
+    if event is .Down { key } { m.lone(key) } else { false }
+}
+
+/// What to do about `event`, in order. Never more than two things.
+pub fn Machine.handle(mut m: Machine, event: Event, at: u64, app: Option<i32>) -> Vec<Command> {
+    // Before time decides anything: even a key coming up late can open the microphone.
+    if m.state is .Pressing { app: .Some(was), .. } && app != .Some(was) {
+        m.state = .Idle
+        return []
+    }
+    let out: Vec<Command> = []
+    if m.expire(at) is .Some(command) { out.push(command) }
+    if m.step(event, at, app) is .Some(command) { out.push(command) }
+    out
+}
+
+/// What time alone decides.
+priv fn Machine.expire(mut m: Machine, at: u64) -> Option<Command> {
+    let .Some(due) = m.deadline() else { return .None }
+    if at < due { return .None }
+    match m.state {
+        .Pressing { key, since, app } => {
+            m.state = .Holding { key, since }
+            if app is .None { .None } else { .Some(.Listen) }
+        }
+        _ => {
+            m.state = .Idle
+            .Some(.Finish)
+        }
+    }
+}
+
+priv fn Machine.step(mut m: Machine, event: Event, at: u64, app: Option<i32>) -> Option<Command> {
+    if event is .Escape {
+        let heard = m.listening()
+        m.state = .Idle
+        return if heard { .Some(.Discard) } else { .None }
+    }
+    match m.state {
+        .Idle => match event {
+            .Down { key } => {
+                if !m.can_hold(key) && !m.can_tap(key) { return .None }
+                if !m.lone(key) {
+                    m.state = .Pressing { key, since: at, app: .None }
+                    return .Some(.Listen)
+                }
+                if app is .Some(front) && front > 0 { m.state = .Pressing { key, since: at, app } }
+                .None
+            }
+            .PracticeDown => {
+                m.state = .Practice
+                .Some(.Listen)
+            }
+            .Click => {
+                m.state = .HandsFree { heard: at }
+                .Some(.Listen)
+            }
+            _ => .None
+        }
+        .Pressing { key, app: waiting, .. } => match event {
+            .Up { key: other } if other == key => {
+                if m.can_tap(key) {
+                    m.state = .HandsFree { heard: at }
+                    return if waiting is .None { .None } else { .Some(.Listen) }
+                }
+                m.state = .Idle
+                if waiting is .None { .Some(.Finish) } else { .None }
+            }
+            .Interrupted { key: other } | .MouseDown { key: other } if other == key => {
+                m.state = .Idle
+                if waiting is .None { .Some(.Discard) } else { .None }
+            }
+            _ => .None
+        }
+        // Another tap must never leave practice listening hands-free.
+        .Practice => {
+            if event != .PracticeUp { return .None }
+            m.state = .Idle
+            .Some(.Finish)
+        }
+        .Holding { key, since } => match event {
+            .Up { key: other } if other == key => {
+                m.state = .Idle
+                .Some(.Finish)
+            }
+            // A click can move to another field without losing what was said.
+            .MouseDown { .. } if at >= since + DELIBERATE_MS => .None
+            .Interrupted { key: other } | .MouseDown { key: other } if other == key => {
+                m.state = .Idle
+                .Some(.Discard)
+            }
+            _ => .None
+        }
+        .HandsFree { heard } => match event {
+            .Down { key } if m.can_tap(key) => {
+                m.state = .Stopping { key, heard }
+                .None
+            }
+            .Click => {
+                m.state = .Idle
+                .Some(.Finish)
+            }
+            .Sound { loud: true } => {
+                m.state = .HandsFree { heard: at }
+                .None
+            }
+            _ => .None
+        }
+        .Stopping { key, heard } => match event {
+            .Up { key: other } if other == key => {
+                m.state = .Idle
+                .Some(.Finish)
+            }
+            .Interrupted { key: other } | .MouseDown { key: other } if other == key => {
+                m.state = .HandsFree { heard }
+                .None
+            }
+            .Sound { loud: true } => {
+                m.state = .Stopping { key, heard: at }
+                .None
+            }
+            _ => .None
+        }
+    }
+}
+
+pub fn Machine.lone(m: Machine, key: Key) -> bool {
+    match m.layout {
+        .One { lone } => lone
+        .Two { hold_lone, tap_lone } => if key == .Hold { hold_lone } else { tap_lone }
+    }
+}
+
+pub fn Machine.can_hold(m: Machine, key: Key) -> bool { if m.layout is .One { .. } { key == .Main } else { key == .Hold } }
+pub fn Machine.can_tap(m: Machine, key: Key) -> bool { if m.layout is .One { .. } { key == .Main } else { key == .Tap } }

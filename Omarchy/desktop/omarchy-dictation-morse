@@ -2,7 +2,8 @@
 # omarchy:summary=Record dictation using Morse
 # omarchy:args=<start|stop|toggle>
 case "$1" in
-start | toggle) exec morse down ;;
+start) exec morse down ;;
+toggle) exec morse toggle ;;
 stop) exec morse up ;;
 *) echo "Usage: omarchy dictation morse <start|stop|toggle>" >&2; exit 1 ;;
 esac

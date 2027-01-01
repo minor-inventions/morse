@@ -82,7 +82,7 @@ let package = Package(
         // Foundation only: `morse-notify` runs inside every agent's hook and must start fast.
         .target(name: "MorseAgentWaiting"),
         .target(name: "MorseSearch"),
-        .target(name: "MorseKeys"),
+        .target(name: "MorseKeys", dependencies: ["MorseTextCore"]),
         .target(
             name: "MorseModels",
             dependencies: ["MorseCore", "MorseContext", modelCore, chatGPT]),

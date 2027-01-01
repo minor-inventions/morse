@@ -201,3 +201,95 @@ pub fn c_word_edit(op: u64, raw: [u8], said: [u8], written: [u8], old: [u8], mut
     put_str(mut made, change.text)
     deliver(made, mut out)
 }
+
+/// Events in the order Swift's `Trigger` numbers them. Nothing for one this doesn't know.
+priv fn key_event(kind: u32, key: u32) -> Option<morse.key.Event> {
+    let which: morse.key.Key = if key == 1 { .Hold } else if key == 2 { .Tap } else { .Main }
+    match kind {
+        0 => .Some(.Down { key: which })
+        1 => .Some(.Up { key: which })
+        2 => .Some(.Interrupted { key: which })
+        3 => .Some(.MouseDown { key: which })
+        4 => .Some(.Escape)
+        5 => .Some(.Sound { loud: false })
+        6 => .Some(.Sound { loud: true })
+        7 => .Some(.Tick)
+        8 => .Some(.Click)
+        9 => .Some(.PracticeDown)
+        10 => .Some(.PracticeUp)
+        _ => .None
+    }
+}
+
+priv fn key_number(key: morse.key.Key) -> u64 { match key { .Main => 0, .Hold => 1, .Tap => 2 } }
+
+/// The machine as five numbers the caller keeps: what it's doing, the key, since when, the app in
+/// front (or 0) and which keys there are (1 two keys, 2 the main or hold key is lone, 4 the tap key is).
+priv fn key_machine(s: [u64]) -> morse.key.Machine {
+    let hold_lone = s[4] & 2 != 0
+    let layout: morse.key.Layout = if s[4] & 1 == 0 { .One { lone: hold_lone } } else { .Two { hold_lone, tap_lone: s[4] & 4 != 0 } }
+    let key: morse.key.Key = if s[1] == 1 { .Hold } else if s[1] == 2 { .Tap } else { .Main }
+    let app: Option<i32> = if s[3] == 0 { .None } else { .Some(s[3].to_i32()) }
+    let state: morse.key.State = match s[0] {
+        1 => .Pressing { key, since: s[2], app }
+        2 => .Practice
+        3 => .Holding { key, since: s[2] }
+        4 => .HandsFree { heard: s[2] }
+        5 => .Stopping { key, heard: s[2] }
+        _ => .Idle
+    }
+    morse.key.Machine { layout, state }
+}
+
+priv fn keep_key(m: morse.key.Machine, mut s: [u64]) {
+    let (kind, key, since, app): (u64, u64, u64, u64) = match m.state {
+        .Idle => (0, 0, 0, 0)
+        .Pressing { key, since, app } => (1, key_number(key), since, if app is .Some(n) { n.to_u64() } else { 0 })
+        .Practice => (2, 0, 0, 0)
+        .Holding { key, since } => (3, key_number(key), since, 0)
+        .HandsFree { heard } => (4, 0, heard, 0)
+        .Stopping { key, heard } => (5, key_number(key), heard, 0)
+    }
+    s[0] = kind
+    s[1] = key
+    s[2] = since
+    s[3] = app
+}
+
+/// Whether this event needs to know the app in front.
+@export("morse_text_key_asks")
+pub fn c_key_asks(kind: u32, key: u32, state: [u64]) -> u64 {
+    if state.len < 5 { return 0 }
+    let .Some(event) = key_event(kind, key) else { return 0 }
+    if key_machine(state).asks_app(event) { 1 } else { 0 }
+}
+
+/// What to do, first thing in the lowest two bits: 1 listen, 2 finish, 3 discard. `app` is 0 for none.
+@export("morse_text_key")
+pub fn c_key(kind: u32, key: u32, at_ms: u64, app: i32, mut state: [u64]) -> u64 {
+    if state.len < 5 { return 0 }
+    let .Some(event) = key_event(kind, key) else { return 0 }
+    let m = key_machine(state)
+    let out: u64 = 0
+    let shift: u64 = 0
+    for command in m.handle(event, at_ms, if app > 0 { .Some(app) } else { .None }) {
+        let code: u64 = match command { .Listen => 1, .Finish => 2, .Discard => 3 }
+        out = out | code << shift
+        shift = shift + 2
+    }
+    keep_key(m, mut state)
+    out
+}
+
+/// When to send a tick, or 0. Nothing waits on the very first millisecond.
+@export("morse_text_key_deadline")
+pub fn c_key_deadline(state: [u64]) -> u64 {
+    if state.len < 5 { return 0 }
+    key_machine(state).deadline() ?? 0
+}
+
+@export("morse_text_key_listening")
+pub fn c_key_listening(state: [u64]) -> u64 {
+    if state.len < 5 { return 0 }
+    if key_machine(state).listening() { 1 } else { 0 }
+}

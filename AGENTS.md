@@ -28,6 +28,10 @@ Your user decides scope; update `SCOPE.md`.
   `Packages/MorseKit/Package.swift`. Features share only services, never each other.
   `MorseShell` holds app take logic. See `scripts/boundaries.py`.
 - See `iPhone/README.md` for the experiment. `Packages/MorseShared/` also ships on Mac.
+- New features for both apps: decide in Core as a state machine (state + event + time → commands), like
+  `Core/src/key.blood`. Prove its promises in Core tests. Apps only report events and obey.
+  `scripts/shared-rules.py` rejects new Swift not listed in `Core/swift.txt`. In review, reject
+  decisions added to files already listed.
 - Trust code. `docs/README.md` maps docs. `scripts/adr-check.sh` finds relevant decisions in
   `docs/adr/` (surprising, hard to reverse, real trade-offs).
 

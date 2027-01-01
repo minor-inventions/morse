@@ -2,11 +2,38 @@ namespace morse_omarchy
 
 priv fn tone(seconds: u64, loud: f32) -> Vec<f32> { Vec.filled<f32>(seconds * RATE, loud) }
 
-test "a tap goes on, a hold ends when you let go" {
-    assert !ends(.Up, 100_000_000)
-    assert ends(.Up, 400_000_000)
-    assert ends(.Down, 100_000_000)
-    assert ends(.Cancel, 0) && ends(.Quit, 0)
+/// How a take ends after these keys, each with its time in milliseconds.
+priv fn ended(keys: [(u64, Key)]) -> Option<End> {
+    let rules = morse.key.Machine { layout: .One { lone: false } }
+    for pair in keys {
+        if tell(mut rules, event(pair.1, rules), pair.0 * 1_000_000) is .Some(end) { return .Some(end.by) }
+    }
+    .None
+}
+
+test "keys mean what they mean on the Mac" {
+    assert ended([(0, .Down), (299, .Up)]) is .None
+    assert ended([(0, .Down), (300, .Up)]) == .Some(.Finished)
+    assert ended([(0, .Down), (100, .Up), (5000, .Down)]) is .None
+    assert ended([(0, .Down), (100, .Up), (5000, .Down), (5100, .Up)]) == .Some(.Finished)
+    assert ended([(0, .Toggle), (5000, .Toggle)]) == .Some(.Finished)
+    assert ended([(0, .Down), (1000, .Cancel)]) == .Some(.Cancelled)
+}
+
+test "a release that got lost never leaves the microphone open" {
+    let rules = morse.key.Machine { layout: .One { lone: false } }
+    assert tell(mut rules, event(.Down, rules), 0) is .None
+    assert tell(mut rules, .Tick, 400_000_000) is .None
+    assert tell(mut rules, event(.Down, rules), 5_000_000_000) is .Some(_)
+}
+
+test "the quiet after the last words goes, and the words stay" {
+    let take = tone(2, 0.2)
+    for _ in 0..3 * RATE { take.push(0.0) }
+    let kept = without_quiet_end(move take)
+    assert kept.len() == 3 * RATE
+    assert without_quiet_end(tone(2, 0.2)).len() == 2 * RATE
+    assert without_quiet_end(tone(2, 0.0)).len() == 2 * RATE
 }
 
 test "silence and very short takes aren't heard" {

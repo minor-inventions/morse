@@ -1,9 +1,9 @@
-/// Dictation on Omarchy. SIGUSR1 is the key going down, SIGUSR2 up, SIGHUP cancel: hold the key and
-/// let go, or tap it twice. What you said is never logged.
+/// Dictation on Omarchy. SIGUSR1 is the key going down, SIGUSR2 up, SIGQUIT one shortcut for starting
+/// and finishing, SIGHUP cancel. What they mean is decided in Core (key.blood), as on the Mac. What
+/// you said is never logged.
 namespace morse_omarchy
 
-/// Letting go sooner than this was a tap, and the take goes on.
-priv const HOLD_NS: u64 = 350_000_000
+/// The most the speech engine gets at once.
 priv const LONGEST_NS: u64 = 600_000_000_000
 /// Never louder than this for a tenth of a second, or shorter than two, there's nothing to hear.
 priv const QUIET: f32 = 0.0015
@@ -11,10 +11,47 @@ priv const LEVEL_NS: u64 = 60_000_000
 priv const RESTORE_NS: u64 = 700_000_000
 
 @derive(Copy, Eq)
-pub enum Key { Down, Up, Cancel, Quit }
+pub enum Key { Down, Up, Toggle, Cancel, Quit }
 
-/// What a key does to a take that began `held_ns` ago. `.None` goes on.
-pub fn ends(key: Key, held_ns: u64) -> bool { !(key == .Up && held_ns < HOLD_NS) }
+/// How a take ended, and whether nobody was holding the key.
+pub struct Ended { by: End, hands_free: bool }
+
+@derive(Copy, Eq)
+pub enum End { Finished, Cancelled, Quit }
+
+/// What a key means to the shared rules. Hyprland sends a press once, so a second one while the key is
+/// held means its release was lost, as after changing the theme.
+pub fn event(key: Key, m: morse.key.Machine) -> morse.key.Event {
+    match key {
+        .Down => if m.state is .Holding { .. } { .Up { key: .Main } } else { .Down { key: .Main } }
+        .Up => .Up { key: .Main }
+        .Toggle => .Click
+        .Cancel | .Quit => .Escape
+    }
+}
+
+/// Tells the shared rules what happened. How the take ended, if it did.
+pub fn tell(mut m: morse.key.Machine, happened: morse.key.Event, now_ns: u64) -> Option<Ended> {
+    let hands_free = m.hands_free()
+    for command in m.handle(happened, now_ns / 1_000_000, .None) {
+        match command {
+            .Listen => {}
+            .Finish => return .Some(Ended { by: .Finished, hands_free })
+            .Discard => return .Some(Ended { by: .Cancelled, hands_free })
+        }
+    }
+    .None
+}
+
+/// Without the quiet after the last words, which a model can turn into words of its own. Keeps a second of it.
+pub fn without_quiet_end(move sound: Vec<f32>) -> Vec<f32> {
+    let part = RATE / 10
+    let end = sound.len()
+    while end >= part && loudness(sound.view_of()[end - part..end]) <= QUIET { end = end - part }
+    if end < part { return sound }
+    sound.truncate(std.num.min<u64>(sound.len(), end + RATE))
+    sound
+}
 
 pub fn worth_hearing(sound: [f32]) -> bool {
     if sound.len <= RATE / 5 { return false }
@@ -31,6 +68,7 @@ priv fn key_of(s: std.sys.Signal) -> Key {
     match s {
         .Usr1 => .Down
         .Usr2 => .Up
+        .Quit => .Toggle
         .Hup => .Cancel
         _ => .Quit
     }
@@ -66,11 +104,11 @@ priv fn before(owed: Option<Owed>) -> Option<Clip> needs { std.sys.Process } {
     clipboard()
 }
 
-/// Waits for a key while nothing is being said. `.Quit` if the pill's window is gone.
+/// Waits for a key that starts a take. `.Quit` if the pill's window is gone.
 priv fn idle(mut screen: Screen, signals: std.sys.SignalWatcher, mut owed: Option<Owed>) -> Key
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     loop {
-        if next_key(signals) is .Some(key) && (key == .Down || key == .Quit) { return key }
+        if next_key(signals) is .Some(key) && (key == .Down || key == .Toggle || key == .Quit) { return key }
         if !screen.turn(if owed is .Some(_) { 50 } else { 60_000 }) { return .Quit }
         let due = if owed is .Some(o) { std.sys.Clock.now() >= o.at_ns } else { false }
         if due {
@@ -80,14 +118,27 @@ priv fn idle(mut screen: Screen, signals: std.sys.SignalWatcher, mut owed: Optio
     }
 }
 
-/// Listens until a key ends the take.
-priv fn listen(mut screen: Screen, signals: std.sys.SignalWatcher, mut mic: Recorder) -> Key
+/// Listens until the shared rules end the take.
+priv fn listen(mut screen: Screen, signals: std.sys.SignalWatcher, mut mic: Recorder, mut rules: morse.key.Machine) -> Ended
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Signals } {
     let shown_ns: u64 = 0
+    let checked_ns = std.sys.Clock.now()
     loop {
         let now = std.sys.Clock.now()
-        if next_key(signals) is .Some(key) && ends(key, now - mic.began_ns) { return key }
-        if mic.ended || now - mic.began_ns > LONGEST_NS { return .Down }
+        if next_key(signals) is .Some(key) {
+            if key == .Quit { return Ended { by: .Quit, hands_free: false } }
+            if tell(mut rules, event(key, rules), now) is .Some(end) { return end }
+        }
+        if mic.ended || now - mic.began_ns > LONGEST_NS { return Ended { by: .Finished, hands_free: rules.hands_free() } }
+        if rules.hands_free() && now - checked_ns >= 1_000_000_000 {
+            checked_ns = now
+            let from = if mic.sound.len() > RATE { mic.sound.len() - RATE } else { 0 }
+            let loud = worth_hearing(mic.sound.view_of()[from..mic.sound.len()])
+            if tell(mut rules, .Sound { loud }, now) is .Some(end) { return end }
+        }
+        if rules.deadline() is .Some(due) && now / 1_000_000 >= due {
+            if tell(mut rules, .Tick, now) is .Some(end) { return end }
+        }
         let asleep = mic.ready_ns is .None
         if mic.listen(0, now) is .Some(loud) {
             // "Listening" waits for the first sound, so it never shows while the microphone would miss you.
@@ -97,7 +148,7 @@ priv fn listen(mut screen: Screen, signals: std.sys.SignalWatcher, mut mic: Reco
                 screen.hear(level(loud))
             }
         }
-        if !screen.turn(5) { return .Quit }
+        if !screen.turn(5) { return Ended { by: .Quit, hands_free: false } }
     }
 }
 
@@ -174,7 +225,7 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.
         return write_down_files(ears, std.sys.Env.arg(1) ?? "")
     }
     // Before any thread starts, so they all leave these signals to us.
-    let opened: Option<std.sys.SignalWatcher> = try std.sys.Signals.open([.Usr1, .Usr2, .Hup, .Term, .Int])
+    let opened: Option<std.sys.SignalWatcher> = try std.sys.Signals.open([.Usr1, .Usr2, .Quit, .Hup, .Term, .Int])
     let .Some(signals) = move opened else { return 6 }
     let fd = if std.sys.Signals.poll_fd(signals) is .Some(f) { f.raw_fd() } else { -1 }
     let code = if Screen.open(home, fd) is .Some(screen) { serve(mut screen, signals, model) } else { 2 }
@@ -200,20 +251,26 @@ priv fn serve(mut screen: Screen, signals: std.sys.SignalWatcher, model: str) ->
     std.sys.Stdio.eprintln("ready")
     let owed: Option<Owed> = .None
     loop {
-        if !forget_keys(signals) || idle(mut screen, signals, mut owed) == .Quit { break }
+        if !forget_keys(signals) { break }
+        let pressed = idle(mut screen, signals, mut owed)
+        if pressed == .Quit { break }
+        // The key opens the microphone at once, so it isn't "lone": Omarchy keeps it for dictation.
+        let rules = morse.key.Machine { layout: .One { lone: false } }
+        let _ = tell(mut rules, event(pressed, rules), std.sys.Clock.now())
         let prefs = current_preferences()
         let started: Option<Recorder> = try Recorder.start(std.sys.Clock.now(), prefs.mic)
         let .Some(mic) = move started else {
             screen.show(.Problem, .Some(1_800_000_000))
             continue
         }
-        let key = listen(mut screen, signals, mut mic)
+        let end = listen(mut screen, signals, mut mic, mut rules)
         let ended_ns = std.sys.Clock.now()
         let ready_ms = (mic.ready_ns ?? 0) / 1_000_000
-        let sound = Recorder.stop(move mic)
+        let heard = Recorder.stop(move mic)
+        let sound = if end.hands_free { without_quiet_end(move heard) } else { move heard }
         let stop_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
-        if key == .Quit { break }
-        if key == .Cancel {
+        if end.by == .Quit { break }
+        if end.by == .Cancelled {
             screen.hide()
             continue
         }
