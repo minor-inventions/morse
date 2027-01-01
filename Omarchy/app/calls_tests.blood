@@ -562,3 +562,13 @@ test "an answer is read whenever it comes" {
     assert reply_in("", false) == .Waiting && reply_in("42\n", false) == .Waiting && reply_in("42\n", true) == .Gone
     assert reply_in("42\ntake\n", false) == .Take && reply_in("42\nno\n", true) == .No
 }
+
+test "a recording that ends by itself is saved, unless the user is asked whether to discard it" {
+    assert by_itself(.Recording, false, false, true) == .Some(.Save)
+    assert by_itself(.Recording, true, true, true) == .Some(.End)
+    assert by_itself(.Ended, true, true, true) is .None && by_itself(.Ended, false, true, true) == .Some(.Save)
+    // By hand, when its sound goes away.
+    assert by_itself(.Ended, false, false, true) is .None
+    for stage in [Stage.Idle, .Connecting, .Closing, .Writing] { assert by_itself(stage, false, true, true) is .None }
+    assert by_itself(.Recording, false, true, false) is .None
+}

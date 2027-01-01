@@ -123,7 +123,7 @@ titles of your windows. It doesn't keep either. In a browser, the call's tab has
 starts. It starts
 by itself only if the call app has used exactly one sound and one microphone stream all along, and your usual
 microphone is connected. Otherwise you pick.
-During a call Chromium mixes all its tabs into one stream, so music in another tab gets into the notes. Notes you start yourself don't stop by themselves.
+During a call Chromium mixes all its tabs into one stream, so music in another tab gets into the notes. Notes you start yourself don't stop when a call ends.
 If the call app reopens its sound, for example for other headphones, the recording ends there and is saved.
 
 Or start by hand:
@@ -137,7 +137,7 @@ Or start by hand:
    microphone’s PipeWire mute state and silences the mic if that stream disappears. Other sources
    record independently. **Use Mute in Morse for private conversations.** Some apps keep mute
    internal. Closing the window during recording discards the take.
-3. Choose **Stop and transcribe**. If a selected stream ends, Morse stops both tracks and waits
+3. Choose **Stop and transcribe**. After ten silent minutes Morse does that by itself, as on the Mac. If a selected stream ends, Morse stops both tracks and waits
    for you to choose whether to transcribe or discard the recording.
    Transcription runs locally. **You** means microphone, **Them** means app audio.
    Track times are approximate. Morse estimates the start of each track from its first audio buffer.
