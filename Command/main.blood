@@ -1,13 +1,5 @@
 namespace morse_command
 
-/// Which app this came with, and the time here. Tests answer for it.
-pub service Place {
-    /// The bundle ID of the Mac app it was built into. Empty on Omarchy.
-    fn bundle() -> str
-    /// "2026-12-16 14:00" here, for seconds since 1970.
-    fn clock_at(seconds: i64) -> str
-}
-
 priv extern service System {
     fn local(seconds: i64, mut out: [u8]) -> i64 = "morse_command_local"
 }
@@ -31,10 +23,10 @@ pub fn main() -> u8 {
 }
 
 /// Where meetings are. `MORSE_MEETINGS` names another folder of the same kind, for tests.
-priv fn home() -> (str, Kind) needs { std.sys.Env, Place } {
+priv fn home(panel: bool) -> (str, Kind) needs { std.sys.Env, Place } {
     let bundle = Place.bundle()
     let kind: Kind = if bundle.is_empty() { .Omarchy } else { .Mac }
-    if std.sys.Env.var_non_empty("MORSE_MEETINGS") is .Some(root) { return (root, kind) }
+    if !panel && std.sys.Env.var_non_empty("MORSE_MEETINGS") is .Some(root) { return (root, kind) }
     let user = std.sys.Env.var("HOME") ?? ""
     if !bundle.is_empty() {
         // Morse Dev keeps its own library, whatever the app's file is called (AppIdentity.swift).
@@ -76,7 +68,13 @@ pub fn run(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Pl
         } else { return wrong(USAGE) }
     }
     if args.len == 0 { return wrong(USAGE) }
-    let (root, kind) = home()
+    let (root, kind) = home(args[0] == "panel")
+    if args[0] == "panel" && args.len == 1 && kind is .Omarchy {
+        let .Some(text) = panel_question() else { return 1 }
+        let library = read(root, kind)
+        if library.closed { return 1 }
+        return say(std.json.encode(search(move library, text, 5, 120, false)))
+    }
     if args[0] == "mcp" && args.len == 1 { return serve(root, kind) }
     if args[0] == "search" && !words.is_empty() {
         let library = read(root, kind)

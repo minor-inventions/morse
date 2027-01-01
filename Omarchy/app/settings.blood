@@ -39,6 +39,7 @@ priv enum Action {
     Spoken { value: str }
     Spelling { value: str }
     Fetch { model: str }
+    Meaning { enabled: bool }
     None
 }
 
@@ -55,6 +56,9 @@ priv struct Panel {
     login: bool = false
     speech: bool = false
     gemma: bool = false
+    meaning: bool = false
+    use_meaning: bool = false
+    old_index: bool = false
     cleaner: bool = false
     disabled: bool = false
     downloading: str = ""
@@ -156,15 +160,23 @@ priv fn model_row(mut v: ui.View<Action>, p: Panel, key: str, name: str, detail:
 }
 
 priv fn models(mut v: ui.View<Action>, p: Panel) {
-    label(mut v, "speech", std.text.upper(caption("speech")), p.theme.accent, 12.0)
     model_row(mut v, p, "nano", "Cohere Transcribe 2 Nano", "530 MB   /   Required for dictation", p.speech)
-    rule(mut v, p, "line")
-    label(mut v, "cleanup", std.text.upper(caption("cleanup")), p.theme.accent, 12.0)
-    model_row(mut v, p, "edit", "OpenWhispr Text Edit 0.8B", "529 MB   /   Optional   /   AGPL-3.0", p.cleaner)
-    rule(mut v, p, "end")
-    label(mut v, "summaries", "MEETING SUMMARIES", p.theme.accent, 12.0)
-    model_row(mut v, p, "gemma", "Gemma 4 E2B", "2.84 GB   /   Optional", p.gemma)
-    label(mut v, "info", "Downloads come from Hugging Face. Audio stays local.", p.theme.ink, 13.0)
+    model_row(mut v, p, "edit", "OpenWhispr Text Edit 0.8B", "529 MB   /   Optional cleanup   /   AGPL-3.0", p.cleaner)
+    model_row(mut v, p, "gemma", "Gemma 4 E2B", "2.84 GB   /   Optional meeting summaries", p.gemma)
+    model_row(mut v, p, "meaning", "EmbeddingGemma 2", "310 MB   /   Optional meeting search by meaning", p.meaning)
+    if p.meaning && p.use_meaning {
+        row(mut v, p, "index", "Search by meaning is on", "Clearing keeps meetings and the model.", "Turn off and clear index", false, .Meaning { enabled: false })
+    } else {
+        if p.old_index {
+            row(mut v, p, "old", "Saved search index", "Clearing keeps your meetings.", "Clear index", false, .Meaning { enabled: false })
+        }
+        if p.meaning {
+            row(mut v, p, "index", "Search by meaning is off", "Saves an index beside each meeting.", "Turn on", false, .Meaning { enabled: true })
+        } else {
+            label(mut v, "index", "Search by meaning saves an index beside each meeting.", p.theme.ink, 13.0)
+        }
+    }
+    label(mut v, "info", "Models come from Hugging Face. Meetings stay local.", p.theme.ink, 13.0)
 }
 
 priv fn vocabulary(mut v: ui.View<Action>, p: Panel) {
@@ -260,7 +272,7 @@ priv fn draw_settings(p: Panel, mut v: ui.View<Action>) {
                 }
             }
             rule(mut v, p, "head")
-            v.scroll("body${p.page}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
+            v.scroll("body${p.page}", ui.Box { h: .Fill, gap: if p.page == 2 { 7.0 } else { 12.0 } }) { mut v =>
                 if p.page == 0 { general(mut v, p) }
                 if p.page == 1 { dictation(mut v, p) }
                 if p.page == 2 { models(mut v, p) }
@@ -301,6 +313,10 @@ priv fn installed(mut p: Panel, dir: str) needs { std.sys.Fs, std.sys.Env } {
     let path = std.sys.Env.var("MORSE_MODEL") ?? "$models/cohere-nano.gguf"
     p.speech = present(path)
     p.gemma = present("$models/gemma.gguf")
+    p.meaning = present("$models/embeddinggemma-2.gguf")
+    let meetings = meeting_dir()
+    p.use_meaning = meaning_enabled(meetings)
+    p.old_index = (!p.meaning || !p.use_meaning) && has_meeting_prints(meetings)
     p.cleaner = present("$models/openwhispr-small.gguf") && present("$dir/cleaner/morse-cleaner", true)
 }
 
@@ -419,6 +435,14 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
                 edit_word(mut p, said, "", expected)
             }
         }
+        .Meaning { enabled } => {
+            if set_meaning(meeting_dir(), enabled) {
+                p.notice = if enabled { "Search by meaning is on." } else { "Index cleared. You can still search by words." }
+            } else {
+                p.notice = if enabled { "Could not turn on search by meaning." } else { "Could not clear the entire index. Try again." }
+            }
+            installed(mut p, dir)
+        }
         .Fetch { model } => {
             let models = std.sys.Env.var("MORSE_MODELS") ?? dir
             if success("systemd-run", ["--user", "--collect", "--unit=morse-download-$model", "--setenv=MORSE_MODELS=$models", "$dir/morse-model", model.clone()]) {
@@ -498,7 +522,8 @@ pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { std.task
             checked = now
             if !p.downloading.is_empty() && !success("systemctl", ["--user", "is-active", "--quiet", "morse-download-${p.downloading}.service"]) {
                 installed(mut p, dir)
-                let ok = if p.downloading == "nano" { p.speech } else if p.downloading == "gemma" { p.gemma } else { p.cleaner }
+                let ok = if p.downloading == "nano" { p.speech } else if p.downloading == "gemma" { p.gemma }
+                    else if p.downloading == "meaning" { p.meaning } else { p.cleaner }
                 p.notice = if ok { "Download verified" } else { "Download failed. Try again." }
                 p.downloading = ""
                 scene.invalidate()
@@ -552,6 +577,21 @@ test "settings navigation, dictation switch and vocabulary field receive input" 
     scene.input_with(mut p, .Focus { id: root.child("body1").child("paste").child("change") }, draw_settings, receive)
     scene.input_with(mut p, .Key { key: .Enter }, draw_settings, receive)
     assert p.action is .Paste
+    p.page = 2
+    scene.invalidate()
+    let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)
+    scene.input_with(mut p, .Focus { id: root.child("body2").child("meaning").child("change") }, draw_settings, receive)
+    scene.input_with(mut p, .Key { key: .Enter }, draw_settings, receive)
+    assert p.action is .Fetch { model } && model == "meaning"
+    p.meaning = true
+    for on in [true, false] {
+        p.use_meaning = on
+        scene.invalidate()
+        let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)
+        scene.input_with(mut p, .Focus { id: root.child("body2").child("index").child("change") }, draw_settings, receive)
+        scene.input_with(mut p, .Key { key: .Enter }, draw_settings, receive)
+        assert p.action is .Meaning { enabled } && enabled != on
+    }
     p.page = 3
     scene.invalidate()
     let _ = scene.step_with(p, mut window, ui.OutlineText {}, draw_settings)

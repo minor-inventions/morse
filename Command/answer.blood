@@ -14,9 +14,26 @@ pub struct Quote {
 @derive(std.Json)
 pub struct Answer { id: str, title: str, started: str, minutes: u64, excerpts: Vec<Quote> }
 
+/// The desktop passes the question through a pipe so it never appears in a process listing.
+pub fn panel_question() -> Option<str> needs { std.sys.Stdio } {
+    let raw = std.bytes.Bytes.new()
+    loop {
+        let n = std.sys.Stdio.read_in(mut raw) catch { _ => return .None }
+        if n == 0 { break }
+        if raw.len() > 65536 { return .None }
+    }
+    try raw.to_str()
+}
+
+pub struct Meaning {
+    asked: Vec<f32>
+    prints: std.bytes.Bytes
+    sizes: Vec<u64>
+}
+
 /// The meetings `question` is about. With `bold`, matches are marked for a terminal.
 /// It takes the library apart instead of copying everything ever said.
-pub fn search(move library: Library, question: str, limit: u64, width: u64, bold: bool) -> Vec<Answer> {
+pub fn search(move library: Library, question: str, limit: u64, width: u64, bold: bool, meaning: Option<Meaning> = .None) -> Vec<Answer> {
     let said: Vec<morse.search.Document> = []
     let about: Vec<Meeting> = []
     for m in move library.meetings {
@@ -24,7 +41,10 @@ pub fn search(move library: Library, question: str, limit: u64, width: u64, bold
         about.push(Meeting { lines: [], ..m })
     }
     let out: Vec<Answer> = []
-    for hit in morse.search.find(question, said, limit, 3) {
+    let hits = if meaning is .Some(m) {
+        morse.search.find_meant(question, m.asked, said, m.prints.view_of(), m.sizes, limit, 3)
+    } else { morse.search.find(question, said, limit, 3) }
+    for hit in hits {
         let m = about[hit.document]
         let lines = said[hit.document].lines.view_of()
         let excerpts: Vec<Quote> = []

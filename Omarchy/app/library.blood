@@ -24,6 +24,12 @@ pub struct MeetingFile {
     summary: str = ""
 }
 
+pub fn meeting_dir() -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let state = std.sys.Env.var_non_empty("XDG_STATE_HOME") ?? "$home/.local/state"
+    "$state/morse/meetings"
+}
+
 priv fn recording(name: str) -> bool {
     if name.len() != 33 || !name.ends_with(".json") { return false }
     let pattern = "0000-00-00 00.00.00-"
@@ -60,6 +66,41 @@ priv fn current(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.F
     latest.summary == doc.summary && latest.note == doc.note && latest.mic == doc.mic && latest.call == doc.call
 }
 
+priv fn remove_if_present(path: str) -> bool needs { std.sys.Fs } {
+    std.sys.Fs.remove(path) catch { err => return err.kind is .NotFound }
+    true
+}
+
+pub fn meaning_enabled(dir: str) -> bool needs { std.sys.Fs } {
+    !(std.sys.Fs.exists("$dir/meaning.off") ?? true)
+}
+
+priv fn meeting_print(name: str) -> bool {
+    name.len() == 41 && name.ends_with(".meaning") && recording(name[0..33])
+}
+
+pub fn has_meeting_prints(dir: str) -> bool needs { std.sys.Fs } {
+    let items = std.sys.Fs.list(dir) catch { err => return !(err.kind is .NotFound) }
+    for item in items { if meeting_print(item.name) { return true } }
+    false
+}
+
+pub fn set_meaning(dir: str, enabled: bool) -> bool needs { std.sys.Fs } {
+    std.sys.Fs.make_dir_all(std.path.parent(dir)) catch { _ => return false }
+    std.sys.Fs.create_dir_mode(dir, 448) catch { e => if !(e.kind is .Exists) { return false } }
+    let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
+    defer std.sys.Fs.Lock.release(move lock)
+    // Cancel the old indexer even when search is turned back on before it finishes.
+    if !enabled && !save_file("$dir/meaning.off", "off") { return false }
+    let cleared = remove_if_present("$dir/meaning.session")
+    if enabled { return cleared && remove_if_present("$dir/meaning.off") }
+    let items = std.sys.Fs.list(dir) catch { _ => return false }
+    for item in items {
+        if meeting_print(item.name) && !remove_if_present("$dir/${item.name}") { cleared = false }
+    }
+    cleared
+}
+
 pub fn MeetingFile.annotate(mut doc: MeetingFile, dir: str, name: str, note: str) -> bool needs { std.sys.Fs } {
     let .Some(latest) = open_meeting(dir, name) else { return false }
     if latest.call != doc.call || latest.mic != doc.mic || latest.note != doc.note { return false }
@@ -71,7 +112,7 @@ pub fn MeetingFile.annotate(mut doc: MeetingFile, dir: str, name: str, note: str
 pub fn MeetingFile.store(mut doc: MeetingFile, dir: str, name: str, note: str, summary: str) -> bool needs { std.sys.Fs } {
     let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
     defer std.sys.Fs.Lock.release(move lock)
-    if !current(doc, dir, name) { return false }
+    if !current(doc, dir, name) || !remove_if_present("$dir/$name.meaning") { return false }
     let updated = doc.clone()
     updated.note = note.trim()
     updated.summary = summary.clone()
@@ -84,7 +125,7 @@ pub fn MeetingFile.store(mut doc: MeetingFile, dir: str, name: str, note: str, s
 pub fn MeetingFile.delete(doc: MeetingFile, dir: str, name: str) -> bool needs { std.sys.Fs } {
     let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
     defer std.sys.Fs.Lock.release(move lock)
-    if !current(doc, dir, name) { return false }
+    if !current(doc, dir, name) || !remove_if_present("$dir/$name.meaning") { return false }
     std.sys.Fs.remove("$dir/$name") catch { _ => return false }
     true
 }

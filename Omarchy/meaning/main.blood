@@ -1,0 +1,124 @@
+namespace morse_command
+
+// Same meeting reader and replies as the command. Only this worker loads llama.cpp.
+priv layer Desktop: Place {
+    fn bundle() -> str { "" }
+    fn clock_at(seconds: i64) -> str { "" } // Only Mac meetings need a clock.
+}
+
+priv extern service Cache {
+    fn save(path: [u8], data: [u8]) -> bool = "morse_meaning_save"
+}
+
+priv const MODEL: str = "embeddinggemma-2-Q8_0-6f1bd4ac-v1"
+priv const MAX_PRINT: u64 = 16_777_216
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Desktop, Embeddings, Cache } {
+        let args = std.os.args()
+        if args.len() != 1 { return 2 }
+        let user = std.sys.Env.var("HOME") ?? ""
+        let app = std.sys.Env.var("MORSE_HOME") ?? "$user/.local/share/morse"
+        let models = std.sys.Env.var("MORSE_MODELS") ?? app
+        let state = std.sys.Env.var_non_empty("XDG_STATE_HOME") ?? "$user/.local/state"
+        let dir = "$state/morse/meetings"
+        let path = "$models/embeddinggemma-2.gguf"
+        if !enabled(dir, path) { return 1 }
+        if args[0] == "index" { return index(dir, path) }
+        if args[0] != "query" { return 2 }
+        let .Some(question) = panel_question() else { return 1 }
+        query(dir, path, question)
+    }
+}
+
+priv fn enabled(dir: str, path: str) -> bool needs { std.sys.Fs } {
+    (std.sys.Fs.exists(path) ?? false) && !(std.sys.Fs.exists("$dir/meaning.off") ?? true)
+}
+
+priv fn cached(dir: str, m: Meeting) -> Option<std.bytes.Bytes> needs { std.sys.Fs } {
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow("$dir/${m.name}.json.meaning", MAX_PRINT) catch { _ => return .None }
+    if !morse.search.print_fits(m.lines, MODEL, bytes.view_of()) { return .None }
+    .Some(move bytes)
+}
+
+priv fn numbers(model: Model, text: str) -> Option<Vec<f32>> needs { Embeddings } {
+    let out = Vec.filled<f32>(4096, 0.0)
+    let n = Embeddings.embed(model, std.bytes.of_str(text), mut out)
+    if n <= 0 || n > 4096 { return .None }
+    out.truncate(n.to_u64())
+    .Some(move out)
+}
+
+priv fn query(dir: str, path: str, question: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, Place, Embeddings } {
+    if !morse.search.has_meaning(question) { return 1 }
+    let .Some(model) = Embeddings.open(std.bytes.of_str(path)) else { return 1 }
+    defer Embeddings.close(model)
+    let .Some(asked) = numbers(model, "task: search result | query: $question") else { return 1 }
+    if !enabled(dir, path) { return 1 }
+    // Take the snapshot after inference. Loading the model can outlast an edit or deletion.
+    let library = read(dir, .Omarchy)
+    let prints = std.bytes.Bytes.new()
+    let sizes: Vec<u64> = []
+    for m in library.meetings {
+        if cached(dir, m) is .Some(data) {
+            prints.push_bytes(data.view_of())
+            sizes.push(data.len())
+        } else { sizes.push(0) }
+    }
+    if prints.len() == 0 { return 1 }
+    let found = search(move library, question, 5, 120, false, .Some(Meaning { asked, prints, sizes }))
+    std.sys.Stdio.write_out(std.bytes.of_str(std.json.encode(found))) catch { _ => return 1 }
+    0
+}
+
+priv fn make(model: Model, lines: [morse.search.Line]) -> Option<std.bytes.Bytes> needs { Embeddings } {
+    let all: Vec<f32> = []
+    for p in morse.search.passages(lines) {
+        let text = morse.search.passage_text(lines, p)
+        let .Some(row) = numbers(model, "title: none | text: $text") else { return .None }
+        if all.len() + row.len() > MAX_PRINT { return .None }
+        for n in row { all.push(n) }
+    }
+    morse.search.print_of(lines, MODEL, all)
+}
+
+// Clear removes this session under the same lock, even if search is turned straight back on.
+priv fn begin(dir: str, path: str, session: str) -> bool needs { std.sys.Fs, Cache } {
+    let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
+    defer std.sys.Fs.Lock.release(move lock)
+    enabled(dir, path) && Cache.save(std.bytes.of_str("$dir/meaning.session"), std.bytes.of_str(session))
+}
+
+priv fn publish(dir: str, path: str, session: str, name: str, data: [u8]) -> bool needs { std.sys.Fs, Cache } {
+    let lock = std.sys.Fs.lock_path("$dir/library") catch { _ => return false }
+    defer std.sys.Fs.Lock.release(move lock)
+    let current = std.sys.Fs.read_regular_bounded_nofollow("$dir/meaning.session", 64) catch { _ => return false }
+    if !enabled(dir, path) || (current.to_str() catch { _ => "" }) != session { return false }
+    let raw = std.sys.Fs.read_regular_bounded_nofollow("$dir/$name.json", 67_108_864) catch { _ => return false }
+    let .Some(m) = omarchy(name, raw.view_of()) else { return false }
+    if !morse.search.print_fits(m.lines, MODEL, data) { return false }
+    Cache.save(std.bytes.of_str("$dir/$name.json.meaning"), data)
+}
+
+priv fn index(dir: str, path: str) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, Place, Embeddings, Cache } {
+    let library = read(dir, .Omarchy)
+    let pending: Vec<u64> = []
+    for i in 0..library.meetings.len() {
+        let m = library.meetings[i]
+        if !m.lines.is_empty() && cached(dir, m) is .None { pending.push(i) }
+    }
+    if pending.is_empty() { return 0 }
+    let session = "${std.sys.Clock.now()}"
+    if !begin(dir, path, session) { return 1 }
+    let .Some(model) = Embeddings.open(std.bytes.of_str(path)) else { return 1 }
+    defer Embeddings.close(model)
+    for i in pending {
+        let m = library.meetings[i]
+        if !enabled(dir, path) { return 1 }
+        let .Some(data) = make(model, m.lines) else { continue }
+        if data.len() <= MAX_PRINT && publish(dir, path, session, m.name, data.view_of()) {
+            std.sys.Stdio.write_out([1u8]) catch { _ => return 1 }
+        }
+    }
+    0
+}

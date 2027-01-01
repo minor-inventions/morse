@@ -1,5 +1,5 @@
 ---
-code: [Core/src/meaning.blood, Packages/MorseKit/Sources/MorseMeetings/MeetingPrints.swift]
+code: [Core/src/meaning.blood, Packages/MorseKit/Sources/MorseMeetings/MeetingPrints.swift, Omarchy/meaning]
 ---
 
 # 100. Morse keeps numbers for each meeting to find it by what was meant
@@ -10,9 +10,9 @@ meetings it raises the right one among the first five from 76% to 82%, and a sho
 Reading every meeting for each question would take minutes, so the numbers have to be kept.
 
 That is a second copy of what people said: someone with the file could work out part of it. So each meeting's
-numbers live in its own folder (`meaning.bin`), readable by this user only, and go with it when it's deleted. None are
-made without the model the user downloaded, **Clear index…** deletes them, and the transcript beside them
-already says more. One index for all meetings would be faster with thousands of them, and would have to be kept in
+numbers live beside it (`meaning.bin` on Mac, `.json.meaning` on Omarchy), readable by this user only. They go
+with it when it's deleted in Morse. Only a model the user downloaded can make them. Clearing the index
+deletes them all, and the transcript beside them already says more. One index for all meetings would be faster with thousands of them, and would have to be kept in
 step with every deletion.
 
 Core decides what the model reads, the file's layout and how meaning ranks with words, so platforms can't drift.

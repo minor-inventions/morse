@@ -20,7 +20,8 @@ pub struct Search {
     finder: morse.finder.Finder = morse.finder.Finder {}
     text: str = ""
     found: Vec<FoundMeeting> = []
-    /// Which search found them. A click that began on other results isn't for these.
+    indexing: bool = false
+    /// Which reply is on screen. A click that began on other results isn't for these.
     shown: u64 = 0
     events: Vec<morse.finder.Event> = []
 }
@@ -134,12 +135,12 @@ pub fn draw_find(s: Search, mut v: ui.View<FindAction>) {
             let says = match s.finder.says {
                 .Nothing => if s.text.trim().is_empty() { "Ask what was said, such as “What did we decide about pricing?”" } else { "" }
                 .Looking => "Searching…"
-                .NoMatch => "No meetings match."
+                .NoMatch => if s.indexing { "Preparing more meetings for search…" } else { "No meetings match." }
                 .Failed => "Couldn’t search your meetings. Press Return to try again."
             }
             if !says.is_empty() { line(mut v, "says", says, t.ink.with_alpha(0.8), 14.0) }
         }
-        line(mut v, "keys", "↑ ↓ Choose    Return Open at that moment    Esc Close", t.ink.with_alpha(0.7), 12.0)
+        line(mut v, "keys", if s.indexing { "↑ ↓ Choose    Return Open    Esc Close    ·    Indexing meetings…" } else { "↑ ↓ Choose    Return Open at that moment    Esc Close" }, t.ink.with_alpha(0.7), 12.0)
     }
 }
 
@@ -162,20 +163,25 @@ pub fn Search.settle(mut s: Search, now_ms: u64) -> Vec<morse.finder.Command> {
 }
 
 /// What search `number` found, or nothing if it failed. Shown only if the rules want it.
-pub fn Search.answer(mut s: Search, number: u64, found: Option<Vec<FoundMeeting>>, now_ms: u64) -> Vec<morse.finder.Command> {
+pub fn Search.answer(mut s: Search, number: u64, found: Option<Vec<FoundMeeting>>, now_ms: u64, early: bool = false, more: bool = false) -> Vec<morse.finder.Command> {
     let count: Option<u64> = if found is .Some(f) { .Some(spots(f).len()) } else { .None }
+    // An empty partial index cannot settle a Return that is waiting for its first match.
+    if more && s.finder.found == 0 && (count ?? 0) == 0 { return [] }
     let awaited = s.finder.awaits(number)
-    let out = s.finder.handle(.Found { number, count }, now_ms)
-    if awaited {
+    let event: morse.finder.Event = if early && count is .Some(n) { .Early { number, count: n } } else { .Found { number, count } }
+    let out = s.finder.handle(event, now_ms)
+    if awaited && (found is .Some(_) || s.finder.found == 0) {
         s.found = if found is .Some(f) { f.clone() } else { [] }
-        s.shown = number
+        s.shown += 1
     }
     out
 }
 
-/// A search under way.
+priv enum Job { Words, Meaning, Index }
+
 priv struct Looking {
     child: std.sys.IoChild
+    job: Job
     number: u64
     since_ms: u64
     said: std.bytes.Bytes
@@ -183,12 +189,15 @@ priv struct Looking {
     whole: bool = false
 }
 
-priv fn look_for(app: str, number: u64, text: str) -> Option<Looking> needs { std.sys.Process, std.sys.Clock } {
-    let cmd = std.sys.command("$app/morse-command")
-    for a in ["search", "--json", "--limit", "5", "--width", "120", "--", text.clone()] { std.sys.arg(mut cmd, a) }
-    let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true })
+priv fn start(app: str, job: Job, number: u64, text: str) -> Option<Looking> needs { std.sys.Process, std.sys.Clock } {
+    let cmd = std.sys.command(if job is .Words { "$app/morse-command" } else { "$app/morse-meaning" })
+    std.sys.arg(mut cmd, match job { .Words => "panel", .Meaning => "query", .Index => "index" })
+    let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true })
     let .Some(child) = move started else { return .None }
-    .Some(Looking { child: move child, number, since_ms: std.sys.Clock.now() / 1_000_000, said: std.bytes.Bytes.new() })
+    let sent: Option<()> = try child.write_all(std.bytes.of_str(text))
+    child.close_stdin()
+    if sent is .None { child.abort(); return .None }
+    .Some(Looking { child: move child, job: job.clone(), number, since_ms: std.sys.Clock.now() / 1_000_000, said: std.bytes.Bytes.new() })
 }
 
 /// Whether it's finished, or never will be.
@@ -202,7 +211,7 @@ priv fn Looking.done(mut l: Looking, now_ms: u64) -> bool {
             return true
         }
     }
-    now_ms > l.since_ms + GIVE_UP_MS
+    !(l.job is .Index) && now_ms > l.since_ms + GIVE_UP_MS
 }
 
 priv fn Looking.end(move l: Looking) -> Option<Vec<FoundMeeting>> needs { std.sys.Process } {
@@ -251,6 +260,11 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
     let scene = ui.Scene.open<FindAction>(256, FIND_W, FIND_H)
     let _ = scene.step_host_with(s, mut win, draw_find)
     let looking: Option<Looking> = .None
+    let models = std.sys.Env.var("MORSE_MODELS") ?? app
+    let enabled = present("$models/embeddinggemma-2.gguf") && meaning_enabled(meeting_dir())
+    let indexer: Option<Looking> = if enabled { start(app, .Index, 0, "") } else { .None }
+    let refresh = false
+    let next_ms: u64 = 0
     loop {
         if !find_step(mut win, mut scene, mut s, looking is .Some(_) || s.finder.wakes() is .Some(_)) { break }
         let told: Option<Option<std.sys.Signal>> = try std.sys.Signals.try_recv(signals)
@@ -261,19 +275,52 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
             commands = s.settle(now_ms)
             scene.invalidate()
         }
-        let over = false
-        let number: u64 = 0
+        // The indexer sends one byte per new meeting. Group updates so a busy library
+        // never restarts a query faster than it can finish.
+        let indexing = std.mem.replace(mut indexer, .None)
+        if move indexing is .Some(l) {
+            let work = move l
+            let done = work.done(now_ms)
+            if work.said.len() != 0 { refresh = true; work.said.clear() }
+            if done {
+                let _ = work.end()
+                if s.finder.says == .Looking && looking is .None { refresh = true }
+                s.indexing = false
+                scene.invalidate()
+            } else {
+                if !s.indexing && now_ms > work.since_ms + 300 { s.indexing = true; scene.invalidate() }
+                instead(mut indexer, .Some(move work))
+            }
+        }
         let under_way = std.mem.replace(mut looking, .None)
         if move under_way is .Some(l) {
             let going = move l
-            number = going.number
-            over = going.done(now_ms)
-            instead(mut looking, .Some(move going))
+            let number = going.number
+            if !s.finder.awaits(number) { let _ = going.end() }
+            else if !going.done(now_ms) { instead(mut looking, .Some(move going)) }
+            else {
+                let words = going.job is .Words
+                let found = going.end()
+                let early = words && found is .Some(_) && enabled && morse.search.has_meaning(s.finder.text)
+                for command in s.answer(number, found, now_ms, early, !words && (indexer is .Some(_) || refresh)) { commands.push(command.clone()) }
+                if early && s.finder.awaits(number) {
+                    refresh = false
+                    instead(mut looking, start(app, .Meaning, number, s.finder.text))
+                    if looking is .None { let _ = s.answer(number, .None, now_ms) }
+                }
+                scene.invalidate()
+            }
         }
-        if number != 0 && !s.finder.awaits(number) { instead(mut looking, .None) } else if over {
-            let old = std.mem.replace(mut looking, .None)
-            if move old is .Some(l) {
-                for command in s.answer(number, l.end(), now_ms) { commands.push(command.clone()) }
+        if refresh && looking is .None && commands.is_empty() && (indexer is .None || now_ms >= next_ms) {
+            refresh = false
+            next_ms = now_ms + 1500
+            if morse.search.has_meaning(s.finder.text) {
+                for command in s.finder.handle(.Refresh, now_ms) {
+                    if command is .Ask { number, text } {
+                        instead(mut looking, start(app, .Meaning, number, text))
+                        if looking is .None { let _ = s.answer(number, .None, now_ms) }
+                    }
+                }
                 scene.invalidate()
             }
         }
@@ -281,7 +328,7 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
         for command in commands {
             match command {
                 .Ask { number, text } => {
-                    instead(mut looking, look_for(app, number, text))
+                    instead(mut looking, start(app, .Words, number, text))
                     if looking is .None { let _ = s.answer(number, .None, now_ms) }
                 }
                 .Open { index } => {
@@ -295,5 +342,6 @@ priv fn find_loop(home: str, signals: std.sys.SignalWatcher) -> u8 needs { ui.Wi
         if closes { break }
     }
     if move looking is .Some(l) { let _ = l.end() }
+    if move indexer is .Some(l) { let _ = l.end() }
     0
 }
