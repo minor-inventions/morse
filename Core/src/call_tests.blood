@@ -144,3 +144,7 @@ test "a no lasts ten minutes from when the call is over" {
     let _ = m.handle(.Off, 5_002_000)
     assert m.handle(.Started { id: 1, by_itself: true }, 6_000_000) == [Command.Offer { id: 1 }, .Join { id: 1 }]
 }
+
+test "ten silent minutes end a recording" {
+    assert !forgotten(5_000, 5_000) && !forgotten(5_000, 605_000) && forgotten(5_000, 605_001) && !forgotten(9_000, 5_000)
+}

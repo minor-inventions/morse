@@ -377,11 +377,12 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         std.sys.arg(mut cmd, "summary")
     } else {
         for a in ["record", b.dir.clone(), b.chosen.call.clone(), b.chosen.mic.clone()] { std.sys.arg(mut cmd, a) }
-        if !follow.is_empty() || take != 0 { std.sys.arg(mut cmd, follow.clone()) }
-        if take != 0 { for a in ["$take", "${b.hearing}"] { std.sys.arg(mut cmd, a) } }
+        for a in [follow.clone(), "$take", "${b.hearing}", "${morse.meeting.SPEECH}"] { std.sys.arg(mut cmd, a) }
     }
     let call: morse.call.Call = .On { last: std.sys.Clock.now() / 1_000_000 }
     let sound: u64 = 3
+    let loud: u64 = 0
+    let loud_ms = std.sys.Clock.now() / 1_000_000
     let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions {
         stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true,
     })
@@ -452,7 +453,9 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         let next = (std.sys.Clock.now() - began) / 1_000_000_000
         let previously_muted = b.muted
         let manual = b.manual
+        let louder: u64 = 0
         for status in messages.lines() {
+            if status == "loud" { louder += 1 }
             if status == "manual" || status == "muted" || status == "live" {
                 b.manual = status == "manual"
                 b.muted = status != "live"
@@ -476,6 +479,9 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
             let over = call.look(sound & 1 != 0, sound & 2 != 0, false, std.sys.Clock.now() / 1_000_000) is .Some(_)
             if over && b.stage == .Recording || b.stage == .Ended { b.action = .Stop }
         }
+        let now_ms = std.sys.Clock.now() / 1_000_000
+        if louder != loud { loud = louder; loud_ms = now_ms }
+        if b.stage == .Recording && b.action is .None && morse.call.forgotten(loud_ms, now_ms) { b.action = .Stop }
         if b.seconds != next { b.seconds = next; scene.invalidate() }
     }
     let result: Option<std.sys.Exit> = try child.wait()
@@ -607,7 +613,7 @@ test "meeting window selects a source, waits for the recorder and opens its save
         let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
         let script = "$root/recorder.py"
         let name = "2026-12-31 10.20.45-abcdefgh.json"
-        let body = "import sys, time\nfrom pathlib import Path\nassert sys.argv[3:] == ['53', '']\nprint('ready', flush=True)\ntime.sleep(0.2)\nprint('writing', flush=True)\n(Path(sys.argv[2])/'$name').write_text('{\\\"call\\\":\\\"[0:00.0] Hello\\\"}')\nprint('$name')\n"
+        let body = "import sys, time\nfrom pathlib import Path\nassert sys.argv[3:] == ['53', '', '', '0', '0', '0.006']\nprint('ready', flush=True)\ntime.sleep(0.2)\nprint('writing', flush=True)\n(Path(sys.argv[2])/'$name').write_text('{\\\"call\\\":\\\"[0:00.0] Hello\\\"}')\nprint('$name')\n"
         assert save_file("$root/recorder.py", body)
         let c = ui.Color.srgb(10, 20, 30, 1.0)
         let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }

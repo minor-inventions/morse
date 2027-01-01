@@ -137,7 +137,7 @@ Or start by hand:
    microphone’s PipeWire mute state and silences the mic if that stream disappears. Other sources
    record independently. **Use Mute in Morse for private conversations.** Some apps keep mute
    internal. Closing the window during recording discards the take.
-3. Choose **Stop and transcribe**. If a selected stream ends, Morse stops both tracks and waits
+3. Choose **Stop and transcribe**. After ten silent minutes Morse does that by itself, as on the Mac. If a selected stream ends, Morse stops both tracks and waits
    for you to choose whether to transcribe or discard the recording.
    Transcription runs locally. **You** means microphone, **Them** means app audio.
    Track times are approximate. Morse estimates the start of each track from its first audio buffer.

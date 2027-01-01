@@ -76,6 +76,14 @@ class Recording(unittest.TestCase):
                 capture.assert_not_called()
                 said.assert_called_once_with("busy", flush=True)
 
+    def test_someone_to_hear_is_said_now_and_then(self):
+        quiet, talk = (meetings.array.array("h", [level] * 1600).tobytes() for level in (150, -250))
+        loud = meetings.Loud(0.006)
+        heard = [loud.hear(chunk, now) for chunk, now in
+                 ((quiet, 1), (talk, 2), (talk, 3), (quiet, 40), (b"", 41), (talk + b"1", 42))]
+        self.assertEqual(heard, [False, True, False, False, False, True])
+        self.assertFalse(meetings.Loud(0).hear(talk, 1))
+
     def test_an_accepted_call_must_still_be_the_same_app(self):
         def nodes(*streams, state="running"):
             found = [node(f"Stream/{kind}/Audio", serial) for kind, serial in streams]

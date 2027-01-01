@@ -12,6 +12,9 @@ pub const REFUSED_MS: u64 = 600_000
 /// Nobody leaves a recording of this much silence running on purpose.
 pub const FORGOTTEN_MS: u64 = 600_000
 
+/// Whether to end and keep a recording that last had anything to hear at `loud`.
+pub fn forgotten(loud: u64, now: u64) -> bool { now.saturating_sub(loud) > FORGOTTEN_MS }
+
 /// One app's call, as far as the sound tells.
 @derive(Copy, Eq)
 pub enum Call { None, Maybe { since: u64 }, On { last: u64 } }

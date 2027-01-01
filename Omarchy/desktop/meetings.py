@@ -225,7 +225,26 @@ class CallSound:
                 return
 
 
-def capture(chosen, audio, follow, monitor, sound=None):
+class Loud:
+    """Says that someone can be heard, once in a while, so a recording nobody is in can end. Never what was heard."""
+    EVERY = 30
+
+    def __init__(self, level):
+        self.floor = (level * 32768) ** 2
+        self.told = -self.EVERY
+
+    def hear(self, chunk, now):
+        if not self.floor or now - self.told < self.EVERY:
+            return False
+        samples = array.array("h", chunk[:len(chunk) // 2 * 2])
+        if not samples or sum(s * s for s in samples) < self.floor * len(samples):
+            return False
+        self.told = now
+        return True
+
+
+def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
+    loud = Loud(loud)
     gate = MuteGate(monitor, follow)
     gate.muted = bool(follow)
     decoder = codecs.getincrementaldecoder("utf8")()
@@ -302,6 +321,9 @@ def capture(chosen, audio, follow, monitor, sound=None):
                         command = sys.stdin.buffer.raw.readline()
                         if command not in (b"mute\n", b"unmute\n"):
                             return command == b"save\n"
+                # Before the mute: someone who talks to others in the room is still there.
+                if loud.hear(chunk, time.monotonic()):
+                    print("loud", flush=True)
                 if len(audio) > 1 and not audio[key.data].tell():
                     audio[key.data].write(bytes(leading_silence(time.monotonic() - start, len(chunk))))
                 audio[key.data].write(gate.filter(chunk) if key.data == "mic" else chunk)
@@ -314,7 +336,7 @@ def app_home():
     return Path(os.environ.get("MORSE_HOME") or Path(__file__).resolve().parent)
 
 
-def record(root, call, mic, follow="", pid=0, hears=0):
+def record(root, call, mic, follow="", pid=0, hears=0, loud=0.0):
     home = app_home()
     env = dict(os.environ, LD_LIBRARY_PATH=str(home / "lib"))
     env.setdefault("MORSE_MODEL", str(Path(os.environ.get("MORSE_MODELS", home)) / "cohere-nano.gguf"))
@@ -332,7 +354,7 @@ def record(root, call, mic, follow="", pid=0, hears=0):
             except BlockingIOError:
                 print("busy", flush=True)
                 return
-            if not capture(chosen, audio, follow if monitor is not None else "", monitor, sound):
+            if not capture(chosen, audio, follow if monitor is not None else "", monitor, sound, float(loud)):
                 return
         print("writing", flush=True)
         tracks = {}
