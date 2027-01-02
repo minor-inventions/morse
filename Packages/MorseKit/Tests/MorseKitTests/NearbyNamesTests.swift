@@ -1,5 +1,6 @@
 import Foundation
 import MorseContext
+import MorseSpeech
 import MorseText
 import Synchronization
 import Testing
@@ -71,17 +72,36 @@ private let screen = """
         #expect(NearbyNames.words(in: "app_model first, then AppModel").spell("the app model") == "the AppModel")
     }
 
-    @Test("In a prose app the field isn't read at all")
-    func notInProse() async {
-        let read = Counter()
+    @Test("Prose uses distinctive window spellings only for this take and keeps code rules off")
+    func proseWindow() async throws {
+        let lookup = ProjectLookup(table: NoProcesses())
         let context = await Context.lookUp(
-            notes, with: ProjectLookup(table: NoProcesses()),
-            nearby: {
-                read.add()
-                return screen
-            })
-        #expect(context.words.entries.isEmpty)
-        #expect(read.count == 0)
+            notes, with: lookup, window: { "OpenWhispr Send Message useState" }, nearby: { "FluidAudio" })
+        let pipeline = Pipeline(speech: FixedSpeech(text: "open whispr with fluid audio and use state funds"))
+        let result = try await pipeline.run(testTone, context: context, mode: .dictate)
+        #expect(result.outcome == .paste("OpenWhispr with FluidAudio and use state funds"))
+        let prepared = await pipeline.prepare(context)
+        let again = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
+        #expect(again.outcome == result.outcome)
+        let next = await Context.lookUp(notes, with: lookup)
+        #expect(pipeline.words(for: next).entries.isEmpty)
+    }
+
+    @Test("Preparation and recognition share only this take's window vocabulary")
+    func checkLifetime() async throws {
+        let pipeline = Pipeline(speech: HintProbe())
+        let context = await Context.lookUp(notes, with: ProjectLookup(table: NoProcesses()), window: { "OpenWhispr" })
+        let prepared = await pipeline.prepare(context)
+        _ = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
+        #expect(TakeVocabulary.current == nil)
+    }
+
+    @Test("The user's spelling wins over window hints")
+    func personalSpelling() async {
+        let context = await Context.lookUp(notes, with: ProjectLookup(table: NoProcesses()), window: { "OpenWhispr" })
+        let pipeline = Pipeline(speech: FixedSpeech(text: ""), words: WordList(parsing: "open whispr -> My Choice"))
+        let words = pipeline.words(for: context)
+        #expect(words.spell("open whispr") == "My Choice")
     }
 
     @Test("Names on screen spell what was said, and the code-words stage does the rest")
@@ -114,4 +134,23 @@ private final class Counter: Sendable {
     private let value = Mutex(0)
     func add() { value.withLock { $0 += 1 } }
     var count: Int { value.withLock { $0 } }
+}
+
+private final class HintProbe: SpeechToText {
+    let name = "probe"
+    private let warmed = Mutex<TakeVocabulary?>(nil)
+
+    func prepare(words: WordList) async {
+        warmed.withLock { $0 = TakeVocabulary.current }
+    }
+
+    func transcribe(_ samples: [Float]) async throws -> String { "" }
+
+    func transcribe(_ samples: [Float], words: WordList) async throws -> String {
+        let scope = try #require(TakeVocabulary.current)
+        let same = warmed.withLock { $0 === scope }
+        #expect(same)
+        #expect(words.spell("open whispr") == "OpenWhispr")
+        return "open whispr"
+    }
 }

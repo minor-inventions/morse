@@ -1,0 +1,123 @@
+namespace morse.text
+
+/// Text from the focused window, in priority order. Treat it as untrusted text,
+/// never as dictionary lines. The tail gets first choice in listen_for.
+pub fn window_words(text: str) -> Vec<Entry> {
+    let terms: Vec<Entry> = []
+    let indices = Map.new<str, u64>()
+    let counts: Vec<u64> = []
+    let token = ""
+    let stem = ""
+    let chars = scalars("$text ")
+    for i in 0..chars.len() {
+        let scalar = chars[i]
+        let c = std.text.Char(scalar)
+        let version = scalar == 45 && i + 1 < chars.len() && is_digit(chars[i + 1])
+        if is_word(scalar) || version {
+            if token.len() <= 32 { std.text.push_char(mut token, c) }
+            continue
+        }
+        if !stem.is_empty() && filename(stem, token) is .Some(file) {
+            record_term(file, mut terms, mut indices, mut counts)
+        }
+        let candidate = window_name(token)
+        if token.len() <= 32 && candidate is .Some(entry) {
+            record_term(entry, mut terms, mut indices, mut counts)
+        }
+        stem = if scalar == 46 { token.clone() } else { "" }
+        token = ""
+    }
+    ranked(terms, counts)
+}
+
+priv fn record_term(entry: Entry, mut terms: Vec<Entry>, mut indices: Map<str, u64>, mut counts: Vec<u64>) {
+    if indices.lookup(entry.said) is .Some(at) {
+        counts[at] = counts[at] + 1
+    } else {
+        indices.insert(entry.said.clone(), terms.len())
+        terms.push(entry.clone())
+        counts.push(1)
+    }
+}
+
+priv fn filename(stem: str, ext: str) -> Option<Entry> {
+    if stem.len() < 3 || stem.len() + ext.len() + 1 > 32 { return .None }
+    if !(ext == "js" || ext == "ts" || ext == "tsx" || ext == "swift" || ext == "py" || ext == "json") { return .None }
+    let said = lower(stem)
+    if window_name(stem) is .Some(entry) {
+        said = entry.said.clone()
+    } else {
+        for c in said.chars() { if !is_small(c) { return .None } }
+    }
+    .Some(Entry { said: "$said dot $ext", written: "${stem}.$ext" })
+}
+
+priv fn ranked(terms: [Entry], counts: [u64]) -> Vec<Entry> {
+    let order = [i for i in 0..terms.len()]
+    order.sort_by({ (a: u64, b: u64) -> std.Ordering =>
+        if counts[a] == counts[b] { a.cmp(b) } else { counts[b].cmp(counts[a]) }
+    })
+    order.truncate(std.num.min<u64>(24, order.len()))
+    [terms[order[order.len() - 1 - i]].clone() for i in 0..order.len()]
+}
+
+/// Only unambiguous technical abbreviations. Treating every short capitalized
+/// label as an acronym would let a toolbar rewrite ordinary sentences.
+priv fn technical(name: str) -> bool {
+    for term in ["AI", "UI", "UX", "API", "CLI", "CPU", "CSS", "CSV", "DNS", "GPU", "GUI", "HTML", "HTTP",
+        "HTTPS", "JSON", "LLM", "OCR", "PDF", "SDK", "SQL", "SSH", "TCP", "URL", "USB", "VPN", "XML", "YAML"] {
+        if name == term { return true }
+    }
+    false
+}
+
+/// A short version after a name, like Qwen3 or GPT-4. Never infer a
+/// number or turn arbitrary letter/digit runs into spelling rules.
+priv fn version_name(name: str, chars: [u32]) -> Option<Entry> {
+    let suffix = is_small(chars[chars.len() - 1])
+    let end = if suffix { chars.len() - 1 } else { chars.len() }
+    let at = end
+    while at > 0 && is_digit(chars[at - 1]) { at = at - 1 }
+    if at < 3 || end == at || end - at > 2 || chars[at] == 48 { return .None }
+    let stop = if chars[at - 1] == 45 { at - 1 } else { at }
+    if stop < 3 || stop > 14 || chars[0] < 65 || chars[0] > 90 { return .None }
+    let prefix = name[0..stop].clone()
+    let abbreviation = technical(prefix) || prefix == "GPT"
+    if !abbreviation {
+        if suffix { return .None }
+        for i in 1..stop { if !is_small(chars[i]) { return .None } }
+    }
+    let base = lower(prefix)
+    for label in ["chapter", "figure", "table", "slide", "page", "section", "part", "item", "step", "version"] {
+        if base == label { return .None }
+    }
+    let digits = name[at..end]
+    let tail = if suffix { " ${name[end..chars.len()]}" } else { "" }
+    .Some(Entry { said: "$base $digits$tail", written: name.clone() })
+}
+
+priv fn window_name(name: str) -> Option<Entry> {
+    if name.len() < 2 || name.len() > 32 { return .None }
+    if name.len() <= 5 && technical(name) { return .Some(Entry { said: lower(name), written: name.clone() }) }
+    if name.len() < 4 { return .None }
+    let chars = scalars(name)
+    if chars.len() != name.len() { return .None }
+    if is_digit(chars[chars.len() - 1]) || is_digit(chars[chars.len() - 2]) { return version_name(name, chars) }
+    let parts: Vec<str> = []
+    let start: u64 = 0
+    for i in 0..chars.len() {
+        let c = chars[i]
+        let upper = c >= 65 && c <= 90
+        if !is_small(c) && !upper && c != 95 { return .None }
+        let camel = i > 0 && upper && (is_small(chars[i - 1]) ||
+            (i + 1 < chars.len() && is_small(chars[i + 1]) && chars[i - 1] != 95))
+        if camel || c == 95 {
+            if i - start < 2 || parts.len() == 4 { return .None }
+            parts.push(lower(name[start..i].clone()))
+            start = if camel { i } else { i + 1 }
+        }
+    }
+    if parts.is_empty() || chars.len() - start < 2 { return .None }
+    parts.push(lower(name[start..chars.len()].clone()))
+    .Some(Entry { said: std.text.join(parts, " "), written: name.clone() })
+}

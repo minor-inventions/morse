@@ -24,7 +24,9 @@
 </p>
 
 Morse lives in the menu bar. Speak a message, a note or a prompt and Morse pastes
-it where you started. In a code editor, “use effect” becomes `useEffect`. In an
+it where you started. Morse uses names like `OpenWhispr` in the focused window
+as temporary spelling hints, using Accessibility without taking screenshots.
+In a code editor, “use effect” becomes `useEffect`. In an
 email, “use state funds” stays plain English.
 
 **Dictation is free and works offline after setup.** You don’t need an account,

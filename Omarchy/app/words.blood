@@ -6,17 +6,59 @@ priv fn read(path: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(path)
 
 /// Yours win over the starter list. `code_only` is its phrases that are English too, one per line:
 /// they count only where code goes.
-pub fn all_words(starter: str, code_only: str, mine: str, code: bool) -> Vec<morse.text.Entry> {
+pub fn all_words(starter: str, code_only: str, mine: str, code: bool, window: [morse.text.Entry] = []) -> Vec<morse.text.Entry> {
     let skip = Set.new<str>()
     if !code { for line in code_only.lines() { skip.insert(line.clone()) } }
-    let shipped = morse.text.read_words(starter).filter { e => !skip.contains(e.said) }
-    morse.text.add_words(shipped, morse.text.read_words(mine))
+    let starter_words = morse.text.read_words(starter)
+    let shared = if window.is_empty() { move starter_words } else { morse.text.add_words(starter_words, window) }
+    morse.text.add_words(shared.filter { e => !skip.contains(e.said) }, morse.text.read_words(mine))
 }
 
 /// The words for a take. A list that can't be read counts as empty.
-pub fn my_words(code: bool) -> Vec<morse.text.Entry> needs { std.sys.Fs, std.sys.Env } {
+pub fn my_words(code: bool, window: [morse.text.Entry] = []) -> Vec<morse.text.Entry> needs { std.sys.Fs, std.sys.Env } {
     let home = std.sys.Env.var("HOME") ?? ""
     let shipped = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
     let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
-    all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code)
+    all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code, window)
+}
+
+pub struct WindowWords {
+    address: str = ""
+    pid: i64 = 0
+    terms: Vec<morse.text.Entry> = []
+}
+
+pub fn WindowWords.for_front(w: WindowWords, front: Option<Front>) -> Vec<morse.text.Entry> {
+    if same_destination(w.address, front) && front is .Some(f) && f.pid == w.pid { return w.terms.clone() }
+    []
+}
+
+priv struct WindowRead { child: std.sys.IoChild, address: str, pid: i64 }
+
+/// Only a PID goes on the command line. A missing accessibility bus or a slow
+/// app just leaves this take with its usual vocabulary.
+priv fn read_window() -> Option<WindowRead> needs { Desktop, std.sys.Env, std.sys.Process } {
+    let .Some(f) = Desktop.active() else { return .None }
+    if f.pid <= 0 { return .None }
+    let home = std.sys.Env.var("HOME") ?? ""
+    let dir = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
+    let cmd = std.sys.command("/usr/bin/python3")
+    for arg in ["-I", "-B", "$dir/window.py", "${f.pid}"] { std.sys.arg(mut cmd, arg) }
+    let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions {
+        stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true
+    })
+    let .Some(child) = move started else { return .None }
+    .Some(WindowRead { child: move child, address: f.address.clone(), pid: f.pid })
+}
+
+/// One atomic pipe write, terminated by a newline. Never wait for accessibility at release.
+priv fn finish_window(move reading: Option<WindowRead>) -> WindowWords needs { std.sys.Process } {
+    let .Some(r) = move reading else { return WindowWords {} }
+    let WindowRead { child, address, pid } = move r
+    let bytes = std.bytes.Bytes.new()
+    let _ = try child.read_stdout_within(mut bytes, 0)
+    child.abort()
+    let text = std.text.from_utf8_slice(bytes.view_of()) catch { _ => return WindowWords {} }
+    if !text.ends_with("\n") { return WindowWords {} }
+    WindowWords { address, pid, terms: morse.text.window_words(text) }
 }

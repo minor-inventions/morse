@@ -62,7 +62,16 @@ pub fn c_style(style: u32, text: [u8], mut out: [u8]) -> u64 {
 @export("morse_text_read_words")
 pub fn c_read_words(text: [u8], mut out: [u8]) -> u64 {
     let .Some(raw) = utf8(text) else { return 0 }
-    let list = morse.text.read_words(raw)
+    write_entries(morse.text.read_words(raw), mut out)
+}
+
+@export("morse_text_window_words")
+pub fn c_window_words(text: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    write_entries(morse.text.window_words(raw), mut out)
+}
+
+priv fn write_entries(list: [morse.text.Entry], mut out: [u8]) -> u64 {
     let made = std.bytes.Bytes.new()
     made.push_u32_le(list.len().to_u32())
     for entry in list {

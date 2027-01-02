@@ -297,6 +297,12 @@ and the Claude and ChatGPT apps, “use effect” becomes `useEffect`. In prose,
 browsers, “use state funds” and “our local host” keep their ordinary spelling.
 If the speech model hears “git div” in a coding app, Morse writes `git diff`.
 If you use a Git alias called `div`, add `git div -> git div` to your dictionary.
+In any app, if the focused window shows a distinctive spelling like `OpenWhispr` or
+`auth_token_cache`, Morse can use it when you say “open whispr” or “auth token cache”.
+This also works for terms like `API`, `Qwen3` and `Node.js` (“node dot js”).
+Morse uses up to 24 spellings per dictation, giving repeated terms priority. Your own dictionary wins.
+An app may expose little text or respond too slowly, in which case Morse continues without those hints.
+
 When the terminal in front is in a project (Claude Code is working there,
 or the prompt sits in a git repository), a code editor's window shows a file or workspace in
 a git repository (Cursor, VS Code and Xcode; other editors when their window names the file),
@@ -1009,9 +1015,12 @@ names or file names. A card goes nowhere until you paste it or save it, or pick 
 the share menu, which sends the picture and a line with Morse's link only to the target you pick.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
-In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
-press the key, for code names; never in a password field, and nothing of it is kept. In a
-code editor (including T3 Code) it also reads which file or workspace the front window shows, to find the project.
+When you start dictation in any app, Morse uses Accessibility to read up to 6,000 characters
+around the cursor and a limited set of labels in the focused window. It skips secure fields
+and takes no screenshots. It extracts temporary spelling hints on your Mac and discards the
+window text. It never adds hints to your dictionary automatically or sends the window text
+to a provider. A spelling used in your transcript is part of that transcript, including for
+history and any cleanup provider you have chosen. In a code editor (including T3 Code) it also reads which file or workspace the front window shows, to find the project.
 For up to 45 seconds, Morse can keep a local reference to the last nonprivate
 insertion point and up to 4,096 UTF-16 units of dictated text for follow-ups.
 After a voice edit it can also keep one pre-edit draft in memory for undo.

@@ -53,9 +53,21 @@ public struct WordList: Hashable, Sendable {
         self.init(entries: Self.read(text))
     }
 
-    private static func read(_ text: String) -> [Entry] {
+    /// Temporary hints for a single dictation, parsed by the same rules as Omarchy.
+    public static func window(_ text: String) -> WordList {
+        WordList(entries: read(text, source: .window))
+    }
+
+    private enum Source { case dictionary, window }
+
+    private static func read(_ text: String, source: Source = .dictionary) -> [Entry] {
         var made = Core.with(text) { bytes, size in
-            Core.result("words", room: size * 2 + 64) { morse_text_read_words(bytes, size, $0, $1) }
+            Core.result("words", room: size * 2 + 64) {
+                switch source {
+                case .dictionary: morse_text_read_words(bytes, size, $0, $1)
+                case .window: morse_text_window_words(bytes, size, $0, $1)
+                }
+            }
         }
         return made?.list { result in
             let said = result.string()

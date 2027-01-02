@@ -102,6 +102,7 @@ test)
     cc -shared -fPIC -pthread app/cleaner.c -o cleaner-test.so
     python3 -I ../../tests/worker.py
     python3 -IB ../../tests/meetings.py
+    python3 -IB ../../tests/window.py
     ;;
 test-settings)
     config=$(mktemp -d)
@@ -114,7 +115,7 @@ test-settings)
     rm -rf "${out:?}/lib"
     mkdir -p "$out/lib"
     cp -r "$vendor"/lib/* wgpu/lib/libwgpu_native.so "$out/lib/"
-    cp ../../desktop/meetings.py ../../desktop/morse-model "$out/"
+    cp ../../desktop/meetings.py ../../desktop/window.py ../../desktop/morse-model "$out/"
     ;;
 *) echo "usage: build.sh [test|test-settings]" >&2; exit 2 ;;
 esac

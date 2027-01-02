@@ -154,11 +154,12 @@ public final class DictationSession {
         let pipeline = speechModels.engine.map { self.pipeline(speech: $0) }
         let lookup = projectLookup
         let log = log
-        // Code names near the cursor, never from a password field or under secure input.
-        let nearby: (@Sendable () -> String?)? = privacy.secret ? nil : { @Sendable in NearbyText.read(in: front?.pid) }
+        let skip = privacy.secret || practiceTake != nil
+        let nearby: (@Sendable () -> String?)? = skip ? nil : { @Sendable in NearbyText.read(in: front?.pid) }
+        let window: (@Sendable () -> String?)? = skip ? nil : { @Sendable in NearbyText.window(in: front?.pid) }
         preparedContext = Task.detached {
             let started = ContinuousClock.now
-            let context = await Context.lookUp(front, with: lookup, nearby: nearby)
+            let context = await Context.lookUp(front, with: lookup, window: window, nearby: nearby)
             guard !Task.isCancelled else { return PreparedContext(context) }
             // Also when there's no project: switching back from a terminal changes the list.
             let prepared = await pipeline?.prepare(context) ?? PreparedContext(context)
