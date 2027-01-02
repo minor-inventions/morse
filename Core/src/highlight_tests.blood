@@ -1,0 +1,78 @@
+namespace morse.highlight
+
+test "one tap saves immediately, a burst adds emphasis, a later tap starts a new mark" {
+    let m = Machine {}
+    assert m.handle(.Tap, 0) == (Effect.Mark { at: 0, strength: 250 })
+    assert m.handle(.Tap, 250) is .Emphasize { at: _, strength } && strength > 250
+    for n in 1u64..30 {
+        assert m.handle(.Tap, 250 + n * 80) is .Emphasize { at: _, strength } && strength <= 1000
+    }
+    assert m.handle(.Tap, 5000) == (Effect.Mark { at: 5000, strength: 250 })
+}
+
+test "quick note keeps the marked time across expand, a later tap, hide and reopen" {
+    let active = Machine {}
+    active.handle(.Tap, 1842)
+    active.handle(.Quick, 2100)
+    assert active.editor == .Quick
+    active.handle(.Quick, 2500)
+    assert active.editor == .Pad
+    active.handle(.Tap, 6000)
+    active.handle(.Hide, 6500)
+    assert active.editor == .Closed
+    active.handle(.Quick, 7900)
+    assert active.handle(.Save, 8100) == (Effect.Note { at: 1842 })
+    assert active.editor == .Closed
+}
+
+test "expanded typing after save has a fresh anchor, stopping saves a hidden draft" {
+    let m = Machine {}
+    m.handle(.Quick, 0)
+    m.handle(.Expand, 1500)
+    assert m.handle(.Save, 8000) == (Effect.Note { at: 0 })
+    assert m.editor == .Pad
+    m.handle(.Typing, 9900)
+    m.handle(.Hide, 10000)
+    assert m.handle(.Finish, 25000) == (Effect.Note { at: 9900 })
+    assert m == (Machine {})
+}
+
+test "find what prompted the tap even after the next person starts, never an unrelated line" {
+    let spans: Vec<u64> = [17_000, 18_000, 18_370, 22_100, 22_150, 23_500]
+    assert target(23_000, spans) == 2
+    assert target(24_500, spans) == 3
+    assert target(16_900, spans) == 0
+    assert target(60_000, spans) == 0
+    assert target(17_500, spans) == 1
+    assert target(23_000, []) == 0
+}
+
+test "rapid taps share a mark up to the burst boundary, quicker taps carry more weight" {
+    let slow = Machine {}
+    let fast = Machine {}
+    slow.handle(.Tap, 10)
+    fast.handle(.Tap, 10)
+    slow.handle(.Tap, 10 + BURST)
+    fast.handle(.Tap, 110)
+    assert slow.start == 10 && slow.strength > 250
+    assert fast.strength > slow.strength
+    slow.handle(.Tap, 11 + 2 * BURST)
+    assert slow.start == 11 + 2 * BURST && slow.strength == 250
+}
+
+test "voice and quick notes only attach to a recent highlight, clearing releases the draft" {
+    let m = Machine {}
+    m.handle(.Tap, 100)
+    assert m.handle(.Voice, 100 + ATTACH) == (Effect.Mark { at: 100, strength: 250 })
+    m.handle(.Quick, 100 + ATTACH)
+    assert m.draft == 101
+    m.handle(.Expand, 101 + ATTACH)
+    m.handle(.Shrink, 102 + ATTACH)
+    assert m.editor == .Quick
+    m.handle(.Clear, 103 + ATTACH)
+    m.handle(.Typing, 104 + ATTACH)
+    assert m.handle(.Save, 10_000) == (Effect.Note { at: 104 + ATTACH })
+    assert m.handle(.Voice, 10_001) == (Effect.Mark { at: 10_001, strength: 250 })
+    assert m.handle(.Finish, 11_000) == .None
+    assert m == (Machine {})
+}

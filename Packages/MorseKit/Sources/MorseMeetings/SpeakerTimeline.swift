@@ -10,12 +10,20 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
 
     private(set) var people: [Person] = []
     private(set) var looks: [Look] = []
-    /// When the user pressed the button to say a note to themselves, and when they were done.
+    /// Private voice notes, started by the user or automatically on mute.
     private(set) var notes: [Note]?
 
     struct Note: Codable, Equatable, Sendable {
         let start: Double
         var end: Double?
+        var highlight: UUID?
+        /// Automatic notes also look back a little before mute was confirmed.
+        var privateFrom: Double?
+
+        func protects(_ time: Double) -> Bool {
+            guard let from = privateFrom ?? (highlight == nil ? nil : start) else { return false }
+            return from <= time && time < (end ?? .infinity)
+        }
     }
 
     /// The app lights a tile a moment after the voice starts.
@@ -41,7 +49,9 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
         return zip(known, known.dropFirst()).filter { $0.muted != $1.muted }.map { ($0.time + $1.time) / 2 }
     }
 
-    mutating func startNote(at time: Double) { notes = (notes ?? []) + [Note(start: time)] }
+    mutating func startNote(at time: Double, highlight: UUID? = nil, privateFrom: Double? = nil) {
+        notes = (notes ?? []) + [Note(start: time, highlight: highlight, privateFrom: privateFrom)]
+    }
 
     mutating func endNote(at time: Double) {
         guard let last = notes?.indices.last, notes?[last].end == nil else { return }
@@ -49,19 +59,24 @@ struct SpeakerTimeline: Codable, Equatable, Sendable {
     }
 
     /// Where to cut what the microphone heard, so no piece is part one thing and part another.
-    var micCuts: [Double] { (muteChanges + (notes ?? []).flatMap { [$0.start, $0.end ?? .infinity] }).sorted() }
+    var micCuts: [Double] {
+        let spans = notes ?? []
+        let changes = muteChanges.filter { time in !spans.contains { $0.protects(time) } }
+        let boundaries = spans.flatMap { [$0.start, $0.privateFrom, $0.end].compactMap { $0 } }
+        return Set(changes + boundaries).sorted()
+    }
 
     /// Where something the user said belongs. Muted and not in a note, it's nobody's business.
     enum Place: Sendable { case call, note, nowhere }
 
     func place(from start: Double, to end: Double) -> Place {
-        let muted = muted(from: start, to: end)
         let middle = (start + end) / 2
-        if (notes ?? []).contains(where: { $0.start <= middle && middle <= $0.end ?? .infinity }) {
-            // The user pressed the button for this: only a call seen hearing them says otherwise.
-            return muted == false ? .call : .note
+        // A later unmute cannot move private speech into the call, even across missing readings.
+        if notes?.contains(where: { $0.protects(middle) }) == true { return .note }
+        if notes?.contains(where: { $0.start <= middle && middle < ($0.end ?? .infinity) }) == true {
+            return muted(from: start, to: end) == false ? .call : .note
         }
-        return muted == true ? .nowhere : .call
+        return muted(from: start, to: end) == true ? .nowhere : .call
     }
 
     /// Whether the call couldn't hear the user between `start` and `end`. Nil when it isn't clear.

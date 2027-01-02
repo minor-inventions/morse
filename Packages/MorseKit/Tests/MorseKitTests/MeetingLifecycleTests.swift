@@ -22,6 +22,97 @@ struct MeetingLifecycleTests {
         return (meeting, folder)
     }
 
+    private struct Capture: MeetingCapture {
+        let seconds: Double
+        let heardCall = true
+        let quietFor: Double = 0
+        let failed = false
+        func stop() {}
+    }
+
+    private func mutedRecording(at time: Double, automatic: Bool = false) throws -> (Meetings, MeetingFolder) {
+        let (meeting, folder) = try saved(.recorded)
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
+        notes.recording = meeting
+        notes.live = Capture(seconds: time)
+        notes.notesWhenMuted = automatic
+        notes.observeCall((CallView(muted: true), []), at: time)
+        return (notes, folder)
+    }
+
+    enum VoiceFinish: Sendable { case manual, unmute, unmuteAfterUnknown }
+
+    @Test(arguments: [VoiceFinish.manual, .unmute, .unmuteAfterUnknown])
+    func recoveryKnowsWhenTheVoiceNoteEnded(_ finish: VoiceFinish) throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let (notes, folder) = try mutedRecording(at: 1)
+        notes.startNote()
+        #expect(notes.noting)
+        if finish == .unmuteAfterUnknown {
+            notes.live = Capture(seconds: 2)
+            notes.observeCall(nil, at: 2)
+            #expect(notes.noting)
+        }
+        notes.live = Capture(seconds: 3)
+        if finish == .manual {
+            notes.endNote()
+        } else {
+            notes.observeCall((CallView(muted: false), []), at: 3)
+        }
+        #expect(!notes.noting)
+
+        // Recover before any periodic save or normal meeting shutdown.
+        let restored = try #require(folder.load())
+        let note = try #require(restored.timeline.notes?.last)
+        #expect(note.end == 3)
+        #expect(restored.timeline.place(from: 1, to: 1.5) == .note)
+        #expect(restored.timeline.place(from: 3.1, to: 3.5) == (finish == .manual ? .nowhere : .call))
+    }
+
+    @Test(arguments: [true, false])
+    func unmuteAfterAGapKeepsTheWholeVoiceNotePrivate(_ automatic: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let (capture, folder) = try mutedRecording(at: 1, automatic: automatic)
+        if !automatic { capture.startNote() }
+        capture.live = Capture(seconds: 2)
+        capture.observeCall(nil, at: 2)
+        #expect(capture.noting)
+        let duration = 10.0
+        capture.live = Capture(seconds: duration)
+        capture.observeCall((CallView(muted: false), []), at: duration)
+        let meeting = try #require(folder.load())
+        let rate = Utterances.rate
+        var mic = [Int16](repeating: 0, count: rate * 8)
+        mic += [Int16](repeating: 16_000, count: Int(duration * Double(rate)) - mic.count)
+        mic += [Int16](repeating: 8_000, count: rate)
+        try mic.withUnsafeBytes { Data($0) }.write(to: folder.mic)
+        try Data().write(to: folder.call)
+        let writer = MeetingNotesTests.Model { _ in MeetingNotesTests.reply }
+        let notes = Meetings(
+            library: library, defaults: defaults,
+            transcribe: { samples in samples.contains { $0 > 0.4 } ? "Private thought" : "Public remark" },
+            engines: { [writer] })
+        await notes.writeUp(meeting.id)
+        let saved = try #require(folder.load())
+        #expect(saved.transcript.map(\.text) == ["Public remark"])
+        #expect(saved.asides?.map(\.text) == ["Private thought"])
+        #expect(!saved.markdown.contains("Private thought"))
+        let request = try #require(await writer.prompts.first)
+        #expect(request.prompt.contains("Public remark"))
+        #expect(!request.prompt.contains("Private thought"))
+    }
+
+    @Test func recoveryKeepsConfirmedUnmuteAfterALostReadingWithoutAVoiceNote() throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let (notes, folder) = try mutedRecording(at: 1)
+        notes.live = Capture(seconds: 2)
+        notes.observeCall(nil, at: 2)
+        notes.live = Capture(seconds: 3)
+        notes.observeCall((CallView(muted: false), []), at: 3)
+        let loaded = try #require(folder.load())
+        #expect(loaded.timeline.place(from: 3.1, to: 3.5) == .call)
+    }
+
     @Test func audioLeftBesideASavedTranscriptIsDeleted() throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let folder = try saved(.done).folder
@@ -90,6 +181,21 @@ struct MeetingLifecycleTests {
         #expect(notes.notice == nil)
     }
 
+    @Test(arguments: [true, false])
+    func quickNoteOpensThePadWhenVoiceIsUsingThePill(_ automatic: Bool) throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let (notes, _) = try mutedRecording(at: 5, automatic: automatic)
+        if !automatic { notes.startNote() }
+        #expect(notes.noting)
+        notes.quickNote()
+        #expect(notes.highlightEditor == .pad)
+        notes.highlightDraft = "Follow up"
+        notes.live = Capture(seconds: 35)
+        notes.observeCall((CallView(muted: false), []), at: 35)
+        #expect(notes.highlightEditor == .pad)
+        #expect(notes.highlightDraft == "Follow up" && notes.draftTime == 5)
+    }
+
     @Test func aNewCallClearsTheLastOnesNotice() {
         let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         notes.watching = true
@@ -132,6 +238,19 @@ struct MeetingLifecycleTests {
         #expect(!joined)
     }
 
+    @Test(arguments: [true, false])
+    func endingVoiceClearsAnEmptyInlineDraft(_ manual: Bool) throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let (notes, _) = try mutedRecording(at: 5)
+        notes.quickNote()
+        notes.startNote()
+        notes.live = Capture(seconds: 35)
+        if manual { notes.endNote() } else { notes.observeCall((CallView(muted: false), []), at: 35) }
+        #expect(notes.highlightEditor == .closed && notes.draftTime == nil)
+        notes.quickNote()
+        #expect(notes.highlightEditor == .quick && notes.draftTime == 35)
+    }
+
     @Test func aCallTheUserSaidNoToOnlyAsksWhenItComesBack() {
         let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
         let call = Call(platform: "zoom", bundleID: "us.zoom.xos")
@@ -163,6 +282,22 @@ struct MeetingLifecycleTests {
         #expect(made.problem == nil)
         #expect(made.all.isEmpty)
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).isEmpty)
+    }
+
+    @Test func aShortVoiceNoteTailNeverSharesAudioWithTheCall() async throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let folder = try saved(.recorded).folder
+        let rate = Utterances.rate
+        let mic = [Int16](repeating: 16_000, count: rate / 5) + [Int16](repeating: 8_000, count: rate)
+        try mic.withUnsafeBytes { Data($0) }.write(to: folder.mic)
+        try Data().write(to: folder.call)
+        var who = SpeakerTimeline()
+        who.startNote(at: 0, highlight: UUID())
+        who.endNote(at: 0.2)
+        let writer = MeetingWriter(transcribe: { $0.contains { $0 > 0.4 } ? "Private" : "Public" })
+        let written = try await writer.transcript(of: folder, who: who)
+        #expect(written.said.map(\.text) == ["Public"])
+        #expect(written.asides.map(\.text) == ["Private"])
     }
 
     @Test(arguments: [true, false]) func talkingThroughAMuteChangeIsSplitThere(noting: Bool) async throws {

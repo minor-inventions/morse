@@ -60,6 +60,14 @@ final class PillPanel {
 
     /// It shows in the notch, or at the top of a screen without one.
     var atTop: Bool { model.atTop }
+    var onPlace: () -> Void = {}
+    var meetingAnchor: CGRect {
+        if model.atTop, let area = notch?.clickArea { return area }
+        let frame = bottom.window.frame
+        return CGRect(
+            x: frame.minX, y: frame.minY + Self.lightRoom + Pill.shadowRoom,
+            width: frame.width, height: max(42, model.drawn.height))
+    }
     private var shown: PlaceWindow { model.atTop ? notch?.window ?? bottom.window : bottom.window }
 
     /// Clicking the pill: start talking hands-free, or finish.
@@ -256,6 +264,7 @@ final class PillPanel {
             bottom.show(on: screen)
         }
         guard AppDefaults.launch.acceptsInput else { return }
+        onPlace()
         guard shown !== before else {
             if model.atTop ? notch?.face == .resting : model.stage.hovering { pointerMoved() }
             return

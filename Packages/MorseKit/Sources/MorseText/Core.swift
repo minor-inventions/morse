@@ -70,3 +70,25 @@ extension [UInt8] {
         }
     }
 }
+
+/// Summary requests use the emphasis on speech. Private notes never cross this bridge.
+package enum HighlightPrompt {
+    package static func prefix(strength: UInt64) -> String {
+        var result = Core.result("highlight prefix", room: 32) { morse_text_highlight_prefix(strength, $0, $1) }
+        return result?.string() ?? ""
+    }
+
+    package static func guidance(keep: Bool) -> String {
+        var result = Core.result("highlight guidance", room: 192) {
+            morse_text_highlight_guidance(keep ? 1 : 0, $0, $1)
+        }
+        return result?.string() ?? ""
+    }
+
+    package static func stripMarkers(_ reply: String) -> String {
+        var result = Core.with(reply) { text, size in
+            Core.result("highlight strip", room: size + 4) { morse_text_highlight_strip(text, size, $0, $1) }
+        }
+        return result?.string() ?? reply
+    }
+}

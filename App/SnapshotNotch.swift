@@ -141,11 +141,46 @@
                 _ = model.stage.show(pill, landed: false)
                 await capture(name, on: tab)
             }
+            let since = Date.now.addingTimeInterval(-724)
+            let recording: [(String, Pill.Meet.Voice, Pill.Meet.Feedback?)] = [
+                ("recording", .heard, nil), ("muted", .muted, nil),
+                ("highlight", .muted, .highlighted(0.9)), ("noting", .note, nil),
+            ]
+            // Recording controls share the camera row. Its click area stays put through mute and feedback.
+            let extra = NotchForm.recordingSide - NotchForm.side
+            let target = tab.restingArea.insetBy(dx: -extra, dy: 0)
+            for (name, voice, feedback) in recording {
+                let meet = Pill.Meet(.recording(since: since, voice), opened: true, feedback: feedback)
+                _ = model.stage.show(.meeting(meet), landed: false)
+                await capture(name, on: tab)
+                if voice != .note && panel.clickArea != target {
+                    Log.make("snapshots").error("snapshot failed for recording notch target")
+                }
+            }
+            // Real successive presses including two at the same maximum emphasis.
+            var lastMark: Pill.Meet.Feedback?
+            for (i, emphasis) in [0.25, 0.60, 0.82, 1.0, 1.0].enumerated() {
+                lastMark = .highlighted(emphasis, after: lastMark)
+                let meet = Pill.Meet(.recording(since: since, .muted), opened: true, feedback: lastMark)
+                _ = model.stage.show(.meeting(meet), landed: false)
+                try? await Task.sleep(for: .milliseconds(140))
+                save(panel.window, "notch-mark-\(i)\(look)")
+                if panel.clickArea != target {
+                    Log.make("snapshots").error("snapshot failed for repeated mark target")
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            save(panel.window, "notch-mark-nod\(look)")
+            await capture("mark-settled", on: tab)
+            let long = Pill.Meet(.recording(since: .now.addingTimeInterval(-37_200), .muted), opened: true)
+            _ = model.stage.show(.meeting(long), landed: false)
+            await capture("long-no-camera", on: drawn.presented(fullScreen: false))
             let contrast = Look.snapshotContrast
             Look.snapshotContrast = true
             // A view reads the setting once, so it takes a new one.
             panel.hide(now: true)
             panel = NotchPanel(model: model, onPointer: {})
+            await capture("recording-contrast", on: tab)
             _ = model.stage.show(.problem(.micNotAllowed), landed: false)
             await capture("problem-contrast", on: tab)
             _ = model.stage.show(.meeting(.init(.ready("Standup"), opened: true)), landed: false)

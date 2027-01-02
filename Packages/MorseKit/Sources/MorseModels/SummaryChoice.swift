@@ -54,6 +54,8 @@ public final class SummaryChoice {
     /// The user's permission to send meetings to that account or server. A meeting keeps the one in force as
     /// it's recorded, and goes there only while this is still the same. Nil on this Mac.
     public private(set) var grant: UUID?
+    /// Earlier permissions promised the provider only the transcript.
+    package private(set) var sharesHighlights = false
     /// The user has picked a provider's model at some time, or said they'd rather not be offered one.
     public internal(set) var settled: Bool
 
@@ -63,6 +65,7 @@ public final class SummaryChoice {
         let model: String
         var address: String?
         let grant: UUID
+        var sharesHighlights: Bool?
     }
     private static let key = "meetingSummary"
     private static let settledKey = "meetingSummarySettled"
@@ -83,6 +86,7 @@ public final class SummaryChoice {
             model = .plan(account, saved.model)
         }
         grant = model == .onThisMac ? nil : saved.grant
+        sharesHighlights = grant != nil && saved.sharesHighlights == true
         if grant != nil { settle() }
     }
 
@@ -93,16 +97,24 @@ public final class SummaryChoice {
     }
 
     func use(_ new: SummaryModel) {
-        if new == .onThisMac { grant = nil } else if !new.sameDestination(as: model) { grant = UUID() }
+        if new == .onThisMac {
+            grant = nil
+            sharesHighlights = false
+        } else if !new.sameDestination(as: model) {
+            grant = UUID()
+            sharesHighlights = true
+        }
         model = new
         if new != .onThisMac { settle() }
         let saved: Saved? = grant.flatMap { grant in
             switch new {
             case .onThisMac: nil
             case .api(let preset, let id, let server):
-                Saved(provider: preset.id, model: id, address: server, grant: grant)
+                Saved(provider: preset.id, model: id, address: server, grant: grant, sharesHighlights: sharesHighlights)
             case .plan(let account, let id):
-                Saved(provider: ProviderConnection.chatGPT(account).slot, model: id, grant: grant)
+                Saved(
+                    provider: ProviderConnection.chatGPT(account).slot, model: id, grant: grant,
+                    sharesHighlights: sharesHighlights)
             }
         }
         if let data = saved.flatMap({ try? JSONEncoder().encode($0) }) {

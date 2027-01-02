@@ -2,7 +2,7 @@ import MorseKeys
 import MorseText
 import SwiftUI
 
-/// Settings → Shortcuts: how to start each thing. Dictation's keys, then search's.
+/// Settings → Shortcuts: how to start each thing.
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
 
@@ -58,11 +58,46 @@ struct ShortcutsSettings: View {
                     ).settingsNote()
                 }
             }
+            Section {
+                meetingKey("Mark", shortcut: $model.meetingKeys.highlight)
+                meetingKey("Quick note", shortcut: $model.meetingKeys.quickNote)
+            } header: {
+                Text("Meetings")
+            } footer: {
+                Text(
+                    "Only while recording. Press Mark again for emphasis or Quick note again to open the notepad."
+                )
+                .settingsNote()
+            }
         }
         .formStyle(.hairline)
         // A key that was taken at launch wasn't registered. Once it's free, make the note true.
         .onChange(of: searchKeyWorks, initial: true) {
             if searchKeyWorks, !model.keyMonitor.paused { model.useSearchKey() }
+        }
+    }
+
+    @ViewBuilder private func meetingKey(_ title: String, shortcut: Binding<Shortcut?>) -> some View {
+        LabeledContent(title) {
+            HStack(spacing: Look.Space.x8) {
+                ShortcutField(shortcut: shortcut, monitor: model.keyMonitor) { key in
+                    model.refusedForMeeting(key, replacing: shortcut.wrappedValue)
+                }
+                if shortcut.wrappedValue != nil {
+                    Button {
+                        shortcut.wrappedValue = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Look.quiet)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear \(title) shortcut")
+                    .help("Clear shortcut")
+                }
+            }
+            .disabled(model.shortcutEditorBusy || AppDefaults.launch == .companion)
+        }
+        if let key = shortcut.wrappedValue, SystemShortcuts.enabled().contains(key) {
+            Text("macOS already uses \(key.label). Choose another shortcut.").settingsNote()
         }
     }
 }

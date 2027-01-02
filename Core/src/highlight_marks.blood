@@ -1,0 +1,104 @@
+namespace morse.highlight
+
+/// Times are recording-relative milliseconds. Lines are one-based; zero means no nearby speech.
+@derive(Eq, std.Json)
+pub struct Mark {
+    pub at: u64
+    pub strength: u64 = 250
+    pub line: u64 = 0
+    pub note: str = ""
+    pub voice: str = ""
+}
+
+priv fn ordered(mut marks: Vec<Mark>) {
+    marks.sort_by({ (a: Mark, b: Mark) -> std.Ordering => a.at.cmp(b.at) })
+}
+
+/// Keep the first timestamp through a burst and any later typing. Return the affected time.
+pub fn Machine.record(mut m: Machine, event: Event, now: u64, mut draft: str, mut marks: Vec<Mark>) -> Option<u64> {
+    if event == .Hide && draft.is_empty() { m.handle(.Clear, now) }
+    let result = m.handle(event, now)
+    let time = match result {
+        .None => return .None
+        .Note { at } | .Mark { at, .. } | .Emphasize { at, .. } => at
+    }
+    let note = ""
+    if result is .Note { .. } {
+        note = draft.trim()
+        draft = ""
+        if note.is_empty() { return .None }
+    }
+    let times: Vec<u64> = []
+    for mark in marks { times.push(mark.at) }
+    let found = slot(times, time)
+    if found == marks.len() || marks[found].at != time { marks.push(Mark { at: time }) }
+    let index = if found < times.len() && times[found] == time { found } else { marks.len() - 1 }
+    match result {
+        .Note { .. } => {
+            if !marks[index].note.is_empty() { marks[index].note.push("\n") }
+            marks[index].note.push(note)
+        }
+        .Mark { strength, .. } | .Emphasize { strength, .. } => marks[index].strength = strength
+        .None => {}
+    }
+    if index != found { ordered(mut marks) }
+    .Some(time)
+}
+
+pub fn resolve(mut marks: Vec<Mark>, turns: [morse.meeting.Turn]) {
+    if marks.is_empty() { return }
+    let spans: Vec<u64> = []
+    for turn in turns {
+        spans.push(if turn.began.is_empty() { turn.end } else { turn.began[0] })
+        spans.push(turn.end)
+    }
+    for i in 0..marks.len() {
+        if marks[i].line == 0 || marks[i].line > turns.len { marks[i].line = target(marks[i].at, spans) }
+    }
+}
+
+pub fn add(mut marks: Vec<Mark>, line: u64, at: u64) -> bool {
+    if line == 0 { return false }
+    for mark in marks { if mark.line == line { return false } }
+    marks.push(Mark { at, line })
+    ordered(mut marks)
+    true
+}
+
+pub fn edit(mut marks: Vec<Mark>, index: u64, line: u64, note: str) -> bool {
+    if index >= marks.len() { return false }
+    marks[index].line = line
+    marks[index].note = note.trim()
+    true
+}
+
+pub fn remove(mut marks: Vec<Mark>, index: u64) -> bool {
+    if index >= marks.len() { return false }
+    let _ = try marks.remove(index)
+    true
+}
+
+pub fn slot(times: [u64], at: u64) -> u64 {
+    for i in 0..times.len { if times[i] >= at { return i } }
+    times.len
+}
+
+/// Both desktops supply only pairs of line and strength. No note text goes into a prompt.
+pub fn weights_for(pairs: [u64], mut weights: [u64]) {
+    for i in 0u64..(pairs.len / 2) {
+        let line = pairs[i * 2]
+        if line == 0 || line > weights.len { continue }
+        weights[line - 1] = std.num.max<u64>(weights[line - 1], pairs[i * 2 + 1])
+    }
+}
+
+namespace morse.cabi
+
+@export("morse_text_highlight_slot")
+pub fn c_highlight_slot(times: [u64], at: u64) -> u64 { morse.highlight.slot(times, at) }
+
+@export("morse_text_highlight_weights")
+pub fn c_highlight_weights(pairs: [u64], mut weights: [u64]) -> u64 {
+    morse.highlight.weights_for(pairs, mut weights)
+    weights.len
+}

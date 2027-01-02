@@ -37,6 +37,15 @@ page offers to try one until they answer. Morse offers when a call starts and re
 or without asking if they turned that on. The user can also start it for any app, by click. Live transcripts,
 telling voices apart, other meeting apps and sharing notes wait.
 
+On Mac and Omarchy, mark what someone just said from the keyboard or recording pill. The Mac notch
+offers the same icons. One tap lights the bookmark. Rapid taps give one mark more emphasis
+and Morse nods in acknowledgment.
+Quick note opens inside the recording controls and can detach as a floating notepad.
+When mute is confirmed, Quick note also offers voice input. Click the recording dot or timer
+to confirm stopping the meeting recording.
+Review marks in context or across meetings. The summary model can weigh marked speech.
+Typed and spoken notes stay out of the summary, exports and agent results.
+
 ## Search
 
 Find files, photos, recordings and apps on this computer, by name or by description. It's in the Mac app

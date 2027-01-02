@@ -705,12 +705,14 @@ It's owner-only (0600, in a 0700 folder), and so are the notes, but another prog
 can read them, as it can history. The files are deleted, not overwritten. A backup may copy them.
 
 With a provider's model chosen for summaries (ADR 0097; off until the user picks one, apart from cleanup, and confirms a
-page that says so), the transcript of each later meeting goes to that provider, with everyone's names. The other
+page that says so), the transcript of each later meeting goes to that provider, with everyone's names.
+The transcript includes emphasis on marked lines when the permission covers highlights. Older permissions
+keep sending plain transcripts. Typed and spoken notes stay in the local meeting record. The other
 people didn't choose it, and Morse can't tell whether they agreed: it says plainly what is sent, and the guide
 says to tell them. Over the connection in section 3 go the instructions and the transcript only. A call that fits
 goes in one request. A longer one (over 240,000 characters, or 8,000 for a server the user set up) goes in several:
 each part, then the points the model condensed from them. A failure can come after some or all of the text has
-been sent, and nothing takes that back. Audio, pictures, notes said while muted, other meetings and paths are never
+been sent, and nothing takes that back. Audio, pictures, private notes, other meetings and paths are never
 in a request (`MeetingWriterChoiceTests`).
 
 Permission is a random ID, made when the user picks a provider and saved with each meeting as it's recorded. It

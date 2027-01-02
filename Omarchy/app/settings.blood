@@ -461,7 +461,7 @@ priv fn perform(mut p: Panel, dir: str, move action: Action) needs { std.sys.Pro
     }
 }
 
-pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+pub fn settings_window(home: str, meetings: bool = false) -> u8 needs { std.tasks.Tasks, ui.WindowHost, ui.WaylandHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let .Some(theme) = read_look(home, .None) else { return 2 }
     let highlight = color(theme.raw, "lighter_background", theme.accent.with_alpha(0.2))
     let p = Panel { theme, highlight, prefs: current_preferences() }

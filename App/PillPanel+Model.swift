@@ -1,5 +1,6 @@
 import AppKit
 import MorseAgentWaiting
+import MorseMeetings
 import MorseShell
 import Observation
 
@@ -29,6 +30,12 @@ extension PillPanel {
         @ObservationIgnored var click: () -> Void = {}
         @ObservationIgnored var fix: () -> Void = {}
         @ObservationIgnored var dismiss: () -> Void = {}
+        @ObservationIgnored weak var meetingNotes: Meetings?
+        @ObservationIgnored var focusQuickNote = false
+        var canShowQuickNote: Bool {
+            guard let meet = stage.meet, case .recording = meet.state else { return false }
+            return !meet.stopping && meet.panel != .speaking
+        }
         /// A meeting's button.
         @ObservationIgnored var meet: (Pill.MeetAction) -> Void = { _ in }
         var recordsMeeting = false

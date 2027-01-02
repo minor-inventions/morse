@@ -29,12 +29,83 @@ struct PillMeetingTests {
         #expect(stage.meet?.opened == false)
     }
 
-    @Test func aNoteNeedsTheButtonOnlyWhileMuted() {
-        #expect(muted.actions == [.stop, .addNote])
-        #expect(muted.primary == .addNote)
-        #expect(Pill.Meet(.recording(since: .now, .heard), opened: true).actions == [.stop])
-        #expect(Pill.Meet(.recording(since: .now, .heard), opened: true).primary == nil)
-        #expect(Pill.Meet(.recording(since: .now, .note), opened: true).actions == [.endNote])
+    @Test func oneToolbarAndInlineNotesSurviveStopCancellation() {
+        let since = Date.now
+        var current = Pill.Meet(.recording(since: since, .heard), opened: true)
+        #expect(current.panel == .compact)
+        current.quick = true
+        #expect(current.panel == .typing)
+        current = .init(.recording(since: since, .muted), opened: true, continuing: current)
+        #expect(current.panel == .ready)
+        current.stopping = true
+        #expect(current.panel == .confirm)
+        current = .init(.recording(since: since, .note), opened: true, continuing: current)
+        #expect(current.panel == .confirm)
+        current.stopping = false
+        #expect(current.panel == .speaking)
+        current = .init(.recording(since: since.addingTimeInterval(100), .heard), opened: true, continuing: current)
+        #expect(current.panel == .compact)
+    }
+
+    @Test func onlyTheVoiceNoteNeedsMute() {
+        let heard = Pill.Meet(.recording(since: .now, .heard), opened: true)
+        let noting = Pill.Meet(.recording(since: .now, .note), opened: true)
+        #expect(heard.actions == [.highlight, .quickNote, .stop])
+        #expect(muted.actions == [.highlight, .quickNote, .addNote, .stop])
+        #expect(noting.actions == [.highlight, .quickNote, .endNote, .stop])
+        #expect(heard.primary == .highlight)
+        #expect(muted.primary == .highlight)
+        #expect(noting.primary == .endNote)
+        for state in [Pill.Meet.State.offer("Zoom"), .starting, .writing, .ready("Review"), .failed("", opens: true)] {
+            let controls = Pill.Meet(state, opened: true).actions
+            #expect(!controls.contains(.highlight))
+            #expect(!controls.contains(.quickNote))
+        }
+    }
+
+    @Test func feedbackLeavesTheVoiceStateAndActionsInPlace() {
+        var meet = muted
+        meet.feedback = .highlighted(0.25)
+        #expect(Pill.MeetAction.highlight.title == "Mark")
+        #expect(meet.feedback?.words == "Marked")
+        let once = meet
+        meet.feedback = .highlighted(0.75)
+        #expect(meet != once)
+        #expect(meet.actions == muted.actions)
+        #expect(meet.words == "You’re muted")
+        meet.feedback = .saved
+        #expect(meet.feedback?.words == "Note saved")
+        #expect(meet.actions == muted.actions)
+        meet.feedback = nil
+        #expect(meet == muted)
+    }
+
+    @Test func aMuteChangeKeepsTheReactionInThisRecordingOnly() {
+        let since = Date.now
+        let mark = Pill.Meet.Feedback.highlighted(0.87)
+        let live = Pill.Meet(.recording(since: since, .heard), opened: true, feedback: mark)
+        let muted = Pill.Meet(.recording(since: since, .muted), opened: false, continuing: live)
+        #expect(muted.feedback == mark && muted.opened)
+        let other = Pill.Meet(.recording(since: since.addingTimeInterval(10), .heard), opened: true, continuing: muted)
+        #expect(other.feedback == nil)
+        #expect(Pill.Meet(.writing, opened: true, continuing: muted).feedback == nil)
+    }
+
+    @Test func anotherTapAtFullEmphasisRestartsTheReaction() {
+        let at = Date.now
+        let first = Pill.Meet.Feedback.highlighted(1, at: at)
+        let next = Pill.Meet.Feedback.highlighted(1, at: at.addingTimeInterval(0.12))
+        #expect(first != next)
+        let peak = first.reaction(at: at.addingTimeInterval(0.15))
+        #expect(peak.wide > 0.9 && peak.glance > 0.9)
+        let pause = at.addingTimeInterval(0.46)
+        let nod = first.reaction(at: pause)
+        #expect(nod.nod > 0.9 && nod.relax == 1)
+        let interrupted = Pill.Meet.Feedback.highlighted(1, at: pause, after: first)
+        #expect(interrupted.reaction(at: pause) == nod)
+        #expect(interrupted.reaction(at: pause.addingTimeInterval(1)) == .still)
+        #expect(first.reaction(at: pause, reduced: true) == .still)
+        #expect(Pill.Meet.Feedback.highlighted(0.25, at: at).reaction(at: pause) == .still)
     }
 
     @Test func mutingAgainAndAgainOpensThemOnce() {

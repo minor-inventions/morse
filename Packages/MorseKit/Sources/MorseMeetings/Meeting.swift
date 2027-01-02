@@ -21,6 +21,33 @@ public struct Meeting: Codable, Equatable, Identifiable, Sendable {
     /// Notes the user said to themselves while muted in the call. Kept out of the transcript, the
     /// summary and `markdown`, which get shared.
     public var asides: [Said]?
+    private var savedHighlights: [MeetingHighlight]?
+    public var highlights: [MeetingHighlight] {
+        get { savedHighlights ?? [] }
+        set { savedHighlights = newValue.isEmpty ? nil : newValue }
+    }
+
+    public func hasVoiceNote(for highlight: UUID) -> Bool {
+        timeline.notes?.contains { $0.highlight == highlight } == true
+    }
+
+    public func voiceNotes(for highlight: UUID) -> [Said] {
+        guard let spans = timeline.notes?.filter({ $0.highlight == highlight }), !spans.isEmpty else { return [] }
+        return (asides ?? []).filter { line in
+            let middle = (line.start + line.end) / 2
+            return spans.contains { $0.start <= middle && middle <= ($0.end ?? .infinity) }
+        }
+    }
+
+    mutating func resolveHighlights() {
+        guard var marks = savedHighlights else { return }
+        let spans = transcript.flatMap {
+            [HighlightSession.milliseconds($0.start), HighlightSession.milliseconds($0.end)]
+        }
+        for i in marks.indices { marks[i].line = HighlightSession.target(at: marks[i].time, spans: spans) }
+        savedHighlights = marks
+    }
+
     /// Markdown. Nil when no model could write them.
     public var notes: String?
     /// The model that wrote `notes`. Nil in meetings from before Morse kept it.
@@ -115,6 +142,10 @@ struct MeetingFolder: Sendable {
     func save(_ meeting: Meeting) throws {
         // The record last: it's what loads, so if either fails the meeting is still what it was.
         if meeting.stage == .done { try write(Data(meeting.markdown.utf8), to: notes) }
+        try saveRecord(meeting)
+    }
+
+    func saveRecord(_ meeting: Meeting) throws {
         try write(JSONEncoder().encode(meeting), to: record)
     }
 

@@ -15,6 +15,7 @@ for f in bin/morse lib/morse/morse lib/morse/cleaner/morse-cleaner lib/morse/mor
 for s in dictation calls; do grep -q '^ExecStart=/usr/lib/morse/morse ' usr/lib/systemd/user/morse-$s.service; done
 test -f usr/lib/morse/meetings.py
 test -f usr/lib/morse/window.py
+test -f usr/lib/morse/meeting_keys.py
 test -z "$(find usr -name '*.gguf' -print -quit)"
 for page in settings meetings; do
     MORSE_SETTINGS_PREVIEW="$root/settings" MORSE_MEETINGS_PREVIEW="$root/meetings" usr/bin/morse "$page"

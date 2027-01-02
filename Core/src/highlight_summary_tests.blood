@@ -1,0 +1,31 @@
+namespace morse.highlight
+
+test "summary emphasis is bounded and unmarked speech stays plain" {
+    assert prefix(0) == ""
+    assert prefix(1) == "[highlight +] "
+    assert prefix(250) == "[highlight +] "
+    assert prefix(251) == "[highlight ++] "
+    assert prefix(500) == "[highlight ++] "
+    assert prefix(501) == "[highlight +++] "
+    assert prefix(750) == "[highlight +++] "
+    assert prefix(751) == "[highlight ++++] "
+    assert prefix(1000) == "[highlight ++++] "
+    assert prefix(1001) == "[highlight ++++] "
+}
+
+test "condensing preserves interest signals, the final summary omits them" {
+    for keep in [true, false] {
+        let instruction = guidance(keep)
+        assert instruction.starts_with(" [highlight +]")
+        assert instruction.contains("no agreement or decision")
+    }
+    assert guidance(true).ends_with("Keep the markers beside their points.")
+    assert guidance(false).ends_with("Omit the markers from the notes.")
+}
+
+test "strip only supported markers copied into the final notes" {
+    let terms = "Été [highlight +] vendredi [highlight +++][highlight ++] 🌳\n[highlight ++++]Fin"
+    assert strip_markers(terms) == "Été vendredi 🌳\nFin"
+    let plain = "No agreement [highlight +++++] or [highlight] decision."
+    assert strip_markers(plain) == plain
+}

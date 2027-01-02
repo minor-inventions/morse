@@ -2,7 +2,23 @@ namespace morse_omarchy
 
 pub const CALLS: str = "morse-calls.service"
 
-priv enum BookAction {
+enum BookAction {
+    Review { action: ReviewAction }
+    ReviewDraft { value: str }
+    ReviewSearch { value: str }
+    AskStop
+    CancelStop
+    ConfirmStop
+    Highlight
+    Quick
+    Voice
+    EditNote { value: str }
+    Expand
+    Shrink
+    Hide
+    SaveNote
+    Newline
+    JoinLine
     Navigate { index: u64 }
     New
     Refresh
@@ -26,9 +42,12 @@ priv enum BookAction {
 }
 
 @derive(Copy, Eq)
-priv enum Stage { Idle, Connecting, Recording, Ended, Writing, Closing, Summarizing }
+enum Stage { Idle, Connecting, Recording, Ended, Writing, Closing, Summarizing }
 
 struct Book {
+    review: HighlightReview = HighlightReview {}
+    live: LiveHighlights = LiveHighlights {}
+    desktop: bool = false
     buddy: Buddy = Buddy {}
     theme: Look
     dir: str
@@ -61,12 +80,12 @@ struct Book {
     offers: Option<bool> = .None
 }
 
-priv fn book_text(mut v: ui.View<BookAction>, key: str, text: str, ink: ui.Color, size: f32) {
+fn book_text(mut v: ui.View<BookAction>, key: str, text: str, ink: ui.Color, size: f32) {
     let style = v.style(ui.Style { color: .Some(ink), font: ui.Font { size_pt: size, face: ui.FACE_MONO } })
     v.text_box(key, text, .Fill, .Hug, style)
 }
 
-priv fn control(mut v: ui.View<BookAction>, key: str, text: str, t: Look, active: bool, move action: BookAction) {
+fn control(mut v: ui.View<BookAction>, key: str, text: str, t: Look, active: bool, move action: BookAction) {
     let style = v.style(ui.Style {
         color: .Some(if active { t.bg } else { t.ink }),
         bg: .Some(if active { t.accent } else { t.ink.with_alpha(0.08) }),
@@ -77,7 +96,7 @@ priv fn control(mut v: ui.View<BookAction>, key: str, text: str, t: Look, active
     v.button_styled(key, text, style, move action)
 }
 
-priv fn date_label(name: str) -> str {
+fn date_label(name: str) -> str {
     "${name[0..10]}  ${name[11..16].clone().replace(".", ":")}"
 }
 
@@ -91,7 +110,7 @@ priv fn recent(mut v: ui.View<BookAction>, b: Book) {
     if b.offset + 30 < b.names.len() { control(mut v, "older", "Older", b.theme, false, .Shelf { offset: b.offset + 30 }) }
 }
 
-priv fn monitor(b: Book) -> str {
+fn monitor(b: Book) -> str {
     if b.chosen.mic.is_empty() { return "" }
     for source in b.sources { if source.id == b.chosen.call { return source.follow.clone() } }
     ""
@@ -101,6 +120,7 @@ priv fn setup(mut v: ui.View<BookAction>, b: Book) {
     let t = b.theme
     v.row("top", ui.Box { align: .Center }) { mut v =>
         book_text(mut v, "heading", page_title(MEETINGS), t.ink, 25.0)
+        control(mut v, "allHighlights", "All marks", t, false, .Review { action: .All })
         control(mut v, "refresh", "Refresh", t, false, .Refresh)
     }
     book_text(mut v, "intro", "Choose an app, a mic, or both. Get everyone’s permission to record.", t.ink, 14.0)
@@ -154,7 +174,7 @@ priv fn progress(mut v: ui.View<BookAction>, b: Book) {
         let pad = if secs < 10 { "0" } else { "" }
         book_text(mut v, "live", "● Recording   ${b.seconds / 60}:$pad$secs", t.urgent, 26.0)
         if !b.chosen.mic.is_empty() {
-            let state = if b.manual { "Muted in Morse" } else if b.muted { "Muted by PipeWire" }
+            let state = if b.manual { "Muted in Morse" } else if b.muted && !b.live.confirmed { "Mic silenced · mute state unknown" } else if b.muted { "Muted by PipeWire" }
                 else if monitor(b).is_empty() { "Mic on independently of the call app" } else { "Mic on · following PipeWire mute" }
             book_text(mut v, "mic", state, t.ink, 14.0)
             if !monitor(b).is_empty() {
@@ -162,6 +182,7 @@ priv fn progress(mut v: ui.View<BookAction>, b: Book) {
             }
             control(mut v, "mute", if b.manual { "Unmute in Morse" } else { "Mute in Morse" }, t, false, .Mute)
         }
+        recording_controls(mut v, b)
         v.row("actions", ui.Box { gap: 12.0 }) { mut v =>
             control(mut v, "stop", "Stop and transcribe", t, true, .Stop)
             if b.confirm {
@@ -184,52 +205,7 @@ priv fn progress(mut v: ui.View<BookAction>, b: Book) {
     v.space()
 }
 
-priv fn detail(mut v: ui.View<BookAction>, b: Book) {
-    let t = b.theme
-    v.row("top", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-        control(mut v, "new", "‹ ${page_title(MEETINGS)}", t, false, .New)
-        book_text(mut v, "date", date_label(b.selected), t.ink, 17.0)
-        if b.confirm {
-            control(mut v, "keep", "Keep", t, false, .Keep)
-            control(mut v, "confirm", "Delete meeting", t, true, .Delete)
-        } else {
-            control(mut v, "copy", "Copy transcript", t, false, .Copy)
-            control(mut v, "remove", "Delete", t, false, .Delete)
-        }
-    }
-    book_text(mut v, "notes", "MY NOTES", t.accent, 13.0)
-    let style = v.style(ui.Style { bg: .Some(t.ink.with_alpha(0.08)), color: .Some(t.ink), font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO }, pad: ui.Insets.all(9.0) })
-    v.row("edit", ui.Box { gap: 10.0 }) { mut v =>
-        v.field("note${b.selected}", "Add a note or follow-up", b.draft, ui.FieldSpec { style }, |move value| .Note { value: move value })
-        if b.draft != b.doc.note { control(mut v, "discardDraft", "Discard draft", t, false, .DiscardDraft) }
-        control(mut v, "save", "Save", t, b.draft != b.doc.note, .Save)
-    }
-    v.row("summary", ui.Box { align: .Center }) { mut v =>
-        book_text(mut v, "transcript", "TRANSCRIPT", t.accent, 13.0)
-        if !b.turns.is_empty() { control(mut v, "generate", if b.doc.summary.is_empty() { "Summarize locally" } else { "Regenerate" }, t, false, .Summary) }
-    }
-    v.scroll("lines${b.selected}${b.page}${if b.here is .Some(_) { "here" } else { "" }}", ui.Box { h: .Fill, gap: 12.0 }) { mut v =>
-        if b.page == 0 && b.here is .None && !b.doc.summary.is_empty() {
-            book_text(mut v, "generated", "AI SUMMARY  ·  GEMMA", t.accent, 13.0)
-            book_text(mut v, "summary", b.doc.summary, t.ink, 14.0)
-        }
-        if b.turns.is_empty() { book_text(mut v, "empty", "No speech detected.", t.ink, 14.0) }
-        for i in b.page..std.num.min<u64>(b.page + 40, b.turns.len()) {
-            let line = b.turns[i]
-            let point = if b.here == .Some(i) { "› " } else { "" }
-            book_text(mut v, "by$i", "$point${line.stamp}   ${line.speaker}", if line.speaker == "You" { t.good } else { t.accent }, 13.0)
-            book_text(mut v, "text$i", line.text, t.ink, 15.0)
-        }
-    }
-    if b.turns.len() > 40 || b.page > 0 || b.here is .Some(_) {
-        v.row("paging", ui.Box { gap: 8.0 }) { mut v =>
-            if b.page > 0 || b.here is .Some(_) { control(mut v, "prev", if b.page > 40 { "Previous" } else { "From the start" }, t, false, .Jump { page: b.page.saturating_sub(40) }) }
-            if b.page + 40 < b.turns.len() { control(mut v, "next", "Next", t, false, .Jump { page: b.page + 40 }) }
-        }
-    }
-}
-
-priv fn draw_book(b: Book, mut v: ui.View<BookAction>) {
+fn draw_book(b: Book, mut v: ui.View<BookAction>) {
     let base = v.style(ui.Style { bg: .Some(b.theme.bg) })
     v.row("book", ui.Box { h: .Fill, style: base }) { mut v =>
         if b.stage == .Idle {
@@ -239,19 +215,36 @@ priv fn draw_book(b: Book, mut v: ui.View<BookAction>) {
         }
         v.col("content", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets.all(28.0) }) { mut v =>
             if b.stage != .Idle { progress(mut v, b) }
-            else if b.selected.is_empty() { setup(mut v, b) }
-            else { detail(mut v, b) }
+            else if review_open(b) || !b.selected.is_empty() { review_view(mut v, b) }
+            else { setup(mut v, b) }
             if !b.notice.is_empty() { book_text(mut v, "notice", b.notice, b.theme.accent, 13.0) }
         }
     }
 }
 
-priv fn act(mut b: Book, move msg: BookAction, move cmds: ui.Cmds<BookAction>) -> ui.Cmds<BookAction> {
+fn act(mut b: Book, move msg: BookAction, move cmds: ui.Cmds<BookAction>) -> ui.Cmds<BookAction> {
     b.notice = ""
+    if b.stage == .Recording {
+        match msg {
+            .AskStop | .CancelStop | .ConfirmStop => {
+                if msg is .ConfirmStop && b.live.stopping { b.action = .Stop }
+                b.live.stopping = msg is .AskStop
+                b.live.revision += 1
+                return move cmds
+            }
+            .Highlight | .Quick | .Expand | .Shrink | .Hide | .EditNote { .. } | .Newline | .JoinLine | .SaveNote => {
+                b.live.react(move msg)
+                return move cmds
+            }
+            _ => {}
+        }
+    }
     match move msg {
         .Select { index } => {
             if index < b.sources.len() { b.chosen.choose(b.sources[index]) }
         }
+        .ReviewDraft { value } => b.review.draft = move value
+        .ReviewSearch { value } => { b.review.query = move value; b.review.offset = 0 }
         .Note { value } => { b.draft = move value; b.confirm = false }
         other => b.action = move other
     }
@@ -295,17 +288,19 @@ fn Book.take_call(mut b: Book, preferred: str, system: str) {
     b.chosen = Sources {}
 }
 
-priv fn show_meeting(mut b: Book, name: str) needs { std.sys.Fs } {
-    let .Some(doc) = open_meeting(b.dir, name) else { b.notice = "Could not open this meeting."; return }
+fn show_meeting(mut b: Book, name: str) needs { std.sys.Fs } {
+    let .Some(doc) = read_meeting(b.dir, name) else { b.notice = "Could not open this meeting."; return }
+    b.review = HighlightReview {}
     b.selected = name.clone()
     b.doc = move doc
     b.draft = b.doc.note.clone()
     b.page = 0
     b.here = .None
-    b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic, true)
+    b.turns = b.doc.resolved_turns()
 }
 
-priv fn new_page(mut b: Book) needs { std.sys.Fs } {
+fn new_page(mut b: Book) needs { std.sys.Fs } {
+    b.review = HighlightReview {}
     b.selected = ""
     b.names = saved_meetings(b.dir)
     b.offset = 0
@@ -324,6 +319,7 @@ priv fn change(mut b: Book) needs { std.sys.Process, std.sys.Fs } {
         return
     }
     match move action {
+        .Review { action } => review_action(mut b, move action)
         .New => new_page(mut b)
         .DiscardDraft => new_page(mut b)
         .Offers => {
@@ -364,7 +360,7 @@ priv fn step(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: Book) -
     let _ = win.present(mut scene, frame, scene.wants_frame())
     let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
-    if !win.poll_inputs_with(if b.buddy.fast() { 32 } else { 100 }, mut into, mut scene, mut b, ui.OutlineText { advance: 8.4 }, draw_book, act) { return false }
+    if !win.poll_inputs_with(if b.stage == .Recording { 16 } else if b.buddy.fast() { 32 } else { 100 }, mut into, mut scene, mut b, ui.OutlineText { advance: 8.4 }, draw_book, act) { return false }
     if b.stage == .Idle && b.buddy.update(std.sys.Clock.now() / 1_000_000, into) { scene.invalidate() }
     true
 }
@@ -380,8 +376,12 @@ pub fn by_itself(stage: Stage, asking: bool, accepted: bool, over: bool) -> Opti
 }
 
 priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: Book) -> bool
-    needs { ui.WindowHost, std.sys.Process, std.sys.Clock, std.sys.Fs } {
+    needs { ui.WindowHost, ui.WaylandHost, std.sys.Process, std.sys.Clock, std.sys.Fs } {
     let summary = b.action is .Summary
+    let (marked, transcript) = if summary { summary_lines(b.turns, b.doc.highlights) } else { (false, "") }
+    b.live = LiveHighlights {}
+    let panels = MeetingPanels {}
+    defer panels.close()
     b.action = .None
     let cmd = std.sys.command("python3")
     for a in ["-I", b.adapter.clone()] { std.sys.arg(mut cmd, a) }
@@ -389,13 +389,16 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
     let take = if summary { 0i64 } else { std.mem.replace(mut b.take, 0i64) }
     if summary {
         std.sys.arg(mut cmd, "summary")
+        if marked {
+            std.sys.arg(mut cmd, morse.highlight.guidance(true))
+            std.sys.arg(mut cmd, morse.highlight.guidance(false))
+        }
     } else {
         for a in ["record", b.dir.clone(), b.chosen.call.clone(), b.chosen.mic.clone()] { std.sys.arg(mut cmd, a) }
         for a in [follow.clone(), "$take", "${b.hearing}", "${morse.meeting.SPEECH}"] { std.sys.arg(mut cmd, a) }
     }
     let call: morse.call.Call = .On { last: std.sys.Clock.now() / 1_000_000 }
     let sound: u64 = 3
-    let loud: u64 = 0
     let loud_ms = std.sys.Clock.now() / 1_000_000
     let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions {
         stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true,
@@ -404,18 +407,35 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
     b.manual = false
     b.muted = !follow.is_empty()
     if summary {
-        let parts: Vec<str> = []
-        for turn in b.turns { parts.push("${turn.speaker}: ${turn.text}") }
-        let _ = try child.write_all(std.bytes.of_str(std.text.join(parts, "\n")))
+        let _ = try child.write_all(std.bytes.of_str(transcript))
         child.close_stdin()
         b.stage = .Summarizing
     } else { b.stage = .Connecting }
     b.seconds = 0
     scene.invalidate()
-    let began = std.sys.Clock.now()
+    let began: u64 = 0
+    let buffered_ms: u64 = 0
     let bytes = std.bytes.Bytes.new()
     let discarded = false
+    let shown: u64 = 0
+    let status_start: u64 = 0
     loop {
+        if b.stage == .Recording {
+            b.live.now = buffered_ms + (std.sys.Clock.now() - began) / 1_000_000
+            let next = b.live.now / 1000
+            if b.seconds != next { b.seconds = next; scene.invalidate() }
+            if b.live.until > 0 && b.live.now >= b.live.until {
+                b.live.ink = 0
+                b.live.saved = false
+                b.live.until = 0
+                b.live.revision += 1
+            }
+            if b.desktop { panels.step(mut b) }
+            if shown != b.live.revision { shown = b.live.revision; scene.invalidate() }
+        } else if panels.started {
+            let old = std.mem.replace(mut panels, MeetingPanels {})
+            old.close()
+        }
         if !step(mut win, mut scene, mut b) {
             child.close_stdin()
             if b.stage == .Writing || b.stage == .Closing {
@@ -428,6 +448,13 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
             b.action = .None
             b.stage = .Idle
             return true
+        }
+        if b.action is .Voice {
+            b.action = .None
+            if b.stage == .Recording && (b.live.voicing || b.can_voice()) {
+                let command = b.live.voice_command()
+                if !command.is_empty() { let _ = try child.write_all(std.bytes.of_str(command)) }
+            }
         }
         if b.action is .Mute {
             let sent: Option<()> = try {
@@ -450,7 +477,8 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         }
         if b.action is .Stop || b.action is .Cancel {
             discarded = b.action is .Cancel
-            let _ = try child.write_all(std.bytes.of_str(if discarded { "discard\n" } else { "save\n" }))
+            let command = if discarded { "discard\n" } else { b.live.finish() }
+            let _ = try child.write_all(std.bytes.of_str(command))
             child.close_stdin()
             b.stage = .Closing
             b.action = .None
@@ -463,36 +491,47 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         }
         if count == 0 { break }
         if summary { continue }
-        let messages = bytes.to_str() catch { _ => "" }
-        let next = (std.sys.Clock.now() - began) / 1_000_000_000
-        let previously_muted = b.muted
-        let manual = b.manual
-        let louder: u64 = 0
-        for status in messages.lines() {
-            if status == "loud" { louder += 1 }
-            if status == "manual" || status == "muted" || status == "live" {
-                b.manual = status == "manual"
-                b.muted = status != "live"
+        if bytes.len() > status_start {
+            let messages = bytes.to_str() catch { _ => "" }
+            while status_start < messages.len() {
+                let tail = messages[status_start..messages.len()].clone()
+                let end = tail.find("\n") ?? tail.len()
+                if end == tail.len() { break }
+                let status = tail[0..end].clone()
+                status_start += end + 1
+                if status == "loud" { loud_ms = std.sys.Clock.now() / 1_000_000 }
+                if status.starts_with("sound ") && status.len() > 6 { sound = (status.byte(6) - 48).to_u64() }
+                if status.starts_with("voicing ") || status == "voiced" || status == "voice-unavailable" {
+                    b.live.voice_status(status)
+                    if status == "voice-unavailable" { b.notice = "Check the microphone and mute state before adding a voice note." }
+                }
+                if status == "manual" || status == "muted" || status == "live" || status == "unknown-mute" {
+                    b.live.confirmed = status == "manual" || status == "muted"
+                    b.manual = status == "manual"
+                    b.muted = status != "live"
+                    b.live.revision += 1
+                    scene.invalidate()
+                }
+                if status == "ended" && (b.stage == .Recording || b.stage == .Connecting) {
+                    b.stage = .Ended
+                    scene.invalidate()
+                } else if status == "writing" {
+                    b.stage = .Writing
+                    scene.invalidate()
+                } else if status.starts_with("ready ") && b.stage == .Connecting {
+                    buffered_ms = std.num.parse_u64(status[6..status.len()]) catch { _ => 0 }
+                    b.live.now = buffered_ms
+                    b.seconds = buffered_ms / 1000
+                    began = std.sys.Clock.now()
+                    b.stage = .Recording
+                    loud_ms = began / 1_000_000
+                    scene.invalidate()
+                }
             }
-            if status.starts_with("sound ") { sound = (status.byte(6) - 48).to_u64() }
-        }
-        if previously_muted != b.muted || manual != b.manual { scene.invalidate() }
-        if messages.contains("ended\n") && (b.stage == .Recording || b.stage == .Connecting) {
-            b.stage = .Ended
-            scene.invalidate()
-        }
-        if messages.contains("writing\n") && b.stage != .Writing {
-            b.stage = .Writing
-            scene.invalidate()
-        } else if b.stage == .Connecting && messages.contains("ready\n") {
-            b.stage = .Recording
-            loud_ms = std.sys.Clock.now() / 1_000_000
-            scene.invalidate()
         }
         // The user said yes to this call, so its end is the end of the notes, as on the Mac.
         if b.action is .None {
             let now_ms = std.sys.Clock.now() / 1_000_000
-            if louder != loud { loud = louder; loud_ms = now_ms }
             let over = take != 0 && call.look(sound & 1 != 0, sound & 2 != 0, false, now_ms) is .Some(_)
             let next = by_itself(b.stage, b.confirm, take != 0, over || morse.call.forgotten(loud_ms, now_ms))
             if next == .Some(.Save) { b.action = .Stop }
@@ -502,7 +541,6 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
                 scene.invalidate()
             }
         }
-        if b.seconds != next { b.seconds = next; scene.invalidate() }
     }
     let result: Option<std.sys.Exit> = try child.wait()
     b.stage = .Idle
@@ -511,18 +549,21 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
     let messages = bytes.to_str() catch { _ => "" }
     if summary {
         let note = b.doc.note.clone()
-        if result is .Some(.Code { code: 0 }) && !messages.trim().is_empty() && b.doc.store(b.dir, b.selected, note, messages.trim()) {
+        let reply = if marked { morse.highlight.strip_markers(messages).trim() } else { messages.trim() }
+        if result is .Some(.Code { code: 0 }) && !reply.is_empty() && b.doc.store(b.dir, b.selected, note, reply) {
             b.page = 0
             b.here = .None
             b.notice = "Summary saved. Check it against the transcript."
         } else { b.notice = "Summary failed. The transcript is still saved." }
         return true
     }
+    b.live = LiveHighlights {}
     let lines = messages.lines()
     if result is .Some(.Code { code: 0 }) && messages.contains("writing\n") && lines.len() >= 3 {
         b.names = saved_meetings(b.dir)
         b.offset = 0
         show_meeting(mut b, lines[lines.len() - 1])
+        if messages.contains("voice-failed\n") { b.notice = "Morse couldn’t transcribe a voice note. The meeting was saved." }
     } else if messages.contains("busy\n") { b.notice = "Morse is already recording in another window." }
     else if discarded { b.notice = "Recording discarded." }
     else if messages.contains("writing") { b.notice = "Transcription failed. Audio was discarded." }
@@ -537,25 +578,74 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
                  AudioSource { label: "Studio microphone", id: "89", mic: true }]
     b.names = ["2026-12-31 10.15.29-abcdefgh.json"]
     b.offers = .Some(true)
-    for i in 0..3 {
+    for i in 0..5 {
         if i == 1 {
             for source in b.sources { b.chosen.choose(source) }
         }
         if i == 2 {
             b.selected = b.names[0].clone()
             b.doc = MeetingFile {
-                call: "[0:01.0] Let's test the new meeting window with two audio sources today. Can we have the recording ready by Friday?\n[0:12.4] Perfect. I'll try it on the Mac.",
-                mic: "[0:08.5] Yes. I'll send you the build tomorrow afternoon.",
-                summary: "The group agreed to test the meeting window on the Mac. You will send the build tomorrow afternoon.",
-                note: "Send the build tomorrow afternoon.",
+                call: "[0:04.0-0:09.0] The build is ready. I'd like to ship on Friday.\n[0:16.0-0:20.0] I will, by Thursday noon.",
+                mic: "[0:11.0-0:15.0] Works for me. Who's telling sales?",
+                summary: "The build is ready and ships on Friday. Sales hears about it the day before.",
+                highlights: [morse.highlight.Mark { at: 10_000, strength: 800, note: "Check with Legal before Friday." }, morse.highlight.Mark { at: 21_000 }],
             }
-            b.draft = b.doc.note.clone()
-            b.turns = morse.meeting.timeline(b.doc.call, b.doc.mic, true)
+            b.turns = b.doc.resolved_turns()
+        }
+        if i == 3 {
+            b.review.all = true
+            review_include(mut b.review, b.selected, b.doc, b.turns)
+        }
+        if i == 4 {
+            b.stage = .Recording
+            b.muted = true
+            b.seconds = 25
+            b.live.bound = 3
+            b.live.marks = b.doc.highlights.clone()
+            b.live.now = 25_000
         }
         scene.invalidate()
         let frame = scene.step_host_with(b, mut win, draw_book)
         let _ = win.present_offscreen(mut scene, frame, false)
         if !win.screenshot("$snapshot/$i.png") { return 3 }
+    }
+    for name in ["recording", "hover-stop", "highlight", "mark-single", "mark-burst", "mark-nod", "mark-still", "muted", "noting", "confirm-stop", "quick-note", "voice-disabled-hover", "voice-ready", "voice-enabled-hover", "notepad"] {
+        let pill = name != "notepad"
+        b.muted = name != "recording" && name != "highlight" && name != "quick-note" && name != "voice-disabled-hover"
+        b.live.confirmed = b.muted
+        b.live.stopping = name == "confirm-stop"
+        b.live.voice_start = b.live.now - 6000
+        b.live.voicing = name == "noting"
+        b.live.ink = if name == "highlight" { 900 } else { 0 }
+        b.buddy.reduced = name == "mark-still"
+        if name.starts_with("mark-") {
+            b.live.ink = if name == "mark-single" { 250 } else { 990 }
+            b.live.machine.last = b.live.now - if name == "mark-nod" { 460 } else { 160 }
+        }
+        let _ = b.live.animate_mark(b.buddy.reduced)
+        if name == "quick-note" {
+            b.live.react(.Quick)
+            b.live.react(.EditNote { value: "Ask Sam about the launch email." })
+        }
+        if name == "notepad" { b.live.react(.Expand) }
+        let (w, h) = if pill { panel_size(b.recording_panel()) } else { (NOTE_W, PAD_H) }
+        let panel = ui.Window.open(w, h, "Meeting", .Dark, .Headless { scale: .Scale1x })
+        defer panel.close()
+        let panel_scene = ui.Scene.open<BookAction>(256, w, h)
+        if name.ends_with("-hover") {
+            let _ = panel_scene.step_host_with(b, mut panel, draw_highlight_pill)
+            let voice = ui.key("meeting").child("quick").child("input").child("voice")
+            let .Some(rect) = panel_scene.rect_of(voice) else { return 3 }
+            panel_scene.input_with(mut b, .Move { x: rect.x + 16.0, y: rect.y + 16.0 }, draw_highlight_pill, act)
+        }
+        if name == "hover-stop" {
+            let _ = panel_scene.step_host_with(b, mut panel, draw_highlight_pill)
+            panel_scene.input_with(mut b, .Move { x: 32.0, y: 22.0 }, draw_highlight_pill, act)
+        }
+        let frame = if pill { panel_scene.step_host_with(b, mut panel, draw_highlight_pill) }
+            else { panel_scene.step_host_with(b, mut panel, draw_notepad) }
+        let _ = panel.present_offscreen(mut panel_scene, frame, false)
+        if !panel.screenshot("$snapshot/$name.png") { return 3 }
     }
     0
 }
@@ -571,9 +661,7 @@ fn Book.go(mut b: Book, wanted: str) needs { std.sys.Fs } {
         b.action = .None
         if parts[2].is_empty() || b.turns.is_empty() { return }
         let here = morse.meeting.moment(b.turns, std.num.parse_u64(parts[2]) catch { _ => return }, parts[3])
-        b.here = .Some(here)
-        // With the line before it, unless that's so long that it pushes this one off the page.
-        b.page = if here > 0 && b.turns[here - 1].text.len() <= 300 { here - 1 } else { here }
+        go_to_passage(mut b, here + 1)
         return
     }
     b.notice = "That meeting isn’t here any more."
@@ -582,10 +670,10 @@ fn Book.go(mut b: Book, wanted: str) needs { std.sys.Fs } {
 /// `take` is a call to record right away, as its process and streams (`Watch.accept`), or empty. `shown` is a
 /// meeting to open (`Book.go`), or empty.
 pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Buddy, take: str, shown: str) -> Option<u64>
-    needs { std.tasks.Tasks, ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
+    needs { std.tasks.Tasks, ui.WindowHost, ui.WaylandHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Process, std.sys.Clock } {
     let dir = meeting_dir()
     let app = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
-    let b = Book { theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
+    let b = Book { desktop: true, theme: theme.clone(), buddy: buddy.clone(), dir: dir.clone(), adapter: "$app/meetings.py" }
     let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
     new_page(mut b)
     if !shown.is_empty() { b.go(shown) }
@@ -608,7 +696,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
             checked = now
             if read_look(home, .Some(b.theme.clone())) is .Some(next) { b.theme = next; scene.invalidate() }
         }
-        if b.action is .Refresh || now - scanned >= 4_000_000_000 && b.selected.is_empty() && b.action is .None {
+        if b.action is .Refresh || now - scanned >= 4_000_000_000 && b.selected.is_empty() && !review_open(b) && b.action is .None {
             if b.action is .Refresh { b.chosen = Sources {}; b.action = .None }
             scanned = now
             let adapter = b.adapter.clone()
@@ -629,7 +717,7 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
         }
         if b.action is .Navigate { index } {
             b.action = .None
-            if b.draft != b.doc.note {
+            if b.draft != b.doc.note || review_dirty(b) {
                 b.notice = "Save your note before switching pages."
             } else if index != MEETINGS { buddy = b.buddy.clone(); return .Some(index) }
             else { new_page(mut b) }
@@ -650,11 +738,11 @@ pub fn meetings_page(home: str, mut win: ui.Window, theme: Look, mut buddy: Budd
 
 @tag("native")
 test "meeting window selects a source, waits for the recorder and opens its saved transcript" {
-    provide { std.sys.Host, ui.WindowHost } {
+    provide { std.sys.Host, ui.WindowHost, ui.WaylandHost } {
         let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
         let script = "$root/recorder.py"
         let name = "2026-12-31 10.20.45-abcdefgh.json"
-        let body = "import sys, time\nfrom pathlib import Path\nassert sys.argv[3:] == ['53', '', '', '0', '0', '0.006']\nprint('ready', flush=True)\ntime.sleep(0.2)\nprint('writing', flush=True)\n(Path(sys.argv[2])/'$name').write_text('{\\\"call\\\":\\\"[0:00.0] Hello\\\"}')\nprint('$name')\n"
+        let body = "import sys\nfrom pathlib import Path\nassert sys.argv[3:] == ['53', '', '', '0', '0', '0.006']\nprint('ready 3200\\nwriting', flush=True)\n(Path(sys.argv[2])/'$name').write_text('{\\\"call\\\":\\\"[0:00.0] Hello\\\"}')\nprint('$name')\n"
         assert save_file("$root/recorder.py", body)
         let c = ui.Color.srgb(10, 20, 30, 1.0)
         let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
@@ -684,11 +772,18 @@ test "meeting window selects a source, waits for the recorder and opens its save
         scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
         assert b.action is .Start && b.chosen.call == "53" && b.chosen.mic.is_empty()
         assert run_capture(mut win, mut scene, mut b)
+        assert b.seconds >= 3
         assert b.selected == name && b.turns.len() == 1 && b.stage == .Idle
         assert save_file("$root/recorder.py", "import sys\nassert sys.argv[1:] == ['summary']\nassert 'Hello' in sys.stdin.read()\nprint('Meeting greeting.')\n")
         b.action = .Summary
         assert run_capture(mut win, mut scene, mut b)
         assert b.doc.summary == "Meeting greeting." && b.turns.len() == 1
+        let marks = [morse.highlight.Mark { at: 300, line: 1, note: "Hidden", voice: "Secret" }]
+        assert b.doc.save_highlights(b.dir, b.selected, marks)
+        assert save_file("$root/recorder.py", "import sys\nassert sys.argv[1] == 'summary' and len(sys.argv) == 4\ntext = sys.stdin.read()\nassert '[highlight' in text and 'Hello' in text and 'Hidden' not in text and 'Secret' not in text\nprint('[highlight +] A greeting.')\n")
+        b.action = .Summary
+        assert run_capture(mut win, mut scene, mut b)
+        assert b.doc.summary == "A greeting." && b.doc.highlights[0].note == "Hidden"
         b.action = .Delete
         change(mut b)
         assert b.confirm && open_meeting(root, name) is .Some(_)

@@ -39,16 +39,27 @@ struct NotchView: View {
                 .animation(motion, value: form)
             // Inside the black, like the words: as it shrinks away nothing of him is left on the desktop.
             ZStack(alignment: .top) {
-                NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
-                    // Its own fades end here, so the dot slides with the strip and the face.
-                    .geometryGroup()
-                    .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 24) : -40, y: middle)
-                    .opacity(beside(face) ? 1 : 0)
-                    .animation(motion, value: beside(face))
-                NotchCompanion(
-                    face: face, camera: camera, middle: middle, out: out, model: model
-                )
-                .animation(motion, value: form)
+                if case .meeting(let meet) = face, meet.opened, case .recording = meet.state {
+                    RecordingStatus(meet: meet, model: model)
+                        .offset(
+                            x: -(camera.width + NotchForm.recordingSide) / 2, y: (camera.height - Look.Space.x24) / 2)
+                    HStack(spacing: Look.Space.x6) {
+                        MeetRow(meet: meet, model: model, inNotch: true)
+                        MeetingCompanion(meet: meet, model: model, height: 14, dressed: true)
+                    }
+                    .offset(x: (camera.width + NotchForm.recordingSide) / 2, y: (camera.height - 28) / 2)
+                } else {
+                    NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
+                        // Its own fades end here, so the dot slides with the strip and the face.
+                        .geometryGroup()
+                        .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 24) : -40, y: middle)
+                        .opacity(beside(face) ? 1 : 0)
+                        .animation(motion, value: beside(face))
+                    NotchCompanion(
+                        face: face, camera: camera, middle: middle, out: out, model: model
+                    )
+                    .animation(motion, value: form)
+                }
                 if model.recordsBehind, out || face != .resting {
                     // Outside his face, or Finish, in the row beside the camera.
                     RecordingDot().frame(height: 20).offset(x: camera.width / 2 + 46, y: middle).transition(.opacity)
@@ -223,7 +234,7 @@ private struct NotchCompanion: View {
 private struct NotchMark: View {
     enum Shape: Equatable {
         case dot, bars, dots
-        case recording(Pill.Meet.Voice)
+        case recording
         case badge(PillBadge.Kind)
 
         init(_ face: NotchFace) {
@@ -236,7 +247,7 @@ private struct NotchMark: View {
                 switch meet.state {
                 case .offer: self = .badge(.question)
                 case .starting, .writing: self = .dots
-                case .recording(_, let voice): self = .recording(voice)
+                case .recording: self = .recording
                 case .ready: self = .badge(.done)
                 case .failed: self = .badge(.problem)
                 }
@@ -260,16 +271,13 @@ private struct NotchMark: View {
     private var badge: PillBadge.Kind? {
         if case .badge(let badge) = shape { badge } else { nil }
     }
-    private var recording: Pill.Meet.Voice? {
-        if case .recording(let voice) = shape { voice } else { nil }
-    }
 
     var body: some View {
         ZStack {
             dots.litInk(shape == .dot ? .still : .alive, else: Look.capsuleInk)
-                .opacity(badge == nil && !waiting && recording == nil ? 1 : 0)
+                .opacity(badge == nil && !waiting && shape != .recording ? 1 : 0)
             Circle().fill(Look.waitingDot).frame(width: Look.dotSize, height: Look.dotSize).opacity(waiting ? 1 : 0)
-            RecordingDot(voice: recording ?? .heard).opacity(recording == nil ? 0 : 1)
+            RecordingDot().opacity(shape == .recording ? 1 : 0)
             if let badge {
                 PillBadge(badge: badge).transition(.scale(scale: 0.5).combined(with: .opacity))
             }

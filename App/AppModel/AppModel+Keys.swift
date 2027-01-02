@@ -4,6 +4,7 @@ import MorseCore
 import MorseDictation
 import MorseKeys
 import MorseMacPaste
+import MorseMeetings
 
 /// Dictation's keys: what they do, and whether they can be heard.
 extension AppModel {
@@ -52,15 +53,32 @@ extension AppModel {
         showPill()
     }
 
-    /// Why `action` can't have a new shortcut, in a few words for under its field: it's the
-    /// search key, or macOS's. Nil when it's free.
+    /// Why `action` can't have a new shortcut, in a few words for under its field.
     func refusal(for action: Action) -> (Shortcut) -> String? {
         { [weak self] shortcut in
             guard let self else { return nil }
             if shortcut == searchKey { return "That’s the search key." }
+            if let reason = takenByMeeting(shortcut) { return reason }
             if SystemShortcuts.enabled().contains(shortcut) { return "macOS already uses \(shortcut.label)." }
             return nil
         }
+    }
+
+    func takenByMeeting(_ key: Shortcut) -> String? {
+        if key == meetingKeys.highlight { return "That shortcut marks a moment in a meeting." }
+        if key == meetingKeys.quickNote { return "That’s the quick note key." }
+        return nil
+    }
+
+    func refusedForMeeting(_ key: Shortcut, replacing current: Shortcut?) -> String? {
+        if key == current { return nil }
+        if key == searchKey { return "That’s the search key." }
+        return refusedForSearch(key)
+    }
+
+    func useMeetingKeys() {
+        guard meetings.notes.recording != nil else { return keyMonitor.useMeetingKeys(nil) }
+        keyMonitor.useMeetingKeys(meetingKeys.available(excluding: SystemShortcuts.enabled()))
     }
 
     func useKeys() {

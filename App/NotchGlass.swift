@@ -20,9 +20,13 @@ nonisolated struct NotchForm: Equatable, Sendable {
 
     /// Room each side of the housing for the bars and the face.
     static let side = PillHousing.side
+    static let recordingSide: CGFloat = 104
     static let cardWidth: CGFloat = 414
     /// Between the camera and what's written below it.
     static let gap: CGFloat = 2
+    static let controls: CGFloat = 40
+    /// Keep a narrow glass rim below the content, clear of its hit targets.
+    static let bottom: CGFloat = 8
     /// The hover list of waiting agents: its width and each line's height.
     static let agentsWidth: CGFloat = 320
     static let agentLine: CGFloat = 20
@@ -35,8 +39,9 @@ nonisolated struct NotchForm: Equatable, Sendable {
         let top = housing.rect.height, strip = housing.rect.width + 2 * Self.side
         /// A line or two under the camera, on black, with glass below them.
         func words(_ width: CGFloat, _ height: CGFloat) -> NotchForm {
-            NotchForm(
-                width: width, height: top + height + 34, corner: Look.Radius.xl, solid: top + height,
+            let content = top + Self.gap + height
+            return NotchForm(
+                width: width, height: content + Self.bottom, corner: Look.Radius.xl, solid: content,
                 floor: LitLens.floor,
                 bend: LitLens.bend, shoulder: 10)
         }
@@ -67,17 +72,30 @@ nonisolated struct NotchForm: Equatable, Sendable {
         case .hint, .download:
             self = words(max(strip, 360), 20)
         case .locked: self = words(max(strip, 380), 38)
-        case .problem(let problem): self = words(problem.fix == nil ? 380 : Self.cardWidth, 38)
+        case .problem(let problem): self = words(problem.fix == nil ? 380 : Self.cardWidth, Self.controls)
         case .meeting(let meet) where !meet.opened:
             // It may be there for the whole call, so it covers nothing below the menu bar.
             self.init(
                 width: strip, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
                 shoulder: housing.shoulder)
-        case .meeting: self = words(Self.cardWidth, 40)
+        case .meeting(let meet):
+            switch meet.state {
+            case .recording:
+                let width = housing.rect.width + 2 * Self.recordingSide
+                if meet.panel == .compact {
+                    self.init(
+                        width: width, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
+                        shoulder: housing.shoulder)
+                } else {
+                    self = words(width, meet.panel == .confirm ? 46 : MeetingControlsDetail.noteHeight)
+                }
+            case .writing, .starting:
+                self = words(max(strip, 264), Self.controls)
+            case .offer, .ready, .failed:
+                self = words(max(strip, Self.cardWidth), Self.controls)
+            }
         case .copied:
-            self.init(
-                width: Self.cardWidth, height: top + 90, corner: Look.Radius.xl, solid: top + 32,
-                floor: LitLens.floor, bend: LitLens.bend, shoulder: 13)
+            self = words(max(strip, Self.cardWidth), 46)
         }
     }
 

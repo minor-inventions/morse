@@ -137,17 +137,38 @@ Or start by hand:
    microphone’s PipeWire mute state and silences the mic if that stream disappears. Other sources
    record independently. **Use Mute in Morse for private conversations.** Some apps keep mute
    internal. Closing the window during recording discards the take.
+   During recording, click the filled bookmark (**Mark**) on the pill or press **Ctrl Shift B**. Tap again quickly to give
+   that moment more weight. Click the pencil or press **Ctrl Shift N** to type a private note. Within five
+   seconds it attaches to the mark. Otherwise it marks when you opened the note. Press the shortcut
+   again for a floating notepad. Enter saves, Shift+Enter adds a line and Esc hides your draft. Stopping
+   and saving the meeting also saves the draft.
+
+   Click the red dot or timer and confirm **Stop** to finish. **Cancel** returns to your draft.
+
+   For a voice note, open Quick note. The waveform becomes available when a selected mic
+   is muted in Morse or the call stream reports mute. Hover over the waveform for help.
+   Click it to start.
+   Open Quick note while speaking to type in the floating notepad.
+   Click the checkmark to finish. **Mute in the call app too** so people can't hear you.
+   Morse transcribes the clip separately after the meeting.
+
+   Morse requests the shortcuts from Hyprland only during recording. If a shortcut is taken, use the
+   buttons or set `MORSE_HIGHLIGHT_KEY` or `MORSE_QUICK_NOTE_KEY` to a different letter before launching
+   Morse. Set either to `off` to disable that shortcut.
 3. Choose **Stop and transcribe**. After ten silent minutes Morse does that by itself, as on the Mac. If a selected stream ends, Morse stops both tracks and waits
    for you to choose whether to transcribe or discard the recording.
    Transcription runs locally. **You** means microphone, **Them** means app audio.
    Track times are approximate. Morse estimates the start of each track from its first audio buffer.
    What the microphone hears of the call through your speakers is left out, unless it's only a word or two.
    Unlike the Mac, Omarchy cannot identify speakers from call windows.
-4. Open a saved meeting by date. Add a note and choose **Save**. **Copy transcript** leaves
-   notes and summaries out. **Delete** asks for confirmation.
+4. Open a saved meeting by date. Choose a mark to jump to the transcript. You can also mark a line,
+   edit the private note, correct its placement or remove the mark and its typed note. Voice notes stay private in the meeting. **All marks**
+   searches marked speech and dates across meetings. Private notes stay out of search, agent results,
+   summaries and **Copy transcript**. The separate **My notes** field is searchable by connected agents.
+   **Delete** asks for confirmation.
 5. For offline summaries, download Gemma 4 E2B (2.84 GB) in **Morse Settings → Models** or run
    `morse meetings-model`. Choose **Summarize locally** on a saved transcript. Review the result
-   against the transcript. You can regenerate it without changing your own note.
+   against the transcript. Gemma weighs marked speech in context. Regenerate after changing marks.
 
 Morse uses private temporary audio files until transcription finishes. A failure can lose the take.
 Morse saves timestamped transcripts, notes and summaries as plain text in owner-only JSON files under

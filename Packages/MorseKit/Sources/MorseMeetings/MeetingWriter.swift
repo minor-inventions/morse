@@ -69,13 +69,12 @@ struct MeetingWriter: Sendable {
         return lines
     }
 
-    /// Cut at each of `seconds` inside it, unless that leaves less than a word.
+    /// Even a fraction of a word can belong to a private voice note.
     static func split(_ range: Range<Int>, at seconds: [Double]) -> [Range<Int>] {
-        let word = Utterances.rate * 3 / 10
         var parts: [Range<Int>] = []
         var start = range.lowerBound
         for cut in seconds.filter(\.isFinite).map({ Int($0 * Double(Utterances.rate)) })
-        where cut - start >= word && range.upperBound - cut >= word {
+        where cut > start && cut < range.upperBound {
             parts.append(start..<cut)
             start = cut
         }

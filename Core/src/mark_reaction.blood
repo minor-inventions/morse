@@ -1,0 +1,74 @@
+namespace morse.highlight
+
+pub const REACTION_MS: u64 = 807
+
+@derive(Copy, Eq)
+pub struct Reaction {
+    pub glance: f64 = 0.0
+    pub rise: f64 = 0.0
+    pub wide: f64 = 0.0
+    pub nod: f64 = 0.0
+    pub relax: f64 = 0.0
+    pub tilt: f64 = 0.0
+    pub push: f64 = 0.0
+    pub lift: f64 = 0.0
+    pub accent: f64 = 0.0
+}
+
+priv fn ease(t: u64, start: u64, end: u64) -> f64 {
+    if t <= start { return 0.0 }
+    if t >= end { return 1.0 }
+    let u = (t - start).to_f64() / (end - start).to_f64()
+    u * u * (3.0 - 2.0 * u)
+}
+
+priv fn reach(t: u64, prior: f64, target: f64, start: u64, end: u64) -> f64 {
+    prior + (target - prior) * ease(t, start, end)
+}
+
+/// The eyes lead the head. Each tap picks up the previous pose and postpones the nod.
+pub fn reaction(strength: u64, t: u64, reduced: bool, prior: Reaction = Reaction {}) -> Reaction {
+    if reduced || strength <= 250 || t >= REACTION_MS { return Reaction {} }
+    let energy = (std.num.min<u64>(1000, strength) - 250).to_f64() / 750.0
+    let amount = 0.17 + 0.83 * energy
+    let intensity = energy * energy
+    let listen = 1.0 - ease(t, 236, 417)
+    let head = reach(t, prior.rise, 0.09 + 0.91 * intensity, 35, 177)
+    let spring = (0.08 + 0.08 * energy) * (ease(t, 73, 151) - ease(t, 151, 260))
+    let dip = ease(t, 310, 454) - ease(t, 468, 656)
+    let rebound = ease(t, 504, 650) - ease(t, 650, REACTION_MS)
+    Reaction {
+        glance: reach(t, prior.glance, 0.55 + 0.45 * energy, 0, 87) * (1.0 - ease(t, 263, 446)),
+        rise: head * listen + spring,
+        wide: reach(t, prior.wide, 0.14 + 0.86 * intensity, 25, 131) * listen,
+        nod: reach(t, prior.nod, 0.0, 0, 118) + amount * (dip - 0.155 * rebound),
+        relax: reach(t, prior.relax, 0.0, 0, 117) + (ease(t, 338, 418) - ease(t, 535, 684)),
+        tilt: reach(t, prior.tilt, amount, 42, 197) * (1.0 - ease(t, 249, 444)),
+        push: reach(t, prior.push, 1.0, 0, 41) * (1.0 - ease(t, 41, 106)),
+        lift: reach(t, prior.lift, 0.0, 0, 69) + (ease(t, 55, 139) - ease(t, 139, 273)) * (0.57 + 0.43 * energy),
+        accent: reach(t, prior.accent, amount, 0, 98) * (1.0 - ease(t, 137, 315)),
+    }
+}
+
+namespace morse.cabi
+
+@export("morse_text_highlight_reaction")
+pub fn c_highlight_reaction(strength: u64, elapsed: u64, reduced: u64, mut out: [f64]) -> u64 {
+    if out.len >= 9 {
+        let prior = morse.highlight.Reaction {
+            glance: out[0], rise: out[1], wide: out[2], nod: out[3], relax: out[4],
+            tilt: out[5], push: out[6], lift: out[7], accent: out[8],
+        }
+        let r = morse.highlight.reaction(strength, elapsed, reduced != 0, prior)
+        out[0] = r.glance
+        out[1] = r.rise
+        out[2] = r.wide
+        out[3] = r.nod
+        out[4] = r.relax
+        out[5] = r.tilt
+        out[6] = r.push
+        out[7] = r.lift
+        out[8] = r.accent
+    }
+    morse.highlight.REACTION_MS
+}
