@@ -95,7 +95,7 @@ public final class Meetings {
     @ObservationIgnored private var watcher: CallWatcher?
     /// The sound is opening.
     public private(set) var starting = false
-    @ObservationIgnored private var live: MeetingRecording?
+    @ObservationIgnored var live: (any MeetingCapture)?
     @ObservationIgnored private var looks: Task<Void, Never>?
     @ObservationIgnored var queue: Task<Void, Never>?
     let log = Log.make("meetings")
@@ -192,9 +192,15 @@ public final class Meetings {
     }
 
     public func endNote() {
-        guard noting, let live else { return }
+        if closeNote() { saveProgress() }
+    }
+
+    @discardableResult
+    private func closeNote() -> Bool {
+        guard noting, let live else { return false }
         noting = false
         recording?.timeline.endNote(at: live.seconds)
+        return true
     }
 
     /// Records the offered call, a call the user was asked about before, or any app's sound.
@@ -259,6 +265,22 @@ public final class Meetings {
         return meeting
     }
 
+    func observeCall(_ look: (view: CallView, speaking: [String])?, at time: Double) {
+        if let look {
+            recording?.timeline.add(look.view, speaking: look.speaking, at: time)
+        }
+        let isMuted = look?.view.muted == true
+        let changed = muted != isMuted
+        if changed {
+            muted = isMuted
+            // They muted a moment before this look, and may already be talking.
+            if muted, notesWhenMuted, !noting { return startNote(early: 2) }
+        }
+        // An unreadable mute status disables new notes. Only a confirmed unmute ends an open one.
+        let ended = look?.view.muted == false && closeNote()
+        if changed || ended { saveProgress() }
+    }
+
     /// Reads who is there and who is lit while the call goes on.
     private func follow(_ call: Call?) {
         let window = call.flatMap { call in
@@ -272,19 +294,7 @@ public final class Meetings {
                     // Reading another app can be slow: never on the main thread.
                     let look = await Task.detached(priority: .utility) { await window.look() }.value
                     guard !Task.isCancelled else { return }
-                    let muted = look?.view.muted == true
-                    let changed = self?.muted != muted
-                    if changed {
-                        self?.muted = muted
-                        // They muted a moment before this look, and may already be talking.
-                        if muted, self?.notesWhenMuted == true { self?.startNote(early: 2) }
-                    }
-                    // Unmuting is for talking to the call.
-                    if look?.view.muted == false { self?.endNote() }
-                    if let look {
-                        self?.recording?.timeline.add(look.view, speaking: look.speaking, at: time)
-                    }
-                    if changed { self?.saveProgress() }
+                    self?.observeCall(look, at: time)
                 }
                 ticks += 1
                 // After a crash, only what's saved says the user was muted, and unclear speech is shared.
@@ -325,7 +335,7 @@ public final class Meetings {
     }
 
     private func finish() {
-        endNote()
+        closeNote()
         highlightEvent(.finish)
         guard var meeting = recording, let live else { return }
         looks?.cancel()

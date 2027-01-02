@@ -22,6 +22,47 @@ struct MeetingLifecycleTests {
         return (meeting, folder)
     }
 
+    private struct Capture: MeetingCapture {
+        let seconds: Double
+        let heardCall = true
+        let quietFor: Double = 0
+        let failed = false
+        func stop() {}
+    }
+
+    enum VoiceFinish: Sendable { case manual, unmute, unmuteAfterUnknown }
+
+    @Test(arguments: [VoiceFinish.manual, .unmute, .unmuteAfterUnknown])
+    func recoveryKnowsWhenTheVoiceNoteEnded(_ finish: VoiceFinish) throws {
+        defer { try? FileManager.default.removeItem(at: library.root) }
+        let (meeting, folder) = try saved(.recorded)
+        let notes = Meetings(library: library, defaults: defaults, transcribe: { _ in "" }, engines: { [] })
+        notes.recording = meeting
+        notes.live = Capture(seconds: 1)
+        notes.observeCall((CallView(muted: true), []), at: 1)
+        notes.startNote()
+        #expect(notes.noting)
+        if finish == .unmuteAfterUnknown {
+            notes.live = Capture(seconds: 2)
+            notes.observeCall(nil, at: 2)
+            #expect(notes.noting)
+        }
+        notes.live = Capture(seconds: 3)
+        if finish == .manual {
+            notes.endNote()
+        } else {
+            notes.observeCall((CallView(muted: false), []), at: 3)
+        }
+        #expect(!notes.noting)
+
+        // Recover before any periodic save or normal meeting shutdown.
+        let restored = try #require(folder.load())
+        let note = try #require(restored.timeline.notes?.last)
+        #expect(note.end == 3)
+        #expect(restored.timeline.place(from: 1, to: 1.5) == .note)
+        #expect(restored.timeline.place(from: 3.1, to: 3.5) == (finish == .manual ? .nowhere : .call))
+    }
+
     @Test func audioLeftBesideASavedTranscriptIsDeleted() throws {
         defer { try? FileManager.default.removeItem(at: library.root) }
         let folder = try saved(.done).folder
