@@ -4,14 +4,18 @@ test "Omarchy taps and draft follow the same chronology as the Mac recording" {
     let live = LiveHighlights { now: 14_500 }
     live.react(.Highlight)
     live.now += 130
-    assert live.animate_mark(false)
-    let single = live.pose
+    assert !live.animate_mark(false) && live.pose == morse.highlight.Reaction {}
     live.now = 14_700
     live.react(.Highlight)
     assert live.ink > 250 && live.marks.len() == 1
-    assert live.animate_mark(false) && live.pose.dy < 0.0
+    assert !live.animate_mark(false)
     live.now += 130
-    assert live.animate_mark(false) && live.pose.spark > single.spark
+    assert live.animate_mark(false) && live.pose.glance > 0.5
+    let glance = live.pose
+    live.react(.Highlight)
+    assert !live.animate_mark(false) && live.pose == glance
+    live.now += 460
+    assert live.animate_mark(false) && live.pose.nod > 0.0 && live.pose.relax == 1.0
     assert live.animate_mark(true) && live.pose == morse.highlight.Reaction {}
     assert !live.animate_mark(true)
     live.react(.Quick)

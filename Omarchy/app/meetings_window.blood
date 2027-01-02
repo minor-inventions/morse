@@ -593,7 +593,7 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
         let _ = win.present_offscreen(mut scene, frame, false)
         if !win.screenshot("$snapshot/$i.png") { return 3 }
     }
-    for name in ["recording", "highlight", "mark-single", "mark-burst", "mark-still", "muted", "noting", "quick-note", "notepad"] {
+    for name in ["recording", "highlight", "mark-single", "mark-burst", "mark-nod", "mark-still", "muted", "noting", "quick-note", "notepad"] {
         let pill = name != "quick-note" && name != "notepad"
         b.muted = name != "recording" && name != "highlight"
         b.live.voicing = name == "noting"
@@ -601,7 +601,7 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
         b.buddy.reduced = name == "mark-still"
         if name.starts_with("mark-") {
             b.live.ink = if name == "mark-single" { 250 } else { 990 }
-            b.live.machine.last = b.live.now - 130
+            b.live.machine.last = b.live.now - if name == "mark-nod" { 460 } else { 160 }
         }
         let _ = b.live.animate_mark(b.buddy.reduced)
         if name == "quick-note" {

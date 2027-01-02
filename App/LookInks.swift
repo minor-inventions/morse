@@ -8,6 +8,8 @@ extension Look {
     static let waitingDot = morseOrange
     /// His dot while a meeting is recorded. The pill and the notch are dark in either appearance.
     static let recordingDot = Color(red: 1, green: 0.27, blue: 0.23)
+    static let markedRim = Color(red: 0.74, green: 0.85, blue: 0.96)
+    static let markedGlass = Color(red: 0.15, green: 0.20, blue: 0.26)
     /// Morse's own dot, about half his head's height, in the notch and the bottom pill, whatever its
     /// color (docs/design/system.md, "Morse's dot").
     static let dotSize = Space.x8

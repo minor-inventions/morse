@@ -96,7 +96,7 @@ final class MeetingDesk {
             if self?.editor != .closed { self?.positionNotes() }
         }
         notes.onHighlight = { [weak self] mark, saved in
-            self?.confirm(saved ? .saved : .highlighted(mark.emphasis))
+            self?.confirm(saved ? .saved : .highlighted(mark.emphasis, after: self?.shown?.feedback))
         }
         follow()
     }

@@ -7,6 +7,7 @@ struct LiveHighlights {
     previous: str = ""
     now: u64 = 0
     ink: u64 = 0
+    prior: morse.highlight.Reaction = morse.highlight.Reaction {}
     pose: morse.highlight.Reaction = morse.highlight.Reaction {}
     saved: bool = false
     until: u64 = 0
@@ -21,7 +22,8 @@ struct LiveHighlights {
 
 fn LiveHighlights.animate_mark(mut h: LiveHighlights, reduced: bool) -> bool {
     let previous = h.pose
-    h.pose = morse.highlight.reaction(h.ink, h.now.saturating_sub(h.machine.last), reduced)
+    let elapsed = h.now.saturating_sub(h.machine.last)
+    h.pose = morse.highlight.reaction(h.ink, elapsed / 40 * 40, reduced, h.prior)
     h.pose != previous
 }
 
@@ -59,6 +61,7 @@ fn LiveHighlights.react(mut h: LiveHighlights, move action: BookAction) {
     if event == .Quick || event == .Shrink || event == .Expand { h.passive = false }
     let made = h.machine.record(event, h.now, mut h.draft, mut h.marks)
     if made is .Some(_) {
+        h.prior = h.pose
         h.saved = event == .Save
         if h.saved { h.previous = ""; h.passive = h.machine.editor == .Pad }
         h.ink = if h.saved { 0 } else { h.machine.strength }

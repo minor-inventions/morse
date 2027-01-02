@@ -24,28 +24,50 @@ extension Pill {
         /// Safe to show on a shared screen. A note's contents stay in its editor.
         public enum Feedback: Equatable, Sendable {
             /// The time distinguishes taps even after the mark reaches maximum emphasis.
-            case highlighted(Double, at: Date = .now)
+            case marked(emphasis: Double, at: Date, from: MarkReaction)
             case saved
+
+            public static func highlighted(_ emphasis: Double, at: Date = .now, after previous: Feedback? = nil) -> Self
+            {
+                .marked(emphasis: emphasis, at: at, from: previous?.reaction(at: at) ?? .still)
+            }
+
+            public func reaction(at date: Date, reduced: Bool = false) -> MarkReaction {
+                guard case .marked(let emphasis, let at, let prior) = self else { return .still }
+                return MarkReaction(
+                    emphasis: emphasis, elapsed: date.timeIntervalSince(at), reduced: reduced, from: prior)
+            }
 
             public var words: String {
                 switch self {
-                case .highlighted: "Marked"
+                case .marked: "Marked"
                 case .saved: "Note saved"
                 }
             }
         }
 
-        public struct MarkReaction: Sendable {
-            public let scale, dy, lean, spark, radius: Double
-            public let duration: TimeInterval
+        public struct MarkReaction: Equatable, Sendable {
+            public static let still = MarkReaction()
+            private var pose = [Double](repeating: 0, count: 9)
+            public private(set) var duration: TimeInterval = 0
+            public var glance: Double { pose[0] }
+            public var rise: Double { pose[1] }
+            public var wide: Double { pose[2] }
+            public var nod: Double { pose[3] }
+            public var relax: Double { pose[4] }
+            public var tilt: Double { pose[5] }
+            public var push: Double { pose[6] }
+            public var lift: Double { pose[7] }
+            public var accent: Double { pose[8] }
 
-            public init(emphasis: Double, elapsed: TimeInterval, reduced: Bool) {
-                var pose = [Double](repeating: 0, count: 5)
+            private init() {}
+
+            fileprivate init(emphasis: Double, elapsed: TimeInterval, reduced: Bool, from prior: Self) {
+                pose = prior.pose
                 let strength = UInt64((min(1, max(0, emphasis)) * 1000).rounded())
-                let ms = UInt64(min(60, max(0, elapsed)) * 1000)
-                duration =
-                    Double(morse_text_highlight_reaction(strength, ms, reduced ? 1 : 0, &pose, pose.count)) / 1000
-                (scale, dy, lean, spark, radius) = (pose[0], pose[1], pose[2], pose[3], pose[4])
+                let ms = UInt64((min(60, max(0, elapsed)) * 1000).rounded())
+                let length = morse_text_highlight_reaction(strength, ms, reduced ? 1 : 0, &pose, pose.count)
+                if !reduced && ms < length && strength > 250 { duration = Double(length) / 1000 }
             }
         }
 

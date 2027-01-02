@@ -67,7 +67,7 @@ public struct MorseFace: View {
                 }
             }
         } else {
-            let width = pose.closed ? 4.5 : 2.5
+            let width = pose.closed ? 4.5 : 2.5 * pose.eyeWidth
             let height = pose.closed || blinking || nod ? 1.6 : (inhale ? 7 : 5.75) * pose.openness
             let lid = pose.closed || blinking || nod ? 0 : min(1, max(0, pose.lid))
             HStack(spacing: 0) {

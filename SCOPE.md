@@ -37,7 +37,8 @@ or without asking if they turned that on. The user can also start it for any app
 telling voices apart, other meeting apps and sharing notes wait.
 
 On Mac and Omarchy, mark what someone just said from the keyboard or recording pill. The Mac notch
-offers the same icons. Rapid taps on the bookmark give one mark more emphasis.
+offers the same icons. One tap lights the bookmark. Rapid taps give one mark more emphasis
+and Morse nods in acknowledgment.
 Type a private note in place or expand the floating notepad. Muting also allows a voice note.
 Review marks in context or across meetings. The summary model can weigh marked speech.
 Typed and spoken notes stay out of the summary, exports and agent results.

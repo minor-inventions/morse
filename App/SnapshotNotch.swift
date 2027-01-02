@@ -147,7 +147,8 @@
                 ("highlight", .muted, .highlighted(0.9)), ("noting", .note, nil),
             ]
             // Opening adds one toolbar below the menu bar. Its click area stays put through mute and feedback.
-            var target = tab.restingArea
+            let extra = NotchForm.recordingSide - NotchForm.side
+            var target = tab.restingArea.insetBy(dx: -extra, dy: 0)
             target.origin.y -= 50
             target.size.height += 50
             for (name, voice, feedback) in recording {
@@ -159,9 +160,10 @@
                 }
             }
             // Real successive presses including two at the same maximum emphasis.
+            var lastMark: Pill.Meet.Feedback?
             for (i, emphasis) in [0.25, 0.60, 0.82, 1.0, 1.0].enumerated() {
-                let meet = Pill.Meet(
-                    .recording(since: since, .muted), opened: true, feedback: .highlighted(emphasis))
+                lastMark = .highlighted(emphasis, after: lastMark)
+                let meet = Pill.Meet(.recording(since: since, .muted), opened: true, feedback: lastMark)
                 _ = model.stage.show(.meeting(meet), landed: false)
                 try? await Task.sleep(for: .milliseconds(140))
                 save(panel.window, "notch-mark-\(i)\(look)")
@@ -169,6 +171,8 @@
                     Log.make("snapshots").error("snapshot failed for repeated mark target")
                 }
             }
+            try? await Task.sleep(for: .milliseconds(300))
+            save(panel.window, "notch-mark-nod\(look)")
             await capture("mark-settled", on: tab)
             let long = Pill.Meet(.recording(since: .now.addingTimeInterval(-37_200), .muted), opened: true)
             _ = model.stage.show(.meeting(long), landed: false)

@@ -32,13 +32,22 @@ test "unmapped moments stay private and the strongest emphasis wins on the same 
     assert slot([2000, 5000], 6000) == 2
 }
 
-test "a mark lands, bounces higher on rapid taps and settles even at full strength" {
-    let single = reaction(250, 130, false)
-    let many = reaction(990, 130, false)
-    assert reaction(250, 0, false).dy < 0.0
-    assert single.scale > 1.0 && many.scale > single.scale
-    assert many.spark > single.spark && many.lean > single.lean
-    assert reaction(1000, 500, false) == Reaction {}
-    assert reaction(1000, 130, true) == Reaction {}
-    assert reaction(0, 130, false) == Reaction {}
+test "one press and reduced motion leave the bookmark and Morse still" {
+    for t in [0u64, 41, 139, 460, 690] {
+        assert reaction(250, t, false) == Reaction {}
+        assert reaction(1000, t, true) == Reaction {}
+    }
+}
+
+test "Morse glances, widens his eyes on quick repeats and nods once after the pause" {
+    let twice = reaction(560, 150, false)
+    let many = reaction(990, 150, false)
+    assert twice.glance > 0.5 && many.wide > twice.wide && many.rise > twice.rise
+    assert many.nod == 0.0 && many.lift < 1.1
+    let nod = reaction(990, 460, false)
+    assert nod.nod > 0.9 && nod.relax == 1.0 && nod.wide == 0.0
+    assert reaction(1000, 0, false, nod) == nod
+    assert reaction(1000, 150, false, nod).wide > 0.9
+    assert reaction(1000, REACTION_MS, false, nod) == Reaction {}
+    assert reaction(250, 0, false, many) == Reaction {}
 }

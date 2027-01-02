@@ -67,12 +67,16 @@ struct PillMeetingTests {
         let first = Pill.Meet.Feedback.highlighted(1, at: at)
         let next = Pill.Meet.Feedback.highlighted(1, at: at.addingTimeInterval(0.12))
         #expect(first != next)
-        let peak = Pill.Meet.MarkReaction(emphasis: 1, elapsed: 0.13, reduced: false)
-        let still = Pill.Meet.MarkReaction(emphasis: 1, elapsed: 0.13, reduced: true)
-        #expect(peak.spark > 0.9 && peak.scale > 1)
-        #expect(still.spark == 0 && still.scale == 1 && still.lean == 0)
-        let end = Pill.Meet.MarkReaction(emphasis: 1, elapsed: peak.duration, reduced: false)
-        #expect(end.scale == 1 && end.dy == 0 && end.spark == 0)
+        let peak = first.reaction(at: at.addingTimeInterval(0.15))
+        #expect(peak.wide > 0.9 && peak.glance > 0.9)
+        let pause = at.addingTimeInterval(0.46)
+        let nod = first.reaction(at: pause)
+        #expect(nod.nod > 0.9 && nod.relax == 1)
+        let interrupted = Pill.Meet.Feedback.highlighted(1, at: pause, after: first)
+        #expect(interrupted.reaction(at: pause) == nod)
+        #expect(interrupted.reaction(at: pause.addingTimeInterval(1)) == .still)
+        #expect(first.reaction(at: pause, reduced: true) == .still)
+        #expect(Pill.Meet.Feedback.highlighted(0.25, at: at).reaction(at: pause) == .still)
     }
 
     @Test func mutingAgainAndAgainOpensThemOnce() {

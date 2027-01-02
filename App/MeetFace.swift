@@ -10,9 +10,13 @@ struct MeetFace: View {
 
     var body: some View {
         HStack(spacing: Look.Space.x8) {
-            mark
+            if !recordingOpen { mark }
             if meet.opened { MeetRow(meet: meet, model: model) } else { small }
-            PillCompanion(expression: meet.state.expression, reduceOverride: model.reduceOverride)
+            if recordingOpen {
+                MeetingCompanion(meet: meet, model: model, height: 13)
+            } else {
+                PillCompanion(expression: meet.state.expression, reduceOverride: model.reduceOverride)
+            }
         }
         .foregroundStyle(Look.capsuleInk)
         .padding(.horizontal, meet.opened ? Look.Space.x16 : Look.Space.x12)
@@ -22,6 +26,11 @@ struct MeetFace: View {
         .accessibilityElement(children: meet.opened ? .contain : .ignore)
         .accessibilityLabel(meet.words)
         .modifier(MeetActions(meet: meet, model: model))
+    }
+
+    private var recordingOpen: Bool {
+        if case .recording = meet.state { return meet.opened }
+        return false
     }
 
     @ViewBuilder private var mark: some View {
@@ -123,19 +132,21 @@ struct MeetRow: View {
 
     var body: some View {
         HStack(spacing: inNotch ? Look.Space.x8 : Look.Space.x6) {
-            if case .recording(let since, _) = meet.state {
-                if !inNotch { clock(since) }
+            if case .recording = meet.state {
+                if !inNotch { RecordingStatus(meet: meet, model: model) }
             } else {
                 Text(verbatim: meet.words).font(Look.bodyMedium).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: inNotch && !meet.actions.isEmpty ? .infinity : nil, alignment: .leading)
             }
             ForEach(meet.actions, id: \.self) { action in
-                // Pin capture tools to the left and Stop to the right. Mute and elapsed time
-                // can change the space between them without moving the user's next target.
-                if inNotch, action == .stop, case .recording(let since, _) = meet.state {
-                    Spacer(minLength: 0)
-                    clock(since)
+                if action == .stop {
+                    if inNotch {
+                        Spacer(minLength: 0)
+                    } else if case .recording(_, .heard) = meet.state {
+                        // Reserve the voice-note slot so muting never moves Mark or Stop.
+                        Color.clear.frame(width: Look.Space.x32, height: Look.Space.x32)
+                    }
                 }
                 Button {
                     model.meet(action)
@@ -149,23 +160,13 @@ struct MeetRow: View {
         .buttonStyle(.plain)
     }
 
-    private func clock(_ since: Date) -> some View {
-        Button(action: model.click) {
-            MeetClock(since: since)
-                .frame(height: Look.Space.x32)
-                .contentShape(Rectangle())
-        }
-        .help("\(meet.words). Talk to Morse")
-        .accessibilityHint("Talk to Morse")
-    }
-
     @ViewBuilder private func label(_ action: Pill.MeetAction) -> some View {
         switch action {
         case .highlight:
-            if case .highlighted(let emphasis, let at) = meet.feedback {
-                MarkBurst(emphasis: emphasis, at: at)
+            if case .marked = meet.feedback {
+                MeetingMark(meet: meet, model: model)
             } else {
-                control("bookmark.fill", primary: meet.primary == .highlight)
+                control("bookmark.fill")
             }
         case .quickNote:
             control(meet.feedback == .saved ? "checkmark.square" : "square.and.pencil")
@@ -195,45 +196,33 @@ struct MeetRow: View {
     }
 }
 
-/// Each press replaces the previous bounce inside the same button.
-private struct MarkBurst: View {
-    let emphasis: Double
-    let at: Date
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var playing = false
+/// The dot stays next to elapsed time. A muted mic or voice note has its own slot.
+struct RecordingStatus: View {
+    let meet: Pill.Meet
+    let model: PillPanel.Model
 
     var body: some View {
-        TimelineView(.animation(paused: reduced || !playing)) { frame in
-            let pose = Pill.Meet.MarkReaction(
-                emphasis: emphasis, elapsed: frame.date.timeIntervalSince(at), reduced: reduced || !playing)
-            ZStack {
-                Circle().fill(Look.capsuleInk)
-                Circle().fill(Look.setupGold.opacity(0.35 + 0.65 * emphasis))
-                Image(systemName: "bookmark.fill").font(Look.bodyMedium)
-                    .scaleEffect(pose.scale)
-                    .rotationEffect(.radians(pose.lean))
-                    .offset(y: pose.dy)
-                if pose.spark > 0 {
-                    ForEach(0..<6, id: \.self) { i in
-                        Capsule()
-                            .frame(width: 1.6, height: 4 * pose.spark)
-                            .offset(y: -pose.radius)
-                            .rotationEffect(.degrees(Double(i % 3) * 32 + (i < 3 ? 58 : 238)))
+        if case .recording(let since, let voice) = meet.state {
+            Button(action: model.click) {
+                HStack(spacing: Look.Space.x4) {
+                    RecordingDot()
+                    MeetClock(since: since)
+                        .frame(width: 50, alignment: .leading)
+                    Group {
+                        switch voice {
+                        case .heard: Color.clear
+                        case .muted: Image(systemName: "mic.slash.fill")
+                        case .note: Image(systemName: "pencil")
+                        }
                     }
-                    .opacity(pose.spark)
+                    .font(Look.caption)
+                    .frame(width: Look.Space.x16, height: Look.Space.x16)
                 }
+                .contentShape(Rectangle())
             }
-            .foregroundStyle(Look.capsule)
-            .frame(width: Look.Space.x32, height: Look.Space.x32)
-        }
-        .frame(width: Look.Space.x32, height: Look.Space.x32)
-        .task(id: at) {
-            let elapsed = Date.now.timeIntervalSince(at)
-            let pose = Pill.Meet.MarkReaction(emphasis: emphasis, elapsed: elapsed, reduced: reduced)
-            guard !reduced, elapsed < pose.duration else { playing = false; return }
-            playing = true
-            do { try await Task.sleep(for: .seconds(pose.duration - elapsed)) } catch { return }
-            playing = false
+            .buttonStyle(.plain)
+            .help("\(meet.words). Talk to Morse")
+            .accessibilityHint("Talk to Morse")
         }
     }
 }
@@ -249,7 +238,7 @@ private struct MeetClock: View {
             let duration =
                 minutes < 60
                 ? "\(minutes):\(tail)" : "\(minutes / 60):\(String(format: "%02d", minutes % 60)):\(tail)"
-            Text(duration).fixedSize()
+            Text(duration).lineLimit(1).minimumScaleFactor(0.72)
                 .accessibilityLabel("Recording duration")
                 .accessibilityValue(Text(duration))
         }

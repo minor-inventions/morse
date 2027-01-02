@@ -39,16 +39,25 @@ struct NotchView: View {
                 .animation(motion, value: form)
             // Inside the black, like the words: as it shrinks away nothing of him is left on the desktop.
             ZStack(alignment: .top) {
-                NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
-                    // Its own fades end here, so the dot slides with the strip and the face.
-                    .geometryGroup()
-                    .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 24) : -40, y: middle)
-                    .opacity(beside(face) ? 1 : 0)
-                    .animation(motion, value: beside(face))
-                NotchCompanion(
-                    face: face, camera: camera, middle: middle, out: out, model: model
-                )
-                .animation(motion, value: form)
+                if case .meeting(let meet) = face, meet.opened, case .recording = meet.state {
+                    RecordingStatus(meet: meet, model: model)
+                        .frame(height: Look.Space.x20)
+                        .offset(x: -(camera.width + NotchForm.recordingSide) / 2, y: middle)
+                    MeetingCompanion(meet: meet, model: model, height: 16)
+                        .dressed(true)
+                        .offset(x: form.width / 2 - Look.Space.x32, y: middle + Look.Space.x2)
+                } else {
+                    NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
+                        // Its own fades end here, so the dot slides with the strip and the face.
+                        .geometryGroup()
+                        .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 24) : -40, y: middle)
+                        .opacity(beside(face) ? 1 : 0)
+                        .animation(motion, value: beside(face))
+                    NotchCompanion(
+                        face: face, camera: camera, middle: middle, out: out, model: model
+                    )
+                    .animation(motion, value: form)
+                }
                 if model.recordsBehind, out || face != .resting {
                     // Outside his face, or Finish, in the row beside the camera.
                     RecordingDot().frame(height: 20).offset(x: camera.width / 2 + 46, y: middle).transition(.opacity)
