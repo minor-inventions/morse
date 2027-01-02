@@ -38,7 +38,9 @@ Before more cleanup presets ship: check that Claude Haiku 5.5 accepts the `think
 
 Morse already transcribes on the Mac with Parakeet through FluidAudio. On an M4 Pro that runs at about 145–155× real time ([FluidAudio benchmarks](https://github.com/FluidInference/FluidAudio/blob/main/Documentation/Benchmarks.md)). So the speech model is not what makes Morse slow. A cloud provider can only beat that if Morse streams audio while the key is held, so that on release only a "finish now" message and the final text cross the network. Uploading the whole clip after release adds upload time on top of the vendor's processing.
 
-On accuracy, cloud leads. On Artificial Analysis's word error benchmark, the best public cloud model (ElevenLabs Scribe v3) gets 1.95% of words wrong. Parakeet v3, close to what Morse runs, gets 4.55% ([Artificial Analysis STT](https://artificialanalysis.ai/speech-to-text)). That benchmark uses general speech (meetings, earnings calls), not code words. No public benchmark tests code identifiers. `just eval` is the only fair judge for Morse.
+On accuracy, cloud leads. On Artificial Analysis's word error benchmark, the best public cloud model (ElevenLabs Scribe v3) gets 1.95% of words wrong. Parakeet v3, close to what Morse runs, gets 4.55% ([Artificial Analysis STT](https://artificialanalysis.ai/speech-to-text)). That benchmark uses general speech (meetings, earnings calls), not code words.
+
+**Update, 2027-01-01.** [VoiceCodeBench](https://huggingface.co/datasets/besimple-ai/voice-code-bench) publishes recordings with written reference values. [The public evaluation](../development.md#public-evaluations) now checks commands, flags, paths, environment variables and code symbols.
 
 ### Cloud speech to text
 

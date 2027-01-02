@@ -188,6 +188,11 @@ public actor ParakeetSpeech: SpeechToText {
         var errorDescription: String? { "Parakeet can't run \(model)." }
     }
 
+    /// A benchmark must not record a partial model download as the normal configuration.
+    func requireChecker(for words: WordList) async throws {
+        guard await check(for: words) != nil else { throw Unsupported(model: "the word checker") }
+    }
+
     public func transcribe(_ samples: [Float]) async throws -> String {
         try await transcribe(samples, words: .empty)
     }
