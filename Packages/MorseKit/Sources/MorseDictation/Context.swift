@@ -28,15 +28,14 @@ extension Context {
     /// The host supplies no readers on private takes. Read during recording, alongside the project scan.
     public static func lookUp(
         _ front: FrontApp?, with lookup: ProjectLookup,
-        nearby: (@Sendable () -> NearbyText?)? = nil
+        nearby: (@Sendable () -> String?)? = nil
     ) async -> Context {
         var context = Context(frontApp: front)
         guard !Task.isCancelled else { return context }
         let code = Place.code.contains(context.place)
         async let reading: (WordList, WordList) = {
             guard !Task.isCancelled, let text = nearby?(), !Task.isCancelled else { return (.empty, .empty) }
-            let hints = WordList.window(text.field + "\n" + text.labels)
-            return (code ? NearbyNames.words(in: text.field) : .empty, hints)
+            return (code ? NearbyNames.words(in: text) : .empty, WordList.window(text))
         }()
         var project: WordList?
         if let front, ProjectLookup.looksUp(front) { project = await lookup.lookUp(front)?.words }

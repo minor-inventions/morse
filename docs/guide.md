@@ -301,7 +301,9 @@ In any app, if the focused window shows a distinctive spelling like `OpenWhispr`
 `auth_token_cache`, Morse can use it when you say “open whispr” or “auth token cache”.
 This also works for terms like `API`, `Qwen3`, `Node.js` (“node dot js”) and
 `react-query` (“react query”).
-Morse uses up to 24 spellings per dictation. Your own dictionary wins.
+Morse uses up to 24 window spellings per dictation. An existing spelling in your dictionary,
+the project or the starter list takes priority for the same phrase. On Mac, if Morse
+applies a code rule such as joining a spoken path, it skips window spellings for that dictation.
 If you say “dash” or the model hears a flag like `--json`, Morse skips window spellings for that dictation.
 An app may expose little text or respond too slowly, in which case Morse continues without those hints.
 

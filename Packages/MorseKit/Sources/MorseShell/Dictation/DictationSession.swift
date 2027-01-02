@@ -167,13 +167,12 @@ public final class DictationSession {
         let skip = privacy.secret || practiceTake != nil
         // Only the existing code name lookup needs the field before recognition.
         let code = Place.code.contains(Place(front))
-        let nearby: (@Sendable () -> NearbyText?)? = skip || !code ? nil : { @Sendable in source?.read(in: front?.pid) }
+        let nearby: (@Sendable () -> String?)? = skip || !code ? nil : { @Sendable in source?.read(in: front?.pid) }
         if !skip, let source {
-            readingLabels = Task.detached { [weak self] in
-                let field = code ? "" : source.read(in: front?.pid)?.field ?? ""
+            readWindow {
+                let field = code ? "" : source.read(in: front?.pid) ?? ""
                 let labels = source.readLabels(in: front?.pid) ?? ""
-                guard !Task.isCancelled else { return }
-                await self?.storeLabels(WordList.window(field + "\n" + labels))
+                return field + "\n" + labels
             }
         }
         preparedContext = Task.detached {
@@ -190,6 +189,17 @@ public final class DictationSession {
             }
             return prepared
         }
+    }
+
+    @discardableResult
+    func readWindow(_ read: @escaping @Sendable () async -> String) -> Task<Void, Never> {
+        let task = Task.detached { [weak self] in
+            let text = await read()
+            guard !Task.isCancelled else { return }
+            await self?.storeLabels(WordList.window(text))
+        }
+        readingLabels = task
+        return task
     }
 
     private func storeLabels(_ labels: WordList) {

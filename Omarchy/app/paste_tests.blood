@@ -250,3 +250,9 @@ test "the focused window changes this paste only" {
         }
     }
 }
+
+test "a window package cannot replace a known git command" {
+    let hints = morse.text.window_words("git-status(1) and react-query")
+    let words = all_words("git status -> git status", "", "", true, hints)
+    assert morse.text.spell("git status and react query", words).text == "git status and react-query"
+}

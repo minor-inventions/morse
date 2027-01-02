@@ -1,16 +1,7 @@
 import ApplicationServices
 import Foundation
 
-/// A single observation of the field and labels in the window where the key went down.
-public struct NearbyText: Sendable {
-    package let field: String
-    package let labels: String
-
-    package init(field: String = "", labels: String = "") {
-        self.field = field
-        self.labels = labels
-    }
-
+package enum NearbyText {
     // @unchecked: AXUIElement is an immutable handle. Each reader checks focus before and after reading.
     package struct Source: @unchecked Sendable {
         let element: AXUIElement
@@ -24,11 +15,11 @@ public struct NearbyText: Sendable {
             return field
         }
 
-        package func read(in pid: Int32?) -> NearbyText? {
+        package func read(in pid: Int32?) -> String? {
             guard let field = focused(in: pid), let text = NearbyText.aroundCursor(field),
                 focused(in: pid) != nil
             else { return nil }
-            return NearbyText(field: text)
+            return text
         }
 
         package func readLabels(in pid: Int32?) -> String? {

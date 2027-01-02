@@ -20,14 +20,20 @@ private let screen = """
     """
 
 @Suite struct NearbyNamesTests {
-    @Test("Explicit flags keep their spelling even when JSON is visible", arguments: ["dash dash json", "--json"])
-    func flagWithHints(_ input: String) async throws {
-        let lookup = ProjectLookup(table: NoProcesses())
+    @Test(
+        "Window spellings yield to commands, paths, flags and identifiers",
+        arguments: [
+            ("dash dash json", "JSON", "--json"), ("--json", "JSON", "--json"),
+            ("git status", "git-status(1)", "git status"), ("output underscore json", "JSON", "output_json"),
+            ("src slash api slash users", "API", "src/api/users"), ("base underscore url", "URL", "base_url"),
+        ])
+    func syntaxWithHints(_ input: String, _ visible: String, _ expected: String) async throws {
         let pipeline = Pipeline(speech: FixedSpeech(text: input), starter: .starter)
-        for label in ["", "JSON"] {
-            let context = await Context.lookUp(terminal, with: lookup, nearby: { NearbyText(labels: label) })
-            let result = try await pipeline.run(testTone, context: context, mode: .dictate)
-            #expect(result.outcome == .paste("--json"))
+        for label in ["", visible] {
+            var prepared = PreparedContext(Context(frontApp: terminal))
+            prepared.includeLabels(.window(label))
+            let result = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
+            #expect(result.outcome == .paste(expected))
         }
     }
 
@@ -35,22 +41,22 @@ private let screen = """
     func questionWithHints() async throws {
         let input = "Can we use react query? Question mark."
         let pipeline = Pipeline(speech: FixedSpeech(text: input), starter: .starter)
-        let context = await Context.lookUp(
-            notes, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(labels: "react-query") })
+        var prepared = PreparedContext(Context(frontApp: notes))
+        prepared.includeLabels(.window("react-query"))
         let result = try await pipeline.run(
-            testTone, prepared: PreparedContext(context), mode: .dictate, allowInlineEdit: true)
+            testTone, prepared: prepared, mode: .dictate, allowInlineEdit: true)
         #expect(result.outcome == .paste("Can we use react-query?"))
         #expect(result.beforeCorrection == "Can we use react-query? Question mark.")
-        #expect(!pipeline.words(for: context).entries.contains { $0.written == "react-query" })
+        #expect(!pipeline.words(for: prepared.context).entries.contains { $0.written == "react-query" })
     }
 
     @Test("A personal spelling still wins when window text collides with it")
     func userBeatsLabel() async throws {
-        let context = await Context.lookUp(
-            notes, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(labels: "react-query") })
+        var prepared = PreparedContext(Context(frontApp: notes))
+        prepared.includeLabels(.window("react-query"))
         let pipeline = Pipeline(
             speech: FixedSpeech(text: "react query"), words: WordList(parsing: "react query -> My Tool"))
-        let result = try await pipeline.run(testTone, context: context, mode: .dictate)
+        let result = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
         #expect(result.outcome == .paste("My Tool"))
     }
 
@@ -80,7 +86,7 @@ private let screen = """
     @Test("A terminal's context gets the names near the cursor")
     func lookUpInTerminal() async {
         let context = await Context.lookUp(
-            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(field: screen) })
+            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { screen })
         #expect(context.words.entries.contains { $0.written == "FluidAudio" })
     }
 
@@ -91,7 +97,7 @@ private let screen = """
             withUnsafeCurrentTask { $0?.cancel() }
             return await Context.lookUp(terminal, with: ProjectLookup(table: NoProcesses())) {
                 read.add()
-                return NearbyText(field: screen)
+                return screen
             }
         }.value
         #expect(read.count == 0)
@@ -109,24 +115,19 @@ private let screen = """
 
     @Test("Prose uses distinctive window spellings only for this take and keeps code rules off")
     func proseWindow() async throws {
-        let lookup = ProjectLookup(table: NoProcesses())
-        let context = await Context.lookUp(
-            notes, with: lookup, nearby: { NearbyText(field: "FluidAudio", labels: "OpenWhispr Send Message useState") }
-        )
         let pipeline = Pipeline(speech: FixedSpeech(text: "open whispr with fluid audio and use state funds"))
-        let result = try await pipeline.run(testTone, context: context, mode: .dictate)
+        var prepared = await pipeline.prepare(Context(frontApp: notes))
+        prepared.includeLabels(.window("FluidAudio OpenWhispr Send Message useState"))
+        let result = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
         #expect(result.outcome == .paste("OpenWhispr with FluidAudio and use state funds"))
-        let prepared = await pipeline.prepare(context)
-        let again = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
-        #expect(again.outcome == result.outcome)
-        let next = await Context.lookUp(notes, with: lookup)
-        #expect(pipeline.words(for: next).entries.isEmpty)
+        let next = try await pipeline.run(testTone, context: Context(frontApp: notes), mode: .dictate)
+        #expect(next.outcome == .paste("open whispr with fluid audio and use state funds"))
     }
 
     @Test("A version visible only in a code field is a temporary exact spelling")
     func codeField() async {
         let context = await Context.lookUp(
-            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(field: "Qwen3") })
+            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { "Qwen3" })
         #expect(context.windowWords.spell("qwen 3") == "Qwen3")
         #expect(context.words.entries.isEmpty)
     }
@@ -134,7 +135,7 @@ private let screen = """
     @Test("Code-only field names also get a take-local checker")
     func codeOnlyLifetime() async {
         let context = await Context.lookUp(
-            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(field: "Transcript.clean") })
+            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { "Transcript.clean" })
         #expect(context.windowWords.entries.isEmpty)
         #expect(!context.words.entries.isEmpty)
         #expect(context.hasNearbyNames)
@@ -147,20 +148,12 @@ private let screen = """
         let pipeline = Pipeline(speech: HintProbe())
         let context = await Context.lookUp(
             terminal, with: ProjectLookup(table: NoProcesses()),
-            nearby: { NearbyText(field: "Transcript.clean", labels: "OpenWhispr") })
-        let prepared = await pipeline.prepare(context)
+            nearby: { "Transcript.clean" })
+        var prepared = await pipeline.prepare(context)
+        prepared.includeLabels(.window("OpenWhispr"))
         let result = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
         #expect(result.outcome == .paste("OpenWhispr"))
         #expect(TakeVocabulary.current == nil)
-    }
-
-    @Test("The user's spelling wins over window hints")
-    func personalSpelling() async {
-        let context = await Context.lookUp(
-            notes, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(labels: "OpenWhispr") })
-        let pipeline = Pipeline(speech: FixedSpeech(text: ""), words: WordList(parsing: "open whispr -> My Choice"))
-        let words = pipeline.words(for: context)
-        #expect(words.spell("open whispr") == "My Choice")
     }
 
     @Test("Names on screen spell what was said, and the code-words stage does the rest")

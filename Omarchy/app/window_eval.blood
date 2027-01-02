@@ -15,7 +15,10 @@ priv struct WindowTrial {
 /// transcription for every spelling variant and omit unsupported modes.
 pub fn window_eval(ears: Ears, list: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, Engine } {
     let paths = std.sys.Fs.read_text(list) catch { _ => return 7 }
-    let base = my_words(false)
+    let dir = app_dir()
+    let starter = std.sys.Fs.read_text("$dir/starter-words.txt") catch { _ => return 7 }
+    let code = std.sys.Fs.read_text("$dir/starter-code-only.txt") catch { _ => return 7 }
+    let base = all_words(starter, code, "", false)
     let plain = morse.text.listen_for(base)
     for path in paths.lines() {
         let bytes = std.sys.Fs.read(path) catch { _ => return 7 }
@@ -26,11 +29,11 @@ pub fn window_eval(ears: Ears, list: str) -> u8 needs { std.sys.Fs, std.sys.Env,
         let baseline = morse.text.spell(raw, base).text
         for side in ["help", "trap"] {
             let context = std.sys.Fs.read_text("$path.$side") catch { _ => return 7 }
-            let old = my_words(false, morse.text.window_words(context, .Previous))
+            let old = all_words(starter, code, "", false, morse.text.window_words(context, .Previous))
             let production = if morse.text.allow_window_spelling(raw) { morse.text.window_words(context) } else { [] }
-            let packages = my_words(false, production)
+            let packages = all_words(starter, code, "", false, production)
             let hints = morse.text.window_words(context, .Names)
-            let words = my_words(false, hints)
+            let words = all_words(starter, code, "", false, hints)
             let active = included(hints, words)
             let trial = WindowTrial {
                 baseline: baseline.clone(),

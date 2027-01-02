@@ -10,14 +10,14 @@ pub fn all_words(starter: str, code_only: str, mine: str, code: bool, window: [m
     let skip = Set.new<str>()
     if !code { for line in code_only.lines() { skip.insert(line.clone()) } }
     let starter_words = morse.text.read_words(starter)
-    let shared = if window.is_empty() { move starter_words } else { morse.text.add_words(starter_words, window) }
+    let shared = if window.is_empty() { move starter_words } else { morse.text.add_words(window, starter_words) }
     morse.text.add_words(shared.filter { e => !skip.contains(e.said) }, morse.text.read_words(mine))
 }
 
 /// The words for a take. A list that can't be read counts as empty.
 pub fn my_words(code: bool, window: [morse.text.Entry] = []) -> Vec<morse.text.Entry> needs { std.sys.Fs, std.sys.Env } {
     let home = std.sys.Env.var("HOME") ?? ""
-    let shipped = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
+    let shipped = app_dir()
     let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
     all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code, window)
 }
@@ -38,8 +38,7 @@ priv struct WindowSnapshot { address: str, pid: i64, text: str }
 
 /// The child handles both desktop queries so release and cancel never wait on either.
 priv fn read_window() -> Option<std.sys.IoChild> needs { std.sys.Env, std.sys.Process } {
-    let home = std.sys.Env.var("HOME") ?? ""
-    let dir = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
+    let dir = app_dir()
     let cmd = std.sys.command("/usr/bin/python3")
     for arg in ["-I", "-B", "$dir/window.py"] { std.sys.arg(mut cmd, arg) }
     try std.sys.spawn_io(cmd, std.sys.SpawnOptions {

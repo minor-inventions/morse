@@ -78,7 +78,7 @@ import Testing
         let t3 = FrontApp(name: "T3 Code (Beta)", bundleID: "com.t3tools.t3code")
         let lookup = ProjectLookup(window: { _ in nil })
         let context = await Context.lookUp(
-            t3, with: lookup, nearby: { NearbyText(field: "Review ClipboardRestore.swift") })
+            t3, with: lookup, nearby: { "Review ClipboardRestore.swift" })
         #expect(context.place == .codeEditor)
         #expect(context.words.entries.contains { $0.written == "ClipboardRestore.swift" })
     }

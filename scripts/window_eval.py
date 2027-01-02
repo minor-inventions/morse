@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "numpy==2.3.5", "pyarrow==22.0.0", "soundfile==0.13.1", "soxr==1.0.0",
-#   "rapidfuzz==3.14.3", "whisper-normalizer==1.1.1", "wordfreq==3.1.1",
+#   "rapidfuzz==3.14.3", "whisper-normalizer==1.1.1",
 # ]
 # ///
 """Paired public context trials. All reference labels stay in the scorer."""
@@ -20,7 +20,7 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
-from public_eval import check_repeat, digest, evaluation_key, speech_models
+from public_eval import check_repeat, digest, evaluation_key, isolate_decoder, speech_models
 
 SOURCE = "https://huggingface.co/datasets/maikezu/asr-context-induced-leakage"
 REV = "0f0c63eefd4163a3734af69c8b9b4062153c1c56"
@@ -197,6 +197,7 @@ def main():
     parser.add_argument("--bin", type=Path, required=True)
     parser.add_argument("--model", choices=(*models, "all"), default="cohere-nano")
     args = parser.parse_args()
+    isolate_decoder()
     rows = dataset()
     root = Path(".build/window-eval")
     root.mkdir(parents=True, exist_ok=True)

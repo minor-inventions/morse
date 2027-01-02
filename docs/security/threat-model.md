@@ -59,10 +59,13 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 **What Morse can do with them.** Accessibility lets Morse post key events to any app (it
 presses ⌘V, `Packages/MorseKit/Sources/MorseMacPaste/Inserter.swift`) and read other apps'
 UI: Morse reads the front app and the kind of the focused field
-(`Packages/MorseKit/Sources/MorseContext/FocusedField.swift`). In terminals, code editors
-and AI chat apps it also reads up to 6,000 characters around the cursor at key-down, keeps
-only the code names in it for that one dictation, and never does in a password field or
-under the app's secure input (`NearbyText.swift`). On the next take within 45 seconds, even in a prose app, Morse can also
+(`Packages/MorseKit/Sources/MorseContext/FocusedField.swift`). During dictation in any app, Morse can read
+up to 6,000 UTF-16 units around the cursor and a bounded set of accessible labels in
+the focused window. It skips password fields and secure input. It discards the source
+text and keeps spelling hints only for that dictation. An applied spelling becomes
+part of the transcript, including history or cleanup by a selected provider.
+Code contexts also supply nearby names for recognition (`NearbyText.swift`).
+On the next take within 45 seconds, even in a prose app, Morse can also
 read the exact range of a prior nonprivate insertion (at most 4,096 UTF-16 units).
 It checks process, field identity, cursor position and secure input before using that text locally.
 For one-step voice undo, the same short-lived record can hold the pre-edit draft.

@@ -22,6 +22,11 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 
+def isolate_decoder():
+    if sys.platform != "darwin":
+        os.environ.update(XDG_CONFIG_HOME="/nonexistent", MORSE_CLEANUP="off")
+
+
 def speech_models(mac: bool) -> tuple[str, ...]:
     return ("cohere-nano", "parakeet-ultra", "parakeet-multilingual", "tinyasr") if mac else ("cohere-nano",)
 
@@ -248,6 +253,7 @@ def main() -> None:
     args = parser.parse_args()
     mac = sys.platform == "darwin"
     cache = Path.home() / "Library/Caches" if mac else Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    isolate_decoder()
     key = evaluation_key(mac, args.model)
 
     def section(body: str) -> None:

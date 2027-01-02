@@ -151,8 +151,8 @@ public struct Pipeline: Sendable {
         vocabulary(for: context, personal: words.load())
     }
 
-    private func vocabulary(for context: Context, window: WordList = .empty, personal: WordList) -> WordList {
-        starter.adding(window).filteringAmbiguousPhrases(in: context.place).adding(context.words).adding(personal)
+    private func vocabulary(for context: Context, personal: WordList) -> WordList {
+        starter.filteringAmbiguousPhrases(in: context.place).adding(context.words).adding(personal)
     }
 
     /// Warms the speech model and indexes `context`'s names while the user is still talking.
@@ -206,14 +206,6 @@ public struct Pipeline: Sendable {
         let context = prepared.context
         let personal = words.load()
         let spoken = vocabulary(for: context, personal: personal)
-        // The model listens for the listed words, so it hears "parakeet"
-        // rather than "parapet". Then the text stages:
-        // the list writes them the user's way ("app model dot swift" →
-        // AppModel.swift), then near misses of the project's or screen's
-        // real names, in code places only ("app modal dot switch" →
-        // AppModel.swift), then rules fix what no list can hold, in code
-        // places only ("local host3000" → localhost:3000), then code words
-        // ("the speech to text protocol" → SpeechToText), then cleanup.
         let said = try await trace.measure("transcribe") {
             try await TakeVocabulary.$current.withValue(prepared.vocabulary) {
                 try await speech.transcribe(samples, words: spoken)
@@ -224,9 +216,7 @@ public struct Pipeline: Sendable {
         let inline = allowsEdits ? LocalRevision.trailingRequest(heard) : nil
         let correction = allowsEdits && inline == nil ? FollowUp.trailingCorrection(heard) : nil
         let draft = correction?.draft ?? inline?.draft ?? heard
-        let window = context.windowWords.windowSpellings(for: draft)
-        let list = window.entries.isEmpty ? spoken : vocabulary(for: context, window: window, personal: personal)
-        let spelled = trace.measure("spelling") { list.revise(draft) }
+        let spelled = trace.measure("spelling") { spoken.revise(draft) }
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from
         // the context's names only: never the starter list's or the user's.
@@ -235,8 +225,12 @@ public struct Pipeline: Sendable {
             return matcher.apply(to: spelled, in: context.place)
         }
         let ruled = trace.measure("rules") { rules.apply(to: matched, in: context.place) }
-        let revision = trace.measure("code words") { codeWords.apply(to: ruled, in: context.place) }
+        let coded = trace.measure("code words") { codeWords.apply(to: ruled, in: context.place) }
         let rulesTook = rulesStarted.duration(to: .now)
+        // A path, flag or other explicit code edit takes priority over the entire window pass.
+        let window = context.windowWords.windowSpellings(for: draft).filteringAmbiguousPhrases(in: context.place)
+        let list = window.adding(spoken)
+        let revision = !window.entries.isEmpty && coded == spelled ? list.revise(draft) : coded
         let text = revision.text
         let took = started.duration(to: .now)
         func done(_ outcome: Outcome, cleanup: CleanupReport? = nil) -> Dictation {
@@ -276,9 +270,11 @@ public struct Pipeline: Sendable {
         if case .separateClause = resolution { return done(.paste(text)) }
         if allowsEdits, context.place == .prose, case .unmatched = resolution,
             let formatted = SpokenFormatting.apply(heard),
-            text == heard || (!window.entries.isEmpty && spoken.spell(heard) == heard)
+            text == heard || (!window.entries.isEmpty && spelled.text == heard && coded == spelled)
         {
-            var result = done(.paste(text == heard ? formatted : list.spell(formatted)))
+            let final = text == heard ? Revision(formatted) : list.revise(formatted)
+            var result = done(.paste(final.text))
+            result.changes = final.changes
             result.beforeCorrection = text
             return result
         }

@@ -34,6 +34,16 @@ class ExactValues(unittest.TestCase):
 
 
 class EvaluationKey(unittest.TestCase):
+    def test_linux_decoder_ignores_personal_configuration(self):
+        import os
+        from unittest.mock import patch
+        from public_eval import isolate_decoder
+
+        with patch("sys.platform", "linux"), patch.dict(os.environ, XDG_CONFIG_HOME="/fixture", MORSE_CLEANUP="on"):
+            isolate_decoder()
+            self.assertEqual(os.environ["XDG_CONFIG_HOME"], "/nonexistent")
+            self.assertEqual(os.environ["MORSE_CLEANUP"], "off")
+
     def test_linux_all_uses_the_pinned_nano_baseline(self):
         import hashlib
         import os
