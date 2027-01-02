@@ -131,6 +131,12 @@
                 notch.place(housing)
                 await shot(notch.window, "meetings-notch-\(name)\(look)", folder)
             }
+            let burst = Pill.Meet(.recording(since: since, .muted), opened: true, feedback: .highlighted(1))
+            let window = model.snapshotPill(.meeting(burst), level: 0)
+            try? await Task.sleep(for: .milliseconds(155))
+            save(window, to: folder.appendingPathComponent("meetings-pill-mark-burst\(look).png"))
+            try? await Task.sleep(for: .milliseconds(290))
+            save(window, to: folder.appendingPathComponent("meetings-pill-mark-nod\(look).png"))
             await shootBehind(top, notch, look, folder)
         }
 

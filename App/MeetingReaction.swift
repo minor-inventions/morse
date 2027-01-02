@@ -38,6 +38,7 @@ struct MeetingCompanion: View {
     let meet: Pill.Meet
     let model: PillPanel.Model
     let height: CGFloat
+    var dressed = false
 
     private func pose(_ motion: Pill.Meet.MarkReaction) -> CompanionPose {
         var pose = CompanionPose()
@@ -58,6 +59,7 @@ struct MeetingCompanion: View {
                 reduceOverride: model.reduceOverride
             )
             .modifier(LitMorse(height: height))
+            .dressed(dressed)
             .scaleEffect(
                 x: 1 - 0.018 * motion.rise + 0.043 * motion.nod, y: 1 + 0.098 * motion.rise - 0.133 * motion.nod
             )

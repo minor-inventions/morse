@@ -207,7 +207,7 @@ struct RecordingStatus: View {
                 HStack(spacing: Look.Space.x4) {
                     RecordingDot()
                     MeetClock(since: since)
-                        .frame(width: 50, alignment: .leading)
+                        .frame(width: 46, alignment: .leading)
                     Group {
                         switch voice {
                         case .heard: Color.clear
@@ -216,7 +216,7 @@ struct RecordingStatus: View {
                         }
                     }
                     .font(Look.caption)
-                    .frame(width: Look.Space.x16, height: Look.Space.x16)
+                    .frame(width: Look.Space.x12, height: Look.Space.x16)
                 }
                 .contentShape(Rectangle())
             }

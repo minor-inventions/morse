@@ -155,7 +155,7 @@ final class MeetingDesk {
             closing?.cancel()
             closing = nil
         }
-        shown = state.map { Pill.Meet($0, opened: opens || shown?.opened == true) }
+        shown = state.map { Pill.Meet($0, opened: opens, continuing: shown) }
         if opens, let shown {
             closing = Task { [weak self] in
                 try? await Task.sleep(for: shown.opensFor)

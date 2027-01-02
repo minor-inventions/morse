@@ -42,9 +42,8 @@ struct NotchView: View {
                 if case .meeting(let meet) = face, meet.opened, case .recording = meet.state {
                     RecordingStatus(meet: meet, model: model)
                         .frame(height: Look.Space.x20)
-                        .offset(x: -(camera.width + NotchForm.recordingSide) / 2, y: middle)
-                    MeetingCompanion(meet: meet, model: model, height: 16)
-                        .dressed(true)
+                        .offset(x: -(camera.width + NotchForm.recordingSide) / 2 + Look.Space.x4, y: middle)
+                    MeetingCompanion(meet: meet, model: model, height: 16, dressed: true)
                         .offset(x: form.width / 2 - Look.Space.x32, y: middle + Look.Space.x2)
                 } else {
                     NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)

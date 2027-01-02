@@ -62,6 +62,17 @@ struct PillMeetingTests {
         #expect(meet == muted)
     }
 
+    @Test func aMuteChangeKeepsTheReactionInThisRecordingOnly() {
+        let since = Date.now
+        let mark = Pill.Meet.Feedback.highlighted(0.87)
+        let live = Pill.Meet(.recording(since: since, .heard), opened: true, feedback: mark)
+        let muted = Pill.Meet(.recording(since: since, .muted), opened: false, continuing: live)
+        #expect(muted.feedback == mark && muted.opened)
+        let other = Pill.Meet(.recording(since: since.addingTimeInterval(10), .heard), opened: true, continuing: muted)
+        #expect(other.feedback == nil)
+        #expect(Pill.Meet(.writing, opened: true, continuing: muted).feedback == nil)
+    }
+
     @Test func anotherTapAtFullEmphasisRestartsTheReaction() {
         let at = Date.now
         let first = Pill.Meet.Feedback.highlighted(1, at: at)

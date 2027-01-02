@@ -81,6 +81,13 @@ extension Pill {
             self.feedback = feedback
         }
 
+        public init(_ state: State, opened: Bool, continuing previous: Self?) {
+            self.init(state, opened: opened || previous?.opened == true)
+            if case .recording(let since, _) = state, case .recording(let start, _) = previous?.state, since == start {
+                feedback = previous?.feedback
+            }
+        }
+
         /// How long a new state stays open: long enough to answer, or to notice.
         public var opensFor: Duration {
             switch state {
