@@ -37,7 +37,7 @@ struct NotchWords: View {
             case .meeting(let meet) where meet.isRecording:
                 if meet.panel != .compact {
                     below {
-                        MeetingDetail(meet: meet, model: model)
+                        MeetingControlsDetail(meet: meet, model: model)
                             .padding(.horizontal, Look.Space.x16)
                     }
                 }

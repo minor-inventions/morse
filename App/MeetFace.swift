@@ -11,7 +11,7 @@ struct MeetFace: View {
     var body: some View {
         VStack(spacing: 0) {
             if recordingOpen && meet.panel != .compact {
-                MeetingDetail(meet: meet, model: model)
+                MeetingControlsDetail(meet: meet, model: model)
                     .frame(width: 286)
                 Divider().overlay(Look.capsuleInk.opacity(0.16))
                     .frame(width: 286)
