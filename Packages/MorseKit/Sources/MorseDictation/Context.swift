@@ -12,6 +12,7 @@ public struct Context: Sendable, Equatable {
     /// Words from what's in front, like the names in the project Claude Code
     /// is working on. The pipeline's own word sources win where both say the same thing.
     public var words: WordList
+    package private(set) var hasNearbyNames = false
     /// Exact spelling hints only. Other controls in the window should never drive fuzzy corrections.
     public private(set) var windowWords: WordList = .empty
 
@@ -25,23 +26,21 @@ public struct Context: Sendable, Equatable {
 extension Context {
     /// The host supplies no readers on private takes. Read during recording, alongside the project scan.
     public static func lookUp(
-        _ front: FrontApp?, with lookup: ProjectLookup, window: (@Sendable () -> String?)? = nil,
-        nearby: (@Sendable () -> String?)? = nil
+        _ front: FrontApp?, with lookup: ProjectLookup,
+        nearby: (@Sendable () -> NearbyText?)? = nil
     ) async -> Context {
         var context = Context(frontApp: front)
         guard !Task.isCancelled else { return context }
         let code = Place.code.contains(context.place)
         async let reading: (WordList, WordList) = {
-            guard !Task.isCancelled else { return (.empty, .empty) }
-            let field = nearby?() ?? ""
-            guard !Task.isCancelled else { return (.empty, .empty) }
-            let other = window?() ?? ""
-            let hints = WordList.window(code ? other : field + "\n" + other)
-            return (code ? NearbyNames.words(in: field) : .empty, hints)
+            guard !Task.isCancelled, let text = nearby?(), !Task.isCancelled else { return (.empty, .empty) }
+            let hints = WordList.window(text.field + "\n" + text.labels)
+            return (code ? NearbyNames.words(in: text.field) : .empty, hints)
         }()
         var project: WordList?
         if let front, ProjectLookup.looksUp(front) { project = await lookup.lookUp(front)?.words }
         let (names, hints) = await reading
+        context.hasNearbyNames = !names.entries.isEmpty
         context.windowWords = hints
         context.words = Self.ranked(project: project ?? .empty, nearby: names)
         return context

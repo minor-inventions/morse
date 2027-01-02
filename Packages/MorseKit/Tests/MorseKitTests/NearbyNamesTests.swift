@@ -45,7 +45,8 @@ private let screen = """
 
     @Test("A terminal's context gets the names near the cursor")
     func lookUpInTerminal() async {
-        let context = await Context.lookUp(terminal, with: ProjectLookup(table: NoProcesses()), nearby: { screen })
+        let context = await Context.lookUp(
+            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(field: screen) })
         #expect(context.words.entries.contains { $0.written == "FluidAudio" })
     }
 
@@ -56,7 +57,7 @@ private let screen = """
             withUnsafeCurrentTask { $0?.cancel() }
             return await Context.lookUp(terminal, with: ProjectLookup(table: NoProcesses())) {
                 read.add()
-                return screen
+                return NearbyText(field: screen)
             }
         }.value
         #expect(read.count == 0)
@@ -76,7 +77,8 @@ private let screen = """
     func proseWindow() async throws {
         let lookup = ProjectLookup(table: NoProcesses())
         let context = await Context.lookUp(
-            notes, with: lookup, window: { "OpenWhispr Send Message useState" }, nearby: { "FluidAudio" })
+            notes, with: lookup, nearby: { NearbyText(field: "FluidAudio", labels: "OpenWhispr Send Message useState") }
+        )
         let pipeline = Pipeline(speech: FixedSpeech(text: "open whispr with fluid audio and use state funds"))
         let result = try await pipeline.run(testTone, context: context, mode: .dictate)
         #expect(result.outcome == .paste("OpenWhispr with FluidAudio and use state funds"))
@@ -87,18 +89,41 @@ private let screen = """
         #expect(pipeline.words(for: next).entries.isEmpty)
     }
 
-    @Test("Preparation and recognition share only this take's window vocabulary")
+    @Test("A version visible only in a code field is a temporary exact spelling")
+    func codeField() async {
+        let context = await Context.lookUp(
+            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(field: "Qwen3") })
+        #expect(context.windowWords.spell("qwen 3") == "Qwen3")
+        #expect(context.words.entries.isEmpty)
+    }
+
+    @Test("Code-only field names also get a take-local checker")
+    func codeOnlyLifetime() async {
+        let context = await Context.lookUp(
+            terminal, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(field: "Transcript.clean") })
+        #expect(context.windowWords.entries.isEmpty)
+        #expect(!context.words.entries.isEmpty)
+        #expect(context.hasNearbyNames)
+        let next = await Context.lookUp(terminal, with: ProjectLookup(table: NoProcesses()))
+        #expect(!next.hasNearbyNames)
+    }
+
+    @Test("Field names in code share one take-local checker. Labels stay out of recognition")
     func checkLifetime() async throws {
         let pipeline = Pipeline(speech: HintProbe())
-        let context = await Context.lookUp(notes, with: ProjectLookup(table: NoProcesses()), window: { "OpenWhispr" })
+        let context = await Context.lookUp(
+            terminal, with: ProjectLookup(table: NoProcesses()),
+            nearby: { NearbyText(field: "Transcript.clean", labels: "OpenWhispr") })
         let prepared = await pipeline.prepare(context)
-        _ = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
+        let result = try await pipeline.run(testTone, prepared: prepared, mode: .dictate)
+        #expect(result.outcome == .paste("OpenWhispr"))
         #expect(TakeVocabulary.current == nil)
     }
 
     @Test("The user's spelling wins over window hints")
     func personalSpelling() async {
-        let context = await Context.lookUp(notes, with: ProjectLookup(table: NoProcesses()), window: { "OpenWhispr" })
+        let context = await Context.lookUp(
+            notes, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(labels: "OpenWhispr") })
         let pipeline = Pipeline(speech: FixedSpeech(text: ""), words: WordList(parsing: "open whispr -> My Choice"))
         let words = pipeline.words(for: context)
         #expect(words.spell("open whispr") == "My Choice")
@@ -150,7 +175,7 @@ private final class HintProbe: SpeechToText {
         let scope = try #require(TakeVocabulary.current)
         let same = warmed.withLock { $0 === scope }
         #expect(same)
-        #expect(words.spell("open whispr") == "OpenWhispr")
+        #expect(words.spell("open whispr") == "open whispr")
         return "open whispr"
     }
 }

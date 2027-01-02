@@ -147,19 +147,18 @@ public final class DictationSession {
         log.info(
             "front: \(front?.bundleID ?? "none", privacy: .public) as \(place.rawValue, privacy: .public), password field \(self.privacy.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.privacy.secureInput, privacy: .public)"
         )
-        prepareWords(front)
+        prepareWords(front, source: start.source)
     }
 
-    func prepareWords(_ front: FrontApp?) {
+    func prepareWords(_ front: FrontApp?, source: NearbyText.Source?) {
         let pipeline = speechModels.engine.map { self.pipeline(speech: $0) }
         let lookup = projectLookup
         let log = log
         let skip = privacy.secret || practiceTake != nil
-        let nearby: (@Sendable () -> String?)? = skip ? nil : { @Sendable in NearbyText.read(in: front?.pid) }
-        let window: (@Sendable () -> String?)? = skip ? nil : { @Sendable in NearbyText.window(in: front?.pid) }
+        let nearby: (@Sendable () -> NearbyText?)? = skip ? nil : { @Sendable in source?.read(in: front?.pid) }
         preparedContext = Task.detached {
             let started = ContinuousClock.now
-            let context = await Context.lookUp(front, with: lookup, window: window, nearby: nearby)
+            let context = await Context.lookUp(front, with: lookup, nearby: nearby)
             guard !Task.isCancelled else { return PreparedContext(context) }
             // Also when there's no project: switching back from a terminal changes the list.
             let prepared = await pipeline?.prepare(context) ?? PreparedContext(context)
@@ -281,6 +280,7 @@ public final class DictationSession {
             }
             job.speechID = speechModels.activeID ?? "other"
             let secret = job.privacy.refresh(field: false)
+            if secret { prepared = PreparedContext(Context(frontApp: job.front)) }
             let samples = recording.samples
             let pipeline = pipeline(speech: speech, job: job)
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)

@@ -77,7 +77,8 @@ import Testing
     @Test func contextualWords() async {
         let t3 = FrontApp(name: "T3 Code (Beta)", bundleID: "com.t3tools.t3code")
         let lookup = ProjectLookup(window: { _ in nil })
-        let context = await Context.lookUp(t3, with: lookup, nearby: { "Review ClipboardRestore.swift" })
+        let context = await Context.lookUp(
+            t3, with: lookup, nearby: { NearbyText(field: "Review ClipboardRestore.swift") })
         #expect(context.place == .codeEditor)
         #expect(context.words.entries.contains { $0.written == "ClipboardRestore.swift" })
     }

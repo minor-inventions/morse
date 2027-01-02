@@ -21,7 +21,7 @@ public struct PreparedContext: Sendable {
     fileprivate init(_ context: Context, matcher: NearMisses?) {
         self.context = context
         self.matcher = matcher
-        vocabulary = context.windowWords.entries.isEmpty ? nil : TakeVocabulary()
+        vocabulary = context.hasNearbyNames ? TakeVocabulary() : nil
     }
 }
 
@@ -153,8 +153,11 @@ public struct Pipeline: Sendable {
     /// also the word checker's priority: it keeps the last terms when there are
     /// too many, so a long starter list gives way to the project's and the user's.
     public func words(for context: Context) -> WordList {
-        starter.adding(context.windowWords).filteringAmbiguousPhrases(in: context.place).adding(context.words)
-            .adding(words.load())
+        vocabulary(for: context, window: context.windowWords, personal: words.load())
+    }
+
+    private func vocabulary(for context: Context, window: WordList = .empty, personal: WordList) -> WordList {
+        starter.adding(window).filteringAmbiguousPhrases(in: context.place).adding(context.words).adding(personal)
     }
 
     /// Warms the speech model and indexes `context`'s names while the user is still talking.
@@ -162,7 +165,7 @@ public struct Pipeline: Sendable {
     public func prepare(_ context: Context) async -> PreparedContext {
         let prepared = PreparedContext(context, matcher: matcher(for: context))
         await TakeVocabulary.$current.withValue(prepared.vocabulary) {
-            await speech.prepare(words: words(for: context))
+            await speech.prepare(words: vocabulary(for: context, personal: words.load()))
         }
         return prepared
     }
@@ -206,7 +209,13 @@ public struct Pipeline: Sendable {
 
         let started = ContinuousClock.now
         let context = prepared.context
-        let list = words(for: context)
+        let personal = words.load()
+        let spoken = vocabulary(for: context, personal: personal)
+        // Window labels can change on every take. Only use them for exact spelling so they
+        // cannot steer recognition or force a word-checker rebuild on a quick dictation.
+        let list =
+            context.windowWords.entries.isEmpty
+            ? spoken : vocabulary(for: context, window: context.windowWords, personal: personal)
         // The model listens for the listed words, so it hears "parakeet"
         // rather than "parapet". Then the text stages:
         // the list writes them the user's way ("app model dot swift" →
@@ -217,7 +226,7 @@ public struct Pipeline: Sendable {
         // ("the speech to text protocol" → SpeechToText), then cleanup.
         let said = try await trace.measure("transcribe") {
             try await TakeVocabulary.$current.withValue(prepared.vocabulary) {
-                try await speech.transcribe(samples, words: list)
+                try await speech.transcribe(samples, words: spoken)
             }
         }
         let heard = self.heard(said, place: context.place)

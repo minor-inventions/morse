@@ -33,32 +33,27 @@ pub fn WindowWords.for_front(w: WindowWords, front: Option<Front>) -> Vec<morse.
     []
 }
 
-priv struct WindowRead { child: std.sys.IoChild, address: str, pid: i64 }
+@derive(std.Json)
+priv struct WindowSnapshot { address: str, pid: i64, text: str }
 
-/// Only a PID goes on the command line. A missing accessibility bus or a slow
-/// app just leaves this take with its usual vocabulary.
-priv fn read_window() -> Option<WindowRead> needs { Desktop, std.sys.Env, std.sys.Process } {
-    let .Some(f) = Desktop.active() else { return .None }
-    if f.pid <= 0 { return .None }
+/// The child handles both desktop queries so release and cancel never wait on either.
+priv fn read_window() -> Option<std.sys.IoChild> needs { std.sys.Env, std.sys.Process } {
     let home = std.sys.Env.var("HOME") ?? ""
     let dir = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
     let cmd = std.sys.command("/usr/bin/python3")
-    for arg in ["-I", "-B", "$dir/window.py", "${f.pid}"] { std.sys.arg(mut cmd, arg) }
-    let started: Option<std.sys.IoChild> = try std.sys.spawn_io(cmd, std.sys.SpawnOptions {
+    for arg in ["-I", "-B", "$dir/window.py"] { std.sys.arg(mut cmd, arg) }
+    try std.sys.spawn_io(cmd, std.sys.SpawnOptions {
         stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true
     })
-    let .Some(child) = move started else { return .None }
-    .Some(WindowRead { child: move child, address: f.address.clone(), pid: f.pid })
 }
 
-/// One atomic pipe write, terminated by a newline. Never wait for accessibility at release.
-priv fn finish_window(move reading: Option<WindowRead>) -> WindowWords needs { std.sys.Process } {
-    let .Some(r) = move reading else { return WindowWords {} }
-    let WindowRead { child, address, pid } = move r
+priv fn finish_window(move reading: Option<std.sys.IoChild>) -> WindowWords needs { std.sys.Process } {
+    let .Some(child) = move reading else { return WindowWords {} }
     let bytes = std.bytes.Bytes.new()
     let _ = try child.read_stdout_within(mut bytes, 0)
     child.abort()
     let text = std.text.from_utf8_slice(bytes.view_of()) catch { _ => return WindowWords {} }
     if !text.ends_with("\n") { return WindowWords {} }
-    WindowWords { address, pid, terms: morse.text.window_words(text) }
+    let snapshot = std.json.decode<WindowSnapshot>(text) catch { _ => return WindowWords {} }
+    WindowWords { address: snapshot.address, pid: snapshot.pid, terms: morse.text.window_words(snapshot.text) }
 }

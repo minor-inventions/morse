@@ -114,7 +114,7 @@ priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Ow
     let destination = Desktop.active()
     let origin = if destination is .Some(w) { w.address.clone() } else { "" }
     let code = if destination is .Some(window) { window.takes_code() } else { false }
-    let listen = morse.text.listen_for(my_words(code, hints.for_front(destination)))
+    let listen = morse.text.listen_for(my_words(code))
     let dir = if partial || code || origin.is_empty() || !prefs.cleanup { "" } else { cleaner_dir() }
     scope {
         let heard = fork { dictate(ears, sound, listen, dir)? }

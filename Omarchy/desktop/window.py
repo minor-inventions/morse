@@ -1,6 +1,8 @@
 """One AT-SPI read for dictation. Only the parent process gets the result."""
 
+import json
 import os
+import socket
 import signal
 import sys
 
@@ -23,6 +25,7 @@ def capture(desktop, pid, api):
 
     labels = []
     field = ""
+    found_focus = False
     remaining = 4095  # keep the final newline in the same atomic pipe write
     queue = [active[0]]
     for node in queue:
@@ -39,6 +42,8 @@ def capture(desktop, pid, api):
             or not flags.contains(state.SHOWING)
         ):
             continue
+        if focused and node is not active[0]:
+            found_focus = True
         if flags.contains(state.EDITABLE):
             if focused and node.get_text_iface() is not None:
                 caret = api.Text.get_caret_offset(node)
@@ -53,13 +58,39 @@ def capture(desktop, pid, api):
             remaining -= len(label.encode()) + 1
         queue.extend(children(node, 256 - len(queue)))
 
-    if not active[0].get_state_set().contains(state.ACTIVE):
+    if not found_focus or not active[0].get_state_set().contains(state.ACTIVE):
         return ""
     if field:
         labels.insert(0, field)
     while labels and len("\n".join(labels).encode()) > 4095:
         labels.pop()
     return "\n".join(labels)
+
+
+def active():
+    # This socket can stall. Keep it inside the same disposable helper as AT-SPI.
+    path = os.environ["XDG_RUNTIME_DIR"] + "/hypr/" + os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.connect(path + "/.socket.sock")
+        connection.sendall(b"j/activewindow")
+        with connection.makefile("rb") as stream:
+            window = json.load(stream)
+    return window["address"], window["pid"]
+
+
+def snapshot(front, read):
+    address, pid = front()
+    if not address or pid <= 0:
+        return b""
+    text = read(pid)
+    if not text or front() != (address, pid):
+        return b""
+    while text:
+        record = json.dumps({"address": address, "pid": pid, "text": text}, ensure_ascii=False).encode()
+        if len(record) < 4096:
+            return record + b"\n"
+        text = text[:len(text) * 3 // 4]
+    return b""
 
 
 def main():
@@ -74,17 +105,17 @@ def main():
         desktop = Atspi.get_desktop(0)
         if desktop is None:
             return
-        value = capture(desktop, int(sys.argv[1]), Atspi)
+        value = snapshot(active, lambda pid: capture(desktop, pid, Atspi))
     except GLib.Error:
         # The window or an individual control can disappear mid-read.
         return
     if value:
-        os.write(1, value.encode() + b"\n")
+        os.write(1, value)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (ImportError, ValueError, OSError):
+    except (ImportError, KeyError, TypeError, ValueError, OSError):
         # AT-SPI is optional.
         sys.exit(1)
