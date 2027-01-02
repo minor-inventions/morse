@@ -2,6 +2,7 @@ import Foundation
 import MorseContext
 import MorseCore
 import MorseText
+import Synchronization
 
 /// What the user was looking at when they pressed the key. Read on keypress only.
 public struct Context: Sendable, Equatable {
@@ -14,7 +15,7 @@ public struct Context: Sendable, Equatable {
     public var words: WordList
     package private(set) var hasNearbyNames = false
     /// Exact spelling hints only. Other controls in the window should never drive fuzzy corrections.
-    public private(set) var windowWords: WordList = .empty
+    public internal(set) var windowWords: WordList = .empty
 
     public init(frontApp: FrontApp? = nil, place: Place? = nil, words: WordList = .empty) {
         self.frontApp = frontApp
@@ -79,6 +80,18 @@ extension Context {
                     continuation.resume(returning: context)
                 }
             }
+        }
+    }
+}
+
+/// True for the first caller only, from any thread.
+private final class Once: Sendable {
+    private let claimed = Mutex(false)
+
+    func claim() -> Bool {
+        claimed.withLock { claimed in
+            defer { claimed = true }
+            return !claimed
         }
     }
 }

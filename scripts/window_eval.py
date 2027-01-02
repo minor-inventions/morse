@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -36,7 +37,8 @@ def modes(model):
 def dataset():
     import pyarrow.parquet as pq
 
-    cache = Path.home() / ".cache/morse-window-eval/test.parquet"
+    base = Path.home() / "Library/Caches" if sys.platform == "darwin" else Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    cache = base / "morse-window-eval/test.parquet"
     cache.parent.mkdir(exist_ok=True, parents=True)
     if not cache.exists():
         url = f"{SOURCE}/resolve/{REV}/data/test-00000-of-00001.parquet"
@@ -116,6 +118,14 @@ def changes(row, before, after):
     return int(has and not had), int(had and not has), int(leaked)
 
 
+def coverage(group, key):
+    exposed = sum(bool(t[key]) for _, t in group)
+    hyphens = sum(any("-" in term for term in t[key]) for _, t in group)
+    hits = sum(any(contains(term, r["acoustic_word"]) for term in t[key]) for r, t in group)
+    traps = sum(any(contains(term, r["context_word"]) for term in t[key]) for r, t in group)
+    return exposed, hyphens, hits, traps
+
+
 def score(rows, trials, model):
     from functools import lru_cache
 
@@ -139,18 +149,18 @@ def score(rows, trials, model):
                 (r, result) for r, result in zip(rows, results, strict=True) if name == "all" or r["dataset"] == name
             ]
             n = len(group)
-            exposed = sum(bool(t["terms"]) for _, t in group)
-            boosted = sum(t.get("boosted", False) for _, t in group)
-            hyphens = sum(any("-" in term for term in t["terms"]) for _, t in group)
-            hits = sum(any(contains(term, r["acoustic_word"]) for term in t["terms"]) for r, t in group)
-            traps = sum(any(contains(term, r["context_word"]) for term in t["terms"]) for r, t in group)
+            report.append(f"\n## {name} · {side} · {n} pairs\n")
+            for label, key in [("Dictation", "production"), ("Expanded experiment", "terms")]:
+                exposed, hyphens, hits, traps = coverage(group, key)
+                report.append(
+                    f"- {label} · hints in {exposed} · hyphenated hints in {hyphens} · "
+                    f"spoken term extracted in {hits} · distractor extracted in {traps}"
+                )
+            if "aliases" in modes(model):
+                boosted = sum(t["boosted"] for _, t in group)
+                report.append(f"- Spoken hints · vocabulary list changed in {boosted}")
             report.extend(
                 [
-                    f"\n## {name} · {side} · {n} pairs",
-                    (
-                        f"\nHints in {exposed} · hyphenated hints in {hyphens} · vocabulary list changed in {boosted} · "
-                        f"spoken term extracted in {hits} · distractor extracted in {traps}"
-                    ),
                     "\n| Mode | WER | Edits | Target present | Gained | Lost | New distractor | Better | Worse | Changed | Case only |",
                     "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
                 ]

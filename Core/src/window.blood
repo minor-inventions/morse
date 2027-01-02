@@ -29,6 +29,11 @@ pub fn window_words(text: str, mode: WindowVocabulary = .Packages) -> Vec<Entry>
         let candidate = window_name(token, after_word)
         if token.len() <= 32 && candidate is .Some(entry) {
             record_term(entry, mut terms, mut indices, mut counts)
+        } else if mode != .Previous && token.contains("-") && token.len() <= 32 {
+            // A description like API-first can still contain a standalone name.
+            for name in window_words(token, .Previous) {
+                record_term(name, mut terms, mut indices, mut counts)
+            }
         }
         if mode == .Names && !token.is_empty() {
             after_word = scalar == 32 && is_small(chars[i - 1]) && is_small(scalars(token)[0])

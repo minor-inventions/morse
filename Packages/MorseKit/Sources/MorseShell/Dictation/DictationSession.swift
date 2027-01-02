@@ -50,7 +50,17 @@ public final class DictationSession {
     var expiry: Task<Void, Never>?
     var typedFix: Task<Void, Never>?
     var practiceTake: SetupDraft?
-    var preparedContext: Task<PreparedContext, Never>?
+    private var readingLabels: Task<Void, Never>?
+    private(set) var windowLabels: WordList = .empty
+    var preparedContext: Task<PreparedContext, Never>? {
+        didSet {
+            if preparedContext == nil {
+                readingLabels?.cancel()
+                readingLabels = nil
+                windowLabels = .empty
+            }
+        }
+    }
     static let longestContextWait: Duration = .milliseconds(100)
     static let slowCleanupAfter: Duration = .milliseconds(1500)
     var slowCleanup: Task<Void, Never>?
@@ -155,7 +165,17 @@ public final class DictationSession {
         let lookup = projectLookup
         let log = log
         let skip = privacy.secret || practiceTake != nil
-        let nearby: (@Sendable () -> NearbyText?)? = skip ? nil : { @Sendable in source?.read(in: front?.pid) }
+        // Only the existing code name lookup needs the field before recognition.
+        let code = Place.code.contains(Place(front))
+        let nearby: (@Sendable () -> NearbyText?)? = skip || !code ? nil : { @Sendable in source?.read(in: front?.pid) }
+        if !skip, let source {
+            readingLabels = Task.detached { [weak self] in
+                let field = code ? "" : source.read(in: front?.pid)?.field ?? ""
+                let labels = source.readLabels(in: front?.pid) ?? ""
+                guard !Task.isCancelled else { return }
+                await self?.storeLabels(WordList.window(field + "\n" + labels))
+            }
+        }
         preparedContext = Task.detached {
             let started = ContinuousClock.now
             let context = await Context.lookUp(front, with: lookup, nearby: nearby)
@@ -170,6 +190,11 @@ public final class DictationSession {
             }
             return prepared
         }
+    }
+
+    private func storeLabels(_ labels: WordList) {
+        guard !Task.isCancelled else { return }
+        windowLabels = labels
     }
 
     func micFailed(_ message: String, take: Int) {
@@ -280,7 +305,7 @@ public final class DictationSession {
             }
             job.speechID = speechModels.activeID ?? "other"
             let secret = job.privacy.refresh(field: false)
-            if secret { prepared = PreparedContext(Context(frontApp: job.front)) }
+            prepared = job.spellingContext(prepared)
             let samples = recording.samples
             let pipeline = pipeline(speech: speech, job: job)
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)

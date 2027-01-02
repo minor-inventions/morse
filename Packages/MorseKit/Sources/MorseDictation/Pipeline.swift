@@ -9,7 +9,14 @@ import Synchronization
 /// One recording's context and its prebuilt index of project and nearby names.
 /// The pipeline still reads the user's word lists when it transcribes.
 public struct PreparedContext: Sendable {
-    public let context: Context
+    public private(set) var context: Context
+
+    /// Keep the field's spellings ahead of labels, within the same per-take budget.
+    package mutating func includeLabels(_ labels: WordList) {
+        guard !labels.entries.isEmpty else { return }
+        context.windowWords = WordList(entries: Array(labels.adding(context.windowWords).entries.suffix(24)))
+    }
+
     fileprivate let matcher: NearMisses?
     fileprivate let vocabulary: TakeVocabulary?
 
@@ -30,18 +37,6 @@ private final class Flag: Sendable {
     private let value = Mutex(false)
     func set() { value.withLock { $0 = true } }
     var isSet: Bool { value.withLock { $0 } }
-}
-
-/// True for the first caller only, from any thread.
-final class Once: Sendable {
-    private let claimed = Mutex(false)
-
-    func claim() -> Bool {
-        claimed.withLock { claimed in
-            defer { claimed = true }
-            return !claimed
-        }
-    }
 }
 
 /// What to do with a clip: paste some text, or why not.
@@ -148,12 +143,12 @@ public struct Pipeline: Sendable {
     /// a backup goes out for the slow few only.
     public static let backupAfter: Duration = .seconds(1)
 
-    /// The words a run with `context` will use: the starter list, the context's
+    /// Words for recognition, excluding exact-only window labels: the starter list, the context's
     /// on top, then the user's, so the user's words win clashes. The order is
     /// also the word checker's priority: it keeps the last terms when there are
     /// too many, so a long starter list gives way to the project's and the user's.
     public func words(for context: Context) -> WordList {
-        vocabulary(for: context, window: context.windowWords, personal: words.load())
+        vocabulary(for: context, personal: words.load())
     }
 
     private func vocabulary(for context: Context, window: WordList = .empty, personal: WordList) -> WordList {
@@ -211,11 +206,6 @@ public struct Pipeline: Sendable {
         let context = prepared.context
         let personal = words.load()
         let spoken = vocabulary(for: context, personal: personal)
-        // Window labels can change on every take. Only use them for exact spelling so they
-        // cannot steer recognition or force a word-checker rebuild on a quick dictation.
-        let list =
-            context.windowWords.entries.isEmpty
-            ? spoken : vocabulary(for: context, window: context.windowWords, personal: personal)
         // The model listens for the listed words, so it hears "parakeet"
         // rather than "parapet". Then the text stages:
         // the list writes them the user's way ("app model dot swift" →
@@ -233,7 +223,10 @@ public struct Pipeline: Sendable {
         let allowsEdits = allowInlineEdit && context.place != .terminal
         let inline = allowsEdits ? LocalRevision.trailingRequest(heard) : nil
         let correction = allowsEdits && inline == nil ? FollowUp.trailingCorrection(heard) : nil
-        let spelled = trace.measure("spelling") { list.revise(correction?.draft ?? inline?.draft ?? heard) }
+        let draft = correction?.draft ?? inline?.draft ?? heard
+        let window = context.windowWords.windowSpellings(for: draft)
+        let list = window.entries.isEmpty ? spoken : vocabulary(for: context, window: window, personal: personal)
+        let spelled = trace.measure("spelling") { list.revise(draft) }
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from
         // the context's names only: never the starter list's or the user's.
@@ -281,10 +274,11 @@ public struct Pipeline: Sendable {
             return result
         }
         if case .separateClause = resolution { return done(.paste(text)) }
-        if allowsEdits, context.place == .prose, text == heard, case .unmatched = resolution,
-            let formatted = SpokenFormatting.apply(text)
+        if allowsEdits, context.place == .prose, case .unmatched = resolution,
+            let formatted = SpokenFormatting.apply(heard),
+            text == heard || (!window.entries.isEmpty && spoken.spell(heard) == heard)
         {
-            var result = done(.paste(formatted))
+            var result = done(.paste(text == heard ? formatted : list.spell(formatted)))
             result.beforeCorrection = text
             return result
         }

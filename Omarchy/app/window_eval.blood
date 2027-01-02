@@ -7,6 +7,7 @@ priv struct WindowTrial {
     packages: str
     exact: str
     fuzzy: str
+    production: Vec<str>
     terms: Vec<str>
 }
 
@@ -26,16 +27,18 @@ pub fn window_eval(ears: Ears, list: str) -> u8 needs { std.sys.Fs, std.sys.Env,
         for side in ["help", "trap"] {
             let context = std.sys.Fs.read_text("$path.$side") catch { _ => return 7 }
             let old = my_words(false, morse.text.window_words(context, .Previous))
-            let packages = my_words(false, morse.text.window_words(context))
+            let production = if morse.text.allow_window_spelling(raw) { morse.text.window_words(context) } else { [] }
+            let packages = my_words(false, production)
             let hints = morse.text.window_words(context, .Names)
             let words = my_words(false, hints)
-            let active = hints.filter { h => words.any { w => w.said == h.said && w.written == h.written } }
+            let active = included(hints, words)
             let trial = WindowTrial {
                 baseline: baseline.clone(),
                 previous: morse.text.spell(raw, old).text,
                 packages: morse.text.spell(raw, packages).text,
                 exact: morse.text.spell(raw, words).text,
                 fuzzy: with_guesses(raw, active, words),
+                production: [h.written.clone() for h in included(production, packages)],
                 terms: [h.written.clone() for h in active]
             }
             let line = "${std.json.encode(trial)}\n"
@@ -43,6 +46,19 @@ pub fn window_eval(ears: Ears, list: str) -> u8 needs { std.sys.Fs, std.sys.Env,
         }
     }
     0
+}
+
+priv fn included(hints: [morse.text.Entry], words: [morse.text.Entry]) -> Vec<morse.text.Entry> {
+    let active: Vec<morse.text.Entry> = []
+    for hint in hints {
+        for word in words {
+            if word.said == hint.said && word.written == hint.written {
+                active.push(hint.clone())
+                break
+            }
+        }
+    }
+    active
 }
 
 priv fn with_guesses(raw: str, hints: [morse.text.Entry], words: [morse.text.Entry]) -> str {

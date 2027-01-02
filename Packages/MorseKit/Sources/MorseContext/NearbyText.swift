@@ -11,27 +11,34 @@ public struct NearbyText: Sendable {
         self.labels = labels
     }
 
-    /// AX references are immutable handles. Only the lookup task reads through this one.
+    // @unchecked: AXUIElement is an immutable handle. Each reader checks focus before and after reading.
     package struct Source: @unchecked Sendable {
         let element: AXUIElement
 
-        package func read(in pid: Int32?) -> NearbyText? {
+        private func focused(in pid: Int32?) -> AXUIElement? {
             var owner: pid_t = 0
             guard let pid, pid > 0, !Task.isCancelled, let field = FocusedField.current(),
                 CFEqual(element, field), AXUIElementGetPid(field, &owner) == .success, owner == pid,
-                ScreenReader.kind(of: field)?.secure == false,
-                let root = ScreenReader.element(field, kAXWindowAttribute)
+                ScreenReader.kind(of: field)?.secure == false
             else { return nil }
-            let text = NearbyText.aroundCursor(field) ?? ""
-            guard !Task.isCancelled, let current = FocusedField.current(), CFEqual(field, current),
-                ScreenReader.kind(of: current)?.secure == false
+            return field
+        }
+
+        package func read(in pid: Int32?) -> NearbyText? {
+            guard let field = focused(in: pid), let text = NearbyText.aroundCursor(field),
+                focused(in: pid) != nil
+            else { return nil }
+            return NearbyText(field: text)
+        }
+
+        package func readLabels(in pid: Int32?) -> String? {
+            guard let field = focused(in: pid), let root = ScreenReader.element(field, kAXWindowAttribute)
             else { return nil }
             let labels = NearbyText.labels(in: root)
-            guard !Task.isCancelled, let end = FocusedField.current(), CFEqual(field, end),
-                ScreenReader.kind(of: end)?.secure == false,
+            guard let end = focused(in: pid),
                 let window = ScreenReader.element(end, kAXWindowAttribute), CFEqual(root, window)
             else { return nil }
-            return NearbyText(field: text, labels: labels)
+            return labels
         }
     }
 

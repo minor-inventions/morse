@@ -200,3 +200,15 @@ test "ambiguous title case stays out of regular window spelling" {
     let hints = window_words("about Isis and Statutory rules, use react-query")
     assert spell("ISIS and statutory rules in react query", hints).text == "ISIS and statutory rules in react-query"
 }
+
+test "window spellings yield to spoken and written flags" {
+    for text in ["dash dash json", "Dash, dash JSON", "--json", "run --json", "run -v"] {
+        assert !allow_window_spelling(text)
+    }
+    assert allow_window_spelling("install react-query with the dashboard")
+}
+
+test "hyphenated descriptions preserve technical names without accepting flags" {
+    let hints = window_words("API-first OpenWhispr-based GPT-4o-mini foo-Qwen3 --react-query")
+    assert spell("api open whispr gpt 4 o qwen 3 react query", hints).text == "API OpenWhispr GPT-4o Qwen3 react query"
+}

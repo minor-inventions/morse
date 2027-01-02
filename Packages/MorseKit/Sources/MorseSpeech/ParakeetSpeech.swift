@@ -25,6 +25,7 @@ public actor ParakeetSpeech: SpeechToText {
     private let ctcModels: CtcModels?
     /// Built for the last word list seen, and rebuilt only when the list changes.
     private let boosting = TakeVocabulary()
+    private var checkerRequired = false
     private static let log = Log.make("speech")
 
     private init(name: String, manager: AsrManager, decoderLayers: Int, ctcModels: CtcModels?) {
@@ -191,6 +192,7 @@ public actor ParakeetSpeech: SpeechToText {
     /// A benchmark must not record a partial model download as the normal configuration.
     func requireChecker(for words: WordList) async throws {
         guard await check(for: words) != nil else { throw Unsupported(model: "the word checker") }
+        checkerRequired = true
     }
 
     public func transcribe(_ samples: [Float]) async throws -> String {
@@ -205,7 +207,9 @@ public actor ParakeetSpeech: SpeechToText {
 
         // The preflight is a text check: the word checker only runs when
         // something Parakeet wrote looks like a listed word.
-        if let check = await check(for: words), let timings = result.tokenTimings, !timings.isEmpty,
+        let checker = await check(for: words)
+        if checkerRequired && checker == nil { throw Unsupported(model: "the word checker") }
+        if let check = checker, let timings = result.tokenTimings, !timings.isEmpty,
             let corrected = await check.corrected(text: text, tokenTimings: timings, audio: audio),
             Self.keepsMatches(from: text, in: corrected, words: words)
         {

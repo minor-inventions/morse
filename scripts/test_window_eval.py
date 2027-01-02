@@ -1,6 +1,6 @@
 import unittest
 
-from window_eval import changes, contains, modes, paired
+from window_eval import changes, contains, coverage, modes, paired
 
 
 class WindowScores(unittest.TestCase):
@@ -8,6 +8,12 @@ class WindowScores(unittest.TestCase):
         self.assertNotIn("aliases", modes("cohere-nano"))
         self.assertIn("aliases", modes("parakeet-ultra"))
         self.assertIn("combined", modes("tinyasr"))
+
+    def test_production_and_experimental_coverage_are_independent(self):
+        row = {"acoustic_word": "Qdrant", "context_word": "Quaint"}
+        trial = {"production": ["react-query"], "terms": ["Qdrant", "Quaint"]}
+        self.assertEqual(coverage([(row, trial)], "production"), (1, 1, 0, 0))
+        self.assertEqual(coverage([(row, trial)], "terms"), (1, 0, 1, 1))
 
     def test_whole_tokens_and_apostrophes(self):
         self.assertTrue(contains("We're ready.", "we’re"))

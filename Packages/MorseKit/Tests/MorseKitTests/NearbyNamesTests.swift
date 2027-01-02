@@ -20,6 +20,40 @@ private let screen = """
     """
 
 @Suite struct NearbyNamesTests {
+    @Test("Explicit flags keep their spelling even when JSON is visible", arguments: ["dash dash json", "--json"])
+    func flagWithHints(_ input: String) async throws {
+        let lookup = ProjectLookup(table: NoProcesses())
+        let pipeline = Pipeline(speech: FixedSpeech(text: input), starter: .starter)
+        for label in ["", "JSON"] {
+            let context = await Context.lookUp(terminal, with: lookup, nearby: { NearbyText(labels: label) })
+            let result = try await pipeline.run(testTone, context: context, mode: .dictate)
+            #expect(result.outcome == .paste("--json"))
+        }
+    }
+
+    @Test("Window spelling preserves a spoken question and its undo draft")
+    func questionWithHints() async throws {
+        let input = "Can we use react query? Question mark."
+        let pipeline = Pipeline(speech: FixedSpeech(text: input), starter: .starter)
+        let context = await Context.lookUp(
+            notes, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(labels: "react-query") })
+        let result = try await pipeline.run(
+            testTone, prepared: PreparedContext(context), mode: .dictate, allowInlineEdit: true)
+        #expect(result.outcome == .paste("Can we use react-query?"))
+        #expect(result.beforeCorrection == "Can we use react-query? Question mark.")
+        #expect(!pipeline.words(for: context).entries.contains { $0.written == "react-query" })
+    }
+
+    @Test("A personal spelling still wins when window text collides with it")
+    func userBeatsLabel() async throws {
+        let context = await Context.lookUp(
+            notes, with: ProjectLookup(table: NoProcesses()), nearby: { NearbyText(labels: "react-query") })
+        let pipeline = Pipeline(
+            speech: FixedSpeech(text: "react query"), words: WordList(parsing: "react query -> My Tool"))
+        let result = try await pipeline.run(testTone, context: context, mode: .dictate)
+        #expect(result.outcome == .paste("My Tool"))
+    }
+
     @Test("Code names on screen are found; ordinary words, sentences and abbreviations aren't")
     func names() {
         let found = Set(NearbyNames.names(in: screen))

@@ -58,6 +58,11 @@ public struct WordList: Hashable, Sendable {
         WordList(entries: read(text, source: .window))
     }
 
+    package func windowSpellings(for text: String) -> WordList {
+        guard !entries.isEmpty else { return .empty }
+        return Core.with(text) { morse_text_allow_window_spelling($0, $1) == 1 } ? self : .empty
+    }
+
     package static func previousWindow(_ text: String) -> WordList {
         WordList(entries: read(text, source: .previous))
     }

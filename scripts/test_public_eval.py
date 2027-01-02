@@ -33,6 +33,28 @@ class ExactValues(unittest.TestCase):
             developer_scores(rows, {})
 
 
+class EvaluationKey(unittest.TestCase):
+    def test_linux_all_uses_the_pinned_nano_baseline(self):
+        import hashlib
+        import os
+        from unittest.mock import patch
+        from public_eval import evaluation_key
+
+        with tempfile.TemporaryDirectory() as tmp:
+            model = Path(tmp) / "weights"
+            model.write_bytes(b"nano")
+            pin = hashlib.sha256(model.read_bytes()).hexdigest()
+            with (
+                patch.dict(os.environ, MORSE_MODEL=str(model)),
+                patch.object(Path, "read_text", return_value=f"sum={pin}"),
+                patch("public_eval.subprocess.check_output", side_effect=["abc", b"", b""] * 3),
+            ):
+                self.assertEqual(evaluation_key(False, "all"), evaluation_key(False, "cohere-nano"))
+                model.write_bytes(b"other")
+                with self.assertRaisesRegex(ValueError, "pinned Cohere"):
+                    evaluation_key(False, "all")
+
+
 class MeetingTracks(unittest.TestCase):
     def test_separates_mic_from_call_and_rejects_unparsed_output(self):
         from public_eval import track_lines

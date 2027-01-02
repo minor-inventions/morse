@@ -71,6 +71,23 @@ import Testing
         #expect(session.cleanupForTake(job) == nil)
     }
 
+    @Test("Practice and a late password check discard prepared spelling hints")
+    func discardHints() async throws {
+        let session = session()
+        let context = await Context.lookUp(
+            nil, with: session.projectLookup, nearby: { NearbyText(labels: "react-query") })
+        let prepared = PreparedContext(context)
+        let job = try release(session)
+        #expect(job.spellingContext(prepared).context.windowWords.spell("react query") == "react-query")
+        _ = job.privacy.check(current: nil, passwordField: true) { _ in false }
+        #expect(job.spellingContext(prepared).context.windowWords.entries.isEmpty)
+        session.takes.remove(job.id)
+        session.privacy = TakePrivacy(front: nil)
+        session.practiceTake = SetupDraft()
+        let practice = try release(session)
+        #expect(practice.spellingContext(prepared).context.windowWords.entries.isEmpty)
+    }
+
     @Test("Replacing a credential after release withholds the transcript even at the same destination")
     func credential() throws {
         let session = session()

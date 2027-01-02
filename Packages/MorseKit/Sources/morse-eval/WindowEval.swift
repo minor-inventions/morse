@@ -6,7 +6,7 @@ import MorseText
 
 private struct WindowTrial: Encodable {
     let baseline, previous, packages, exact, fuzzy, aliases, combined: String
-    let terms: [String]
+    let production, terms: [String]
     let boosted: Bool
 }
 
@@ -31,7 +31,8 @@ func windowEval(_ list: String?, model: String) async throws {
         for side in ["help", "trap"] {
             let context = try String(contentsOfFile: "\(path).\(side)", encoding: .utf8)
             let old = WordList.starter.adding(.previousWindow(context)).filteringAmbiguousPhrases(in: .prose)
-            let packages = base.adding(WordList.window(context).filteringAmbiguousPhrases(in: .prose))
+            let production = WordList.window(context).filteringAmbiguousPhrases(in: .prose).windowSpellings(for: raw)
+            let packages = base.adding(production)
             let hints = WordList.expandedWindow(context).filteringAmbiguousPhrases(in: .prose)
             let words = base.adding(hints)
             let boosted = speaking && model != "cohere-nano" && ParakeetSpeech.boostTerms(for: words) != plain
@@ -41,7 +42,7 @@ func windowEval(_ list: String?, model: String) async throws {
                 exact: words.spell(raw),
                 fuzzy: hints.guesses(in: raw).adding(words).spell(raw), aliases: words.spell(other),
                 combined: hints.guesses(in: other).adding(words).spell(other),
-                terms: hints.entries.map(\.written), boosted: boosted)
+                production: production.entries.map(\.written), terms: hints.entries.map(\.written), boosted: boosted)
             print(String(decoding: try encoder.encode(trial), as: UTF8.self))
         }
     }

@@ -166,7 +166,10 @@ priv fn deliver(cancelled: () -> bool, hold: () -> (), move w: Written, mut owed
     needs { std.sys.Fs, std.sys.Env, std.sys.Clock, Desktop } {
     let front = Desktop.active()
     let code = if front is .Some(window) { window.takes_code() } else { false }
-    let text = morse.text.spell(w.take.for_window(w.origin, front), my_words(code, w.hints.for_front(front))).text
+    let raw = w.take.for_window(w.origin, front)
+    let hints = w.hints.for_front(front)
+    let words = if !hints.is_empty() && morse.text.allow_window_spelling(raw) { my_words(code, hints) } else { my_words(code) }
+    let text = morse.text.spell(raw, words).text
     let landing = morse.land.Landing {}
     let steps: Vec<morse.land.Command> = [.Look]
     let looked = false
