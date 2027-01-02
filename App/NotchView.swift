@@ -41,10 +41,13 @@ struct NotchView: View {
             ZStack(alignment: .top) {
                 if case .meeting(let meet) = face, meet.opened, case .recording = meet.state {
                     RecordingStatus(meet: meet, model: model)
-                        .frame(height: Look.Space.x20)
-                        .offset(x: -(camera.width + NotchForm.recordingSide) / 2 + Look.Space.x4, y: middle)
-                    MeetingCompanion(meet: meet, model: model, height: 16, dressed: true)
-                        .offset(x: form.width / 2 - Look.Space.x32, y: middle + Look.Space.x2)
+                        .offset(
+                            x: -(camera.width + NotchForm.recordingSide) / 2, y: (camera.height - Look.Space.x24) / 2)
+                    HStack(spacing: Look.Space.x6) {
+                        MeetRow(meet: meet, model: model, inNotch: true)
+                        MeetingCompanion(meet: meet, model: model, height: 14, dressed: true)
+                    }
+                    .offset(x: (camera.width + NotchForm.recordingSide) / 2, y: (camera.height - 28) / 2)
                 } else {
                     NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
                         // Its own fades end here, so the dot slides with the strip and the face.
@@ -277,7 +280,7 @@ private struct NotchMark: View {
             dots.litInk(shape == .dot ? .still : .alive, else: Look.capsuleInk)
                 .opacity(badge == nil && !waiting && recording == nil ? 1 : 0)
             Circle().fill(Look.waitingDot).frame(width: Look.dotSize, height: Look.dotSize).opacity(waiting ? 1 : 0)
-            RecordingDot(voice: recording ?? .heard).opacity(recording == nil ? 0 : 1)
+            RecordingDot().opacity(recording == nil ? 0 : 1)
             if let badge {
                 PillBadge(badge: badge).transition(.scale(scale: 0.5).combined(with: .opacity))
             }

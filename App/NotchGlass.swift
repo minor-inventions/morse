@@ -20,7 +20,7 @@ nonisolated struct NotchForm: Equatable, Sendable {
 
     /// Room each side of the housing for the bars and the face.
     static let side = PillHousing.side
-    static let recordingSide: CGFloat = 96
+    static let recordingSide: CGFloat = 104
     static let cardWidth: CGFloat = 414
     /// Between the camera and what's written below it.
     static let gap: CGFloat = 2
@@ -81,7 +81,14 @@ nonisolated struct NotchForm: Equatable, Sendable {
         case .meeting(let meet):
             switch meet.state {
             case .recording:
-                self = words(housing.rect.width + 2 * Self.recordingSide, Self.controls)
+                let width = housing.rect.width + 2 * Self.recordingSide
+                if meet.panel == .compact {
+                    self.init(
+                        width: width, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
+                        shoulder: housing.shoulder)
+                } else {
+                    self = words(width, meet.panel == .confirm ? 46 : 96)
+                }
             case .writing, .starting:
                 self = words(max(strip, 264), Self.controls)
             case .offer, .ready, .failed:

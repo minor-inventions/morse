@@ -60,9 +60,16 @@ final class MeetingDesk {
         notes.quickNote()
     }
 
+    private func refreshControls() {
+        guard case .recording = shown?.state else { return }
+        shown?.quick = editor == .quick
+        shown?.opened = true
+        model?.showPill()
+    }
+
     private func positionNotes() {
         guard let pill = model?.pill else { return }
-        notepad.update(notes, anchor: pill.meetingAnchor, atTop: pill.atTop)
+        notepad.update(notes, anchor: pill.meetingAnchor)
     }
 
     private func confirm(_ value: Pill.Meet.Feedback) {
@@ -76,8 +83,7 @@ final class MeetingDesk {
             try? await Task.sleep(for: .seconds(2))
             guard let self, !Task.isCancelled else { return }
             shown?.feedback = nil
-            shown?.opened = closing != nil || editor == .quick
-            model?.showPill()
+            refreshControls()
         }
     }
 
@@ -90,6 +96,7 @@ final class MeetingDesk {
     /// The pill or the notch shows meeting notes from now on.
     func show(in model: AppModel) {
         self.model = model
+        model.pill.model.meetingNotes = notes
         model.pill.model.meet = { [weak self] in self?.act($0) }
         guard AppDefaults.launch.acceptsInput else { return }
         model.pill.onPlace = { [weak self] in
@@ -105,11 +112,19 @@ final class MeetingDesk {
         switch action {
         case .take: Task { await notes.record() }
         case .decline: notes.dismissOffer()
-        case .stop: notes.stop()
+        case .stop, .cancelStop:
+            shown?.stopping = action == .stop
+            refreshControls()
+        case .confirmStop:
+            guard shown?.stopping == true else { return }
+            notes.stop()
         case .highlight: highlight()
-        case .quickNote: quickNote()
+        case .quickNote:
+            if notes.highlightEditor == .quick { notes.hideNotes() } else { quickNote() }
         case .addNote: notes.startNote()
-        case .endNote: notes.endNote()
+        case .endNote:
+            notes.endNote()
+            if notes.highlightEditor == .quick && notes.highlightDraft.isEmpty { notes.hideNotes() }
         case .dismiss: dismiss()
         case .open:
             notes.shown = notes.notice?.meeting
@@ -138,11 +153,7 @@ final class MeetingDesk {
         update(state)
         if changed || editor != next {
             editor = next
-            if case .recording = state {
-                let open = closing != nil || next == .quick || shown?.feedback != nil
-                shown?.opened = open
-            }
-            model?.showPill()
+            refreshControls()
             positionNotes()
         }
     }
@@ -156,13 +167,16 @@ final class MeetingDesk {
             closing = nil
         }
         shown = state.map { Pill.Meet($0, opened: opens, continuing: shown) }
-        if opens, let shown {
+        if case .recording = state {
+            shown?.quick = editor == .quick
+            shown?.opened = true
+        }
+        if opens, let shown, !shown.isRecording {
             closing = Task { [weak self] in
                 try? await Task.sleep(for: shown.opensFor)
                 guard let self, !Task.isCancelled else { return }
                 closing = nil
-                let open = editor == .quick || self.shown?.feedback != nil
-                self.shown?.opened = open
+                self.shown?.opened = false
                 model?.showPill()
             }
         }

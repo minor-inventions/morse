@@ -55,16 +55,13 @@
                 var sample = launch
                 sample.seconds = 25
                 notes.previewEditor(sample)
-                for expanded in [false, true] {
-                    notes.quickNote()
-                    if !expanded { notes.highlightDraft = "Ask Sam about the launch email." }
-                    editor.update(notes, anchor: window.frame, atTop: false)
-                    if let panel = editor.previewWindow {
-                        await shot(panel, "meetings-" + (expanded ? "notepad" : "quick-note") + name, folder)
-                    }
-                }
+                notes.quickNote()
+                notes.highlightDraft = "Ask Sam about the launch email."
+                notes.expandNotes()
+                editor.update(notes, anchor: window.frame)
+                if let panel = editor.previewWindow { await shot(panel, "meetings-notepad\(name)", folder) }
                 notes.previewEditor(nil)
-                editor.update(notes, anchor: window.frame, atTop: false)
+                editor.update(notes, anchor: window.frame)
                 await shootMeets(name, folder)
             }
             Look.snapshotLook(contrast: false, dark: nil)
@@ -119,11 +116,26 @@
             top.atTop = true
             let notch = NotchPanel(model: top, onPointer: {})
             defer { notch.hide(now: true) }
+            let notes = model.meetings.notes
+            notes.previewEditor(
+                Self.launch([Person(name: "Alex Kim"), Person(name: "Priya Shah"), Person(name: "Sam Lee")]))
+            notes.quickNote()
+            notes.highlightDraft = "Ask Sam about the launch"
+            top.meetingNotes = notes
+            model.pill.model.meetingNotes = notes
+            defer { notes.previewEditor(nil) }
             var faces = states.flatMap { label, state in
                 [(label, Pill.Meet(state, opened: true)), (label + "-small", Pill.Meet(state, opened: false))]
             }
             faces.append(
                 ("highlight", .init(.recording(since: since, .muted), opened: true, feedback: .highlighted(0.9))))
+            var quick = Pill.Meet(.recording(since: since, .heard), opened: true)
+            quick.quick = true
+            faces.append(("quick-note", quick))
+            quick = .init(.recording(since: since, .muted), opened: true, continuing: quick)
+            faces.append(("voice-ready", quick))
+            quick.stopping = true
+            faces.append(("confirm-stop", quick))
             for (name, meet) in faces {
                 let pill = Pill.meeting(meet)
                 await shot(model.snapshotPill(pill, level: 0), "meetings-pill-\(name)\(look)", folder)

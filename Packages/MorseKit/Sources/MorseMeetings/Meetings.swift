@@ -42,6 +42,7 @@ public final class Meetings {
     public private(set) var muted = false
     /// The user pressed the button to say a note to themselves.
     public private(set) var noting = false
+    public var voiceStart: Double? { noting ? recording?.timeline.notes?.last?.start : nil }
     /// The meeting being written up.
     public internal(set) var writing: Meeting.ID?
     /// How the call that just ended is coming along, until the user has seen it or another call starts.

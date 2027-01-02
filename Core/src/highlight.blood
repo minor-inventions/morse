@@ -125,3 +125,25 @@ pub fn c_highlight(kind: u32, now: u64, mut s: [u64]) -> u64 {
         .Mark { at, strength } | .Emphasize { at, strength } => { s[5] = at; s[6] = strength; 2 }
     }
 }
+
+namespace morse.highlight
+
+@derive(Copy, Eq)
+pub enum Panel { Compact, Typing, Ready, Speaking, Confirm }
+
+/// Confirmation covers the editor without changing its draft or ending a voice note.
+pub fn panel(stopping: bool, quick: bool, speaking: bool, can_voice: bool) -> Panel {
+    if stopping { return .Confirm }
+    if speaking { return .Speaking }
+    if !quick { return .Compact }
+    if can_voice { .Ready } else { .Typing }
+}
+
+namespace morse.cabi
+
+@export("morse_text_highlight_panel")
+pub fn c_highlight_panel(stopping: u32, quick: u32, speaking: u32, can_voice: u32) -> u32 {
+    match morse.highlight.panel(stopping != 0, quick != 0, speaking != 0, can_voice != 0) {
+        .Compact => 0, .Typing => 1, .Ready => 2, .Speaking => 3, .Confirm => 4,
+    }
+}

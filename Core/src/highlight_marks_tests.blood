@@ -51,3 +51,12 @@ test "Morse glances, widens his eyes on quick repeats and nods once after the pa
     assert reaction(1000, REACTION_MS, false, nod) == Reaction {}
     assert reaction(250, 0, false, many) == Reaction {}
 }
+
+test "the recording toolbar gives stop priority without losing the editor or voice state" {
+    assert panel(false, false, false, true) == .Compact
+    assert panel(false, true, false, false) == .Typing
+    assert panel(false, true, false, true) == .Ready
+    assert panel(false, true, true, true) == .Speaking
+    assert panel(false, false, true, false) == .Speaking
+    assert panel(true, true, true, true) == .Confirm
+}

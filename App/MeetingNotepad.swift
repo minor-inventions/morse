@@ -1,9 +1,9 @@
 import AppKit
 import MorseMeetings
+import MorseShell
 import SwiftUI
 
-/// The pill and notch never take keyboard focus. Only this editor borrows it, without
-/// activating Morse or switching Spaces. Ordering it out returns focus to the call.
+/// The detached notepad remembers its position for the duration of this call.
 @MainActor
 final class MeetingNotepad {
     private final class Panel: NSPanel {
@@ -17,28 +17,22 @@ final class MeetingNotepad {
     #if DEBUG
         var previewWindow: NSWindow? { panel }
     #endif
-    private var expanded = false
     private var padFrame: CGRect?
     private var meeting: Meeting.ID?
 
-    func update(_ notes: Meetings, anchor: CGRect, atTop: Bool) {
+    func update(_ notes: Meetings, anchor: CGRect) {
         let id = notes.recording?.id
         if meeting != id {
             close()
             meeting = id
             padFrame = nil
         }
-        guard id != nil, notes.highlightEditor != .closed else { return close() }
-
-        let wide = notes.highlightEditor == .pad
-        let opening = panel == nil || expanded != wide
+        guard id != nil, notes.highlightEditor == .pad else { return close() }
+        let opening = panel == nil
         if panel == nil { panel = makePanel(notes) }
         guard let panel else { return }
-        if expanded { padFrame = panel.frame }
-        expanded = wide
-        panel.appearance = wide ? nil : NSAppearance(named: .darkAqua)
-        panel.title = wide ? "Private notes" : "Quick note"
-        let frame = position(anchor, atTop: atTop)
+        if !opening { padFrame = panel.frame }
+        let frame = position(anchor)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         if opening { focus() }
     }
@@ -52,17 +46,17 @@ final class MeetingNotepad {
 
     private func close() {
         guard let panel else { return }
-        if expanded { padFrame = panel.frame }
+        padFrame = panel.frame
         panel.orderOut(nil)
         panel.field.notes = nil
         panel.contentView = nil
         self.panel = nil
-        expanded = false
     }
 
     private func makePanel(_ notes: Meetings) -> Panel {
         let panel = Panel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.title = "Private notes"
         panel.isReleasedWhenClosed = false
         panel.isRestorable = false
         panel.isOpaque = false
@@ -82,24 +76,21 @@ final class MeetingNotepad {
         return panel
     }
 
-    private func position(_ anchor: CGRect, atTop: Bool) -> CGRect {
+    private func position(_ anchor: CGRect) -> CGRect {
         let screens = NSScreen.screens
         func display(of rect: CGRect) -> NSScreen? {
             screens.first { $0.frame.contains(CGPoint(x: rect.midX, y: rect.midY)) }
         }
-        let saved = expanded ? padFrame.flatMap(display) : nil
+        let saved = padFrame.flatMap(display)
         let screen = saved ?? display(of: anchor) ?? NSScreen.main
         let bounds = screen?.visibleFrame ?? anchor
-        let gap = Look.Space.x8
-        let width = min(expanded ? 320 : 380, bounds.width)
-        let height = min(expanded ? 280 : 94, bounds.height)
+        let width = min(320, bounds.width)
+        let height = min(280, bounds.height)
         let origin: CGPoint
         if let padFrame, saved != nil {
             origin = padFrame.origin
-        } else if expanded {
-            origin = CGPoint(x: bounds.maxX - width - Look.Space.x24, y: bounds.maxY - height - Look.Space.x24)
         } else {
-            origin = CGPoint(x: anchor.midX - width / 2, y: atTop ? anchor.minY - height - gap : anchor.maxY + gap)
+            origin = CGPoint(x: bounds.maxX - width - Look.Space.x24, y: bounds.maxY - height - Look.Space.x24)
         }
         return CGRect(
             x: min(max(origin.x, bounds.minX), bounds.maxX - width),
@@ -112,7 +103,6 @@ private struct NotepadView: View {
     let notes: Meetings
     let field: NoteField
     @Environment(\.colorScheme) private var scheme
-    private var expanded: Bool { notes.highlightEditor == .pad }
     private var highlights: [MeetingHighlight] { notes.recording?.highlights ?? [] }
     private var placeholder: String {
         if let time = notes.draftTime, highlights.contains(where: { $0.time == time }) { return "Add to mark…" }
@@ -122,18 +112,16 @@ private struct NotepadView: View {
     var body: some View {
         VStack(spacing: Look.Space.x8) {
             header
-            if expanded {
-                Hairline()
-                history
-                Hairline()
-            }
+            Hairline()
+            history
+            Hairline()
             entry
         }
         .font(Look.body)
         .padding(.horizontal, Look.Space.x16)
         .padding(.vertical, Look.Space.x12)
-        .foregroundStyle(expanded ? Look.ink : Look.capsuleInk)
-        .background(expanded ? Look.paper : Look.capsule, in: .rect(cornerRadius: Look.Radius.lg))
+        .foregroundStyle(Look.ink)
+        .background(Look.paper, in: .rect(cornerRadius: Look.Radius.lg))
         .overlay {
             RoundedRectangle(cornerRadius: Look.Radius.lg).strokeBorder(Look.rule)
         }
@@ -141,29 +129,19 @@ private struct NotepadView: View {
 
     private var header: some View {
         HStack(spacing: Look.Space.x8) {
-            if expanded {
-                Label("Private notes", systemImage: "lock")
-                    .font(Look.bodyStrong)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
-                    .gesture(WindowDragGesture())
-            } else {
-                Label("Quick note", systemImage: "lock").font(Look.bodyStrong)
-                time
-                Spacer(minLength: 0)
-            }
+            Label("Private notes", systemImage: "lock")
+                .font(Look.bodyStrong)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+                .gesture(WindowDragGesture())
             Button {
-                if expanded { notes.shrinkNotes() } else { notes.expandNotes() }
+                notes.shrinkNotes()
             } label: {
-                Label(
-                    expanded ? "Quick note" : "Expand",
-                    systemImage: expanded
-                        ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
-                )
-                .font(Look.callout)
-                .padding(.horizontal, Look.Space.x8)
-                .frame(height: Look.Row.compact)
-                .background(Look.selected, in: .capsule)
+                Label("Quick note", systemImage: "arrow.down.right.and.arrow.up.left")
+                    .font(Look.callout)
+                    .padding(.horizontal, Look.Space.x8)
+                    .frame(height: Look.Row.compact)
+                    .background(Look.selected, in: .capsule)
             }
             Button {
                 notes.hideNotes()
@@ -231,7 +209,7 @@ private struct NotepadView: View {
 
     private var entry: some View {
         HStack(alignment: .top, spacing: Look.Space.x8) {
-            if expanded { time.padding(.top, Look.Space.x4) }
+            time.padding(.top, Look.Space.x4)
             NoteInput(field: field, draft: notes.highlightDraft)
                 .overlay(alignment: .topLeading) {
                     if notes.highlightDraft.isEmpty {
@@ -241,7 +219,7 @@ private struct NotepadView: View {
                 }
             Button {
                 notes.saveNote()
-                if expanded { field.window?.makeFirstResponder(field) }
+                field.window?.makeFirstResponder(field)
             } label: {
                 Image(systemName: "arrow.up").font(Look.bodyStrong)
                     .foregroundStyle(Look.onAccent)
@@ -253,7 +231,7 @@ private struct NotepadView: View {
             .accessibilityLabel("Save note")
             .help("Save note (Return)")
         }
-        .frame(height: expanded ? Look.titleRow : Look.Row.compact)
+        .frame(height: Look.titleRow)
     }
 }
 
@@ -261,6 +239,27 @@ private struct NotepadView: View {
 /// multi-line notes and lets an input method finish composing before handling Return.
 private final class NoteField: NSTextView {
     weak var notes: Meetings?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let panel = window as? PlaceWindow, !AppDefaults.snapshotting else { return }
+        panel.noteField = self
+        panel.sharingType = .none
+        Task { @MainActor [weak self, weak panel] in
+            guard let self, let panel, panel.noteField === self, self.window === panel, panel.isVisible else { return }
+            panel.makeKey()
+            panel.makeFirstResponder(self)
+        }
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if let panel = window as? PlaceWindow, panel.noteField === self, panel !== newWindow {
+            if panel.isKeyWindow { panel.resignKey() }
+            panel.noteField = nil
+            panel.sharingType = .readOnly
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
 
     override func didChangeText() {
         super.didChangeText()
@@ -291,9 +290,15 @@ private final class NoteField: NSTextView {
 private struct NoteInput: NSViewRepresentable {
     let field: NoteField
     let draft: String
+    var inline: Meetings?
     var type = ScaledType(Look.reading)
 
     func makeNSView(context: Context) -> NSScrollView {
+        if let inline {
+            field.notes = inline
+            field.textColor = .white
+            field.insertionPointColor = .white
+        }
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -317,5 +322,109 @@ private struct NoteInput: NSViewRepresentable {
         let font = type.native()
         if field.font != font { field.font = font }
         if field.string != draft && !field.hasMarkedText() { field.string = draft }
+    }
+}
+
+/// The detail stays inside the recording surface until the user detaches the pad.
+struct MeetingDetail: View {
+    let meet: Pill.Meet
+    let model: PillPanel.Model
+    @State private var field = NoteField(frame: .zero)
+
+    var body: some View {
+        Group {
+            if meet.stopping {
+                HStack(spacing: Look.Space.x8) {
+                    Text("Stop recording?").font(Look.bodyMedium)
+                    Spacer(minLength: 0)
+                    Button("Cancel") { model.meet(.cancelStop) }
+                    Button("Stop") { model.meet(.confirmStop) }
+                        .foregroundStyle(Look.recordingDot)
+                }
+                .font(Look.bodyStrong)
+                .frame(height: 46)
+            } else if meet.panel == .speaking {
+                TimelineView(.periodic(from: .now, by: 1)) { clock in
+                    let elapsed = elapsed(clock.date)
+                    let start = model.meetingNotes?.voiceStart ?? elapsed
+                    HStack(spacing: Look.Space.x12) {
+                        Image(systemName: "waveform").foregroundStyle(Look.recordingDot)
+                        VStack(alignment: .leading, spacing: Look.Space.x4) {
+                            Text("Recording voice note").font(Look.bodyMedium)
+                            Text("Transcribed after the call").font(Look.caption)
+                        }
+                        Spacer(minLength: 0)
+                        Text(Meeting.clock(max(0, elapsed - start))).font(Look.callout, tabular: true)
+                        save("Finish voice note") { model.meet(.endNote) }
+                    }
+                }
+                .frame(height: 80)
+            } else if let notes = model.meetingNotes {
+                editor(notes)
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Look.capsuleInk)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func elapsed(_ date: Date) -> Double {
+        guard case .recording(let since, _) = meet.state else { return 0 }
+        return max(0, date.timeIntervalSince(since))
+    }
+
+    private func editor(_ notes: Meetings) -> some View {
+        let ready = meet.panel == .ready
+        let hint = ready ? "Record a voice note" : "Mute your call to enable voice notes"
+        return VStack(alignment: .leading, spacing: Look.Space.x4) {
+            HStack {
+                Text("Quick note").font(Look.bodyMedium)
+                Text(Meeting.clock(notes.draftTime ?? elapsed(.now))).font(Look.caption, tabular: true)
+                    .opacity(0.72)
+                Spacer()
+                Button {
+                    notes.expandNotes()
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").frame(
+                        width: Look.Space.x24, height: Look.Space.x24)
+                }
+                .accessibilityLabel("Open floating notepad")
+                .help("Open floating notepad")
+            }
+            HStack(spacing: Look.Space.x8) {
+                NoteInput(field: field, draft: notes.highlightDraft, inline: notes)
+                    .overlay(alignment: .topLeading) {
+                        if notes.highlightDraft.isEmpty {
+                            Text("Add a note…").font(Look.reading).opacity(0.6)
+                                .allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
+                Button {
+                    model.meet(.addNote)
+                } label: {
+                    Image(systemName: "waveform").frame(width: Look.Row.compact, height: Look.Row.compact)
+                }
+                .disabled(!ready)
+                .opacity(ready ? 1 : 0.45)
+                .help(hint)
+                .accessibilityLabel(hint)
+                save("Save note") { notes.saveNote() }
+                    .disabled(notes.highlightDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .frame(height: Look.Space.x32)
+            Text(ready ? "Voice note available" : hint).font(Look.caption).opacity(0.78)
+        }
+        .frame(height: 96)
+    }
+
+    private func save(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "checkmark").font(Look.bodyStrong)
+                .foregroundStyle(Look.capsule)
+                .frame(width: Look.Row.compact, height: Look.Row.compact)
+                .background(Look.capsuleInk, in: Circle())
+        }
+        .accessibilityLabel(label)
+        .help(label)
     }
 }

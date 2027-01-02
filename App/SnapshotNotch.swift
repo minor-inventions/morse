@@ -146,16 +146,14 @@
                 ("recording", .heard, nil), ("muted", .muted, nil),
                 ("highlight", .muted, .highlighted(0.9)), ("noting", .note, nil),
             ]
-            // Opening adds one toolbar below the menu bar. Its click area stays put through mute and feedback.
+            // Recording controls share the camera row. Its click area stays put through mute and feedback.
             let extra = NotchForm.recordingSide - NotchForm.side
-            var target = tab.restingArea.insetBy(dx: -extra, dy: 0)
-            target.origin.y -= 50
-            target.size.height += 50
+            let target = tab.restingArea.insetBy(dx: -extra, dy: 0)
             for (name, voice, feedback) in recording {
                 let meet = Pill.Meet(.recording(since: since, voice), opened: true, feedback: feedback)
                 _ = model.stage.show(.meeting(meet), landed: false)
                 await capture(name, on: tab)
-                if panel.clickArea != target {
+                if voice != .note && panel.clickArea != target {
                     Log.make("snapshots").error("snapshot failed for recording notch target")
                 }
             }

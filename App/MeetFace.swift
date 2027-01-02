@@ -9,14 +9,25 @@ struct MeetFace: View {
     let model: PillPanel.Model
 
     var body: some View {
-        HStack(spacing: Look.Space.x8) {
-            if !recordingOpen { mark }
-            if meet.opened { MeetRow(meet: meet, model: model) } else { small }
-            if recordingOpen {
-                MeetingCompanion(meet: meet, model: model, height: 13)
-            } else {
-                PillCompanion(expression: meet.state.expression, reduceOverride: model.reduceOverride)
+        VStack(spacing: 0) {
+            if recordingOpen && meet.panel != .compact {
+                MeetingDetail(meet: meet, model: model)
+                    .frame(width: 286)
+                Divider().overlay(Look.capsuleInk.opacity(0.16))
+                    .frame(width: 286)
             }
+            HStack(spacing: Look.Space.x8) {
+                if recordingOpen {
+                    RecordingStatus(meet: meet, model: model)
+                    MeetRow(meet: meet, model: model)
+                    MeetingCompanion(meet: meet, model: model, height: 13)
+                } else {
+                    mark
+                    if meet.opened { MeetRow(meet: meet, model: model) } else { small }
+                    PillCompanion(expression: meet.state.expression, reduceOverride: model.reduceOverride)
+                }
+            }
+            .frame(height: recordingOpen ? 34 : nil)
         }
         .foregroundStyle(Look.capsuleInk)
         .padding(.horizontal, meet.opened ? Look.Space.x16 : Look.Space.x12)
@@ -37,7 +48,7 @@ struct MeetFace: View {
         switch meet.state {
         case .offer: PillBadge(badge: .question)
         case .starting, .writing: WorkingDots()
-        case .recording(_, let voice): RecordingDot(voice: voice)
+        case .recording: RecordingDot()
         case .ready: PillBadge(badge: .done)
         case .failed: PillBadge(badge: .problem)
         }
@@ -52,28 +63,18 @@ struct MeetFace: View {
     }
 }
 
-/// His dot while a meeting is recorded: red, with a ring, so its shape says so too and it isn't taken for
-/// the orange of a waiting agent. Muted or saying a note, he wears that on the red instead, so where the
-/// user's next words go is always there to see.
+/// The same ring identifies recording, whether or not voice notes are available.
 struct RecordingDot: View {
-    var voice = Pill.Meet.Voice.heard
+    var stopping = false
     @Environment(\.pixelLength) private var pixel
 
     var body: some View {
-        Group {
-            if voice == .heard {
-                Circle().fill(Look.recordingDot).frame(width: Look.dotSize, height: Look.dotSize)
-                    .padding(Look.Space.x2)
-                    .overlay { Circle().strokeBorder(Look.recordingDot, lineWidth: 3 * pixel) }
-            } else {
-                Image(systemName: voice == .muted ? "mic.slash.fill" : "pencil")
-                    .font(.system(size: 10, weight: .bold))  // guard-ok: fits an 18 pt badge
-                    .foregroundStyle(.white)
-                    .frame(width: 18, height: 18)
-                    .background(Look.recordingDot, in: Circle())
-            }
-        }
-        .accessibilityHidden(true)
+        RoundedRectangle(cornerRadius: stopping ? Look.Space.x2 : Look.Space.x4)
+            .fill(Look.recordingDot)
+            .frame(width: Look.dotSize, height: Look.dotSize)
+            .padding(Look.Space.x2)
+            .overlay { Circle().strokeBorder(Look.recordingDot, lineWidth: 3 * pixel) }
+            .accessibilityHidden(true)
     }
 }
 
@@ -124,105 +125,91 @@ private extension Pill.MeetAction {
     }
 }
 
-/// The same controls in the bottom pill and under the camera.
 struct MeetRow: View {
     let meet: Pill.Meet
     let model: PillPanel.Model
     var inNotch = false
 
     var body: some View {
-        HStack(spacing: inNotch ? Look.Space.x8 : Look.Space.x6) {
+        HStack(spacing: inNotch ? Look.Space.x2 : Look.Space.x4) {
             if case .recording = meet.state {
-                if !inNotch { RecordingStatus(meet: meet, model: model) }
+                capture(.highlight)
+                capture(.quickNote)
             } else {
                 Text(verbatim: meet.words).font(Look.bodyMedium).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: inNotch && !meet.actions.isEmpty ? .infinity : nil, alignment: .leading)
-            }
-            ForEach(meet.actions, id: \.self) { action in
-                if action == .stop {
-                    if inNotch {
-                        Spacer(minLength: 0)
-                    } else if case .recording(_, .heard) = meet.state {
-                        // Reserve the voice-note slot so muting never moves Mark or Stop.
-                        Color.clear.frame(width: Look.Space.x32, height: Look.Space.x32)
+                ForEach(meet.actions, id: \.self) { action in
+                    Button {
+                        model.meet(action)
+                    } label: {
+                        Text(action.title).font(Look.bodyMedium).fixedSize()
+                            .litButton(action == meet.primary ? .ready : meet.primary == nil ? .press : .still)
                     }
                 }
-                Button {
-                    model.meet(action)
-                } label: {
-                    label(action).contentShape(Capsule())
-                }
-                .accessibilityLabel(action.spoken)
-                .help(action.spoken)
             }
         }
         .buttonStyle(.plain)
+        .disabled(meet.stopping)
     }
 
-    @ViewBuilder private func label(_ action: Pill.MeetAction) -> some View {
-        switch action {
-        case .highlight:
-            if case .marked = meet.feedback {
-                MeetingMark(meet: meet, model: model)
-            } else {
-                control("bookmark.fill")
+    private func capture(_ action: Pill.MeetAction) -> some View {
+        let mark = action == .highlight
+        let selected = !mark && meet.quick
+        let label = selected ? "Close quick note" : action.spoken
+        let side: CGFloat = inNotch ? 28 : 32
+        return Button {
+            model.meet(action)
+        } label: {
+            ZStack {
+                if mark, case .marked = meet.feedback {
+                    MeetingMark(meet: meet, model: model).scaleEffect(side / 32)
+                } else {
+                    Image(
+                        systemName: mark ? "bookmark.fill" : meet.feedback == .saved ? "checkmark" : "square.and.pencil"
+                    )
+                    .font(Look.bodyMedium)
+                    .frame(width: side, height: side)
+                    .background(Look.capsuleInk.opacity(selected ? 0.17 : 0), in: Circle())
+                }
             }
-        case .quickNote:
-            control(meet.feedback == .saved ? "checkmark.square" : "square.and.pencil")
-        case .addNote: control("waveform")
-        case .endNote: control("checkmark", primary: true)
-        case .stop:
-            icon("stop.fill").foregroundStyle(Look.recordingDot)
-                .background(Circle().fill(Look.capsuleInk.opacity(0.1)))
-        default:
-            Text(action.title).font(Look.bodyMedium).fixedSize()
-                .litButton(action == meet.primary ? .ready : meet.primary == nil ? .press : .still)
+            .frame(width: side, height: side)
+            .contentShape(Rectangle())
         }
-    }
-
-    private func icon(_ name: String) -> some View {
-        Image(systemName: name).font(Look.bodyMedium)
-            .frame(width: Look.Space.x32, height: Look.Space.x32)
-    }
-
-    @ViewBuilder private func control(_ name: String, primary: Bool = false) -> some View {
-        if primary {
-            icon(name).foregroundStyle(Look.capsule).background(Circle().fill(Look.capsuleInk))
-        } else {
-            icon(name).litInk(.press, else: Look.capsuleInk)
-                .litGlass(Look.Space.x16, .press) { Circle().fill(Look.capsuleInk.opacity(0.16)) }
-        }
+        .accessibilityLabel(label)
+        .help(label)
     }
 }
 
-/// The dot stays next to elapsed time. A muted mic or voice note has its own slot.
 struct RecordingStatus: View {
     let meet: Pill.Meet
     let model: PillPanel.Model
+    @State private var hover = false
 
     var body: some View {
-        if case .recording(let since, let voice) = meet.state {
-            Button(action: model.click) {
-                HStack(spacing: Look.Space.x4) {
-                    RecordingDot()
-                    MeetClock(since: since)
-                        .frame(width: 46, alignment: .leading)
-                    Group {
-                        switch voice {
-                        case .heard: Color.clear
-                        case .muted: Image(systemName: "mic.slash.fill")
-                        case .note: Image(systemName: "pencil")
-                        }
+        if case .recording(let since, _) = meet.state {
+            let reveal = hover && !meet.stopping
+            Button {
+                model.meet(.stop)
+            } label: {
+                HStack(spacing: Look.Space.x6) {
+                    RecordingDot(stopping: reveal)
+                    ZStack(alignment: .leading) {
+                        MeetClock(since: since).opacity(reveal ? 0 : 1)
+                        if reveal { Text("Stop").font(Look.callout).foregroundStyle(Look.recordingDot) }
                     }
-                    .font(Look.caption)
-                    .frame(width: Look.Space.x12, height: Look.Space.x16)
+                    .frame(width: 48, alignment: .leading)
                 }
+                .frame(height: Look.Space.x24)
+                .padding(.horizontal, Look.Space.x6)
+                .background(Look.recordingDot.opacity(reveal ? 0.16 : 0), in: Capsule())
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("\(meet.words). Talk to Morse")
-            .accessibilityHint("Talk to Morse")
+            .disabled(meet.stopping)
+            .onHover { hover = $0 }
+            .accessibilityLabel("Stop recording the meeting")
+            .help("Stop recording the meeting")
         }
     }
 }
@@ -255,5 +242,12 @@ extension Pill.Meet.State {
         case .recording(_, .note): .listening
         case .offer, .recording, .failed: .rest
         }
+    }
+}
+
+extension Pill.Meet {
+    var isRecording: Bool {
+        if case .recording = state { return true }
+        return false
     }
 }

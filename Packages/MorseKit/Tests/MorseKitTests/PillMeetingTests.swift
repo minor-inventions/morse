@@ -29,6 +29,24 @@ struct PillMeetingTests {
         #expect(stage.meet?.opened == false)
     }
 
+    @Test func oneToolbarAndInlineNotesSurviveStopCancellation() {
+        let since = Date.now
+        var current = Pill.Meet(.recording(since: since, .heard), opened: true)
+        #expect(current.panel == .compact)
+        current.quick = true
+        #expect(current.panel == .typing)
+        current = .init(.recording(since: since, .muted), opened: true, continuing: current)
+        #expect(current.panel == .ready)
+        current.stopping = true
+        #expect(current.panel == .confirm)
+        current = .init(.recording(since: since, .note), opened: true, continuing: current)
+        #expect(current.panel == .confirm)
+        current.stopping = false
+        #expect(current.panel == .speaking)
+        current = .init(.recording(since: since.addingTimeInterval(100), .heard), opened: true, continuing: current)
+        #expect(current.panel == .compact)
+    }
+
     @Test func onlyTheVoiceNoteNeedsMute() {
         let heard = Pill.Meet(.recording(since: .now, .heard), opened: true)
         let noting = Pill.Meet(.recording(since: .now, .note), opened: true)

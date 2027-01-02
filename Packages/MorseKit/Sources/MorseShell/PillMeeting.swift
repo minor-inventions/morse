@@ -71,6 +71,16 @@ extension Pill {
             }
         }
 
+        public enum Panel: UInt32, Sendable { case compact, typing, ready, speaking, confirm }
+        public var quick = false
+        public var stopping = false
+        public var panel: Panel {
+            guard case .recording(_, let voice) = state else { return .compact }
+            let value = morse_text_highlight_panel(
+                stopping ? 1 : 0, quick ? 1 : 0, voice == .note ? 1 : 0, voice == .muted ? 1 : 0)
+            return Panel(rawValue: value) ?? .compact
+        }
+
         public let state: State
         public var opened: Bool
         public var feedback: Feedback?
@@ -85,6 +95,8 @@ extension Pill {
             self.init(state, opened: opened || previous?.opened == true)
             if case .recording(let since, _) = state, case .recording(let start, _) = previous?.state, since == start {
                 feedback = previous?.feedback
+                stopping = previous?.stopping == true
+                quick = previous?.quick == true
             }
         }
 
@@ -152,13 +164,14 @@ extension Pill {
     }
 
     public enum MeetAction: Hashable, Sendable {
-        case take, decline, stop, highlight, quickNote, addNote, endNote, open, dismiss
+        case take, decline, stop, confirmStop, cancelStop, highlight, quickNote, addNote, endNote, open, dismiss
 
         public var title: String {
             switch self {
             case .take: "Take notes"
             case .decline: "Not now"
-            case .stop: "Stop"
+            case .stop, .confirmStop: "Stop"
+            case .cancelStop: "Cancel"
             case .highlight: "Mark"
             case .quickNote: "Quick note"
             case .addNote: "Voice note"

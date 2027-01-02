@@ -34,6 +34,13 @@ struct NotchWords: View {
                 }
             case .copied(let text, let revision): below { copied(text, revision: revision) }
             case .meeting(let meet) where !meet.opened: EmptyView()
+            case .meeting(let meet) where meet.isRecording:
+                if meet.panel != .compact {
+                    below {
+                        MeetingDetail(meet: meet, model: model)
+                            .padding(.horizontal, Look.Space.x16)
+                    }
+                }
             case .meeting(let meet):
                 below {
                     MeetRow(meet: meet, model: model, inNotch: true)
