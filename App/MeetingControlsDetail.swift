@@ -5,6 +5,8 @@ import SwiftUI
 
 /// The detail stays inside the recording surface until the user detaches the pad.
 struct MeetingControlsDetail: View {
+    nonisolated static let noteHeight: CGFloat = 80
+
     let meet: Pill.Meet
     let model: PillPanel.Model
     @State private var field = NoteField(frame: .zero)
@@ -36,7 +38,7 @@ struct MeetingControlsDetail: View {
                         save("Finish voice note") { model.meet(.endNote) }
                     }
                 }
-                .frame(height: 80)
+                .frame(height: Self.noteHeight)
             } else if let notes = model.meetingNotes {
                 editor(notes)
             }
@@ -53,7 +55,7 @@ struct MeetingControlsDetail: View {
 
     private func editor(_ notes: Meetings) -> some View {
         let ready = meet.panel == .ready
-        let hint = ready ? "Record a voice note" : "Mute your call to enable voice notes"
+        let hint = "Mute your call to record a voice note"
         return VStack(alignment: .leading, spacing: Look.Space.x4) {
             HStack {
                 Text("Quick note").font(Look.bodyMedium)
@@ -77,21 +79,24 @@ struct MeetingControlsDetail: View {
                                 .allowsHitTesting(false).accessibilityHidden(true)
                         }
                     }
-                Button {
-                    model.meet(.addNote)
-                } label: {
-                    Image(systemName: "waveform").frame(width: Look.Row.compact, height: Look.Row.compact)
+                ZStack {
+                    Button {
+                        model.meet(.addNote)
+                    } label: {
+                        Image(systemName: "waveform").frame(width: Look.Row.compact, height: Look.Row.compact)
+                    }
+                    .disabled(!ready)
+                    .accessibilityLabel("Record a voice note")
+                    .accessibilityHint(ready ? "" : hint)
                 }
-                .disabled(!ready)
-                .help(hint)
-                .accessibilityLabel(hint)
+                .contentShape(Rectangle())
+                .help(ready ? "Record a voice note" : hint)
                 save("Save note") { notes.saveNote() }
                     .disabled(notes.highlightDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .frame(height: Look.Space.x32)
-            Text(ready ? "Voice note available" : hint).font(Look.caption).opacity(0.78)
         }
-        .frame(height: 96)
+        .frame(height: Self.noteHeight)
     }
 
     private func save(_ label: String, action: @escaping () -> Void) -> some View {

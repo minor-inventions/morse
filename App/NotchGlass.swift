@@ -87,7 +87,7 @@ nonisolated struct NotchForm: Equatable, Sendable {
                         width: width, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
                         shoulder: housing.shoulder)
                 } else {
-                    self = words(width, meet.panel == .confirm ? 46 : 96)
+                    self = words(width, meet.panel == .confirm ? 46 : MeetingControlsDetail.noteHeight)
                 }
             case .writing, .starting:
                 self = words(max(strip, 264), Self.controls)
