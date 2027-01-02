@@ -118,9 +118,17 @@ test "the timer asks before stopping, cancellation restores text, and mute enabl
             scene.invalidate()
             let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
             let .Some(rect) = scene.rect_of(voice) else { assert false; return }
+            let tip = row.child("quick").child("head").child("voice-tip")
+            assert scene.rect_of(tip) is .None
+            scene.input_with(mut b, .Move { x: rect.x + 10.0, y: rect.y + 12.0 }, draw_highlight_pill, act)
+            let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+            let .Some(chip) = scene.rect_of(tip) else { assert false; return }
+            assert chip.w > 100.0 && chip.h > 12.0 && chip.y + chip.h <= rect.y
+            assert scene.rect_of(voice) == .Some(rect)
             scene.input_with(mut b, .Down { x: rect.x + 10.0, y: rect.y + 12.0 }, draw_highlight_pill, act)
             scene.input_with(mut b, .Up { x: rect.x + 10.0, y: rect.y + 12.0 }, draw_highlight_pill, act)
             assert (b.action is .Voice) == confirmed
+            scene.input_with(mut b, .Move { x: 0.0, y: 0.0 }, draw_highlight_pill, act)
             b.action = .None
         }
         for key in ["cancel", "stop"] {

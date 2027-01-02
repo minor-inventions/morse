@@ -854,7 +854,8 @@ has written one again, the page asks whether to use it for future meetings. Say 
 summaries, and Morse doesn't ask again. **Try again**, on a meeting without a summary, waits for any call still being written up. Meetings from before Morse kept the model's name don't show one.
 
 **While you're muted.** When Morse detects mute in the call, he leaves out what you say.
-Open Quick note on the pill or notch. The waveform lights up when you can record a voice note.
+Open Quick note on the pill or notch. The waveform lights up automatically when Morse detects mute.
+Hover over a dimmed waveform to see what’s needed.
 Click it, speak, then click the checkmark or unmute. Your text draft stays available.
 After transcription the voice note appears beside the mark and under **Your notes**.
 Removing the mark leaves the voice note under **Your notes**. The transcript, summary, **Copy**

@@ -146,7 +146,8 @@ Or start by hand:
    Click the red dot or timer and confirm **Stop** to finish. **Cancel** returns to your draft.
 
    For a voice note, open Quick note. The waveform becomes available when a selected mic
-   is muted in Morse or the call stream reports mute. Click the waveform to start.
+   is muted in Morse or the call stream reports mute. Hover over the waveform for help.
+   Click it to start.
    Click the checkmark to finish. **Mute in the call app too** so people can't hear you.
    Morse transcribes the clip separately after the meeting.
 

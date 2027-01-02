@@ -108,7 +108,7 @@ priv fn recent(mut v: ui.View<BookAction>, b: Book) {
     if b.offset + 30 < b.names.len() { control(mut v, "older", "Older", b.theme, false, .Shelf { offset: b.offset + 30 }) }
 }
 
-priv fn monitor(b: Book) -> str {
+fn monitor(b: Book) -> str {
     if b.chosen.mic.is_empty() { return "" }
     for source in b.sources { if source.id == b.chosen.call { return source.follow.clone() } }
     ""
@@ -603,9 +603,9 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
         let _ = win.present_offscreen(mut scene, frame, false)
         if !win.screenshot("$snapshot/$i.png") { return 3 }
     }
-    for name in ["recording", "hover-stop", "highlight", "mark-single", "mark-burst", "mark-nod", "mark-still", "muted", "noting", "confirm-stop", "quick-note", "voice-ready", "notepad"] {
+    for name in ["recording", "hover-stop", "highlight", "mark-single", "mark-burst", "mark-nod", "mark-still", "muted", "noting", "confirm-stop", "quick-note", "voice-disabled-hover", "voice-ready", "voice-enabled-hover", "notepad"] {
         let pill = name != "notepad"
-        b.muted = name != "recording" && name != "highlight" && name != "quick-note"
+        b.muted = name != "recording" && name != "highlight" && name != "quick-note" && name != "voice-disabled-hover"
         b.live.confirmed = b.muted
         b.live.stopping = name == "confirm-stop"
         b.live.voice_start = b.live.now - 6000
@@ -626,6 +626,12 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
         let panel = ui.Window.open(w, h, "Meeting", .Dark, .Headless { scale: .Scale1x })
         defer panel.close()
         let panel_scene = ui.Scene.open<BookAction>(256, w, h)
+        if name.ends_with("-hover") {
+            let _ = panel_scene.step_host_with(b, mut panel, draw_highlight_pill)
+            let voice = ui.key("meeting").child("quick").child("input").child("voice")
+            let .Some(rect) = panel_scene.rect_of(voice) else { return 3 }
+            panel_scene.input_with(mut b, .Move { x: rect.x + 16.0, y: rect.y + 16.0 }, draw_highlight_pill, act)
+        }
         if name == "hover-stop" {
             let _ = panel_scene.step_host_with(b, mut panel, draw_highlight_pill)
             panel_scene.input_with(mut b, .Move { x: 32.0, y: 22.0 }, draw_highlight_pill, act)

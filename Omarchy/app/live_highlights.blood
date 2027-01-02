@@ -198,7 +198,7 @@ fn note_input(mut v: ui.View<BookAction>, b: Book, field: ui.StyleId, quick: boo
         v.on_key(.Enter, ui.Mods { shift: true }, .Newline)
         v.on_key(.Escape, ui.Mods {}, .Hide)
         if quick {
-            meeting_icon(mut v, "voice", "Record voice note", .Voice, t.ink, t.bg, t.radius, .Voice, b.can_voice() && !live.pending_voice)
+            meeting_icon(mut v, "voice", b.voice_hint(), .Voice, t.ink, t.bg, t.radius, .Voice, b.can_voice() && !live.pending_voice)
             meeting_icon(mut v, "save", "Save note", .Check, t.good, t.bg, t.radius, .SaveNote, !live.draft.trim().is_empty())
         } else { control(mut v, "save", "Save", t, !live.draft.trim().is_empty(), .SaveNote) }
     }

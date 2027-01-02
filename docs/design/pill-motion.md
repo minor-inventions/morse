@@ -211,7 +211,7 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 - During recording the red dot and timer share a button left of the camera. Hover shows Stop.
   Mark, Quick note and Morse sit to the right. Confirmation and Quick note open below the row
   in the notch and above it in the bottom pill. Cancel restores the previous input and draft.
-  The voice control stays inside Quick note, with a hint when unavailable.
+  Quick note has one waveform. It brightens when Morse detects mute. Hover for a tooltip.
 - On both desktops one tap lights the rim of the bookmark. With rapid taps, the bookmark moves
   slightly and Morse looks over, lifts his head and widens his eyes. He nods once as the taps
   stop. Each new tap picks up the current pose. Omarchy draws the gesture in whole pixel steps.

@@ -62,6 +62,9 @@ fn meeting_icon(mut v: ui.View<BookAction>, key: str, label: str, glyph: Meeting
         }
     }
     if enabled { v.on_click(move action); v.describe_click_label(label) }
+    else if glyph == .Voice {
+        v.on_input_masked(ui.InputMask.of(.Move)) { move _e => .Pass }
+    }
     v.describe_label(label)
 }
 
@@ -70,7 +73,7 @@ fn panel_size(panel: morse.highlight.Panel) -> (f32, f32) {
         .Compact => (MEET_W, MEET_H)
         .Confirm => (328.0, 100.0)
         .Speaking => (342.0, 110.0)
-        .Typing | .Ready => (364.0, 168.0)
+        .Typing | .Ready => (364.0, 146.0)
     }
 }
 
@@ -78,6 +81,16 @@ priv fn clock_text(seconds: u64) -> str {
     let tail = seconds % 60
     let zero = if tail < 10 { "0" } else { "" }
     "${seconds / 60}:$zero$tail"
+}
+
+fn Book.voice_hint(b: Book) -> str {
+    if b.chosen.mic.is_empty() { return "Select a mic to record voice notes" }
+    if b.live.pending_voice { return "Starting voice note…" }
+    if b.manual { return "Record voice note · Mute your call too" }
+    if b.can_voice() { return "Record a voice note" }
+    if b.muted { return "Can't confirm call mute" }
+    if monitor(b).is_empty() { return "Mute in the call and in Morse first" }
+    "Mute your call to record a voice note"
 }
 
 priv fn meeting_detail(mut v: ui.View<BookAction>, b: Book, panel: morse.highlight.Panel) {
@@ -101,16 +114,20 @@ priv fn meeting_detail(mut v: ui.View<BookAction>, b: Book, panel: morse.highlig
         let at = if b.live.machine.draft == 0 { b.live.now } else { b.live.machine.draft - 1 }
         v.col("quick", ui.Box { h: .Fill, gap: 4.0, pad: ui.Insets.xy(0.0, 5.0) }) { mut v =>
             v.row("head", ui.Box { align: .Center }) { mut v =>
-                book_text(mut v, "title", "Quick note   ${clock_text(at / 1000)}", t.ink, 13.0)
+                let voice = ui.key("meeting").child("quick").child("input").child("voice")
+                if v.is_hovered(voice) {
+                    let tip = v.style(ui.Style { bg: .Some(t.ink), radius: t.radius, pad: ui.Insets.xy(7.0, 4.0) })
+                    v.space()
+                    v.row("voice-tip", ui.Box { w: .Hug, h: .Hug, style: tip }) { mut v =>
+                        let label = v.style(ui.Style { color: .Some(t.bg), font: ui.Font { size_pt: 12.0, face: ui.FACE_MONO } })
+                        v.text("reason", b.voice_hint(), label)
+                    }
+                } else {
+                    book_text(mut v, "title", "Quick note   ${clock_text(at / 1000)}", t.ink, 13.0)
+                }
                 meeting_icon(mut v, "expand", "Open floating notepad", .Expand, t.ink, t.bg, t.radius, .Expand)
             }
             note_input(mut v, b, field, true)
-            let hint = if b.chosen.mic.is_empty() { "Voice notes need a microphone" }
-                else if panel == .Ready { "Voice ready · Mute in your call app too" }
-                else if b.muted { "Waiting for microphone mute status" }
-                else { "Mute your call and mic for voice notes" }
-            book_text(mut v, "hint", hint, if panel == .Ready { t.accent } else { t.ink.with_alpha(0.8) }, 12.0)
-            v.describe_live_polite()
         }
         v.key(.Escape, ui.Mods {}, .Hide)
     }
