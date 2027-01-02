@@ -6,17 +6,53 @@ priv fn read(path: str) -> str needs { std.sys.Fs } { std.sys.Fs.read_text(path)
 
 /// Yours win over the starter list. `code_only` is its phrases that are English too, one per line:
 /// they count only where code goes.
-pub fn all_words(starter: str, code_only: str, mine: str, code: bool) -> Vec<morse.text.Entry> {
+pub fn all_words(starter: str, code_only: str, mine: str, code: bool, window: [morse.text.Entry] = []) -> Vec<morse.text.Entry> {
     let skip = Set.new<str>()
     if !code { for line in code_only.lines() { skip.insert(line.clone()) } }
-    let shipped = morse.text.read_words(starter).filter { e => !skip.contains(e.said) }
-    morse.text.add_words(shipped, morse.text.read_words(mine))
+    let starter_words = morse.text.read_words(starter)
+    let shared = if window.is_empty() { move starter_words } else { morse.text.add_words(window, starter_words) }
+    morse.text.add_words(shared.filter { e => !skip.contains(e.said) }, morse.text.read_words(mine))
 }
 
 /// The words for a take. A list that can't be read counts as empty.
-pub fn my_words(code: bool) -> Vec<morse.text.Entry> needs { std.sys.Fs, std.sys.Env } {
+pub fn my_words(code: bool, window: [morse.text.Entry] = []) -> Vec<morse.text.Entry> needs { std.sys.Fs, std.sys.Env } {
     let home = std.sys.Env.var("HOME") ?? ""
-    let shipped = std.sys.Env.var("MORSE_HOME") ?? "$home/.local/share/morse"
+    let shipped = app_dir()
     let config = std.sys.Env.var("XDG_CONFIG_HOME") ?? "$home/.config"
-    all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code)
+    all_words(read("$shipped/starter-words.txt"), read("$shipped/starter-code-only.txt"), read("$config/morse/words.txt"), code, window)
+}
+
+pub struct WindowWords {
+    address: str = ""
+    pid: i64 = 0
+    terms: Vec<morse.text.Entry> = []
+}
+
+pub fn WindowWords.for_front(w: WindowWords, front: Option<Front>) -> Vec<morse.text.Entry> {
+    if same_destination(w.address, front) && front is .Some(f) && f.pid == w.pid { return w.terms.clone() }
+    []
+}
+
+@derive(std.Json)
+priv struct WindowSnapshot { address: str, pid: i64, text: str }
+
+/// The child handles both desktop queries so release and cancel never wait on either.
+priv fn read_window() -> Option<std.sys.IoChild> needs { std.sys.Env, std.sys.Process } {
+    let dir = app_dir()
+    let cmd = std.sys.command("/usr/bin/python3")
+    for arg in ["-I", "-B", "$dir/window.py"] { std.sys.arg(mut cmd, arg) }
+    try std.sys.spawn_io(cmd, std.sys.SpawnOptions {
+        stdin: .Null, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true
+    })
+}
+
+priv fn finish_window(move reading: Option<std.sys.IoChild>) -> WindowWords needs { std.sys.Process } {
+    let .Some(child) = move reading else { return WindowWords {} }
+    let bytes = std.bytes.Bytes.new()
+    let _ = try child.read_stdout_within(mut bytes, 0)
+    child.abort()
+    let text = std.text.from_utf8_slice(bytes.view_of()) catch { _ => return WindowWords {} }
+    if !text.ends_with("\n") { return WindowWords {} }
+    let snapshot = std.json.decode<WindowSnapshot>(text) catch { _ => return WindowWords {} }
+    WindowWords { address: snapshot.address, pid: snapshot.pid, terms: morse.text.window_words(snapshot.text) }
 }

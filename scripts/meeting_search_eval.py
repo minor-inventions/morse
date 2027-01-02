@@ -46,6 +46,21 @@ def said(text: str) -> str:
     return re.sub(r"\s+([.,?!'])", r"\1", re.sub(r"\{[^}]*\}|\[[^\]]*\]", "", text)).strip() or "..."
 
 
+def write_meeting(root: Path, index: int, turns: list[str], *, mac: bool) -> Path:
+    """The native command still expects its platform's storage format in a test library."""
+    if mac:
+        folder = root / f"{index:08}-0000-4000-8000-000000000000"
+        folder.mkdir()
+        path = folder / "meeting.json"
+        lines = [{"start": i * APART, "speaker": "Them", "text": text} for i, text in enumerate(turns)]
+        path.write_text(json.dumps({"title": "Meeting", "started": index * 86400, "transcript": lines}))
+    else:
+        path = root / f"2026-{index // 28 + 1:02}-{index % 28 + 1:02} 09.00.00-{index:08}.json"
+        call = "\n".join(f"[{i * APART // 60}:{i * APART % 60:02}.0] {text}" for i, text in enumerate(turns))
+        path.write_text(json.dumps({"call": call, "mic": ""}))
+    return path
+
+
 def search(morse: str, library: Path, question: str) -> list[tuple[int, list[int]]]:
     """The meetings found, best first, each with the turns shown."""
     out = subprocess.run([morse, "search", "--json", "--limit", "5", "--", question], capture_output=True, check=True,
@@ -58,6 +73,11 @@ def main() -> int:
         print(__doc__, file=sys.stderr)
         return 2
     morse, split = str(Path(sys.argv[1]).resolve()), (sys.argv[2:] or ["test"])[0]
+    size, scores = evaluate(morse, split)
+    return report(size, scores, split)
+
+
+def evaluate(morse: str, split: str) -> tuple[int, list]:
     library = meetings(split)
     with tempfile.TemporaryDirectory() as made:
         every = Path(made) / "every"
@@ -65,12 +85,10 @@ def main() -> int:
         questions = []
         for index, (kind, meeting) in enumerate(library):
             turns = [said(turn["content"]) for turn in meeting["meeting_transcripts"]]
-            call = "\n".join(f"[{i * APART // 60}:{i * APART % 60:02}.0] {text}" for i, text in enumerate(turns))
-            name = f"2026-{index // 28 + 1:02}-{index % 28 + 1:02} 09.00.00-{index:08}.json"
             alone = Path(made) / str(index)
             alone.mkdir()
             for folder in (every, alone):
-                (folder / name).write_text(json.dumps({"call": call, "mic": ""}))
+                write_meeting(folder, index, turns, mac=sys.platform == "darwin")
             for asked in meeting["specific_query_list"]:
                 answer = {i for start, end in asked["relevant_text_span"] for i in range(int(start), int(end) + 1)}
                 questions.append((kind, index, asked["query"], answer, len(turns), alone))
@@ -84,7 +102,11 @@ def main() -> int:
         with ThreadPoolExecutor(os.cpu_count()) as pool:
             scores = list(pool.map(score, questions))
 
-    print(f"{len(library)} meetings, {len(questions)} questions ({split})\n")
+    return len(library), scores
+
+
+def report(size: int, scores: list, split: str) -> int:
+    print(f"{size} meetings, {len(scores)} questions ({split})\n")
     print("| Meetings | Questions | Right one first | In the first five | Right lines | Right lines by luck |\n|---|---|---|---|---|---|")
     for kind, label in [*KINDS.items(), ("", "**all**")]:
         rows = [row[1:] for row in scores if kind in ("", row[0])]

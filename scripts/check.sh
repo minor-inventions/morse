@@ -135,6 +135,8 @@ if wants static || wants portable; then
     run shared-rules-test ok "" scripts/shared-rules.py test
     run command ok "" scripts/build-command.sh test
     run omarchy-release ok "" python3 scripts/test-omarchy-release.py
+    run public-eval-tests ok "" python3 scripts/test_public_eval.py
+    run window-eval-tests ok "" python3 scripts/test_window_eval.py
     [[ $(uname -sm) != "Linux x86_64" ]] || run omarchy ok "" Omarchy/build.sh test
 fi
 if wants static || wants mac-static; then

@@ -53,12 +53,12 @@ public enum FocusedField {
     }
 
     @MainActor package static func destination(includeCursor: Bool)
-        -> (focus: Focus, cursor: DictationCursor?, identity: Identity?)
+        -> (focus: Focus, cursor: DictationCursor?, identity: Identity?, source: NearbyText.Source?)
     {
         let (field, error) = focusedElement()
-        guard let field else { return (error == .noValue ? .missing : .unknown, nil, nil) }
+        guard let field else { return (error == .noValue ? .missing : .unknown, nil, nil, nil) }
         let (focus, cursor) = describe(field, includeCursor: includeCursor)
-        return (focus, cursor, Identity(field, focus: focus))
+        return (focus, cursor, Identity(field, focus: focus), NearbyText.Source(element: field))
     }
 
     @MainActor private static func describe(_ field: AXUIElement, includeCursor: Bool) -> (Focus, DictationCursor?) {

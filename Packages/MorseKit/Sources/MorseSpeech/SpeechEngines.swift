@@ -1,4 +1,5 @@
 import Foundation
+import MorseText
 
 /// Picks the engine for a speech model, so the app and `just eval` load any model the
 /// same way and never name a vendor module.
@@ -23,9 +24,14 @@ public enum SpeechEngines {
     }
 
     /// For the tools: what dictation runs when its preference holds `id`, one of `SpeechModel.savedIDs`.
-    public static func load(id: String, boosting: Bool = true) async throws -> any SpeechToText {
+    public static func load(
+        id: String, boosting: Bool = true, requiringCheckerFor words: WordList? = nil
+    ) async throws -> any SpeechToText {
         guard let model = SpeechModel(id: id) else { throw ParakeetSpeech.Unsupported(model: id) }
         let engine = try await load(model, boosting: boosting)
+        if let words, let parakeet = engine as? ParakeetSpeech {
+            try await parakeet.requireChecker(for: words)
+        }
         return UltraMode(savedID: id).map { UltraSpeech(base: engine, mode: $0) } ?? engine
     }
 

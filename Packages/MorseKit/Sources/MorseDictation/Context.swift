@@ -2,6 +2,7 @@ import Foundation
 import MorseContext
 import MorseCore
 import MorseText
+import Synchronization
 
 /// What the user was looking at when they pressed the key. Read on keypress only.
 public struct Context: Sendable, Equatable {
@@ -12,6 +13,9 @@ public struct Context: Sendable, Equatable {
     /// Words from what's in front, like the names in the project Claude Code
     /// is working on. The pipeline's own word sources win where both say the same thing.
     public var words: WordList
+    package private(set) var hasNearbyNames = false
+    /// Exact spelling hints only. Other controls in the window should never drive fuzzy corrections.
+    public internal(set) var windowWords: WordList = .empty
 
     public init(frontApp: FrontApp? = nil, place: Place? = nil, words: WordList = .empty) {
         self.frontApp = frontApp
@@ -21,24 +25,24 @@ public struct Context: Sendable, Equatable {
 }
 
 extension Context {
-    /// What's in front, with the names in its project when it's a terminal
-    /// (Claude Code's folder or a shell's repository) or the Claude app (its Code
-    /// sessions' projects), and the code names around the cursor in a code
-    /// place. `nearby` reads that text (`NearbyText.read`); the caller passes nil
-    /// in a password field or under secure input. Takes up to a project scan,
-    /// so it's started on key down.
+    /// The host supplies no readers on private takes. Read during recording, alongside the project scan.
     public static func lookUp(
-        _ front: FrontApp?, with lookup: ProjectLookup, nearby: (@Sendable () -> String?)? = nil
+        _ front: FrontApp?, with lookup: ProjectLookup,
+        nearby: (@Sendable () -> String?)? = nil
     ) async -> Context {
-        var context = Context(frontApp: front)  // its place, from the bundle ID
+        var context = Context(frontApp: front)
         guard !Task.isCancelled else { return context }
-        // Only where code is typed: in Notes or Mail, Morse doesn't read the field at all.
-        // Read alongside the project scan, so a slow app can't hold up the project's words.
-        let reading = Place.code.contains(context.place) ? nearby : nil
-        async let nearbyText = Task.isCancelled ? nil : reading?().map(NearbyNames.words(in:))
+        let code = Place.code.contains(context.place)
+        async let reading: (WordList, WordList) = {
+            guard !Task.isCancelled, let text = nearby?(), !Task.isCancelled else { return (.empty, .empty) }
+            return (code ? NearbyNames.words(in: text) : .empty, WordList.window(text))
+        }()
         var project: WordList?
         if let front, ProjectLookup.looksUp(front) { project = await lookup.lookUp(front)?.words }
-        context.words = Self.ranked(project: project ?? .empty, nearby: await nearbyText ?? .empty)
+        let (names, hints) = await reading
+        context.hasNearbyNames = !names.entries.isEmpty
+        context.windowWords = hints
+        context.words = Self.ranked(project: project ?? .empty, nearby: names)
         return context
     }
 
@@ -75,6 +79,18 @@ extension Context {
                     continuation.resume(returning: context)
                 }
             }
+        }
+    }
+}
+
+/// True for the first caller only, from any thread.
+private final class Once: Sendable {
+    private let claimed = Mutex(false)
+
+    func claim() -> Bool {
+        claimed.withLock { claimed in
+            defer { claimed = true }
+            return !claimed
         }
     }
 }

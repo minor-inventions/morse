@@ -24,7 +24,9 @@
 </p>
 
 Morse lives in the menu bar. Speak a message, a note or a prompt and Morse pastes
-it where you started. In a code editor, “use effect” becomes `useEffect`. In an
+it where you started. Morse uses names like `OpenWhispr` in the focused window
+as temporary spelling hints, using Accessibility without taking screenshots.
+In a code editor, “use effect” becomes `useEffect`. In an
 email, “use state funds” stays plain English.
 
 **Dictation is free and works offline after setup.** You don’t need an account,
@@ -137,6 +139,7 @@ The SwiftUI app lives in
 meeting notes and search.
 
 [Architecture](docs/development.md#where-things-live) · [Performance measurements](docs/quality/scoreboard.md) ·
+[Public evaluations](docs/development.md#public-evaluations) ·
 [Documentation index](docs/README.md)
 
 ## Contributing

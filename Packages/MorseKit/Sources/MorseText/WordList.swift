@@ -53,9 +53,44 @@ public struct WordList: Hashable, Sendable {
         self.init(entries: Self.read(text))
     }
 
-    private static func read(_ text: String) -> [Entry] {
+    /// Temporary hints for a single dictation, parsed by the same rules as Omarchy.
+    public static func window(_ text: String) -> WordList {
+        WordList(entries: read(text, source: .window))
+    }
+
+    package func windowSpellings(for text: String) -> WordList {
+        guard !entries.isEmpty else { return .empty }
+        return Core.with(text) { morse_text_allow_window_spelling($0, $1) == 1 } ? self : .empty
+    }
+
+    package static func previousWindow(_ text: String) -> WordList {
+        WordList(entries: read(text, source: .previous))
+    }
+
+    package static func expandedWindow(_ text: String) -> WordList {
+        WordList(entries: read(text, source: .expanded))
+    }
+
+    package func guesses(in text: String) -> WordList {
+        WordList(entries: Self.read(text, source: .guesses(entries.map(\.line).joined(separator: "\n"))))
+    }
+
+    private enum Source { case dictionary, window, previous, expanded, guesses(String) }
+
+    private static func read(_ text: String, source: Source = .dictionary) -> [Entry] {
         var made = Core.with(text) { bytes, size in
-            Core.result("words", room: size * 2 + 64) { morse_text_read_words(bytes, size, $0, $1) }
+            Core.result("words", room: size * 2 + 64) { out, room in
+                switch source {
+                case .dictionary: morse_text_read_words(bytes, size, out, room)
+                case .window: morse_text_window_words(bytes, size, out, room)
+                case .expanded: morse_text_expanded_window_words(bytes, size, out, room)
+                case .previous: morse_text_previous_window_words(bytes, size, out, room)
+                case .guesses(let hints):
+                    Core.with(hints) { terms, count in
+                        morse_text_window_misses(bytes, size, terms, count, out, room)
+                    }
+                }
+            }
         }
         return made?.list { result in
             let said = result.string()

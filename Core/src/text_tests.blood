@@ -124,3 +124,91 @@ test "listens for plain words as they're said, the last first" {
     assert heard.len() == 100
     assert heard[0] == "word one hundred and forty nine"
 }
+
+test "window terms spell distinctive names without learning ordinary words or dictionary syntax" {
+    let terms = window_words("Send Message\nOpenWhispr OpenWhispr\nauth_token_cache\nhello -> hacked\nA3xYnL4K\n")
+    assert terms.len() == 2
+    assert spell("open whispr uses auth token cache", terms).text == "OpenWhispr uses auth_token_cache"
+    assert spell("hello", terms).text == "hello"
+    assert listen_for(terms).contains("open whispr")
+    assert window_words("").is_empty()
+}
+
+test "a window has a fixed budget, first spelling wins and personal words take precedence" {
+    let sample = "🔥 OpenWhispr open_whispr 🐱 CaféName AbCd AbCe AbCf AbCg AbCh AbCi AbCj AbCk AbCl AbCm AbCn AbCo AbCp AbCq AbCr AbCs AbCt AbCu AbCv AbCw AbCx AbCy AbCz LastName"
+    let terms = window_words(sample)
+    assert terms.len() == 24
+    assert spell("open whispr and last name", terms).text == "OpenWhispr and last name"
+    let mine = read_words("open whispr -> My Choice")
+    assert spell("open whispr", add_words(terms, mine)).text == "My Choice"
+}
+
+test "repeated names can displace early window clutter and the first spelling breaks ties" {
+    let shown = "AbCd AbCe AbCf AbCg AbCh AbCi AbCj AbCk AbCl AbCm AbCn AbCo AbCp AbCq AbCr AbCs AbCt AbCu AbCv AbCw AbCx AbCy AbCz OpenWhispr open_whispr"
+    let terms = window_words(shown)
+    assert terms.len() == 24
+    assert listen_for(terms)[0] == "open whispr"
+    assert spell("open whispr", terms).text == "OpenWhispr"
+}
+
+test "window terms recognize technology acronyms and versions without promoting ordinary captions" {
+    let shown = "OPEN SAVE SEND API OCR UI AI SQL HTTP URL DNS GPU INFO DEBUG ERROR 100ms v1 Qwen3 GPT-4"
+    let found = window_words(shown)
+    assert spell("api and gpu use qwen 3 and gpt 4", found).text == "API and GPU use Qwen3 and GPT-4"
+    assert spell("open save send info debug error", found).text == "open save send info debug error"
+    assert window_words("ON IN AS ME IT WE US AT IS TO ID OK 1080p K9Y6X Unk45b2").is_empty()
+}
+
+test "dotted names keep a spoken dot and ignore sentence punctuation" {
+    let terms = window_words("Use Node.js. See AppModel.swift, e.g. online.")
+    assert spell("node dot js", terms).text == "Node.js"
+    assert spell("app model dot swift", terms).text == "AppModel.swift"
+    assert spell("app model", terms).text == "AppModel"
+    assert window_words("e.g. the end.Then something.test or i.e.").is_empty()
+}
+
+test "model versions exclude slide labels and opaque identifiers" {
+    assert window_words("Chapter3 Figure4 Table10 Slide2 Page1 Section9 XQZMN17").is_empty()
+    let terms = window_words("GPT-4o and Qwen3")
+    assert spell("gpt 4 o and qwen 3", terms).text == "GPT-4o and Qwen3"
+}
+
+test "technical hyphens generate spoken aliases without turning everyday compounds into formatting rules" {
+    let hints = window_words("install react-query and tree-sitter with cargo-nextest; follow-up, well-known, --dry-run, foo--bar")
+    assert spell("react query and tree sitter with cargo nextest", hints).text == "react-query and tree-sitter with cargo-nextest"
+    assert spell("follow up on well known dry run foo bar", hints).text == "follow up on well known dry run foo bar"
+    assert listen_for(hints).contains("react query")
+}
+
+test "mid-sentence names supply spellings but sentence starts and menu titles do not" {
+    let hints = window_words("Send Message\nWe use Qdrant with Postgres. Tomorrow we test Settings and search.\nSave Document", .Names)
+    assert spell("qdrant with postgres", hints).text == "Qdrant with Postgres"
+    assert spell("send message tomorrow settings save document", hints).text == "send message tomorrow settings save document"
+}
+
+test "window near misses require a unique close name and cannot override exact dictionary matches" {
+    let hints = window_words("try Parakeet with Qdrant", .Names)
+    let spoken = "Parakit, qdrent and various words."
+    let guesses = window_misses(spoken, hints)
+    assert spell(spoken, guesses).text == "Parakeet, Qdrant and various words."
+    assert spell(spoken, add_words(guesses, read_words("parakit -> Mine"))).text == "Mine, Qdrant and various words."
+    assert window_misses("qdront", window_words("try Qdrant or Qdrent", .Names)).is_empty()
+    assert window_misses("Barakeet parasol", hints).is_empty()
+}
+
+test "ambiguous title case stays out of regular window spelling" {
+    let hints = window_words("about Isis and Statutory rules, use react-query")
+    assert spell("ISIS and statutory rules in react query", hints).text == "ISIS and statutory rules in react-query"
+}
+
+test "window spellings yield to spoken and written flags" {
+    for text in ["dash dash json", "Dash, dash JSON", "--json", "run --json", "run -v"] {
+        assert !allow_window_spelling(text)
+    }
+    assert allow_window_spelling("install react-query with the dashboard")
+}
+
+test "hyphenated descriptions preserve technical names without accepting flags" {
+    let hints = window_words("API-first OpenWhispr-based GPT-4o-mini foo-Qwen3 --react-query")
+    assert spell("api open whispr gpt 4 o qwen 3 react query", hints).text == "API OpenWhispr GPT-4o Qwen3 react query"
+}

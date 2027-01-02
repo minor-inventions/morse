@@ -49,7 +49,7 @@ extension DictationSession {
         guard isCurrent(job) else { return }
         let trace = job.trace
         let frontApp = job.front
-        let (focus, cursor, field) = FocusedField.destination(includeCursor: !job.privacy.secret)
+        let (focus, cursor, field, _) = FocusedField.destination(includeCursor: !job.privacy.secret)
         _ = job.privacy.check(
             current: FrontApp.current(), passwordField: focus == .password, secureInput: SecureInput.isSecret(front:))
         let passwordField = job.privacy.passwordField

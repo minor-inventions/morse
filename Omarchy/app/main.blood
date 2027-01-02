@@ -105,11 +105,11 @@ priv fn listen(mut screen: Screen, mut keys: Keys, mut mic: Recorder, mut story:
     }
 }
 
-priv struct Written { take: Transcript, origin: str, clip: Option<Clip> }
+priv struct Written { take: Transcript, origin: str, clip: Option<Clip>, hints: WindowWords = WindowWords {} }
 
 /// Hears `sound` on another thread, so Morse keeps moving, and meanwhile looks at the clipboard. Part of a take
 /// isn't cleaned up: that would make it look whole.
-priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Owed>, prefs: Preferences, partial: bool) -> Written
+priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Owed>, prefs: Preferences, partial: bool, hints: WindowWords) -> Written
     needs { ui.WindowHost, std.sys.Fs, std.sys.Env, std.sys.Unix, std.sys.Net, std.sys.Clock, std.tasks.Tasks, Engine, Desktop } fails { EngineError } {
     let destination = Desktop.active()
     let origin = if destination is .Some(w) { w.address.clone() } else { "" }
@@ -122,7 +122,7 @@ priv fn write_down(mut screen: Screen, ears: Ears, sound: [f32], owed: Option<Ow
         while !heard.is_finished() {
             if !screen.turn(5) { break }
         }
-        Written { take: heard.join()?, origin, clip: move clip }
+        Written { take: heard.join()?, origin, clip: move clip, hints: hints.clone() }
     }
 }
 
@@ -166,7 +166,10 @@ priv fn deliver(cancelled: () -> bool, hold: () -> (), move w: Written, mut owed
     needs { std.sys.Fs, std.sys.Env, std.sys.Clock, Desktop } {
     let front = Desktop.active()
     let code = if front is .Some(window) { window.takes_code() } else { false }
-    let text = morse.text.spell(w.take.for_window(w.origin, front), my_words(code)).text
+    let raw = w.take.for_window(w.origin, front)
+    let hints = w.hints.for_front(front)
+    let words = if !hints.is_empty() && morse.text.allow_window_spelling(raw) { my_words(code, hints) } else { my_words(code) }
+    let text = morse.text.spell(raw, words).text
     let landing = morse.land.Landing {}
     let steps: Vec<morse.land.Command> = [.Look]
     let looked = false
@@ -261,6 +264,10 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--calls" { return watch_calls() }
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--meetings" { return settings_window(home, true) }
     let model = std.sys.Env.var("MORSE_MODEL") ?? "$home/.local/share/morse/cohere-nano.gguf"
+    if std.sys.Env.arg(0) is .Some(arg) && arg == "--window-eval" {
+        let .Some(ears) = open_ears(model) else { return 5 }
+        return window_eval(ears, std.sys.Env.arg(1) ?? "")
+    }
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--meeting" {
         let .Some(ears) = open_ears(model) else { return 5 }
         return meeting(ears)
@@ -309,6 +316,7 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
             std.sys.Stdio.eprintln(Mode.NoMic.logged())
             continue
         }
+        let reading = read_window()
         let (end, lost) = listen(mut screen, mut keys, mut mic, mut story)
         let ended_ns = std.sys.Clock.now()
         let held_ns = ended_ns - mic.began_ns
@@ -318,6 +326,7 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
         let woke = if ready_ns is .Some(ns) { "ready in ${ns / 1_000_000} ms" } else { "never ready" }
         let sound = Recorder.stop(move mic)
         let stop_ms = (std.sys.Clock.now() - ended_ns) / 1_000_000
+        let hints = finish_window(move reading)
         if end.by == .Quit { break }
         if tell(mut m, if end.by == .Cancelled { .Cancel } else if lost { .Stalled } else { .Release }) is .Some(_) {
             screen.hide()
@@ -333,7 +342,7 @@ priv fn serve(mut screen: Screen, mut keys: Keys, model: str) -> u8
             screen.show(.Working)
             let got: morse.take.Got = .NoSpeech { holds: heard.holds }
             if heard.holds == .Speech {
-                let wrote: Result<Written, EngineError> = try write_down(mut screen, ears, sound, owed, prefs, partial)
+                let wrote: Result<Written, EngineError> = try write_down(mut screen, ears, sound, owed, prefs, partial, hints)
                 match move wrote {
                     .Err(_) => got = .Failed
                     .Ok(w) => {

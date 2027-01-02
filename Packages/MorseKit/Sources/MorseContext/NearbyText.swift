@@ -1,25 +1,40 @@
 import ApplicationServices
 import Foundation
 
-/// The text around the cursor in the focused field of the app in front, through
-/// Accessibility, which Morse already has for pasting. Read once, on key down,
-/// only in code places and never in a password field or under the app's secure
-/// input (the caller decides). The text goes to `NearbyNames` and is dropped.
-public enum NearbyText {
-    /// About a screenful: enough for the names in view, cheap to scan.
-    public static let mostCharacters = 6000
+package enum NearbyText {
+    // @unchecked: AXUIElement is an immutable handle. Each reader checks focus before and after reading.
+    package struct Source: @unchecked Sendable {
+        let element: AXUIElement
 
-    /// Up to `limit` characters around the cursor (the end, in a terminal), or
-    /// nil without Accessibility, without a focused text element, in a password
-    /// field, or if the app doesn't answer within 50 ms per question.
-    public static func read(in pid: Int32?, limit: Int = mostCharacters) -> String? {
-        guard let pid, pid > 0, let element = FocusedField.current() else { return nil }
-        // The user may have switched apps since the shortcut. Only the original
-        // app was checked for whether it's a place where code is typed.
-        var owner: pid_t = 0
-        guard AXUIElementGetPid(element, &owner) == .success, owner == pid,
-            ScreenReader.kind(of: element)?.secure == false
-        else { return nil }
+        private func focused(in pid: Int32?) -> AXUIElement? {
+            var owner: pid_t = 0
+            guard let pid, pid > 0, !Task.isCancelled, let field = FocusedField.current(),
+                CFEqual(element, field), AXUIElementGetPid(field, &owner) == .success, owner == pid,
+                ScreenReader.kind(of: field)?.secure == false
+            else { return nil }
+            return field
+        }
+
+        package func read(in pid: Int32?) -> String? {
+            guard let field = focused(in: pid), let text = NearbyText.aroundCursor(field),
+                focused(in: pid) != nil
+            else { return nil }
+            return text
+        }
+
+        package func readLabels(in pid: Int32?) -> String? {
+            guard let field = focused(in: pid), let root = ScreenReader.element(field, kAXWindowAttribute)
+            else { return nil }
+            let labels = NearbyText.labels(in: root)
+            guard let end = focused(in: pid),
+                let window = ScreenReader.element(end, kAXWindowAttribute), CFEqual(root, window)
+            else { return nil }
+            return labels
+        }
+    }
+
+    private static func aroundCursor(_ element: AXUIElement) -> String? {
+        let limit = 6000
         // How long the text is, without fetching it: a terminal's scrollback can be megabytes.
         var count: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &count) == .success,
@@ -44,6 +59,37 @@ public enum NearbyText {
             } else {
                 AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &text)
             }
-        return status == .success ? text as? String : nil
+        guard status == .success, let value = text as? String, value.utf16.count <= limit else { return nil }
+        return value
+    }
+    /// Read only titles and static labels outside the focused field.
+    private static func labels(in root: AXUIElement) -> String {
+        let deadline = ContinuousClock.now + .milliseconds(100)
+        var queue = [root]
+        var index = 0
+        var text = ""
+        while index < queue.count, ContinuousClock.now < deadline, !Task.isCancelled {
+            let node = queue[index]
+            index += 1
+            AXUIElementSetMessagingTimeout(node, 0.015)
+            guard let kind = ScreenReader.kind(of: node), !kind.secure else { continue }
+            if kind.role == kAXTextFieldRole || kind.role == kAXTextAreaRole || kind.role == kAXComboBoxRole {
+                continue
+            }
+            let attribute = kind.role == kAXStaticTextRole ? kAXValueAttribute : kAXTitleAttribute
+            if let label = ScreenReader.string(node, attribute), label.utf8.count <= 512 {
+                if text.utf8.count + label.utf8.count >= 8192 { break }
+                text += label + "\n"
+            }
+            guard queue.count < 256, kind.role != kAXStaticTextRole else { continue }
+            var children: CFArray?
+            for key in [kAXVisibleChildrenAttribute, kAXChildrenAttribute] {
+                let status = AXUIElementCopyAttributeValues(node, key as CFString, 0, 256 - queue.count, &children)
+                if status == .attributeUnsupported || status == .noValue { continue }
+                if status == .success, let nodes = children as? [AXUIElement] { queue.append(contentsOf: nodes) }
+                break
+            }
+        }
+        return text
     }
 }

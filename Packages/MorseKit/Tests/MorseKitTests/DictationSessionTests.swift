@@ -4,6 +4,7 @@ import MorseAudio
 import MorseDictation
 import MorseModels
 import MorseSpeech
+import MorseText
 import Synchronization
 import Testing
 
@@ -69,6 +70,53 @@ import Testing
         #expect(job.practice === draft)
         #expect(session.cleanup.enabled)
         #expect(session.cleanupForTake(job) == nil)
+    }
+
+    @Test("Only a label ready at release can spell this dictation")
+    func releasedLabels() async throws {
+        let session = session()
+        let pipeline = Pipeline(speech: FixedSpeech(text: "react query"))
+        let empty = PreparedContext(Context())
+        await session.readWindow { "react-query" }.value
+        let first = try release(session)
+        session.preparedContext = nil
+        let result = try await pipeline.run(testTone, prepared: first.spellingContext(empty), mode: .dictate)
+        #expect(result.outcome == .paste("react-query"))
+        session.takes.remove(first.id)
+
+        let (stream, signal) = AsyncStream.makeStream(of: String.self)
+        let late = session.readWindow {
+            for await value in stream { return value }
+            return "react-query"
+        }
+        let second = try release(session)
+        session.preparedContext = nil
+        signal.yield("react-query")
+        signal.finish()
+        await late.value
+        #expect(late.isCancelled)
+        let next = try await pipeline.run(testTone, prepared: second.spellingContext(empty), mode: .dictate)
+        #expect(next.outcome == .paste("react query"))
+        #expect(session.windowLabels.entries.isEmpty)
+        let project = PreparedContext(Context(words: WordList(parsing: "react query -> Project")))
+        #expect(second.spellingContext(project).context.words.spell("react query") == "Project")
+    }
+
+    @Test("Practice and a late password check discard completed spelling hints")
+    func discardHints() async throws {
+        let session = session()
+        let prepared = PreparedContext(Context())
+        await session.readWindow { "react-query" }.value
+        let job = try release(session)
+        #expect(job.spellingContext(prepared).context.windowWords.spell("react query") == "react-query")
+        _ = job.privacy.check(current: nil, passwordField: true) { _ in false }
+        #expect(job.spellingContext(prepared).context.windowWords.entries.isEmpty)
+        session.takes.remove(job.id)
+        session.privacy = TakePrivacy(front: nil)
+        session.practiceTake = SetupDraft()
+        let practice = try release(session)
+        #expect(!practice.windowLabels.entries.isEmpty)
+        #expect(practice.spellingContext(prepared).context.windowWords.entries.isEmpty)
     }
 
     @Test("Replacing a credential after release withholds the transcript even at the same destination")

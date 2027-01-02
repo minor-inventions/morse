@@ -4,6 +4,7 @@ import MorseContext
 import MorseCore
 import MorseDictation
 import MorseModels
+import MorseText
 
 extension TakePrivacy {
     @discardableResult
@@ -33,6 +34,7 @@ extension DictationSession {
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
         let lookup: Task<PreparedContext, Never>?
+        let windowLabels: WordList
         private let cleanupChoice: (ProviderItem?, String, String)?
         private let credential: Int
         private(set) var withheldCleanup = false
@@ -44,9 +46,17 @@ extension DictationSession {
             startingField = model.startingField
             privacy = model.privacy
             lookup = model.preparedContext
+            windowLabels = model.windowLabels
             let settings = model.cleanup
             cleanupChoice = settings.enabled ? (settings.source, settings.model, settings.address) : nil
             credential = settings.credentialRevision
+        }
+
+        func spellingContext(_ prepared: PreparedContext) -> PreparedContext {
+            guard !privacy.secret, practice == nil else { return PreparedContext(Context(frontApp: front)) }
+            var result = prepared
+            result.includeLabels(windowLabels)
+            return result
         }
 
         // A plan limit changes the credential revision itself. Keep its notice

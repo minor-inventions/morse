@@ -76,16 +76,17 @@ def pink(count: int, random: np.random.Generator) -> np.ndarray:
     return noise / np.sqrt((noise**2).mean())
 
 
-def save(folder: Path, mic, call, me: str | None, said: list[dict], language: str) -> None:
+def save(folder: Path, mic, call, me: str | None, said: list[dict], language: str, *, simulate_tiles: bool = True) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     write_track(folder / "mic.pcm", mic)
     write_track(folder / "call.pcm", call)
     names = sorted({line["speaker"] for line in said})
     looks = []
-    for time in range(int(len(call) / RATE) + 1):
-        # The app lights a tile a moment after the voice starts.
-        lit = {s["speaker"] for s in said if s["start"] + 0.3 <= time <= s["end"] + 0.3}
-        looks.append({"time": time, "speaking": sorted(lit)})
+    if simulate_tiles:
+        for time in range(int(len(call) / RATE) + 1):
+            # The app lights a tile a moment after the voice starts.
+            lit = {s["speaker"] for s in said if s["start"] + 0.3 <= time <= s["end"] + 0.3}
+            looks.append({"time": time, "speaking": sorted(lit)})
     people = [{"name": name, "isMe": name == me} for name in names]
     case = {"people": people, "looks": looks, "said": said, "me": me, "language": language}
     case["seconds"] = len(call) / RATE
@@ -110,7 +111,7 @@ def ami_rows(cache: Path, shard: str) -> list[dict]:
     return rows
 
 
-def prepare_meeting(out: Path, name: str, rows: list[dict]) -> None:
+def prepare_meeting(out: Path, name: str, rows: list[dict], *, public_only: bool = False) -> None:
     import soundfile
 
     begin, count = SKIP_MINUTES * 60, MINUTES * 60 * RATE
@@ -136,8 +137,8 @@ def prepare_meeting(out: Path, name: str, rows: list[dict]) -> None:
         tracks[speaker] = track * (0.06 / (loudness(track) or 1))
     mic = tracks[me]
     call = sum(track for speaker, track in tracks.items() if speaker != me)
-    save(out / f"{name}-headphones", mic, call, me, said, "en")
-    if name not in HARD:
+    save(out / f"{name}-headphones", mic, call, me, said, "en", simulate_tiles=not public_only)
+    if public_only or name not in HARD:
         return
     # Without headphones the mic hears the call too, quieter and a moment later.
     late = np.concatenate([np.zeros(int(0.04 * RATE), np.float32), call])[: len(call)]

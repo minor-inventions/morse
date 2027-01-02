@@ -54,10 +54,14 @@ SYMBOLS = SPOKEN | {"point", "period", "at", "colon", "plus"}
 UM = re.compile(r"\b(?:u+h+m*|u+m+|h+m+|e+r+m*)\b", re.IGNORECASE)
 
 
-def version() -> str:
+def version(full: bool = False) -> str:
     """Changes with the recordings or how they're prepared, so runs on different clips are never compared."""
     source = "".join([ARENA, CODE, STUMBLES, HARD, str(RATE), inspect.getsource(prepare)])
-    return hashlib.sha256(source.encode()).hexdigest()[:16]
+    if full:
+        source += "all values and stumbles"
+    digest = hashlib.sha256(source.encode()).hexdigest()[:16]
+    # The quick run still produces the same 321 clips as before the full run was added.
+    return "924c8df783343b7d" if digest == "3fb24b9c1ba97756" else digest
 
 
 def fetch(cache: Path, name: str, url: str) -> Path:
@@ -72,12 +76,12 @@ def fetch(cache: Path, name: str, url: str) -> Path:
     return file
 
 
-def prepare(cache: Path, clips: Path) -> None:
+def prepare(cache: Path, clips: Path, *, full: bool = False) -> None:
     import pyarrow.parquet as pq
     import soundfile
     import soxr
 
-    if (clips / "version").exists() and (clips / "version").read_text() == version():
+    if (clips / "version").exists() and (clips / "version").read_text() == version(full):
         return
     shutil.rmtree(clips, ignore_errors=True)
     clips.mkdir(parents=True, exist_ok=True)
@@ -96,15 +100,15 @@ def prepare(cache: Path, clips: Path) -> None:
     rows = [
         json.loads(line) for line in fetch(cache, "values.jsonl", f"{CODE}/metadata.jsonl").read_text().splitlines()
     ]
-    # Every seventh is enough: five from each kind of work.
-    for row in rows[::7]:
+    # The quick run samples every seventh recording.
+    for row in rows[::1 if full else 7]:
         audio = fetch(cache, f"values/{Path(row['file_name']).name}", f"{CODE}/{row['file_name']}")
         values = [[entity["acoustic"], entity["canonical"]] for entity in row["entities"]]
         who, said = row["speaker"]["id"], row["transcripts"]["acoustic"]
         add("values", row["audio_id"], audio, who=who, said=said, values=values, about=row["domain"])
 
     table = pq.read_table(fetch(cache, "stumbles.parquet", f"{STUMBLES}/test-00000-of-00001.parquet")).to_pylist()
-    for number, row in enumerate(table[::3]):
+    for number, row in enumerate(table[::1 if full else 3]):
         add(
             "stumbles",
             f"stumble-{number:03}",
@@ -120,30 +124,30 @@ def prepare(cache: Path, clips: Path) -> None:
             audio = fetch(cache, f"hard/{kind}-{name}", f"{HARD}/{row['set']}/{name}")
             add(kind, f"{kind}-{Path(name).stem}", audio, who=name, said=row["script"] or "")
     (clips / "clips.json").write_text(json.dumps(made))
-    (clips / "version").write_text(version())
+    (clips / "version").write_text(version(full))
 
 
-def run(tool: str, clips: Path, out: Path, name: str) -> None:
-    made = json.loads((clips / "clips.json").read_text())
+def transcribe(tool: list[str], clips: Path, made: list[dict], name: str) -> dict:
     listed = clips / "list.txt"
     listed.write_text("".join(f"{clips / clip['id']}.pcm\n" for clip in made))
     minutes = sum(clip["seconds"] for clip in made) / 60
     print(f"{name}: writing down {len(made)} clips, {minutes:.0f} minutes", flush=True)
-    done = subprocess.run([*shlex.split(tool), str(listed)], stdout=subprocess.PIPE, text=True, check=True)
+    done = subprocess.run([*tool, str(listed)], stdout=subprocess.PIPE, text=True, check=True)
     lines = done.stdout.splitlines()
     if len(lines) != len(made):
         raise SystemExit(f"{name} wrote {len(lines)} lines for {len(made)} clips")
-    heard = {clip["id"]: line.split("\t", 1) for clip, line in zip(made, lines, strict=True)}
+    heard = {}
+    for clip, line in zip(made, lines, strict=True):
+        ms, text = line.split("\t", 1)
+        heard[clip["id"]] = {"ms": int(ms), "text": text}
+    return {"name": name, "clips": heard}
+
+
+def run(tool: str, clips: Path, out: Path, name: str) -> None:
+    made = json.loads((clips / "clips.json").read_text())
+    result = transcribe(shlex.split(tool), clips, made, name)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps(
-            {
-                "name": name,
-                "version": version(),
-                "clips": {k: {"ms": int(ms), "text": text} for k, (ms, text) in heard.items()},
-            }
-        )
-    )
+    out.write_text(json.dumps(result | {"version": version()}))
 
 
 def letters(text: str) -> str:
@@ -194,13 +198,17 @@ def gap(first: list[dict], second: list[dict], part: str, whole: str) -> str:
 
 
 def score(clips: Path, files: list[Path]) -> str:
-    from whisper_normalizer.english import EnglishTextNormalizer
-
     made = json.loads((clips / "clips.json").read_text())
     results = [json.loads(file.read_text()) for file in files]
     for result, file in zip(results, files, strict=True):
         if result.get("version") != version():
             raise SystemExit(f"{file} was scored on other recordings. Run that model again.")
+    return report(made, results)
+
+
+def report(made: list[dict], results: list[dict], *, timing: bool = True) -> str:
+    from whisper_normalizer.english import EnglishTextNormalizer
+
     normal = EnglishTextNormalizer()
 
     def plain(text: str) -> str:
@@ -232,13 +240,14 @@ def score(clips: Path, files: list[Path]) -> str:
             row("…only code", lambda c: c["set"] == "everyday" and c["about"] == "code", "wrong", "words")
         if kind == "stumbles":
             row("…“um”s left in", lambda c: c["set"] == "stumbles", "ums", "said_ums")
-    row(f"{SETS['values']}: misheard", lambda c: c["set"] == "values", "lost", "values")
+    row("Values missed (letters and digits)", lambda c: c["set"] == "values", "lost", "values")
     row("Words missed, all but exact values", lambda c: c["set"] != "values", "missed", "words")
     silent = [[c for c in graded if c["set"] == "silence"] for graded in runs]
     cells = [f"{sum(c['invented'] for c in some)} of {len(some)}" for some in silent]
     lines.append("| Nobody speaking: clips with words | " + " | ".join(cells) + (" | |" if versus else " |"))
-    paces = [f"{np.median([60 * c['speed'] for c in graded if c['words']]) / 1000:.1f} s" for graded in runs]
-    lines.append("| Time for a minute of speech | " + " | ".join(paces) + (" | |" if versus else " |"))
+    if timing:
+        paces = [f"{np.median([60 * c['speed'] for c in graded if c['words']]) / 1000:.1f} s" for graded in runs]
+        lines.append("| Time for a minute of speech | " + " | ".join(paces) + (" | |" if versus else " |"))
     return "\n".join(lines)
 
 

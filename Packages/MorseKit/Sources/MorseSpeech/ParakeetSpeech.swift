@@ -2,6 +2,15 @@
 import Foundation
 import MorseCore
 import MorseText
+import Synchronization
+
+/// A window's word checker belongs to the prepared take. The speech engine
+/// outlives cancelled takes and must not retain their hints.
+package final class TakeVocabulary: Sendable {
+    @TaskLocal package static var current: TakeVocabulary?
+    fileprivate let cached = Mutex<(terms: [String], check: WordCheck?)?>(nil)
+    package init() {}
+}
 
 /// Parakeet Ultra on the Neural Engine, through FluidAudio.
 ///
@@ -15,7 +24,8 @@ public actor ParakeetSpeech: SpeechToText {
     /// The word checker's model. Nil if boosting is off or it failed to load.
     private let ctcModels: CtcModels?
     /// Built for the last word list seen, and rebuilt only when the list changes.
-    private var boosting: (terms: [String], check: WordCheck?)?
+    private let boosting = TakeVocabulary()
+    private var checkerRequired = false
     private static let log = Log.make("speech")
 
     private init(name: String, manager: AsrManager, decoderLayers: Int, ctcModels: CtcModels?) {
@@ -179,6 +189,12 @@ public actor ParakeetSpeech: SpeechToText {
         var errorDescription: String? { "Parakeet can't run \(model)." }
     }
 
+    /// A benchmark must not record a partial model download as the normal configuration.
+    func requireChecker(for words: WordList) async throws {
+        guard await check(for: words) != nil else { throw Unsupported(model: "the word checker") }
+        checkerRequired = true
+    }
+
     public func transcribe(_ samples: [Float]) async throws -> String {
         try await transcribe(samples, words: .empty)
     }
@@ -191,7 +207,9 @@ public actor ParakeetSpeech: SpeechToText {
 
         // The preflight is a text check: the word checker only runs when
         // something Parakeet wrote looks like a listed word.
-        if let check = await check(for: words), let timings = result.tokenTimings, !timings.isEmpty,
+        let checker = await check(for: words)
+        if checkerRequired && checker == nil { throw Unsupported(model: "the word checker") }
+        if let check = checker, let timings = result.tokenTimings, !timings.isEmpty,
             let corrected = await check.corrected(text: text, tokenTimings: timings, audio: audio),
             Self.keepsMatches(from: text, in: corrected, words: words)
         {
@@ -209,7 +227,8 @@ public actor ParakeetSpeech: SpeechToText {
     private func check(for words: WordList) async -> WordCheck? {
         guard let ctcModels else { return nil }
         let terms = Self.boostTerms(for: words)
-        if let boosting, boosting.terms == terms { return boosting.check }
+        let cache = TakeVocabulary.current ?? boosting
+        if let last = cache.cached.withLock({ $0 }), last.terms == terms { return last.check }
         var check: WordCheck?
         if !terms.isEmpty {
             do {
@@ -219,10 +238,10 @@ public actor ParakeetSpeech: SpeechToText {
                     thresholds: Self.thresholds)
                 check = WordCheck(session: session, similarity: Self.similarity)
             } catch {
-                Self.log.error("word checker failed to start: \(error.localizedDescription, privacy: .public)")
+                Self.log.error("word checker failed to start")
             }
         }
-        boosting = (terms, check)
+        cache.cached.withLock { $0 = (terms, check) }
         return check
     }
 

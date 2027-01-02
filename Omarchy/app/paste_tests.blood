@@ -212,3 +212,47 @@ test "the log says why words were copied" {
     // Wherever you went meanwhile, it would never have been pasted.
     assert why_copied(.Copied { why: .Other }, false) == why_copied(.Copied { why: .CopyOnly }, false)
 }
+
+test "window vocabulary follows the original window only and personal words still win" {
+    let hints = WindowWords { address: PAGE, pid: 41, terms: morse.text.window_words("OpenWhispr") }
+    let same: Option<Front> = .Some(Front { address: PAGE, pid: 41 })
+    let words = hints.for_front(same)
+    assert morse.text.spell("open whispr", words).text == "OpenWhispr"
+    assert hints.for_front(.Some(Front { address: PAGE, pid: 42 })).is_empty()
+    assert hints.for_front(.Some(Front { address: "other", pid: 41 })).is_empty()
+    assert hints.for_front(.None).is_empty()
+    assert morse.text.spell("open whispr", all_words("", "", "open whispr -> My Choice", false, words)).text == "My Choice"
+}
+
+test "a label in Mail cannot turn use state funds into code" {
+    let terms = morse.text.window_words("useState")
+    let prose = all_words("", "use state", "", false, terms)
+    assert morse.text.spell("use state funds", prose).text == "use state funds"
+    let code = all_words("", "use state", "", true, terms)
+    assert morse.text.spell("use state", code).text == "useState"
+}
+
+@tag("native")
+test "the focused window changes this paste only" {
+    provide { PretendDesktop, std.sys.MemFs, std.sys.Env.Test, std.sys.Clock.Test } {
+        let here: Option<Front> = .Some(Front { address: PAGE, pid: 41 })
+        let hints = WindowWords { address: PAGE, pid: 41, terms: morse.text.window_words("OpenWhispr") }
+        for use_window in [true, false] {
+            Pretend.set(Desk { front: here.clone() })
+            let owed: Option<Owed> = .None
+            let w = Written {
+                take: Transcript { raw: "open whispr" }, origin: PAGE, clip: .None
+                hints: if use_window { hints.clone() } else { WindowWords {} }
+            }
+            let result = deliver(|| false, || {}, move w, mut owed, Preferences {}, false)
+            assert result is .Some((end, _)) && end == .Pasted
+            assert Pretend.get().pasted == [if use_window { "OpenWhispr" } else { "open whispr" }]
+        }
+    }
+}
+
+test "a window package cannot replace a known git command" {
+    let hints = morse.text.window_words("git-status(1) and react-query")
+    let words = all_words("git status -> git status", "", "", true, hints)
+    assert morse.text.spell("git status and react query", words).text == "git status and react-query"
+}

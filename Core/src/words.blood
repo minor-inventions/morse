@@ -336,3 +336,16 @@ priv fn Heard.glued_file(h: Heard, key: str, word: Word, phrases: [Phrase], entr
     }
     .None
 }
+
+/// Window text has no authority over command arguments. Keep the regular
+/// dictionary and spoken syntax rules for the whole command.
+pub fn allow_window_spelling(text: str) -> bool {
+    let heard = listen(text)
+    for word in heard.words {
+        if word.key == "dash" { return false }
+        if word.start > 0 && heard.is(word.start - 1, "-") {
+            if word.start == 1 || !heard.in_word(word.start - 2) { return false }
+        }
+    }
+    true
+}

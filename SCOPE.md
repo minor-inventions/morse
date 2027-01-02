@@ -17,6 +17,7 @@ time: the dictation key first, then a whole dictation, then meetings.
 - Hold-to-talk dictation that pastes into the front app, fast, on-device.
 - In prose, recognize paired English paragraph and punctuation cues in a single take.
 - Fit a dictation to the text at the cursor: the space and the capital.
+- Use the focused window's accessible text across apps for temporary spelling hints during dictation. Skip password fields and take no screenshots.
 - Knows which app you're in; in a code editor, spells the project's file and function names.
 - Offer to save a name the user fixes by typing.
 - Pick your own models: local by default, your own API keys for cloud.

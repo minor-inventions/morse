@@ -8,7 +8,8 @@ import MorseSpeech
 /// cleanup or anyone's own words.
 func writeDown(_ list: String?, model: String) async throws {
     guard let list else { throw Failure(description: "--write-down needs a file that lists clips") }
-    let speech = try await SpeechEngines.load(id: model)
+    let speech = try await SpeechEngines.load(
+        id: model, requiringCheckerFor: .starter.filteringAmbiguousPhrases(in: .prose))
     let pipeline = Pipeline(speech: speech, starter: .starter)
     let context = Context(place: .prose)
     var clips = try String(contentsOfFile: list, encoding: .utf8).split(separator: "\n").map(String.init)[...]

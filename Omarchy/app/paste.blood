@@ -9,7 +9,7 @@ priv const PRIVATE: str = "x-kde-passwordManagerHint"
 pub struct Clip { kind: str, bytes: Vec<u8>, private: bool = false }
 
 @derive(std.Json)
-pub struct Front { address: str = "", class: str = "", tags: Vec<str> = [] }
+pub struct Front { address: str = "", pid: i64 = 0, class: str = "", tags: Vec<str> = [] }
 
 /// The window in front, the clipboard and the paste key. Tests put a pretend desktop in its place.
 pub service Desktop {

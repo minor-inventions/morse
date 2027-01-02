@@ -215,6 +215,11 @@ This command prints the transcript without adding a meeting to the library.
 
 - Hold the key and let go when you're done, or tap it, talk hands-free and tap again. Hands-free stops by itself after
   two minutes of quiet, as on the Mac. Omarchy also ends any dictation after ten minutes.
+- With `python-gobject` and `at-spi2-core`, Morse asks the active app for accessible text once at the start of dictation.
+  It uses labels and text before the cursor to spell up to 24 distinctive names such as `OpenWhispr`,
+  `auth_token_cache`, `Qwen3` or `Node.js` (“node dot js”). Repeated names get priority.
+  It skips password controls, takes no screenshots and saves no window text. A missing, slow or unsupported reader
+  leaves your usual dictionary in place. Your entries win. The dictated result follows your history setting.
 - Alt+Shift+Escape cancels, also while Morse is still writing.
 - If the microphone breaks off while you talk, Morse copies what it heard and never pastes it, as on the Mac. That part isn't
   cleaned up or kept in history.

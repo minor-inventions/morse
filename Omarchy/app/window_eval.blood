@@ -1,0 +1,70 @@
+namespace morse_omarchy
+
+@derive(std.Json)
+priv struct WindowTrial {
+    baseline: str
+    previous: str
+    packages: str
+    exact: str
+    fuzzy: str
+    production: Vec<str>
+    terms: Vec<str>
+}
+
+/// The pinned Cohere Nano lacks TRANSCRIBE_FEATURE_VOCABULARY. Use one
+/// transcription for every spelling variant and omit unsupported modes.
+pub fn window_eval(ears: Ears, list: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, Engine } {
+    let paths = std.sys.Fs.read_text(list) catch { _ => return 7 }
+    let dir = app_dir()
+    let starter = std.sys.Fs.read_text("$dir/starter-words.txt") catch { _ => return 7 }
+    let code = std.sys.Fs.read_text("$dir/starter-code-only.txt") catch { _ => return 7 }
+    let base = all_words(starter, code, "", false)
+    let plain = morse.text.listen_for(base)
+    for path in paths.lines() {
+        let bytes = std.sys.Fs.read(path) catch { _ => return 7 }
+        let sound = from_s16(bytes)
+        let speech = morse.hear.heard(sound).holds == .Speech
+        let raw = ""
+        if speech { raw = hear(ears, sound, plain) catch { _ => return 8 } }
+        let baseline = morse.text.spell(raw, base).text
+        for side in ["help", "trap"] {
+            let context = std.sys.Fs.read_text("$path.$side") catch { _ => return 7 }
+            let old = all_words(starter, code, "", false, morse.text.window_words(context, .Previous))
+            let production = if morse.text.allow_window_spelling(raw) { morse.text.window_words(context) } else { [] }
+            let packages = all_words(starter, code, "", false, production)
+            let hints = morse.text.window_words(context, .Names)
+            let words = all_words(starter, code, "", false, hints)
+            let active = included(hints, words)
+            let trial = WindowTrial {
+                baseline: baseline.clone(),
+                previous: morse.text.spell(raw, old).text,
+                packages: morse.text.spell(raw, packages).text,
+                exact: morse.text.spell(raw, words).text,
+                fuzzy: with_guesses(raw, active, words),
+                production: [h.written.clone() for h in included(production, packages)],
+                terms: [h.written.clone() for h in active]
+            }
+            let line = "${std.json.encode(trial)}\n"
+            std.sys.Stdio.write_out(std.bytes.of_str(line)) catch { _ => return 9 }
+        }
+    }
+    0
+}
+
+priv fn included(hints: [morse.text.Entry], words: [morse.text.Entry]) -> Vec<morse.text.Entry> {
+    let active: Vec<morse.text.Entry> = []
+    for hint in hints {
+        for word in words {
+            if word.said == hint.said && word.written == hint.written {
+                active.push(hint.clone())
+                break
+            }
+        }
+    }
+    active
+}
+
+priv fn with_guesses(raw: str, hints: [morse.text.Entry], words: [morse.text.Entry]) -> str {
+    let guesses = morse.text.window_misses(raw, hints)
+    morse.text.spell(raw, morse.text.add_words(guesses, words)).text
+}

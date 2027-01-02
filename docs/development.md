@@ -397,6 +397,64 @@ for model in parakeet-ultra parakeet-multilingual; do
 done
 ```
 
+### Public evaluations
+
+Run `just eval-all` with `uv` and the usual build tools for the Cohere Nano baseline.
+Use `just eval-all all` for every speech model on the current platform. On Mac you can also pass
+`parakeet-ultra`, `parakeet-multilingual` or `tinyasr` individually. TinyASR only supports dictation.
+The search test runs once on published transcripts, independently of the speech models.
+Omarchy supports Cohere Nano and expects
+`~/.local/share/morse/cohere-nano.gguf` from the installer. Allow several GB for the first download.
+The command uses published data at fixed revisions. Speech recognition, search and scoring run locally.
+Dictation uses the starter vocabulary with cleanup off. Personal recordings and dictionaries stay out.
+
+- **Dictation** covers 744 recordings. The sets below contribute 151 Voice Arena clips, all 300
+  VoiceCodeBench calls, all 250 DisfluencySpeech test clips and 43 Streaming Dictation clips.
+  The developer score checks 215 annotated commands, flags, paths, environment variables and code
+  symbols in 96 of those calls. Morse looks for the published written form, including case and
+  symbols, anywhere in the ordinary dictation output. Word error rate ignores many of those differences.
+- **Meeting transcription** uses ten minutes each from 12 [AMI meetings](https://huggingface.co/datasets/edinburghcstr/ami).
+  Morse groups the recorded turns into mic and call tracks. It skips simulated speaker cues, echo
+  and added noise. Six validation and six test meetings score separately.
+  Mac meeting recognition uses audio alone. Omarchy also applies the starter vocabulary.
+  Both Parakeet dictation modes share one meeting recognizer, so the sweep runs it once.
+  Compare scores within a platform and task. Dictation normalizes spoken symbols while
+  meeting scoring collapses repeated words.
+- **Word search** runs the QMSum test below against the published transcripts in a temporary library.
+  This measures retrieval independently of speech recognition. Summary quality, action items and
+  semantic search remain unscored.
+
+Each run writes scores and output fingerprints to `.build/public-eval/<run>/report.md`. On the same
+platform and source revision, including local source edits, the next run checks against the first
+successful report. A changed transcript or question score fails the check even if rounded percentages
+match. Timing stays in the shorter commands. The existing release checks run separately.
+
+### Window spelling
+
+Run `just eval-window` for Cohere Nano or `just eval-window all` for every local speech
+model on the platform. The [ASR Context-Induced Leakage test set](https://huggingface.co/datasets/maikezu/asr-context-induced-leakage)
+(CC BY 4.0, about 240 MiB) supplies 679 English pairs from VoxPopuli, FLEURS and ACL 60/60.
+Each pair uses the same recording with five helpful sentences and five misleading sentences.
+Only the published sentences go to the window extractor. The scorer keeps the transcripts
+and target labels separate. No screen, microphone, personal dictionary or cleanup model is used.
+
+Compare the same transcript with no window, the previous extractor, package names
+(the dictation path), expanded exact spelling including title case, and fuzzy matching.
+The aliases and combined modes use a second transcription when the vocabulary changes on
+Parakeet and TinyASR. The pinned Cohere Nano engines ignore vocabulary and skip those modes.
+The runner stops at spelling, before downstream code rules and cleanup.
+`.build/window-eval/` holds aggregate scores by corpus and a fingerprint for repeat checks.
+
+Read target gains alongside losses, newly introduced distractors and clips with more word
+errors. Count a target even in a possessive, and exclude distractors already in the reference.
+An extracted term is a coverage signal. The published sentences sometimes use an inflection or
+a variant spelling. Most references lack casing, so case-only changes are counted separately.
+This measures sensitivity to context. It cannot validate real window capture, latency or the
+exact spelling of code identifiers in a user's editor. Use the separate VoiceCodeBench score
+above as a control for ordinary dictation.
+
+### Individual evaluations
+
 `just dictation-eval` scores dictation on public recordings of real people, so nobody has to dictate to
 test a change. Name models to compare; the first is the baseline, and an earlier run's `.json` works too:
 `just dictation-eval cohere-nano parakeet-ultra` on a Mac, model files on Omarchy. Every clip goes through
