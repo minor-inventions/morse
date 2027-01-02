@@ -261,6 +261,10 @@ priv fn run() -> u8 needs { ui.WindowHost, ui.WaylandHost, std.sys.Env, std.sys.
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--calls" { return watch_calls() }
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--meetings" { return settings_window(home, true) }
     let model = std.sys.Env.var("MORSE_MODEL") ?? "$home/.local/share/morse/cohere-nano.gguf"
+    if std.sys.Env.arg(0) is .Some(arg) && arg == "--window-eval" {
+        let .Some(ears) = open_ears(model) else { return 5 }
+        return window_eval(ears, std.sys.Env.arg(1) ?? "")
+    }
     if std.sys.Env.arg(0) is .Some(arg) && arg == "--meeting" {
         let .Some(ears) = open_ears(model) else { return 5 }
         return meeting(ears)

@@ -58,14 +58,32 @@ public struct WordList: Hashable, Sendable {
         WordList(entries: read(text, source: .window))
     }
 
-    private enum Source { case dictionary, window }
+    package static func previousWindow(_ text: String) -> WordList {
+        WordList(entries: read(text, source: .previous))
+    }
+
+    package static func expandedWindow(_ text: String) -> WordList {
+        WordList(entries: read(text, source: .expanded))
+    }
+
+    package func guesses(in text: String) -> WordList {
+        WordList(entries: Self.read(text, source: .guesses(entries.map(\.line).joined(separator: "\n"))))
+    }
+
+    private enum Source { case dictionary, window, previous, expanded, guesses(String) }
 
     private static func read(_ text: String, source: Source = .dictionary) -> [Entry] {
         var made = Core.with(text) { bytes, size in
-            Core.result("words", room: size * 2 + 64) {
+            Core.result("words", room: size * 2 + 64) { out, room in
                 switch source {
-                case .dictionary: morse_text_read_words(bytes, size, $0, $1)
-                case .window: morse_text_window_words(bytes, size, $0, $1)
+                case .dictionary: morse_text_read_words(bytes, size, out, room)
+                case .window: morse_text_window_words(bytes, size, out, room)
+                case .expanded: morse_text_expanded_window_words(bytes, size, out, room)
+                case .previous: morse_text_previous_window_words(bytes, size, out, room)
+                case .guesses(let hints):
+                    Core.with(hints) { terms, count in
+                        morse_text_window_misses(bytes, size, terms, count, out, room)
+                    }
                 }
             }
         }

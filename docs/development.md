@@ -429,6 +429,30 @@ platform and source revision, including local source edits, the next run checks 
 successful report. A changed transcript or question score fails the check even if rounded percentages
 match. Timing stays in the shorter commands. The existing release checks run separately.
 
+### Window spelling
+
+Run `just eval-window` for Cohere Nano or `just eval-window all` for every local speech
+model on the platform. The [ASR Context-Induced Leakage test set](https://huggingface.co/datasets/maikezu/asr-context-induced-leakage)
+(CC BY 4.0, about 240 MiB) supplies 679 English pairs from VoxPopuli, FLEURS and ACL 60/60.
+Each pair uses the same recording with five helpful sentences and five misleading sentences.
+Only the published sentences go to the window extractor. The scorer keeps the transcripts
+and target labels separate. No screen, microphone, personal dictionary or cleanup model is used.
+
+Compare the same transcript with no window, the previous extractor, package names
+(the dictation path), expanded exact spelling including title case, and fuzzy matching.
+The aliases and combined modes use a second transcription when the vocabulary changes on
+Parakeet and TinyASR. The pinned Cohere Nano engines ignore vocabulary and skip those modes.
+The runner stops at spelling, before downstream code rules and cleanup.
+`.build/window-eval/` holds aggregate scores by corpus and a fingerprint for repeat checks.
+
+Read target gains alongside losses, newly introduced distractors and clips with more word
+errors. Count a target even in a possessive, and exclude distractors already in the reference.
+An extracted term is a coverage signal. The published sentences sometimes use an inflection or
+a variant spelling. Most references lack casing, so case-only changes are counted separately.
+This measures sensitivity to context. It cannot validate real window capture, latency or the
+exact spelling of code identifiers in a user's editor. Use the separate VoiceCodeBench score
+above as a control for ordinary dictation.
+
 ### Individual evaluations
 
 `just dictation-eval` scores dictation on public recordings of real people, so nobody has to dictate to

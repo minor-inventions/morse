@@ -71,6 +71,26 @@ pub fn c_window_words(text: [u8], mut out: [u8]) -> u64 {
     write_entries(morse.text.window_words(raw), mut out)
 }
 
+@export("morse_text_previous_window_words")
+pub fn c_previous_window_words(text: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    write_entries(morse.text.window_words(raw, .Previous), mut out)
+}
+
+@export("morse_text_expanded_window_words")
+pub fn c_expanded_window_words(text: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    write_entries(morse.text.window_words(raw, .Names), mut out)
+}
+
+/// Only the eval runner supplies candidate spellings here, after filtering by place.
+@export("morse_text_window_misses")
+pub fn c_window_misses(text: [u8], terms: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    let .Some(list) = utf8(terms) else { return 0 }
+    write_entries(morse.text.window_misses(raw, morse.text.read_words(list)), mut out)
+}
+
 priv fn write_entries(list: [morse.text.Entry], mut out: [u8]) -> u64 {
     let made = std.bytes.Bytes.new()
     made.push_u32_le(list.len().to_u32())

@@ -1,0 +1,51 @@
+namespace morse_omarchy
+
+@derive(std.Json)
+priv struct WindowTrial {
+    baseline: str
+    previous: str
+    packages: str
+    exact: str
+    fuzzy: str
+    terms: Vec<str>
+}
+
+/// The pinned Cohere Nano lacks TRANSCRIBE_FEATURE_VOCABULARY. Use one
+/// transcription for every spelling variant and omit unsupported modes.
+pub fn window_eval(ears: Ears, list: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, Engine } {
+    let paths = std.sys.Fs.read_text(list) catch { _ => return 7 }
+    let base = my_words(false)
+    let plain = morse.text.listen_for(base)
+    for path in paths.lines() {
+        let bytes = std.sys.Fs.read(path) catch { _ => return 7 }
+        let sound = from_s16(bytes)
+        let speech = morse.hear.heard(sound).holds == .Speech
+        let raw = ""
+        if speech { raw = hear(ears, sound, plain) catch { _ => return 8 } }
+        let baseline = morse.text.spell(raw, base).text
+        for side in ["help", "trap"] {
+            let context = std.sys.Fs.read_text("$path.$side") catch { _ => return 7 }
+            let old = my_words(false, morse.text.window_words(context, .Previous))
+            let packages = my_words(false, morse.text.window_words(context))
+            let hints = morse.text.window_words(context, .Names)
+            let words = my_words(false, hints)
+            let active = hints.filter { h => words.any { w => w.said == h.said && w.written == h.written } }
+            let trial = WindowTrial {
+                baseline: baseline.clone(),
+                previous: morse.text.spell(raw, old).text,
+                packages: morse.text.spell(raw, packages).text,
+                exact: morse.text.spell(raw, words).text,
+                fuzzy: with_guesses(raw, active, words),
+                terms: [h.written.clone() for h in active]
+            }
+            let line = "${std.json.encode(trial)}\n"
+            std.sys.Stdio.write_out(std.bytes.of_str(line)) catch { _ => return 9 }
+        }
+    }
+    0
+}
+
+priv fn with_guesses(raw: str, hints: [morse.text.Entry], words: [morse.text.Entry]) -> str {
+    let guesses = morse.text.window_misses(raw, hints)
+    morse.text.spell(raw, morse.text.add_words(guesses, words)).text
+}

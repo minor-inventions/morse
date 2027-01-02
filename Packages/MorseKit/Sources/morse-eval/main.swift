@@ -141,6 +141,7 @@ func main() async throws {
                 throw Failure(description: "--model needs one of: \(ids)")
             }
             modelID = id
+        case "--window-eval": return try await windowEval(arguments.popFirst(), model: modelID)
         case "--write-down": return try await writeDown(arguments.popFirst(), model: modelID)
         case "--hear": return try await hear(arguments.popFirst(), model: modelID)
         case "--check": return try check(arguments.popFirst())

@@ -299,7 +299,8 @@ If the speech model hears “git div” in a coding app, Morse writes `git diff`
 If you use a Git alias called `div`, add `git div -> git div` to your dictionary.
 In any app, if the focused window shows a distinctive spelling like `OpenWhispr` or
 `auth_token_cache`, Morse can use it when you say “open whispr” or “auth token cache”.
-This also works for terms like `API`, `Qwen3` and `Node.js` (“node dot js”).
+This also works for terms like `API`, `Qwen3`, `Node.js` (“node dot js”) and
+`react-query` (“react query”).
 Morse uses up to 24 spellings per dictation, giving repeated terms priority. Your own dictionary wins.
 An app may expose little text or respond too slowly, in which case Morse continues without those hints.
 

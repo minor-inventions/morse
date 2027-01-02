@@ -1,29 +1,38 @@
 namespace morse.text
 
+/// The public replay compares the original rules with a broader candidate.
+/// Ordinary dictation keeps the package spellings and skips ambiguous title case.
+@derive(Copy, Eq)
+pub enum WindowVocabulary { Previous, Packages, Names }
+
 /// Text from the focused window, in priority order. Treat it as untrusted text,
 /// never as dictionary lines. The tail gets first choice in listen_for.
-pub fn window_words(text: str) -> Vec<Entry> {
+pub fn window_words(text: str, mode: WindowVocabulary = .Packages) -> Vec<Entry> {
     let terms: Vec<Entry> = []
     let indices = Map.new<str, u64>()
     let counts: Vec<u64> = []
     let token = ""
     let stem = ""
+    let after_word = false
     let chars = scalars("$text ")
     for i in 0..chars.len() {
         let scalar = chars[i]
         let c = std.text.Char(scalar)
-        let version = scalar == 45 && i + 1 < chars.len() && is_digit(chars[i + 1])
-        if is_word(scalar) || version {
+        let dash = scalar == 45 && (mode != .Previous || (i + 1 < chars.len() && is_digit(chars[i + 1])))
+        if is_word(scalar) || dash {
             if token.len() <= 32 { std.text.push_char(mut token, c) }
             continue
         }
         if !stem.is_empty() && filename(stem, token) is .Some(file) {
             record_term(file, mut terms, mut indices, mut counts)
         }
-        let candidate = window_name(token)
+        let candidate = window_name(token, after_word)
         if token.len() <= 32 && candidate is .Some(entry) {
             record_term(entry, mut terms, mut indices, mut counts)
         }
+        if mode == .Names && !token.is_empty() {
+            after_word = scalar == 32 && is_small(chars[i - 1]) && is_small(scalars(token)[0])
+        } else if scalar != 32 { after_word = false }
         stem = if scalar == 46 { token.clone() } else { "" }
         token = ""
     }
@@ -96,13 +105,35 @@ priv fn version_name(name: str, chars: [u32]) -> Option<Entry> {
     .Some(Entry { said: "$base $digits$tail", written: name.clone() })
 }
 
-priv fn window_name(name: str) -> Option<Entry> {
+/// In prose a hyphen alone is weak evidence. Require a technical component before
+/// joining ordinary spoken words into a package or command name.
+priv fn package_name(name: str) -> bool {
+    let parts = std.text.split(name, "-")
+    if parts.len() < 2 || parts.len() > 4 || name.contains("--") || name.starts_with("-") || name.ends_with("-") { return false }
+    let technical_part = false
+    for part in parts {
+        if part.len() < 2 { return false }
+        for c in part.chars() { if !is_small(c) { return false } }
+        match part {
+            "api" | "cargo" | "cli" | "css" | "eslint" | "git" | "http" | "js" | "json" | "node" |
+            "npm" | "postgres" | "python" | "react" | "sdk" | "sitter" | "sql" | "ts" | "vue" => technical_part = true
+            _ => {}
+        }
+    }
+    technical_part
+}
+
+priv fn window_name(name: str, after_word: bool = false) -> Option<Entry> {
     if name.len() < 2 || name.len() > 32 { return .None }
     if name.len() <= 5 && technical(name) { return .Some(Entry { said: lower(name), written: name.clone() }) }
     if name.len() < 4 { return .None }
     let chars = scalars(name)
     if chars.len() != name.len() { return .None }
     if is_digit(chars[chars.len() - 1]) || is_digit(chars[chars.len() - 2]) { return version_name(name, chars) }
+    if name.contains("-") {
+        if !package_name(name) { return .None }
+        return .Some(Entry { said: std.text.join(std.text.split(name, "-"), " "), written: name.clone() })
+    }
     let parts: Vec<str> = []
     let start: u64 = 0
     for i in 0..chars.len() {
@@ -117,7 +148,57 @@ priv fn window_name(name: str) -> Option<Entry> {
             start = if camel { i } else { i + 1 }
         }
     }
-    if parts.is_empty() || chars.len() - start < 2 { return .None }
+    if parts.is_empty() {
+        if !after_word || chars[0] < 65 || chars[0] > 90 { return .None }
+        for i in 1..chars.len() { if !is_small(chars[i]) { return .None } }
+        let said = lower(name)
+        match said {
+            "close" | "copy" | "document" | "edit" | "file" | "help" | "history" | "home" | "message" |
+            "open" | "paste" | "recent" | "save" | "search" | "send" | "settings" | "share" | "view" |
+            "window" => return .None
+            _ => {}
+        }
+        return .Some(Entry { said, written: name.clone() })
+    }
+    if chars.len() - start < 2 { return .None }
     parts.push(lower(name[start..chars.len()].clone()))
     .Some(Entry { said: std.text.join(parts, " "), written: name.clone() })
+}
+
+/// Evaluation only. Never use a guess where an exact spelling or a tied candidate exists.
+pub fn window_misses(text: str, terms: [Entry]) -> Vec<Entry> {
+    let guesses: Vec<Entry> = []
+    let heard = listen(text)
+    for word in heard.words {
+        let key = word.key
+        if key.len() < 5 || key.len() > 34 { continue }
+        let best: u64 = 3
+        let choice = ""
+        for term in terms {
+            let target = term.said
+            if target == key { choice = ""; break }
+            if target.len() < 5 || target.len() > 32 || target.contains(" ") || target.byte(0) != key.byte(0) { continue }
+            let limit: u64 = if target.len() < 8 { 1 } else { 2 }
+            let distance = edits(key, target, limit)
+            if distance > limit || distance > best { continue }
+            choice = if distance == best { "" } else { term.written.clone() }
+            best = distance
+        }
+        if !choice.is_empty() { guesses.push(Entry { said: key.clone(), written: choice }) }
+    }
+    latest(guesses)
+}
+
+/// Only explore insertions, deletions and substitutions up to the two-edit limit.
+priv fn edits(a: [u8], b: [u8], left: u64) -> u64 {
+    if a.len() > b.len() + left || b.len() > a.len() + left { return left + 1 }
+    let i: u64 = 0
+    while i < a.len() && i < b.len() && a[i] == b[i] { i += 1 }
+    if i == a.len() { return b.len() - i }
+    if i == b.len() { return a.len() - i }
+    if left == 0 { return 1 }
+    let sub = edits(a[i + 1..a.len()], b[i + 1..b.len()], left - 1)
+    let del = edits(a[i + 1..a.len()], b[i..b.len()], left - 1)
+    let ins = edits(a[i..a.len()], b[i + 1..b.len()], left - 1)
+    1 + std.num.min<u64>(sub, std.num.min<u64>(del, ins))
 }

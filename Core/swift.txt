@@ -1,4 +1,5 @@
 # Only on the Mac
+Packages/MorseKit/Sources/morse-eval/WindowEval.swift: replays public audio through Mac speech engines and hands their transcripts to Blood for spelling
 Packages/MorseKit/Sources/MorseText/CallLines.swift: hands a call's lines to Core and reads back which to show
 Packages/MorseKit/Sources/MorseKeys/Trigger.swift: carries key events to Core and its commands back
 Packages/MorseKit/Sources/MorseText/Finder.swift: carries the search window's events to Core and its commands back

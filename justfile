@@ -200,6 +200,11 @@ check *args:
 eval-all model="cohere-nano":
     scripts/public-eval.sh "$1"
 
+# Compare exact spelling, near misses and decoder hints on paired public contexts.
+[positional-arguments]
+eval-window model="cohere-nano":
+    scripts/window-eval.sh "$1"
+
 # Score dictation on the test set: code words right, word accuracy, speed.
 # Downloads about 570 MB once. `just eval --all` prints every prompt.
 # `just eval --project .` adds this repo's names, as when Claude Code works here.

@@ -172,3 +172,31 @@ test "model versions exclude slide labels and opaque identifiers" {
     let terms = window_words("GPT-4o and Qwen3")
     assert spell("gpt 4 o and qwen 3", terms).text == "GPT-4o and Qwen3"
 }
+
+test "technical hyphens generate spoken aliases without turning everyday compounds into formatting rules" {
+    let hints = window_words("install react-query and tree-sitter with cargo-nextest; follow-up, well-known, --dry-run, foo--bar")
+    assert spell("react query and tree sitter with cargo nextest", hints).text == "react-query and tree-sitter with cargo-nextest"
+    assert spell("follow up on well known dry run foo bar", hints).text == "follow up on well known dry run foo bar"
+    assert listen_for(hints).contains("react query")
+}
+
+test "mid-sentence names supply spellings but sentence starts and menu titles do not" {
+    let hints = window_words("Send Message\nWe use Qdrant with Postgres. Tomorrow we test Settings and search.\nSave Document", .Names)
+    assert spell("qdrant with postgres", hints).text == "Qdrant with Postgres"
+    assert spell("send message tomorrow settings save document", hints).text == "send message tomorrow settings save document"
+}
+
+test "window near misses require a unique close name and cannot override exact dictionary matches" {
+    let hints = window_words("try Parakeet with Qdrant", .Names)
+    let spoken = "Parakit, qdrent and various words."
+    let guesses = window_misses(spoken, hints)
+    assert spell(spoken, guesses).text == "Parakeet, Qdrant and various words."
+    assert spell(spoken, add_words(guesses, read_words("parakit -> Mine"))).text == "Mine, Qdrant and various words."
+    assert window_misses("qdront", window_words("try Qdrant or Qdrent", .Names)).is_empty()
+    assert window_misses("Barakeet parasol", hints).is_empty()
+}
+
+test "ambiguous title case stays out of regular window spelling" {
+    let hints = window_words("about Isis and Statutory rules, use react-query")
+    assert spell("ISIS and statutory rules in react query", hints).text == "ISIS and statutory rules in react-query"
+}
