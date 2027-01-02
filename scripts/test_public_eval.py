@@ -88,23 +88,27 @@ class ModelCoverage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             sections = []
-            with patch.object(p, "dictation", return_value="") as dictate, patch.object(
-                p, "meeting_scores", return_value=""
-            ) as meetings:
+            with (
+                patch.object(p, "dictation", return_value="") as dictate,
+                patch.object(p, "prepare_meetings", return_value=([], {})) as prepare,
+                patch.object(p, "meeting_scores", return_value="") as meetings,
+            ):
                 p.evaluate_speech("all", root, root, True, sections.append)
             self.assertEqual([c.args[-1] for c in dictate.call_args_list], list(p.speech_models(True)))
             for call in dictate.call_args_list:
                 self.assertEqual(call.args[1][1:], ["--model", call.args[-1], "--write-down"])
-            self.assertEqual([c.args[-1] for c in meetings.call_args_list], list(p.speech_models(True)[:-1]))
+            self.assertEqual([c.args[-1] for c in meetings.call_args_list], ["cohere-nano", "parakeet-ultra"])
+            prepare.assert_called_once()
+            self.assertIn("parakeet-multilingual", sections[-1])
 
 
     def test_platform_and_meeting_support(self):
-        from public_eval import speech_models, supports_meetings
+        from public_eval import speech_models, meeting_model
 
         self.assertEqual(speech_models(False), ("cohere-nano",))
         self.assertEqual(speech_models(True), ("cohere-nano", "parakeet-ultra", "parakeet-multilingual", "tinyasr"))
-        self.assertFalse(supports_meetings("tinyasr"))
-        self.assertTrue(supports_meetings("parakeet-multilingual"))
+        self.assertIsNone(meeting_model("tinyasr"))
+        self.assertEqual(meeting_model("parakeet-multilingual"), "parakeet-ultra")
 
 
 if __name__ == "__main__":

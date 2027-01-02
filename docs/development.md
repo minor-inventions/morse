@@ -406,7 +406,7 @@ The search test runs once on published transcripts, independently of the speech 
 Omarchy supports Cohere Nano and expects
 `~/.local/share/morse/cohere-nano.gguf` from the installer. Allow several GB for the first download.
 The command uses published data at fixed revisions. Speech recognition, search and scoring run locally.
-It uses the starter vocabulary, disables cleanup and keeps personal recordings and dictionaries out.
+Dictation uses the starter vocabulary with cleanup off. Personal recordings and dictionaries stay out.
 
 - **Dictation** covers 744 recordings. The sets below contribute 151 Voice Arena clips, all 300
   VoiceCodeBench calls, all 250 DisfluencySpeech test clips and 43 Streaming Dictation clips.
@@ -415,8 +415,11 @@ It uses the starter vocabulary, disables cleanup and keeps personal recordings a
   symbols, anywhere in the ordinary dictation output. Word error rate ignores many of those differences.
 - **Meeting transcription** uses ten minutes each from 12 [AMI meetings](https://huggingface.co/datasets/edinburghcstr/ami).
   Morse groups the recorded turns into mic and call tracks. It skips simulated speaker cues, echo
-  and added noise. Six validation and six test meetings score separately. Compare results within
-  this command since it uses the dictation text normalizer for both tasks.
+  and added noise. Six validation and six test meetings score separately.
+  Mac meeting recognition uses audio alone. Omarchy also applies the starter vocabulary.
+  Both Parakeet dictation modes share one meeting recognizer, so the sweep runs it once.
+  Compare scores within a platform and task. Dictation normalizes spoken symbols while
+  meeting scoring collapses repeated words.
 - **Word search** runs the QMSum test below against the published transcripts in a temporary library.
   This measures retrieval independently of speech recognition. Summary quality, action items and
   semantic search remain unscored.

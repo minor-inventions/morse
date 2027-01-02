@@ -26,8 +26,10 @@ def speech_models(mac: bool) -> tuple[str, ...]:
     return ("cohere-nano", "parakeet-ultra", "parakeet-multilingual", "tinyasr") if mac else ("cohere-nano",)
 
 
-def supports_meetings(model: str) -> bool:
-    return model in speech_models(True) and model != "tinyasr"
+def meeting_model(model: str) -> str | None:
+    if model in ("parakeet-ultra", "parakeet-multilingual"):
+        return "parakeet-ultra"
+    return model if model == "cohere-nano" else None
 
 
 def digest(value) -> str:
@@ -95,6 +97,8 @@ def dictation(cache: Path, tool: list[str], model: str) -> str:
     text = {key: item["text"] for key, item in result["clips"].items()}
     counts = developer_scores(rows, text)
     selected = sum(any(e["type"] in DEVELOPER for e in r["entities"]) for r in rows)
+    if selected != 96 or counts.keys() != DEVELOPER.keys() or sum(n for _, n in counts.values()) != 215:
+        raise ValueError("Incomplete VoiceCodeBench developer annotations")
     lines = [f"{len(made)} recordings including all {len(rows)} from VoiceCodeBench. Cleanup is off.\n",
              d.report(made, [result], timing=False), f"\n### VoiceCodeBench · developer terms in {selected} recordings\n",
              "Exact matches preserve the published spelling, case and symbols in ordinary dictation.\n",
@@ -118,7 +122,7 @@ def track_lines(output: str, speaker: str) -> list[dict]:
     return lines
 
 
-def meeting_scores(cache: Path, tool: Path, work: Path, model: str) -> str:
+def prepare_meetings(cache: Path, work: Path) -> tuple[list[Path], dict[str, str]]:
     import meeting_eval as m
 
     recordings = {name: [] for name in m.MEETINGS}
@@ -138,10 +142,14 @@ def meeting_scores(cache: Path, tool: Path, work: Path, model: str) -> str:
             raise ValueError(f"Missing AMI meeting {name}")
         m.prepare_meeting(work, name, rows, public_only=True)
         folders.append(work / f"{name}-headphones")
-    recordings.clear()
+    return folders, splits
+
+
+def meeting_scores(tool: Path, work: Path, folders: list[Path], splits: dict[str, str], model: str) -> str:
+    import meeting_eval as m
 
     if sys.platform == "darwin":
-        output = work / "meetings.json"
+        output = work / f"{model}.json"
         subprocess.run([tool, "--model", model, "--out", output, *folders], check=True)
         cases = json.loads(output.read_text())["cases"]
         transcripts = {case["name"]: case["transcript"] for case in cases}
@@ -189,15 +197,25 @@ def search_scores(tool: Path) -> tuple[str, int]:
 def evaluate_speech(selection: str, binaries: Path, cache: Path, mac: bool, section) -> None:
     speech = binaries / ("morse-eval" if mac else "morse")
     meeting = binaries / ("morse-meetings" if mac else "morse")
+    modes = {}
     for model in speech_models(mac) if selection == "all" else (selection,):
         command = [str(speech), *(["--model", model] if mac else []), "--write-down"]
         section(f"\n## Dictation · {model}\n\n" + dictation(cache / "morse-dictation-eval", command, model))
-        if supports_meetings(model):
-            with tempfile.TemporaryDirectory() as folder:
-                result = meeting_scores(cache / "morse-meeting-eval", meeting, Path(folder), model)
-                section(f"\n## Meeting transcription · {model}\n\n" + result)
+        engine = meeting_model(model)
+        if engine:
+            modes.setdefault(engine, []).append(model)
         else:
             section("\nTinyASR supports dictation only. Meeting transcription skipped.")
+    if not modes:
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        folders, splits = prepare_meetings(cache / "morse-meeting-eval", work)
+        for engine, names in modes.items():
+            result = meeting_scores(meeting, work, folders, splits, engine)
+            title = " and ".join(names)
+            vocabulary = "Audio only" if mac else "Starter vocabulary"
+            section(f"\n## Meeting transcription · {title}\n\n{vocabulary} · {result}")
 
 
 def evaluation_key(mac: bool, model_id: str) -> str:
@@ -212,6 +230,7 @@ def evaluation_key(mac: bool, model_id: str) -> str:
             inputs.update(raw)
             inputs.update(Path(os.fsdecode(raw)).read_bytes())
     if not mac:
+        model_id = "cohere-nano"
         with open(os.environ["MORSE_MODEL"], "rb") as model:
             checksum = hashlib.file_digest(model, "sha256").hexdigest()
         if f"sum={checksum}" not in Path("Omarchy/desktop/morse-model").read_text().split("meaning)", 1)[0]:
@@ -224,6 +243,7 @@ def main() -> None:
     parser.add_argument("--bin", type=Path, required=True)
     parser.add_argument("--search", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--baselines", type=Path)
     parser.add_argument("--model", choices=("all", *speech_models(sys.platform == "darwin")), default="cohere-nano")
     args = parser.parse_args()
     mac = sys.platform == "darwin"
@@ -241,7 +261,7 @@ def main() -> None:
     section("\n## QMSum · word search on reference transcripts\n\n" + search)
     if status:
         raise SystemExit(status)
-    repeated = check_repeat(args.report.parent.parent, key, args.report.read_text())
+    repeated = check_repeat(args.baselines or args.report.parent, key, args.report.read_text())
     print("Matched the first run." if repeated else "Saved the first run for repeat checks.")
 
 

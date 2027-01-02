@@ -23,4 +23,4 @@ else
     export MORSE_CLEANUP=off XDG_CONFIG_HOME=/nonexistent LD_LIBRARY_PATH=$bin/lib
 fi
 echo "Public report: $out/report.md"
-uv run --quiet --script scripts/public_eval.py --bin "$bin" --search "$search" --report "$out/report.md" --model "${1:-cohere-nano}"
+uv run --quiet --script scripts/public_eval.py --bin "$bin" --search "$search" --baselines .build/public-eval --report "$out/report.md" --model "${1:-cohere-nano}"
