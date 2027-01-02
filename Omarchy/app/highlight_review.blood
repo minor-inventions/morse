@@ -1,0 +1,401 @@
+namespace morse_omarchy
+
+pub enum ReviewAction {
+    All
+    Open { index: u64 }
+    Jump { line: u64 }
+    Page { offset: u64 }
+    Mark { line: u64 }
+    Edit { index: u64 }
+    Move { line: u64 }
+    Save
+    Cancel
+    Remove { index: u64 }
+    Confirm
+}
+
+/// A search result contains the marked speech alone. Notes stay in the local record.
+struct HighlightResult { name: str, line: u64, stamp: str, text: str, speaker: str, ink: u64, search: str }
+
+pub struct HighlightReview {
+    all: bool = false
+    query: str = ""
+    results: Vec<HighlightResult> = []
+    offset: u64 = 0
+    editing: Option<u64> = .None
+    removing: Option<u64> = .None
+    line: u64 = 0
+    draft: str = ""
+}
+
+pub fn review_open(b: Book) -> bool { b.review.all || b.review.editing is .Some(_) }
+
+pub fn review_dirty(b: Book) -> bool {
+    let .Some(i) = b.review.editing else { return false }
+    i < b.doc.highlights.len() && (b.doc.highlights[i].note != b.review.draft || b.doc.highlights[i].line != b.review.line)
+}
+
+pub fn review_include(mut review: HighlightReview, name: str, doc: MeetingFile, turns: [morse.meeting.Turn]) {
+    let date = date_label(name)
+    for mark in doc.highlights {
+        let mapped = mark.line > 0 && mark.line <= turns.len
+        let text = if mapped { turns[mark.line - 1].text.clone() } else { "" }
+        let speaker = if mapped { turns[mark.line - 1].speaker.clone() } else { "" }
+        let stamp = if mapped { turns[mark.line - 1].stamp.clone() } else { morse.meeting.stamp(mark.at) }
+        let search = "$date ${morse.text.lower(text)}"
+        review.results.push(HighlightResult { name: name.clone(), line: mark.line, stamp, text, speaker, ink: mark.strength, search })
+    }
+}
+
+priv fn HighlightReview.matches(r: HighlightReview, query: str) -> Vec<u64> {
+    let term = morse.text.lower(query.trim())
+    let found: Vec<u64> = []
+    for i in 0..r.results.len() {
+        if term.is_empty() || r.results[i].search.contains(term) { found.push(i) }
+    }
+    found
+}
+
+fn go_to_passage(mut b: Book, line: u64) {
+    if line == 0 || line > b.turns.len() { return }
+    let i = line - 1
+    b.here = .Some(i)
+    b.page = if i > 0 && b.turns[i - 1].text.len() <= 300 { i - 1 } else { i }
+}
+
+priv fn keep_highlights(mut b: Book, marks: [morse.highlight.Mark], removed: Option<u64> = .None) needs { std.sys.Fs } {
+    if b.doc.save_highlights(b.dir, b.selected, marks, removed) {
+        b.review.offset = 0
+        b.review.editing = .None
+        b.review.removing = .None
+        b.review.draft = ""
+        b.notice = "Marks saved"
+    } else { b.notice = "Couldn’t save the mark. Reopen this meeting to check for changes." }
+}
+
+pub fn review_action(mut b: Book, move action: ReviewAction) needs { std.sys.Fs } {
+    match move action {
+        .All => {
+            if b.draft != b.doc.note || review_dirty(b) { b.notice = "Save your note before switching meetings."; return }
+            b.review = HighlightReview { all: true, query: b.review.query.clone() }
+            for name in saved_meetings(b.dir) {
+                let .Some(doc) = read_meeting(b.dir, name) else { continue }
+                if doc.highlights.is_empty() { continue }
+                let turns = doc.resolved_turns()
+                review_include(mut b.review, name, doc, turns)
+            }
+        }
+        .Open { index } => {
+            if !b.review.all || index >= b.review.results.len() { return }
+            let item = b.review.results[index].clone()
+            let query = b.review.query.clone()
+            show_meeting(mut b, item.name)
+            if b.review.all || b.selected != item.name { return }
+            b.review.query = query
+            go_to_passage(mut b, item.line)
+        }
+        .Page { offset } => b.review.offset = offset
+        .Jump { line } => go_to_passage(mut b, line)
+        .Mark { line } => {
+            if line == 0 || line > b.turns.len() || b.turns[line - 1].began.is_empty() { return }
+            let marks = b.doc.highlights.clone()
+            if morse.highlight.add(mut marks, line, b.turns[line - 1].began[0]) {
+                keep_highlights(mut b, marks)
+            }
+        }
+        .Edit { index } => {
+            if index >= b.doc.highlights.len() { return }
+            b.review.editing = .Some(index)
+            b.review.line = b.doc.highlights[index].line
+            b.review.draft = b.doc.highlights[index].note.clone()
+            b.review.removing = .None
+        }
+        .Move { line } => { if line > 0 && line <= b.turns.len() { b.review.line = line } }
+        .Save => {
+            let .Some(i) = b.review.editing else { return }
+            if b.review.line > b.turns.len() { return }
+            let marks = b.doc.highlights.clone()
+            if morse.highlight.edit(mut marks, i, b.review.line, b.review.draft) {
+                let line = b.review.line
+                keep_highlights(mut b, marks)
+                if b.review.editing is .None { go_to_passage(mut b, line) }
+            }
+        }
+        .Cancel => { b.review.editing = .None; b.review.removing = .None; b.review.draft = "" }
+        .Remove { index } => b.review.removing = .Some(index)
+        .Confirm => {
+            let .Some(i) = b.review.removing else { return }
+            let marks = b.doc.highlights.clone()
+            if morse.highlight.remove(mut marks, i) { keep_highlights(mut b, marks, .Some(i)) }
+        }
+    }
+}
+
+priv fn review_field(mut v: ui.View<BookAction>, t: Look) -> ui.FieldSpec {
+    let style = v.style(ui.Style { bg: .Some(t.ink.with_alpha(0.08)), color: .Some(t.ink), font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO }, pad: ui.Insets.all(9.0) })
+    ui.FieldSpec { style }
+}
+
+priv fn review_button(mut v: ui.View<BookAction>, key: str, text: str, t: Look, move action: ReviewAction) {
+    control(mut v, key, text, t, false, .Review { action: move action })
+}
+
+priv fn marked_words(mut v: ui.View<BookAction>, key: str, words: str, t: Look, strength: u64) {
+    let emphasis = std.num.min<u64>(strength, 1000).to_f32() / 1000.0
+    let style = v.style(ui.Style { bg: .Some(t.accent.with_alpha(0.045 + 0.055 * emphasis)), border: .Some(t.accent.with_alpha(0.18 + 0.6 * emphasis)), border_w: 1.0, radius: t.radius })
+    v.col(key, ui.Box { style, pad: ui.Insets.xy(10.0, 6.0) }) { mut v =>
+        book_text(mut v, "words", if words.is_empty() { "No nearby speech" } else { words.clone() }, t.ink, 15.0)
+    }
+}
+
+priv fn all_highlights(mut v: ui.View<BookAction>, b: Book) {
+    let t = b.theme
+    let r = b.review
+    let found = r.matches(r.query)
+    v.row("heading", ui.Box { align: .Center, gap: 12.0 }) { mut v =>
+        control(mut v, "back", "‹ Meetings", t, false, .New)
+        book_text(mut v, "title", "All marks", t.ink, 22.0)
+    }
+    let field = review_field(mut v, t)
+    v.field("filter", "Search marked speech or meeting date", r.query, field, |move value| .ReviewSearch { value: move value })
+    v.scroll("matches${r.offset}", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        if found.is_empty() {
+            book_text(mut v, "empty", if r.query.is_empty() { "No marks yet." } else { "No matching marks." }, t.ink, 15.0)
+        }
+        for i in r.offset..std.num.min<u64>(r.offset + 20, found.len()) {
+            let j = found[i]
+            let item = r.results[j]
+            v.row("target$j", ui.Box { align: .Center, gap: 12.0 }) { mut v =>
+                book_text(mut v, "date", "${date_label(item.name)}   ·   ${item.stamp}   ${item.speaker}", t.accent, 14.0)
+                review_button(mut v, "open", "Open", t, .Open { index: j })
+            }
+            marked_words(mut v, "hit$j", item.text, t, item.ink)
+            v.on_click(.Review { action: .Open { index: j } })
+        }
+    }
+    if found.len() > 20 {
+        v.row("paging", ui.Box { gap: 8.0 }) { mut v =>
+            if r.offset >= 20 { review_button(mut v, "prev", "Previous", t, .Page { offset: r.offset - 20 }) }
+            if r.offset + 20 < found.len() { review_button(mut v, "next", "Next", t, .Page { offset: r.offset + 20 }) }
+        }
+    }
+}
+
+priv fn edit_highlight(mut v: ui.View<BookAction>, b: Book, i: u64) {
+    let t = b.theme
+    let n = b.review.line
+    let mark = b.doc.highlights[i]
+    v.key(.Escape, ui.Mods {}, .Review { action: .Cancel })
+    v.row("passage", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        book_text(mut v, "title", "Edit mark", t.ink, 21.0)
+        if n > 1 { review_button(mut v, "prev", "Previous", t, .Move { line: n - 1 }) }
+        if n == 0 && !b.turns.is_empty() {
+            let closest = morse.meeting.moment(b.turns, mark.at / 1000, "") + 1
+            review_button(mut v, "choose", "Choose a passage", t, .Move { line: closest })
+        } else if n < b.turns.len() { review_button(mut v, "next", "Next", t, .Move { line: n + 1 }) }
+    }
+    v.scroll("speech$n", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        if n > 0 && n <= b.turns.len() {
+            let turn = b.turns[n - 1]
+            book_text(mut v, "by", "${turn.stamp}   ${turn.speaker}", t.accent, 13.0)
+            marked_words(mut v, "quote", turn.text, t, mark.strength)
+        } else { book_text(mut v, "none", "No nearby speech", t.ink, 14.0) }
+        if !mark.voice.is_empty() { book_text(mut v, "voice", "Voice note   ${mark.voice}", t.ink, 14.0) }
+    }
+    book_text(mut v, "private", "PRIVATE NOTE   ·   ONLY YOU", t.accent, 13.0)
+    let field = review_field(mut v, t)
+    v.field("draft$i", "Add a private note", b.review.draft, field, |move value| .ReviewDraft { value: move value })
+    v.row("buttons", ui.Box { gap: 8.0 }) { mut v =>
+        if !b.review.draft.is_empty() { control(mut v, "clear", "Clear note", t, false, .ReviewDraft { value: "" }) }
+        review_button(mut v, "cancel", "Cancel", t, .Cancel)
+        control(mut v, "save", "Save", t, true, .Review { action: .Save })
+    }
+}
+
+priv fn mark_controls(mut v: ui.View<BookAction>, b: Book, i: u64) {
+    let t = b.theme
+    let mark = b.doc.highlights[i]
+    if !mark.note.is_empty() { book_text(mut v, "note$i", "Only you   ${mark.note}", t.ink, 14.0) }
+    if !mark.voice.is_empty() { book_text(mut v, "voice$i", "Voice note   ${mark.voice}", t.ink, 14.0) }
+    v.row("mark$i", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        if b.review.removing == .Some(i) {
+            book_text(mut v, "ask", if mark.voice.is_empty() { "Remove mark and typed note?" } else { "Remove mark and typed note? Voice note stays." }, t.urgent, 14.0)
+            review_button(mut v, "keep", "Keep", t, .Cancel)
+            review_button(mut v, "yes", "Remove", t, .Confirm)
+        } else {
+            review_button(mut v, "edit", if mark.note.is_empty() { "Add note" } else { "Edit note" }, t, .Edit { index: i })
+            review_button(mut v, "remove", "Remove mark", t, .Remove { index: i })
+        }
+    }
+}
+
+priv fn marked_turn(mut v: ui.View<BookAction>, b: Book, i: u64) {
+    let t = b.theme
+    let turn = b.turns[i]
+    let point = if b.here == .Some(i) { "› " } else { "" }
+    let ink: u64 = 0
+    for mark in b.doc.highlights { if mark.line == i + 1 { ink = std.num.max<u64>(ink, mark.strength) } }
+    v.row("by$i", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        book_text(mut v, "who", "$point${turn.stamp}   ${turn.speaker}", if turn.speaker == "You" { t.good } else { t.accent }, 13.0)
+        if ink == 0 { review_button(mut v, "highlight", "Mark", t, .Mark { line: i + 1 }) }
+    }
+    if ink == 0 { book_text(mut v, "text$i", turn.text, t.ink, 15.0); return }
+    marked_words(mut v, "text$i", turn.text, t, ink)
+    for j in 0..b.doc.highlights.len() {
+        if b.doc.highlights[j].line == i + 1 { mark_controls(mut v, b, j) }
+    }
+}
+
+pub fn review_view(mut v: ui.View<BookAction>, b: Book) {
+    if b.review.all { all_highlights(mut v, b); return }
+    if b.review.editing is .Some(i) && i < b.doc.highlights.len() { edit_highlight(mut v, b, i); return }
+    let t = b.theme
+    v.row("top", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+        control(mut v, "new", "‹ Meetings", t, false, .New)
+        book_text(mut v, "date", date_label(b.selected), t.ink, 17.0)
+        if b.confirm {
+            control(mut v, "keep", "Keep", t, false, .Keep)
+            control(mut v, "confirm", "Delete meeting", t, true, .Delete)
+        } else {
+            control(mut v, "copy", "Copy transcript", t, false, .Copy)
+            control(mut v, "remove", "Delete", t, false, .Delete)
+        }
+    }
+    book_text(mut v, "notes", "MY NOTES   ·   SEARCHABLE BY CONNECTED AGENTS", t.accent, 13.0)
+    let spec = review_field(mut v, t)
+    v.row("edit", ui.Box { gap: 10.0 }) { mut v =>
+        v.field("note${b.selected}", "Add a note or follow-up", b.draft, spec, |move value| .Note { value: move value })
+        if b.draft != b.doc.note { control(mut v, "discardDraft", "Discard draft", t, false, .DiscardDraft) }
+        control(mut v, "save", "Save", t, b.draft != b.doc.note, .Save)
+    }
+    v.row("summary", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        review_button(mut v, "all", "All marks", t, .All)
+        if !b.turns.is_empty() { control(mut v, "generate", if b.doc.summary.is_empty() { "Summarize locally" } else { "Regenerate" }, t, false, .Summary) }
+    }
+    v.scroll("lines${b.selected}${b.page}${if b.here is .Some(_) { "here" } else { "" }}", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        if b.page == 0 && b.here is .None {
+            if !b.doc.summary.is_empty() {
+                book_text(mut v, "generated", "AI SUMMARY  ·  GEMMA", t.accent, 13.0)
+                book_text(mut v, "summary", b.doc.summary, t.ink, 14.0)
+            }
+            if !b.doc.private_voice_notes.is_empty() {
+                book_text(mut v, "private", "PRIVATE VOICE NOTES", t.accent, 13.0)
+                for j in 0..b.doc.private_voice_notes.len() {
+                    book_text(mut v, "voiceNote$j", b.doc.private_voice_notes[j], t.ink, 14.0)
+                }
+            }
+            if !b.doc.highlights.is_empty() { book_text(mut v, "yours", "YOUR MARKS", t.accent, 13.0) }
+            for j in b.review.offset..std.num.min<u64>(b.review.offset + 12, b.doc.highlights.len()) {
+                let m = b.doc.highlights[j]
+                if m.line > 0 && m.line <= b.turns.len() {
+                    let turn = b.turns[m.line - 1]
+                    marked_words(mut v, "jump$j", "${turn.stamp}   ${turn.speaker}   ${turn.text}  ↗", t, m.strength)
+                    v.on_click(.Review { action: .Jump { line: m.line } })
+                } else {
+                    book_text(mut v, "missing$j", "${morse.meeting.stamp(m.at)}   No nearby speech", t.ink, 14.0)
+                    mark_controls(mut v, b, j)
+                }
+            }
+            if b.doc.highlights.len() > 12 {
+                v.row("marks", ui.Box { gap: 8.0 }) { mut v =>
+                    if b.review.offset >= 12 { review_button(mut v, "back", "Earlier marks", t, .Page { offset: b.review.offset - 12 }) }
+                    if b.review.offset + 12 < b.doc.highlights.len() { review_button(mut v, "more", "Later marks", t, .Page { offset: b.review.offset + 12 }) }
+                }
+            }
+        }
+        book_text(mut v, "transcript", "TRANSCRIPT", t.accent, 13.0)
+        if b.turns.is_empty() { book_text(mut v, "empty", "No speech detected.", t.ink, 14.0) }
+        for i in b.page..std.num.min<u64>(b.page + 40, b.turns.len()) { marked_turn(mut v, b, i) }
+    }
+    if b.turns.len() > 40 || b.page > 0 || b.here is .Some(_) {
+        v.row("paging", ui.Box { gap: 8.0 }) { mut v =>
+            if b.page > 0 || b.here is .Some(_) { control(mut v, "prev", if b.page > 40 { "Previous" } else { "From the start" }, t, false, .Jump { page: b.page.saturating_sub(40) }) }
+            if b.page + 40 < b.turns.len() { control(mut v, "next", "Next", t, false, .Jump { page: b.page + 40 }) }
+        }
+    }
+}
+
+
+test "all highlights searches marked words and dates without private text" {
+    let review = HighlightReview {}
+    let doc = MeetingFile {
+        call: "[0:03.0] Discuss pricing",
+        mic: "[0:06.0] Ship Friday",
+        highlights: [morse.highlight.Mark { at: 7000, line: 2, note: "Private", voice: "Confidential" }],
+    }
+    let turns = doc.resolved_turns()
+    review_include(mut review, "2026-01-12 09.20.30-abcdefgh.json", doc, turns)
+    assert review.matches("FRIDAY").len() == 1
+    assert review.matches("2026-01-12").len() == 1
+    assert review.matches("pricing").is_empty()
+    assert review.matches("private").is_empty() && review.matches("confidential").is_empty()
+}
+
+@tag("native")
+test "a marked passage opens in context and moving a private note leaves the transcript alone" {
+    provide { std.sys.Host, ui.WindowHost } {
+        let .Some(root) = std.sys.Env.var("MORSE_TEST_CONFIG") else { return }
+        let name = "2026-12-31 10.20.45-review01.json"
+        let dir = "$root/review"
+        std.sys.Fs.create_dir_mode(dir, 448)?
+        let call = "[0:03.0] Discuss pricing"
+        let doc = MeetingFile { call: call.clone(), mic: "[0:06.0] Ship Friday", note: "Meeting note" }
+        assert save_file("$dir/$name", std.json.encode(doc))
+        let c = ui.Color.srgb(10,20,30,1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let b = Book { theme, dir: dir.clone(), adapter: "" }
+        show_meeting(mut b, name)
+        review_action(mut b, .Mark { line: 1 })
+        assert b.doc.highlights.len() == 1 && b.doc.highlights[0].at == 3000
+        review_action(mut b, .Edit { index: 0 })
+        let win = ui.Window.open(880.0, 560.0, "Test", .Dark, .Headless { scale: .Scale1x })
+        defer win.close()
+        let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
+        let _ = scene.step_host_with(b, mut win, draw_book)
+        let field = ui.key("book").child("content").child("draft0")
+        scene.input_with(mut b, .Focus { id: field }, draw_book, act)
+        scene.input_with(mut b, .Commit { text: "Private note" }, draw_book, act)
+        assert b.review.draft == "Private note"
+        review_action(mut b, .Move { line: 2 })
+        assert review_dirty(b)
+        review_action(mut b, .Save)
+        assert !review_dirty(b)
+        let .Some(saved) = open_meeting(dir, name) else { assert false; return }
+        assert saved.call == call && saved.note == "Meeting note"
+        assert saved.highlights[0].line == 2 && saved.highlights[0].note == "Private note"
+        review_action(mut b, .All)
+        assert review_open(b)
+        review_action(mut b, .Open { index: 0 })
+        assert !review_open(b) && b.here == .Some(1) && b.page == 0
+        review_action(mut b, .Remove { index: 0 })
+        assert b.doc.highlights.len() == 1
+        review_action(mut b, .Confirm)
+        assert b.doc.highlights.is_empty()
+    }
+}
+
+@tag("native")
+test "a transcript row offers Mark and a saved mark offers Edit note" {
+    provide { std.sys.Host, ui.WindowHost } {
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let b = Book { theme, dir: "", adapter: "", selected: "2026-12-31 10.20.45-review02.json" }
+        b.turns = morse.meeting.timeline("[0:00.0] Ship it.", "", true)
+        let win = ui.Window.open(880.0, 560.0, "Review", .Dark, .Headless { scale: .Scale1x })
+        defer win.close()
+        let scene = ui.Scene.open<BookAction>(512, 880.0, 560.0)
+        let _ = scene.step_host_with(b, mut win, draw_book)
+        let lines = ui.key("book").child("content").child("lines${b.selected}0")
+        let add = lines.child("by0").child("highlight")
+        scene.input_with(mut b, .Focus { id: add }, draw_book, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
+        assert b.action is .Review { action: .Mark { line: 1 } }
+        b.doc.highlights = [morse.highlight.Mark { at: 0, line: 1 }]
+        scene.invalidate()
+        let _ = scene.step_host_with(b, mut win, draw_book)
+        let edit = lines.child("mark0").child("edit")
+        scene.input_with(mut b, .Focus { id: edit }, draw_book, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_book, act)
+        assert b.action is .Review { action: .Edit { index: 0 } }
+    }
+}

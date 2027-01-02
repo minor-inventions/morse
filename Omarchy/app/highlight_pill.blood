@@ -1,0 +1,214 @@
+namespace morse_omarchy
+
+pub const MEET_W: f32 = 204.0
+pub const MEET_H: f32 = 46.0
+
+@derive(Copy, Eq)
+enum MeetingIcon { Highlight, Note, Voice, Check, Expand }
+
+priv fn icon_pt(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x, y) }
+
+priv fn bookmark(mut c: ui.canvas.Ctx, ink: ui.Color, pose: morse.highlight.Reaction) {
+    let y = 16.0 + std.f32.round((1.12 * pose.push - 1.15 * pose.lift).to_f32())
+    block(mut c, 10.0, y - 8.0, 12.0, 12.0, ink)
+    block(mut c, 10.0, y + 4.0, 4.0, 2.0, ink)
+    block(mut c, 18.0, y + 4.0, 4.0, 2.0, ink)
+    block(mut c, 10.0, y + 6.0, 2.0, 2.0, ink)
+    block(mut c, 20.0, y + 6.0, 2.0, 2.0, ink)
+}
+
+priv fn paint_meeting_icon(mut c: ui.canvas.Ctx, glyph: MeetingIcon, ink: ui.Color, pose: morse.highlight.Reaction) {
+    let pen = ui.canvas.StrokeStyle { ink, width: 1.8, caps: ui.CAP_ROUND }
+    match glyph {
+        .Highlight => bookmark(mut c, ink, pose)
+        .Note => {
+            c.line(icon_pt(16.0, 9.0), icon_pt(8.0, 9.0), pen)
+            c.line(icon_pt(8.0, 9.0), icon_pt(8.0, 24.0), pen)
+            c.line(icon_pt(8.0, 24.0), icon_pt(23.0, 24.0), pen)
+            c.line(icon_pt(23.0, 24.0), icon_pt(23.0, 16.0), pen)
+            c.line(icon_pt(15.0, 17.0), icon_pt(24.0, 8.0), ui.canvas.StrokeStyle { ink, width: 3.6 })
+            c.tri_solid(icon_pt(13.0, 19.0), icon_pt(14.0, 15.0), icon_pt(17.0, 18.0), ink, 0)
+        }
+        .Voice => {
+            c.line(icon_pt(6.0, 14.0), icon_pt(6.0, 18.0), pen)
+            c.line(icon_pt(11.0, 11.0), icon_pt(11.0, 21.0), pen)
+            c.line(icon_pt(16.0, 6.0), icon_pt(16.0, 26.0), pen)
+            c.line(icon_pt(21.0, 10.0), icon_pt(21.0, 22.0), pen)
+            c.line(icon_pt(26.0, 13.0), icon_pt(26.0, 19.0), pen)
+        }
+        .Check => {
+            c.line(icon_pt(8.0, 16.0), icon_pt(14.0, 22.0), pen)
+            c.line(icon_pt(14.0, 22.0), icon_pt(24.0, 10.0), pen)
+        }
+        .Expand => {
+            c.line(icon_pt(9.0, 23.0), icon_pt(23.0, 9.0), pen)
+            c.line(icon_pt(9.0, 16.0), icon_pt(9.0, 23.0), pen)
+            c.line(icon_pt(9.0, 23.0), icon_pt(16.0, 23.0), pen)
+            c.line(icon_pt(16.0, 9.0), icon_pt(23.0, 9.0), pen)
+            c.line(icon_pt(23.0, 9.0), icon_pt(23.0, 16.0), pen)
+        }
+    }
+}
+
+fn meeting_icon(mut v: ui.View<BookAction>, key: str, label: str, glyph: MeetingIcon, ink: ui.Color,
+                     fill: ui.Color, radius: f32, move action: BookAction,
+                     enabled: bool = true, pose: morse.highlight.Reaction = morse.highlight.Reaction {}, marked: bool = false) {
+    let over = enabled && v.is_hovered(v.scope_id().child(key))
+    let style = v.style(ui.Style { bg: .Some(if over { fill.mix_srgb(ink, 0.17) } else { fill }), radius,
+        border: if marked { .Some(ink) } else { .None }, border_w: if marked { 1.0 } else { 0.0 } })
+    v.row(key, ui.Box { style, w: .Hug, h: .Hug }) { mut v =>
+        v.canvas_static("symbol", ui.Size { w: 32.0, h: 32.0 }) { mut c =>
+            paint_meeting_icon(mut c, glyph, if enabled { ink } else { ink.with_alpha(0.35) }, pose)
+        }
+    }
+    if enabled { v.on_click(move action); v.describe_click_label(label) }
+    else if glyph == .Voice {
+        v.on_input_masked(ui.InputMask.of(.Move)) { move _e => .Pass }
+    }
+    v.describe_label(label)
+}
+
+fn panel_size(panel: morse.highlight.Panel) -> (f32, f32) {
+    match panel {
+        .Compact => (MEET_W, MEET_H)
+        .Confirm => (328.0, 100.0)
+        .Speaking => (342.0, 110.0)
+        .Typing | .Ready => (364.0, 146.0)
+    }
+}
+
+priv fn clock_text(seconds: u64) -> str {
+    let tail = seconds % 60
+    let zero = if tail < 10 { "0" } else { "" }
+    "${seconds / 60}:$zero$tail"
+}
+
+fn Book.voice_hint(b: Book) -> str {
+    if b.chosen.mic.is_empty() { return "Select a mic to record voice notes" }
+    if b.live.pending_voice { return "Starting voice note…" }
+    if b.manual { return "Record voice note · Mute your call too" }
+    if b.can_voice() { return "Record a voice note" }
+    if b.muted { return "Can't confirm call mute" }
+    if monitor(b).is_empty() { return "Mute in the call and in Morse first" }
+    "Mute your call to record a voice note"
+}
+
+priv fn meeting_detail(mut v: ui.View<BookAction>, b: Book, panel: morse.highlight.Panel) {
+    let t = b.theme
+    if panel == .Confirm {
+        v.row("confirm", ui.Box { h: .Fill, align: .Center, gap: 6.0 }) { mut v =>
+            book_text(mut v, "question", "Stop recording?", t.ink, 14.0)
+            control(mut v, "cancel", "Cancel", t, false, .CancelStop)
+            control(mut v, "stop", "Stop", t, true, .ConfirmStop)
+        }
+        v.key(.Escape, ui.Mods {}, .CancelStop)
+    } else if panel == .Speaking {
+        v.row("speaking", ui.Box { h: .Fill, align: .Center, gap: 8.0 }) { mut v =>
+            let age = clock_text(b.live.now.saturating_sub(b.live.voice_start) / 1000)
+            book_text(mut v, "status", "Recording voice note  $age", t.urgent, 14.0)
+            meeting_icon(mut v, "finish", "Finish voice note", .Check, t.good, t.bg, t.radius, .Voice)
+        }
+    } else if panel != .Compact {
+        let field = v.style(ui.Style { bg: .Some(t.ink.with_alpha(0.08)), color: .Some(t.ink),
+            radius: t.radius, font: ui.Font { size_pt: 14.0, face: ui.FACE_MONO }, pad: ui.Insets.all(8.0) })
+        let at = if b.live.machine.draft == 0 { b.live.now } else { b.live.machine.draft - 1 }
+        v.col("quick", ui.Box { h: .Fill, gap: 4.0, pad: ui.Insets.xy(0.0, 5.0) }) { mut v =>
+            v.row("head", ui.Box { align: .Center }) { mut v =>
+                let voice = ui.key("meeting").child("quick").child("input").child("voice")
+                if v.is_hovered(voice) {
+                    let tip = v.style(ui.Style { bg: .Some(t.ink), radius: t.radius, pad: ui.Insets.xy(7.0, 4.0) })
+                    v.space()
+                    v.row("voice-tip", ui.Box { w: .Hug, h: .Hug, style: tip }) { mut v =>
+                        let label = v.style(ui.Style { color: .Some(t.bg), font: ui.Font { size_pt: 12.0, face: ui.FACE_MONO } })
+                        v.text("reason", b.voice_hint(), label)
+                    }
+                } else {
+                    book_text(mut v, "title", "Quick note   ${clock_text(at / 1000)}", t.ink, 13.0)
+                }
+                meeting_icon(mut v, "expand", "Open floating notepad", .Expand, t.ink, t.bg, t.radius, .Expand)
+            }
+            note_input(mut v, b, field, true)
+        }
+        v.key(.Escape, ui.Mods {}, .Hide)
+    }
+}
+
+pub fn draw_highlight_pill(b: Book, mut v: ui.View<BookAction>) {
+    let t = b.theme
+    let panel = b.recording_panel()
+    let edge = v.style(ui.Style {
+        bg: .Some(t.bg.with_alpha(if t.glassy { 0.85 } else { 0.98 })),
+        border: .Some(t.accent), border_w: 1.0, radius: t.radius, pad: ui.Insets.xy(10.0, 0.0),
+    })
+    let radius = std.f32.min(16.0, t.radius)
+    let marked = b.live.ink != 0
+    let fill = if marked { t.bg.mix_srgb(t.accent, 0.16) } else { t.bg }
+    let active = panel != .Confirm
+    let reveal = active && v.is_hovered(ui.key("meeting").child("bar").child("stop"))
+    let clock = clock_text(b.seconds)
+    v.col("meeting", ui.Box { w: .Fill, h: .Fill, style: edge }) { mut v =>
+        meeting_detail(mut v, b, panel)
+        v.row("bar", ui.Box { h: .Fixed { pt: 44.0 }, gap: 4.0, align: .Center }) { mut v =>
+            v.row("stop", ui.Box { w: .Fixed { pt: 74.0 }, h: .Fixed { pt: 32.0 }, gap: 4.0, align: .Center }) { mut v =>
+                v.canvas_static("dot", ui.Size { w: 14.0, h: 16.0 }) { mut c =>
+                    if reveal { block(mut c, 2.0, 3.0, 10.0, 10.0, t.urgent) }
+                    else { c.arc(icon_pt(7.0, 8.0), 2.6, 0.0, 6.283185, ui.canvas.StrokeStyle { ink: t.urgent, width: 5.0 }) }
+                }
+                book_text(mut v, "clock", if reveal { "Stop" } else { clock.clone() }, if reveal { t.urgent } else { t.ink }, 12.0)
+            }
+            if active { v.on_click(.AskStop); v.describe_click_label("Stop recording") }
+            let status = if b.live.saved { "Note saved" } else if marked { "Marked" } else { "Recording" }
+            v.describe_label("$status · $clock")
+            v.describe_live_polite()
+            v.space()
+            meeting_icon(mut v, "highlight", "Mark this moment", .Highlight, t.accent, fill, radius, .Highlight, active, b.live.pose, marked)
+            let editing = b.live.machine.editor == .Quick && !b.live.voicing
+            meeting_icon(mut v, "quick", if editing { "Close quick note" } else { "Quick note" },
+                if b.live.saved { .Check } else { .Note }, if b.live.saved { t.good } else { t.ink },
+                if editing { t.bg.mix_srgb(t.ink, 0.1) } else { t.bg }, radius, if editing { .Hide } else { .Quick }, active)
+            v.space()
+            v.canvas_static("buddy", ui.Size { w: 32.0, h: 32.0 }) { mut c =>
+                meeting_face(mut c, b.live.pose, t.accent, t.bg)
+            }
+        }
+    }
+}
+
+@tag("native")
+test "meeting pill keeps the highlight button under the pointer and voice notes require a muted mic" {
+    provide { std.sys.Host, ui.WindowHost } {
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let b = Book { theme, dir: "", adapter: "", seconds: 747, stage: .Recording }
+        let win = ui.Window.open(MEET_W, MEET_H, "Test", .Dark, .Headless { scale: .Scale1x })
+        defer win.close()
+        let scene = ui.Scene.open<BookAction>(64, MEET_W, MEET_H)
+        let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+        let row = ui.key("meeting").child("bar")
+        b.muted = true
+        scene.invalidate()
+        let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+        assert scene.rect_of(row.child("voice")) is .None
+        let .Some(mark) = scene.rect_of(row.child("highlight")) else { assert false; return }
+        let .Some(buddy) = scene.rect_of(row.child("buddy")) else { assert false; return }
+        let .Some(stop) = scene.rect_of(row.child("stop")) else { assert false; return }
+        for active in [false, true] {
+            b.live.ink = if active { 800 } else { 0 }
+            b.muted = active
+            b.chosen.mic = "54"
+            scene.invalidate()
+            let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+            assert scene.rect_of(row.child("highlight")) == .Some(mark)
+            assert scene.rect_of(row.child("stop")) == .Some(stop)
+            assert scene.rect_of(row.child("buddy")) == .Some(buddy)
+            assert scene.rect_of(row.child("voice")) is .None
+            scene.input_with(mut b, .Down { x: mark.x + 16.0, y: mark.y + 16.0 }, draw_highlight_pill, act)
+            scene.input_with(mut b, .Up { x: mark.x + 16.0, y: mark.y + 16.0 }, draw_highlight_pill, act)
+            assert b.live.marks.len() == 1 && b.live.ink > 0
+            b.action = .None
+        }
+        scene.input_with(mut b, .Focus { id: row.child("stop") }, draw_highlight_pill, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_highlight_pill, act)
+        assert b.live.stopping && b.action is .None
+    }
+}

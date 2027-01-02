@@ -1,0 +1,62 @@
+namespace morse.highlight
+
+test "a draft and a burst share one highlight, then resolve the speaker before the interruption" {
+    let m = Machine {}
+    let marks: Vec<Mark> = []
+    let draft = ""
+    m.record(.Tap, 15_000, mut draft, mut marks)
+    m.record(.Tap, 15_200, mut draft, mut marks)
+    m.record(.Quick, 15_300, mut draft, mut marks)
+    draft = "  Ask Sam  "
+    m.record(.Quick, 16_000, mut draft, mut marks)
+    m.record(.Tap, 40_000, mut draft, mut marks)
+    m.record(.Save, 42_000, mut draft, mut marks)
+    assert draft.is_empty() && m.editor == .Pad && marks.len() == 2
+    assert marks[0].note == "Ask Sam" && marks[0].strength > 250 && marks[1].at == 40_000
+    let turns = morse.meeting.timeline("[0:02.0-0:14.0] Ship on Friday.", "[0:14.0-0:16.0] Next question.", true)
+    resolve(mut marks, turns)
+    assert marks[0].line == 1 && marks[1].line == 0
+    assert !add(mut marks, 1, 2_000)
+    assert edit(mut marks, 0, 2, " Private ")
+    assert add(mut marks, 1, 2_000)
+    assert marks[1].note == "Private" && marks[1].line == 2 && marks[1].strength > 250
+    assert remove(mut marks, 0) && !remove(mut marks, 9) && marks.len() == 2
+}
+
+test "unmapped moments stay private and the strongest emphasis wins on the same line" {
+    let weights = Vec.filled<u64>(3, 0)
+    weights_for([0, 900, 2, 520, 2, 250, 3, 900, 8, 1000], mut weights)
+    assert weights[0] == 0 && weights[1] == 520 && weights[2] == 900
+    assert slot([2000, 5000], 2000) == 0
+    assert slot([2000, 5000], 4000) == 1
+    assert slot([2000, 5000], 6000) == 2
+}
+
+test "one press and reduced motion leave the bookmark and Morse still" {
+    for t in [0u64, 41, 139, 460, 690] {
+        assert reaction(250, t, false) == Reaction {}
+        assert reaction(1000, t, true) == Reaction {}
+    }
+}
+
+test "Morse glances, widens his eyes on quick repeats and nods once after the pause" {
+    let twice = reaction(560, 150, false)
+    let many = reaction(990, 150, false)
+    assert twice.glance > 0.5 && many.wide > twice.wide && many.rise > twice.rise
+    assert many.nod == 0.0 && many.lift < 1.1
+    let nod = reaction(990, 460, false)
+    assert nod.nod > 0.9 && nod.relax == 1.0 && nod.wide == 0.0
+    assert reaction(1000, 0, false, nod) == nod
+    assert reaction(1000, 150, false, nod).wide > 0.9
+    assert reaction(1000, REACTION_MS, false, nod) == Reaction {}
+    assert reaction(250, 0, false, many) == Reaction {}
+}
+
+test "the recording toolbar gives stop priority without losing the editor or voice state" {
+    assert panel(false, false, false, true) == .Compact
+    assert panel(false, true, false, false) == .Typing
+    assert panel(false, true, false, true) == .Ready
+    assert panel(false, true, true, true) == .Speaking
+    assert panel(false, false, true, false) == .Speaking
+    assert panel(true, true, true, true) == .Confirm
+}

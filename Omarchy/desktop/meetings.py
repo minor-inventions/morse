@@ -151,12 +151,19 @@ def stop(child):
     child.stdout.close()
 
 
+def queued_bytes(fd):
+    queued = array.array("i", [0])
+    fcntl.ioctl(fd, termios.FIONREAD, queued)
+    return queued[0]
+
+
 class MuteGate:
     """A lost or unreadable node must not turn a muted mic back on."""
     def __init__(self, node_id, serial):
         self.node_id = node_id
         self.serial = serial
         self.muted = True
+        self.confirmed_mute = False
         self.manual = False
         self.hold = 9600 if serial else 0
 
@@ -166,11 +173,10 @@ class MuteGate:
                 continue
             info = node.get("info") or {}
             levels = info.get("params", {}).get("Props", [])
-            self.muted = not (
-                str(info.get("props", {}).get("object.serial")) == self.serial
-                and info.get("state") == "running" and levels
-                and levels[0].get("mute") is False and not levels[0].get("softMute")
-            )
+            known = (str(info.get("props", {}).get("object.serial")) == self.serial
+                     and info.get("state") == "running" and bool(levels))
+            self.muted = not (known and levels[0].get("mute") is False and not levels[0].get("softMute"))
+            self.confirmed_mute = known and (levels[0].get("mute") is True or levels[0].get("softMute") is True)
 
     def apply(self, f, mic_fd=None):
         # Remove the tail already in flight when the mute notification arrived.
@@ -179,12 +185,10 @@ class MuteGate:
             f.seek(-tail, 1)
             f.write(bytes(tail))
             self.hold = 9600
-            print("manual" if self.manual else "muted", flush=True)
+            print("manual" if self.manual else "muted" if self.confirmed_mute else "unknown-mute", flush=True)
         else:
             if mic_fd is not None:
-                queued = array.array("i", [0])
-                fcntl.ioctl(mic_fd, termios.FIONREAD, queued)
-                self.hold = queued[0] + 9600
+                self.hold = queued_bytes(mic_fd) + 9600
             print("live", flush=True)
 
     def filter(self, chunk):
@@ -268,7 +272,71 @@ class Loud:
         return True
 
 
-def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
+def saved_highlights(command):
+    """An empty list saves a plain meeting. EOF and discard save nothing."""
+    if command == b"save\n":
+        return []
+    if not (command.startswith(b"save ") and command.endswith(b"\n")):
+        return None
+    marks = json.loads(command[5:])
+    if not isinstance(marks, list):
+        raise ValueError("Invalid highlights")
+    for mark in marks:
+        if not (isinstance(mark, dict) and type(mark.get("at")) is int and 0 <= mark["at"] < 2**64
+                and isinstance(mark.get("voice", ""), str) and isinstance(mark.get("note", ""), str)):
+            raise ValueError("Invalid highlight")
+    return marks
+
+
+class VoiceNotes:
+    """One anonymous file per spoken note. No private samples in the meeting tracks."""
+    def __init__(self, stack):
+        self.stack = stack
+        self.clips = []
+        self.current = None
+
+    def start(self, raw, mic_fd, offset):
+        if self.current or not raw.isdigit() or len(raw) > 20 or int(raw) >= 2**64:
+            print("voice-unavailable", flush=True)
+            return
+        self.skip = queued_bytes(mic_fd)
+        self.skip += (offset + self.skip) % 2
+        self.current = self.stack.enter_context(tempfile.TemporaryFile())
+        self.clips.append((int(raw), self.current))
+        print(f"voicing {int(raw)}", flush=True)
+
+    def write(self, chunk):
+        if self.current:
+            self.current.write(chunk[self.skip:])
+            self.skip = max(0, self.skip - len(chunk))
+
+    def end(self):
+        if self.current:
+            self.current.truncate(self.current.tell() // 2 * 2)
+            self.current = None
+            print("voiced", flush=True)
+
+    def attach(self, marks, transcribe):
+        by_time = {mark["at"]: mark for mark in marks}
+        complete = True
+        for at, clip in self.clips:
+            if at not in by_time:
+                continue
+            mark = by_time[at]
+            try:
+                lines = transcribe(clip).splitlines() if clip.seek(0, os.SEEK_END) else []
+            except (OSError, UnicodeError, subprocess.SubprocessError):
+                lines = []
+            words = " ".join(line.partition("] ")[2] for line in lines).strip()
+            if words:
+                mark["voice"] = "\n".join(filter(None, (mark.get("voice"), words)))
+            else:
+                complete = False
+        if not complete:
+            print("voice-failed", flush=True)
+
+
+def capture(chosen, audio, follow, monitor, voices, sound=None, loud=0.0):
     loud = Loud(loud)
     gate = MuteGate(monitor, follow)
     gate.muted = bool(follow)
@@ -302,12 +370,15 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
 
         def ended():
             # Stop every source before waiting for the window's decision.
+            voices.end()
             stack.close()
             print("ended", flush=True)
             while True:
                 command = sys.stdin.buffer.raw.readline()
-                if command not in (b"mute\n", b"unmute\n", b"end\n"):
-                    return command == b"save\n"
+                if command.startswith(b"voice "):
+                    print("voice-unavailable", flush=True)
+                elif command not in (b"mute\n", b"unmute\n", b"end\n", b"done\n"):
+                    return saved_highlights(command)
 
         deadline = time.monotonic() + 6
         while True:
@@ -321,18 +392,32 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
             for key, _ in events.select(0.25):
                 if key.data is None:
                     command = sys.stdin.buffer.raw.readline()
+                    if command.startswith(b"voice "):
+                        if ready and mic_fd is not None and (gate.manual or gate.confirmed_mute):
+                            voices.start(command[6:].strip(), mic_fd, audio["mic"].tell())
+                        else:
+                            print("voice-unavailable", flush=True)
+                        continue
+                    if command == b"done\n":
+                        voices.end()
+                        continue
                     if command in (b"mute\n", b"unmute\n") and "mic" in audio:
                         gate.manual = command == b"mute\n"
+                        if not gate.manual:
+                            voices.end()
                         gate.apply(audio["mic"], mic_fd)
                         continue
                     if ready and command == b"end\n":
                         return ended()
-                    return ready and command == b"save\n"
+                    voices.end()
+                    return saved_highlights(command) if ready else None
                 chunk = os.read(key.fd, 65536)
                 if key.data == "watch":
                     if not chunk:
                         events.unregister(key.fd)
+                        voices.end()
                         gate.muted = True
+                        gate.confirmed_mute = False
                         gate.apply(audio["mic"], mic_fd)
                         continue
                     pending += decoder.decode(chunk)
@@ -345,9 +430,11 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
                                 raise ValueError("Audio monitor unavailable")
                             break
                         pending = pending[end:]
-                        was = gate.muted
+                        was = gate.muted, gate.confirmed_mute
                         gate.update(update)
-                        if gate.muted != was:
+                        if (was[0] and not gate.muted) or not (gate.manual or gate.confirmed_mute):
+                            voices.end()
+                        if (gate.muted, gate.confirmed_mute) != was:
                             gate.apply(audio["mic"], mic_fd)
                     continue
                 if not chunk:
@@ -358,10 +445,15 @@ def capture(chosen, audio, follow, monitor, sound=None, loud=0.0):
                 loud.hear(key.data, chunk, time.monotonic())
                 if len(audio) > 1 and not audio[key.data].tell():
                     audio[key.data].write(bytes(leading_silence(time.monotonic() - start, len(chunk))))
-                audio[key.data].write(gate.filter(chunk) if key.data == "mic" else chunk)
+                if key.data == "mic":
+                    voices.write(chunk)
+                    chunk = gate.filter(chunk)
+                audio[key.data].write(chunk)
                 if not ready and all(f.tell() for f in audio.values()):
                     ready = True
-                    print("ready", flush=True)
+                    # 16 kHz mono PCM, two bytes per sample. Exclude setup time from the UI clock.
+                    elapsed_ms = max(f.tell() for f in audio.values()) // 32
+                    print(f"ready {elapsed_ms}", flush=True)
 
 
 def app_home():
@@ -378,6 +470,7 @@ def record(root, call, mic, follow="", pid=0, hears=0, loud=0.0):
     began = datetime.now()
     with ExitStack() as stack:
         audio = {side: stack.enter_context(tempfile.TemporaryFile()) for side in chosen}
+        voices = VoiceNotes(stack)
         root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         # One recording at a time, whichever window started it.
         with open(root.parent / "recording.lock", "w") as lock:
@@ -386,42 +479,57 @@ def record(root, call, mic, follow="", pid=0, hears=0, loud=0.0):
             except BlockingIOError:
                 print("busy", flush=True)
                 return
-            if not capture(chosen, audio, follow if monitor is not None else "", monitor, sound, float(loud)):
+            marks = capture(chosen, audio, follow if monitor is not None else "", monitor, voices, sound, float(loud))
+            if marks is None:
                 return
         print("writing", flush=True)
-        tracks = {}
-        for side, f in audio.items():
-            f.seek(0)
-            result = subprocess.check_output([home / "morse", "--meeting"], stdin=f, env=env,
-                                             stderr=subprocess.DEVNULL)
-            tracks[side] = result.decode()
+
+        def transcribe(pcm):
+            pcm.seek(0)
+            return subprocess.check_output([home / "morse", "--meeting"], stdin=pcm, env=env,
+                                           stderr=subprocess.DEVNULL).decode()
+
+        tracks = {side: transcribe(f) for side, f in audio.items()}
+        if marks:
+            voices.attach(marks, transcribe)
+            tracks["highlights"] = marks
         print(publish(root, tracks, began), flush=True)
 
 
-def chunks(text, limit):
+def chunks(text, limit, keep_lines=False):
     parts, current = [], ""
-    for word in text.split():
+    # Keep a marker, speaker and speech together whenever a turn fits one request.
+    words = ((" ".join(line.split()) for line in text.splitlines() if line.strip())
+             if keep_lines else text.split())
+    for word in words:
         candidate = (current + " " + word).strip()
         if len(candidate.encode()) > limit and current:
             parts.append(current)
             current = ""
         if len(word.encode()) > limit:
-            raise ValueError("Oversized word")
+            if not keep_lines:
+                raise ValueError("Oversized word")
+            parts.extend(chunks(word, limit))
+            continue
         current = (current + " " + word).strip()
     if current:
         parts.append(current)
     return parts
 
 
-def summarize(home, text):
+def summarize(home, text, keep="", omit=""):
     model = Path(os.environ.get("MORSE_MODELS", home)) / "gemma.gguf"
     lib = str(home / "cleaner/lib")
     env = dict(os.environ, LD_LIBRARY_PATH=lib, MORSE_LLAMA_LIB=lib)
-    parts = chunks(text, 1900)
+    env.pop("MORSE_HIGHLIGHT_GUIDANCE", None)
+    room = 1900 - max(len(keep.encode()), len(omit.encode()))
+    parts = chunks(text, room, keep_lines=bool(keep))
     if not parts:
         raise ValueError("Empty transcript")
     # Bound each pass. A response that hits context or output limits fails intact.
     for _ in range(6):
+        if keep:
+            env["MORSE_HIGHLIGHT_GUIDANCE"] = keep if len(parts) > 1 else omit
         output = subprocess.check_output([home / "cleaner/morse-cleaner", model, "--notes"],
                                          input=("\n".join(parts) + "\n").encode(), env=env,
                                          stderr=subprocess.DEVNULL, timeout=600)
@@ -430,7 +538,7 @@ def summarize(home, text):
             raise ValueError("Incomplete summary")
         if len(parts) == 1:
             return summaries[0]
-        parts = chunks(" ".join(summaries), 1900)
+        parts = chunks("\n".join(summaries), room, keep_lines=bool(keep))
     raise ValueError("Transcript too large")
 
 
@@ -442,7 +550,9 @@ if __name__ == "__main__":
         elif sys.argv[1] == "users":
             print(json.dumps(users(snapshot())))
         elif sys.argv[1] == "summary":
-            print(summarize(app_home(), sys.stdin.read()))
+            if len(sys.argv) not in (2, 4):
+                raise ValueError("Missing summary guidance")
+            print(summarize(app_home(), sys.stdin.read(), *sys.argv[2:]))
         elif sys.argv[1] == "record":
             record(Path(sys.argv[2]), *sys.argv[3:])
     except (OSError, ValueError, subprocess.SubprocessError):

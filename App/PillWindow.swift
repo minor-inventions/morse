@@ -3,8 +3,10 @@ import SwiftUI
 
 /// The pill's window, at either end of the screen: clear and floating over every app.
 final class PlaceWindow: NSPanel {
-    /// It never takes the keyboard from the app you're in.
-    override var canBecomeKey: Bool { false }
+    /// Only an explicitly opened Quick Note may borrow the keyboard.
+    weak var noteField: NSTextView?
+    override var canBecomeKey: Bool { noteField != nil }
+    override var canBecomeMain: Bool { false }
 
     init(size: CGSize) {
         super.init(
@@ -17,6 +19,7 @@ final class PlaceWindow: NSPanel {
         isOpaque = false
         hasShadow = false
         hidesOnDeactivate = false
+        allowsToolTipsWhenApplicationIsInactive = true
         isReleasedWhenClosed = false
         animationBehavior = .none
         // Clicks go to whatever is under the window, except while the pointer is over the pill.

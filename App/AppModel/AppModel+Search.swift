@@ -26,6 +26,7 @@ extension AppModel {
     func refusedForSearch(_ key: Shortcut) -> String? {
         if key.isLone { return "Use a combination with ⌃, ⌥ or ⌘." }
         if keys.active.values.contains(key) { return "That’s the dictation key." }
+        if let reason = takenByMeeting(key) { return reason }
         if SystemShortcuts.enabled().contains(key) { return "macOS already uses \(key.label)." }
         return nil
     }

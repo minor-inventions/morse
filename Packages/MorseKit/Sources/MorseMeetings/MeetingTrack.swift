@@ -116,8 +116,16 @@ final class MeetingTrack: @unchecked Sendable {
     }
 }
 
+protocol MeetingCapture: Sendable {
+    var seconds: Double { get }
+    var heardCall: Bool { get }
+    var quietFor: Double { get }
+    var failed: Bool { get }
+    func stop()
+}
+
 /// Both sides of a call being recorded.
-final class MeetingRecording: @unchecked Sendable {
+final class MeetingRecording: MeetingCapture, @unchecked Sendable {
     // @unchecked: `output` and `timer` are touched only on `queue`.
     let started: UInt64
     private let mic: MeetingTrack

@@ -61,8 +61,9 @@ extension ProviderSettings {
             let name = label(.summary(model))
             return SummaryOffer(
                 kind: question.kind, model: model, title: "See how \(service(model)) writes this one?",
-                text: "This sends \(company(model)) this meeting’s text, with what everyone said and their names. "
-                    + "The audio stays on this Mac." + account(model),
+                text:
+                    "This sends \(company(model)) this meeting’s text, including people’s words, names and which lines you emphasized. "
+                    + "Audio and private notes stay on this Mac." + account(model),
                 accept: "Try \(name)", decline: "No thanks")
         case .keep(let model):
             guard canUseSummary(model) else { return nil }
@@ -76,7 +77,7 @@ extension ProviderSettings {
     /// What picking `model` for every meeting sends, and to whom. Empty for this Mac.
     public func summaryConsent(_ model: SummaryModel) -> String {
         let sent =
-            "the text of future meetings, including what other people said and their names. The audio stays on this Mac."
+            "the text of future meetings, including people’s words, names and which lines you emphasized. Audio and private notes stay on this Mac."
         var lines: [String] = []
         switch model {
         case .onThisMac: break

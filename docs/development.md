@@ -234,7 +234,10 @@ milliseconds, never text.
   `key.blood`, the dictation key, is the one to copy. `land.blood` decides where finished words go, `hear.blood` what counts as speech, `take.blood` runs one dictation from microphone to words, and `call.blood` decides when a meeting is offered, recorded and over. Its tests try every event from every kind of valid state, on
   and around every time limit, so its promises hold for any order of events. Each app reports events and does
   what comes back. `scripts/shared-rules.py` fails on a new Swift file unless `Core/swift.txt` says why it has
-  to be on the Mac. It can't see a decision added to a file already listed there: reviewers look for those.
+  to be on the Mac. It also checks that Swift calls the exported Core functions. On Linux, `Omarchy/build.sh test`
+  checks Blood's call graph for shared entry points reachable from the Mac bridges and the Omarchy app.
+  This covers each Core namespace, each `Machine.handle` and the Highlights functions used by the Mac.
+  Review both interfaces and look for decisions added to existing files. A shared call alone can't prove the same behavior.
 - `Command/`: `morse search`, `show` and `mcp` for both apps, in Blood. The ranking is in `Core/src/search.blood`.
   `scripts/build-command.sh test` runs its tests. `MORSE_MEETINGS` points it at a folder of made-up meetings.
 - `Omarchy/`: dictation and meeting notes on Omarchy, in Blood, on top of `Core/`. See its

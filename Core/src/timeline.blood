@@ -7,6 +7,7 @@ pub struct Turn {
     pub text: str
     /// When each piece of it began, in milliseconds.
     pub began: Vec<u64> = []
+    pub end: u64 = 0
 }
 
 /// The turn that has what `who` began in second `at`, or else the last before it.
@@ -32,19 +33,21 @@ pub fn timeline(call: str, mic: str, whole: bool) -> Vec<Turn> {
         if !whole {
             for i in line {
                 let piece = item(them, you, i)
-                result.push(Turn { stamp: stamp(piece.start), speaker: piece.speaker.clone(), text: piece.text.clone(), began: [piece.start] })
+                result.push(Turn { stamp: stamp(piece.start), speaker: piece.speaker.clone(), text: piece.text.clone(), began: [piece.start], end: piece.end })
             }
             continue
         }
+        let end: u64 = 0
         let text = ""
         let began: Vec<u64> = []
         for i in line {
             if !text.is_empty() { text.push(" ") }
+            end = std.num.max<u64>(end, item(them, you, i).end)
             began.push(item(them, you, i).start)
             text.push(item(them, you, i).text)
         }
         let first = item(them, you, line[0])
-        result.push(Turn { stamp: stamp(first.start), speaker: first.speaker.clone(), text, began })
+        result.push(Turn { stamp: stamp(first.start), speaker: first.speaker.clone(), text, began, end })
     }
     result
 }

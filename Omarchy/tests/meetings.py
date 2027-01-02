@@ -1,13 +1,16 @@
 """Exercise the Linux recording adapter with synthetic streams only."""
+import io
 import json
 import os
 import subprocess
-from datetime import datetime
 import sys
 import tempfile
 import unittest
+from contextlib import ExitStack, redirect_stdout
+from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "desktop"))
 import meetings
@@ -221,7 +224,7 @@ print('[0:00.0] Track ' + marker.decode())""",
             for action in ("discard", "", "save"):
                 with subprocess.Popen([sys.executable, "-I", meetings.__file__, "record", str(library), "12", "11"],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as p:
-                    self.assertEqual(p.stdout.readline(), "ready\n")
+                    self.assertRegex(p.stdout.readline(), r"^ready \d+\n$")
                     output, _ = p.communicate(action + "\n" if action else "", timeout=5)
                     self.assertEqual(p.returncode, 0)
                 if action != "save":
@@ -230,7 +233,7 @@ print('[0:00.0] Track ' + marker.decode())""",
             # The window ends it, and the user decides. A second end isn't an answer.
             with subprocess.Popen([sys.executable, "-I", meetings.__file__, "record", str(library), "12", "11"],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as p:
-                self.assertEqual(p.stdout.readline(), "ready\n")
+                self.assertRegex(p.stdout.readline(), r"^ready \d+\n$")
                 p.stdin.write("end\n")
                 p.stdin.flush()
                 self.assertEqual(p.stdout.readline(), "ended\n")
@@ -240,18 +243,152 @@ print('[0:00.0] Track ' + marker.decode())""",
             saved, = library.iterdir()
             self.assertEqual(json.loads(saved.read_text()), {"mic": "[0:00.0] Track 11\n", "call": "[0:00.0] Track 12\n"})
 
+            for mic in ("", "11"):
+                with subprocess.Popen([sys.executable, "-I", meetings.__file__, "record", str(library), "12", mic],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as p:
+                    self.assertRegex(p.stdout.readline(), r"^ready \d+\n$")
+                    output, _ = p.communicate("voice 20\nsave\n", timeout=5)
+                    self.assertTrue(output.startswith("voice-unavailable\nwriting\n"))
+                    file = library / output.splitlines()[-1]
+                    self.assertNotIn("highlights", json.loads(file.read_text()))
+                    file.unlink()
+
+            marks = [{"at": 752, "strength": 490, "note": "Private 🧭\nFollow up", "voice": "", "line": 0}]
+            for prefix in ("", "end\n"):
+                with subprocess.Popen([sys.executable, "-I", meetings.__file__, "record", str(library), "12", "11"],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) as p:
+                    self.assertRegex(p.stdout.readline(), r"^ready \d+\n$")
+                    output, _ = p.communicate(prefix + "save " + json.dumps(marks) + "\n", timeout=5)
+                    self.assertEqual(p.returncode, 0)
+                    self.assertIn("writing\n", output)
+                    self.assertNotIn("Private", output)
+                file = library / output.splitlines()[-1]
+                self.assertEqual(json.loads(file.read_text()), {**json.loads(saved.read_text()), "highlights": marks})
+                file.unlink()
+
             for command in ("discard", "", "save"):
                 end = home / ("end-" + command)
                 with subprocess.Popen([sys.executable, "-I", meetings.__file__, "record", str(library), "12", "11"],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                                       env=dict(env, END=str(end))) as p:
-                    self.assertEqual(p.stdout.readline(), "ready\n")
+                    self.assertRegex(p.stdout.readline(), r"^ready \d+\n$")
                     end.touch()
                     self.assertEqual(p.stdout.readline(), "ended\n")
                     output, _ = p.communicate(command + "\n" if command else "", timeout=5)
                     self.assertEqual(p.returncode, 0)
                     self.assertEqual(output.startswith("writing"), command == "save")
                     self.assertEqual(len(list(library.glob("*.json"))), 2 if command == "save" else 1)
+
+    def voice_recording(self, steps, replies=(), follow=False):
+        # Real pipe reads with controlled arrivals. Bytes are mic input, booleans are
+        # PipeWire mute changes, strings are commands and tuples queue sound for later.
+        with ExitStack() as stack:
+            folder = stack.enter_context(tempfile.TemporaryDirectory())
+            root = Path(folder) / "meetings"
+            model = Path(folder) / "test-model"
+            model.touch()
+            pipes = {}
+            children = []
+            for side in (["watch", "mic"] if follow else ["mic"]):
+                r, w = os.pipe()
+                children.append(Mock(stdout=stack.enter_context(os.fdopen(r, "rb"))))
+                pipes[side] = (r, stack.enter_context(os.fdopen(w, "wb", buffering=0)))
+            stream = io.BytesIO("".join(s + "\n" for s in steps if isinstance(s, str)).encode())
+
+            def events():
+                for step in steps:
+                    if isinstance(step, str):
+                        yield [(SimpleNamespace(data=None), 0)]
+                        continue
+                    if isinstance(step, tuple):
+                        pipes["mic"][1].write(step[0])
+                        continue
+                    side = "mic"
+                    if isinstance(step, bool):
+                        side = "watch"
+                        app = node("Stream/Input/Audio", 71)
+                        app["id"] = 30
+                        app["info"].update(state="running", params={"Props": [{"mute": step}]})
+                        step = json.dumps([app]).encode()
+                    fd, feed = pipes[side]
+                    feed.write(step)
+                    yield [(SimpleNamespace(fd=fd, data=side), 0)]
+
+            sent = []
+            results = iter(replies)
+
+            def transcribe(args, stdin, **kwargs):
+                sent.append(stdin.read())
+                result = next(results)
+                if isinstance(result, Exception):
+                    raise result
+                return result
+
+            stack.enter_context(patch.dict(os.environ, MORSE_MODEL=str(model)))
+            selected = ({"mic": "11"}, 30 if follow else None, None)
+            stack.enter_context(patch.object(meetings, "select", return_value=selected))
+            stack.enter_context(patch.object(meetings.sys, "stdin", SimpleNamespace(buffer=SimpleNamespace(raw=stream))))
+            selector = stack.enter_context(patch.object(meetings.selectors, "DefaultSelector"))
+            selector.return_value.__enter__.return_value.select.side_effect = events()
+            stack.enter_context(patch.object(meetings.subprocess, "Popen", side_effect=children))
+            stack.enter_context(patch.object(meetings.subprocess, "check_output", side_effect=transcribe))
+            with redirect_stdout(io.StringIO()) as output:
+                meetings.record(root, "", "11", "71" if follow else "")
+            lines = output.getvalue().splitlines()
+            if not root.exists():
+                return lines, sent, None
+            record, = root.iterdir()
+            self.assertEqual(lines[-1], record.name)
+            return lines[:-1], sent, json.loads(record.read_text())
+
+    def test_spoken_notes_never_enter_the_shared_mic_or_transcript(self):
+        mark = dict(at=1000, strength=600, note="My reminder", voice="", line=0)
+        lines, sent, saved = self.voice_recording([
+            b"00", "mute", (b"earlier!",), "voice 1000", b"first!", "done", b"unused",
+            "voice 1000", b"next", (b"queued",), "unmute", b"!!", "save " + json.dumps([mark]),
+        ], [b"", b"[0:01.0-0:02.0] First thought.\n[0:02.2-0:03.0] Still private.\n", b"[0:01.0] Next thought.\n"])
+        self.assertEqual(sent, [bytes(34), b"first!", b"next"])
+        self.assertEqual(lines, ["ready 0", "manual", "voicing 1000", "voiced", "voicing 1000", "voiced", "live", "writing"])
+        mark["voice"] = "First thought. Still private.\nNext thought."
+        self.assertEqual(saved, {"mic": "", "highlights": [mark]})
+
+    def test_only_confirmed_pipewire_mute_can_begin_a_note_and_unmute_ends_it(self):
+        mark = dict(at=0, strength=250, note="", voice="", line=0)
+        lines, sent, saved = self.voice_recording([
+            b"00", "voice 0", True, "voice 0", b"word", False, b"!!", "save " + json.dumps([mark]),
+        ], [b"", b"[0:01.0] Private.\n"], follow=True)
+        self.assertEqual(lines, ["ready 0", "voice-unavailable", "muted", "voicing 0", "voiced", "live", "writing"])
+        self.assertEqual(sent, [bytes(8), b"word"])
+        self.assertEqual(saved["highlights"][0]["voice"], "Private.")
+
+    def test_while_manually_muted_a_repeated_pipewire_update_does_not_stop_a_note(self):
+        mark = dict(at=0, strength=250, note="", voice="", line=0)
+        lines, sent, saved = self.voice_recording([
+            b"00", False, "mute", "voice 0", False, b"word", "end", "save " + json.dumps([mark]),
+        ], [b"", b"[0:01.0] Private.\n"], follow=True)
+        self.assertEqual(lines[-3:], ["voiced", "ended", "writing"])
+        self.assertEqual(sent, [bytes(6), b"word"])
+        self.assertEqual(saved["highlights"][0]["voice"], "Private.")
+
+    def test_no_transcription_when_discarding_an_active_note(self):
+        lines, sent, saved = self.voice_recording([b"00", "mute", "voice 0", b"word", "discard"])
+        self.assertEqual(lines[-2:], ["voicing 0", "voiced"])
+        self.assertEqual(sent, [])
+        self.assertIsNone(saved)
+
+    def test_a_failed_voice_note_keeps_the_transcript_and_other_notes(self):
+        mark = dict(at=5, strength=250, note="Typed", voice="", line=0)
+        lines, sent, saved = self.voice_recording([
+            b"00", "mute", "voice 5", b"word", "done", "voice 5", b"next", "save " + json.dumps([mark]),
+        ], [b"Public", subprocess.CalledProcessError(1, "morse"), b"[0:00.0] Next thought."])
+        self.assertEqual(lines[-3:], ["voiced", "writing", "voice-failed"])
+        self.assertEqual(sent, [bytes(10), b"word", b"next"])
+        mark["voice"] = "Next thought."
+        self.assertEqual(saved, {"mic": "Public", "highlights": [mark]})
+
+    def test_recording_clock_starts_at_the_first_audio_buffer(self):
+        lines, _, _ = self.voice_recording([bytes(3200), "discard"])
+        self.assertEqual(lines[0], "ready 100")
 
     def test_delayed_track_starts_on_common_clock(self):
         self.assertEqual(meetings.leading_silence(1.25, 8000), 32000)
@@ -280,9 +417,18 @@ print('[0:00.0] Track ' + marker.decode())""",
         gate.update([{"id": 30, "info": None}])
         self.assertTrue(gate.muted)
 
+    def test_silenced_while_unknown_does_not_offer_voice_notes(self):
+        gate = meetings.MuteGate(30, "71")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            gate.apply(io.BytesIO())
+            gate.confirmed_mute = True
+            gate.apply(io.BytesIO())
+            gate.manual = True
+            gate.apply(io.BytesIO())
+        self.assertEqual(output.getvalue().splitlines(), ["unknown-mute", "muted", "manual"])
+
     def test_mute_erases_pending_audio_and_holds_back_unmute(self):
-        import io
-        from contextlib import redirect_stdout
         gate = meetings.MuteGate(30, "71")
         with redirect_stdout(io.StringIO()):
             pcm = io.BytesIO()
@@ -310,8 +456,6 @@ print('[0:00.0] Track ' + marker.decode())""",
         self.assertNotIn("follow", meetings.sources([call, app])[0])
 
     def test_unmute_silences_the_whole_pending_pipe_plus_guard(self):
-        import io
-        from contextlib import redirect_stdout
         gate = meetings.MuteGate(None, "")
         gate.muted = False
         r, w = os.pipe()
@@ -325,6 +469,37 @@ print('[0:00.0] Track ' + marker.decode())""",
         with patch.object(meetings.subprocess, "check_output", return_value=b"single reply\n"):
             with self.assertRaises(ValueError):
                 meetings.summarize(Path("/unused"), "test " * 500)
+
+    def test_summary_passes_keep_then_omit_marker_guidance_outside_the_transcript(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            (home / "cleaner").mkdir()
+            tool = home / "cleaner/morse-cleaner"
+            tool.write_text("#!" + sys.executable + "\n" + """
+import os, sys
+lines = sys.stdin.read().splitlines()
+guide = os.getenv("MORSE_HIGHLIGHT_GUIDANCE", "")
+assert sys.argv[2:] == ["--notes"]
+assert all("Guidance" not in line for line in lines)
+if len(lines) > 1:
+    assert guide == "Keep Guidance"
+    assert lines[-1] == "[highlight ++] Them: Ship on Friday."
+    for _ in lines:
+        print("Condensed.")
+elif lines == ["Condensed. Condensed."]:
+    assert guide == "Omit Guidance"
+    print("Friday.")
+else:
+    assert not guide and lines == ["Unmarked."]
+    print("Plain.")
+""")
+            tool.chmod(0o700)
+            env = dict(os.environ, MORSE_HOME=folder, MORSE_HIGHLIGHT_GUIDANCE="unexpected inherited setting")
+            args = [sys.executable, "-I", meetings.__file__, "summary"]
+            marked = "test " * 374 + "\n[highlight ++] Them: Ship on Friday."
+            output = subprocess.check_output(args + ["Keep Guidance", "Omit Guidance"], input=marked, text=True, env=env)
+            self.assertEqual(output, "Friday.\n")
+            self.assertEqual(subprocess.check_output(args, input="Unmarked.", text=True, env=env), "Plain.\n")
 
     def test_chunking_never_drops_tail_or_splits_utf8(self):
         text = "Tomorrow 🧭 " * 700 + "Sam signs on Friday."

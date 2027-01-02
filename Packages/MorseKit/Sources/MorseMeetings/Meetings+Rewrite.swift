@@ -14,7 +14,8 @@ extension Meetings {
         let task = Task { [weak self] in
             let result: Result<MeetingNotes.Written?, any Error>
             do {
-                result = .success(try await MeetingNotes(writer: writer).write(meeting.transcript))
+                result = .success(
+                    try await MeetingNotes(writer: writer).write(meeting.transcript, highlights: meeting.highlights))
             } catch {
                 result = .failure(error)
             }

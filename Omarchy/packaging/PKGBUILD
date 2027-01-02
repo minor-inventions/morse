@@ -15,7 +15,7 @@ package() {
     local app="$pkgdir/usr/lib/morse"
     cd "$MORSE_SOURCE/Omarchy"
     install -dm755 "$app" "$pkgdir/usr/bin"
-    cp -r .build/out/{morse,lib,cleaner,meetings.py,window.py,morse-model,morse-command,morse-meaning} "$app/"
+    cp -r .build/out/{morse,lib,cleaner,meetings.py,window.py,meeting_keys.py,morse-model,morse-command,morse-meaning} "$app/"
     install -m644 ../Packages/MorseKit/Sources/MorseDictation/Resources/starter-{words,code-only}.txt "$app/"
     install -m755 desktop/morse "$app/cli"
     install -m755 packaging/morse desktop/omarchy-dictation-morse "$pkgdir/usr/bin/"

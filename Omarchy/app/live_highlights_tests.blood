@@ -1,0 +1,164 @@
+namespace morse_omarchy
+
+test "Omarchy taps and draft follow the same chronology as the Mac recording" {
+    let live = LiveHighlights { now: 14_500 }
+    live.react(.Highlight)
+    live.now += 130
+    assert !live.animate_mark(false) && live.pose == morse.highlight.Reaction {}
+    live.now = 14_700
+    live.react(.Highlight)
+    assert live.ink > 250 && live.marks.len() == 1
+    assert !live.animate_mark(false)
+    live.now += 130
+    assert live.animate_mark(false) && live.pose.glance > 0.5
+    let glance = live.pose
+    live.react(.Highlight)
+    assert !live.animate_mark(false) && live.pose == glance
+    live.now += 460
+    assert live.animate_mark(false) && live.pose.nod > 0.0 && live.pose.relax == 1.0
+    assert live.animate_mark(true) && live.pose == morse.highlight.Reaction {}
+    assert !live.animate_mark(true)
+    live.react(.Quick)
+    live.react(.EditNote { value: "Ask Priya" })
+    live.react(.Newline)
+    live.react(.JoinLine)
+    assert live.draft == "Ask Priya" && live.previous.is_empty()
+    live.react(.Newline)
+    live.react(.EditNote { value: "before Friday" })
+    live.react(.Quick)
+    assert live.machine.editor == .Pad
+    live.now = 29_000
+    live.react(.Hide)
+    live.react(.Quick)
+    live.react(.SaveNote)
+    assert live.machine.editor == .Closed && live.saved
+    assert live.marks[0].note == "Ask Priya\nbefore Friday"
+    live.react(.Quick)
+    live.react(.EditNote { value: "Follow up" })
+    live.react(.Hide)
+    let payload = live.finish()
+    assert payload.starts_with("save [") && payload.contains("Follow up")
+    assert live.marks.len() == 2 && live.marks[1].at == 29_000
+    let turns = morse.meeting.timeline("[0:10.0-0:14.0] Ship on Friday.", "[0:14.1-0:16.0] Next.", true)
+    morse.highlight.resolve(mut live.marks, turns)
+    let (marked, prompt) = summary_lines(turns, live.marks)
+    assert marked && prompt.starts_with("[highlight +") && prompt.contains("Them: Ship on Friday.")
+    assert !prompt.contains("Priya") && !prompt.contains("Follow up")
+}
+
+@tag("native")
+test "the inline editor keeps a draft across Escape and saves on Enter" {
+    provide { std.sys.Host, ui.WindowHost } {
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let b = Book { theme, dir: "", adapter: "", stage: .Recording }
+        b.live.now = 7400
+        b.live.react(.Quick)
+        let (w, h) = panel_size(b.recording_panel())
+        let win = ui.Window.open(w, h, "Test", .Dark, .Headless { scale: .Scale1x })
+        defer win.close()
+        let scene = ui.Scene.open<BookAction>(128, w, h)
+        let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+        let field = ui.key("meeting").child("quick").child("input").child("draft")
+        scene.input_with(mut b, .Focus { id: field }, draw_highlight_pill, act)
+        scene.input_with(mut b, .Commit { text: "Ask Sam" }, draw_highlight_pill, act)
+        assert b.live.draft == "Ask Sam"
+        scene.input_with(mut b, .Key { key: .Enter, mods: ui.Mods { shift: true } }, draw_highlight_pill, act)
+        assert b.live.draft == "Ask Sam\n"
+        let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+        scene.input_with(mut b, .Commit { text: "Thursday" }, draw_highlight_pill, act)
+        scene.input_with(mut b, .Key { key: .Escape }, draw_highlight_pill, act)
+        assert b.live.machine.editor == .Closed && b.live.draft == "Ask Sam\nThursday"
+        b.live.now = 18500
+        b.live.react(.Quick)
+        scene.invalidate()
+        let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+        scene.input_with(mut b, .Focus { id: field }, draw_highlight_pill, act)
+        scene.input_with(mut b, .Key { key: .Enter }, draw_highlight_pill, act)
+        assert b.live.marks.len() == 1 && b.live.marks[0].at == 7400
+        assert b.live.marks[0].note == "Ask Sam\nThursday" && b.live.machine.editor == .Closed
+    }
+}
+
+test "a refused voice note leaves no extra highlight and a real one keeps the original emphasis" {
+    let live = LiveHighlights { now: 1500 }
+    assert live.voice_command() == "voice 1500\n"
+    assert live.voice_command() == ""
+    live.voice_status("voice-unavailable")
+    assert live.marks.is_empty()
+    live.react(.Highlight)
+    live.now = 1640
+    live.react(.Highlight)
+    assert live.voice_command() == "voice 1500\n"
+    live.voice_status("voicing 1500")
+    assert live.voicing && live.voice_command() == "done\n"
+    live.voice_status("voiced")
+    assert !live.voicing && live.voices[0] == 1500
+    assert live.marks.len() == 1 && live.marks[0].strength > 250
+}
+
+@tag("native")
+test "the timer asks before stopping, cancellation restores text, and mute enables voice in place" {
+    provide { std.sys.Host, ui.WindowHost } {
+        let c = ui.Color.srgb(10, 20, 30, 1.0)
+        let theme = Look { raw: "", bg: c, ink: c, accent: c, good: c, urgent: c, radius: 0.0, glassy: false }
+        let b = Book { theme, dir: "", adapter: "", stage: .Recording }
+        b.live.react(.Quick)
+        b.live.react(.EditNote { value: "Keep me" })
+        b.muted = true
+        b.chosen.mic = "54"
+        let (w, h) = panel_size(b.recording_panel())
+        let win = ui.Window.open(w, h, "Test", .Dark, .Headless { scale: .Scale1x })
+        defer win.close()
+        let scene = ui.Scene.open<BookAction>(128, w, h)
+        let row = ui.key("meeting")
+        let voice = row.child("quick").child("input").child("voice")
+        for confirmed in [false, true] {
+            b.live.confirmed = confirmed
+            scene.invalidate()
+            let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+            let .Some(rect) = scene.rect_of(voice) else { assert false; return }
+            let tip = row.child("quick").child("head").child("voice-tip")
+            assert scene.rect_of(tip) is .None
+            scene.input_with(mut b, .Move { x: rect.x + 10.0, y: rect.y + 12.0 }, draw_highlight_pill, act)
+            let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+            let .Some(chip) = scene.rect_of(tip) else { assert false; return }
+            assert chip.w > 100.0 && chip.h > 12.0 && chip.y + chip.h <= rect.y
+            assert scene.rect_of(voice) == .Some(rect)
+            scene.input_with(mut b, .Down { x: rect.x + 10.0, y: rect.y + 12.0 }, draw_highlight_pill, act)
+            scene.input_with(mut b, .Up { x: rect.x + 10.0, y: rect.y + 12.0 }, draw_highlight_pill, act)
+            assert (b.action is .Voice) == confirmed
+            scene.input_with(mut b, .Move { x: 0.0, y: 0.0 }, draw_highlight_pill, act)
+            b.action = .None
+        }
+        for key in ["cancel", "stop"] {
+            scene.invalidate()
+            let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+            let .Some(timer) = scene.rect_of(row.child("bar").child("stop")) else { assert false; return }
+            let x = timer.x + if key == "cancel" { 7.0 } else { 30.0 }
+            let y = timer.y + 16.0
+            scene.input_with(mut b, .Down { x, y }, draw_highlight_pill, act)
+            scene.input_with(mut b, .Up { x, y }, draw_highlight_pill, act)
+            assert b.live.stopping && b.action is .None
+            let _ = scene.step_host_with(b, mut win, draw_highlight_pill)
+            scene.input_with(mut b, .Focus { id: row.child("confirm").child(key) }, draw_highlight_pill, act)
+            scene.input_with(mut b, .Key { key: .Enter }, draw_highlight_pill, act)
+            assert !b.live.stopping && b.live.draft == "Keep me"
+            assert (b.action is .Stop) == (key == "stop")
+        }
+    }
+}
+
+test "typing while the inline row is occupied opens the floating editor" {
+    let live = LiveHighlights { now: 5000 }
+    live.voice_status("voicing 5000")
+    live.react(.Quick)
+    assert live.machine.editor == .Pad && live.voicing
+    live.react(.EditNote { value: "Keep this" })
+    live.voice_status("voiced")
+    assert live.machine.editor == .Pad && live.draft == "Keep this"
+    live.react(.Hide)
+    live.stopping = true
+    live.react(.Quick)
+    assert live.machine.editor == .Pad && live.stopping
+}

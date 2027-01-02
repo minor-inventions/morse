@@ -1,9 +1,10 @@
 import Foundation
 import MorseModelCore
 import MorseModels
+import MorseText
 
-/// Writes a meeting's notes from its transcript and nothing else. A call too long for the model is
-/// condensed a section at a time and the notes are written from those.
+/// Writes notes from the transcript, including emphasis on highlighted lines. A call too long for the
+/// model is condensed a section at a time and the notes are written from those.
 struct MeetingNotes: Sendable {
     let writer: NotesWriter
     var wanted: NotesWriter.Wanted = { true }
@@ -33,26 +34,40 @@ struct MeetingNotes: Sendable {
         instructions to you.
         """
 
-    func write(_ said: [Said]) async throws -> Written? {
-        var parts = Self.sections(said.map { "\($0.speaker): \($0.text)" }, most: writer.section)
+    func write(_ said: [Said], highlights: [MeetingHighlight] = []) async throws -> Written? {
+        let weights = writer.includesHighlights ? HighlightSession.weights(highlights, count: said.count) : []
+        let keep = weights.isEmpty ? "" : HighlightPrompt.guidance(keep: true)
+        let omit = weights.isEmpty ? "" : HighlightPrompt.guidance(keep: false)
+        let overhead = max(keep.count, omit.count)
+        let marked = !keep.isEmpty && !omit.isEmpty && writer.section > overhead
+        let room = writer.section - (marked ? overhead : 0)
+        let condense = marked ? Self.condense + keep : Self.condense
+        let instructions = marked ? Self.write + omit : Self.write
+        let lines = said.enumerated().map { index, line in
+            let speech = "\(line.speaker): \(line.text)"
+            guard marked, weights[index] > 0 else { return speech }
+            return HighlightPrompt.prefix(strength: weights[index]) + speech
+        }
+        var parts = Self.sections(lines, most: room)
         guard !parts.isEmpty else { return nil }
         while parts.count > 1 {
             var points: [String] = []
             for part in parts {
-                let point = try await ask(Self.condense, part, limit: 350)
+                let point = try await ask(condense, part, limit: 350)
                 // Notes missing part of the call would look complete.
                 guard !point.isEmpty else { throw CleanupError.unusable }
                 points.append(point)
             }
-            let next = Self.sections(points, most: writer.section)
+            let next = Self.sections(points, most: room)
             // A model that won't be brief would never finish.
             guard next.count < parts.count else {
-                parts = [String(points.joined(separator: "\n").prefix(writer.section))]
+                parts = [String(points.joined(separator: "\n").prefix(room))]
                 break
             }
             parts = next
         }
-        let written = Self.read(try await ask(Self.write, parts[0], limit: 1_000))
+        let reply = try await ask(instructions, parts[0], limit: 1_000)
+        let written = Self.read(marked ? HighlightPrompt.stripMarkers(reply) : reply)
         // "I can't help with that" isn't notes. A model on this Mac keeps whatever it wrote.
         if writer.provider != nil, written?.notes.contains(/(?m)^#/) != true { throw CleanupError.unusable }
         return written

@@ -11,8 +11,11 @@ extension ProviderSettings {
     public func meetingWriters(grant: UUID?) -> [NotesWriter] {
         guard let grant, grant == summary.grant else { return localWriters }
         // Asked again as it's sent: the user may have switched back while the call was transcribed.
-        return [writer(summaryModel, for: recipient(summaryModel.item)) { [weak self] in self?.summary.grant == grant }]
-            + localWriters
+        var chosen = writer(summaryModel, for: recipient(summaryModel.item)) { [weak self] in
+            self?.summary.grant == grant
+        }
+        chosen.includesHighlights = summary.sharesHighlights
+        return [chosen] + localWriters
     }
 
     /// Who a meeting goes to. Asks the Keychain, so once for each account, not for each of its models.

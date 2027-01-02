@@ -21,6 +21,7 @@ public struct NotesWriter: Identifiable, Sendable {
     let section: Int
     /// What Settings would call it, to have it write every meeting. Nil for a model on this Mac.
     public let model: SummaryModel?
+    package var includesHighlights = true
     let ask: Ask
 
     /// Tells apart two accounts with the same model.

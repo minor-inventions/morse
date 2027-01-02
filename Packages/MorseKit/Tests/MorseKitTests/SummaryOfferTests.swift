@@ -62,7 +62,7 @@ extension MeetingWriterChoiceTests {
         #expect(claude.title == "See how Anthropic writes this one?")
         #expect(
             claude.text
-                == "This sends Anthropic this meeting’s text, with what everyone said and their names. The audio stays on this Mac."
+                == "This sends Anthropic this meeting’s text, including people’s words, names and which lines you emphasized. Audio and private notes stay on this Mac."
         )
         #expect(claude.accept == "Try Claude Sonnet 5.6" && claude.decline == "No thanks")
 
@@ -143,7 +143,7 @@ extension MeetingWriterChoiceTests {
         #expect(second.text == settings.summaryConsent(first.model))
         #expect(
             second.text
-                == "Morse will send OpenAI the text of future meetings, including what other people said and their names. The audio stays on this Mac. If OpenAI can’t write a summary, this Mac does.\n\nMeeting summaries use your saved key."
+                == "Morse will send OpenAI the text of future meetings, including people’s words, names and which lines you emphasized. Audio and private notes stay on this Mac. If OpenAI can’t write a summary, this Mac does.\n\nMeeting summaries use your saved key."
         )
         #expect(second.accept == "Use for future meetings" && second.decline == "Keep using this Mac")
         #expect(offer(settings, other, notes)?.kind == .tryOne, "this one is still this Mac's")

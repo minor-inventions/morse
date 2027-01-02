@@ -21,7 +21,7 @@ priv const MAC: str = "/home/Library/Application Support/Morse Dev/Meetings"
 priv fn omarchy_meetings() needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all(OMARCHY)?
     std.sys.write_text("$OMARCHY/2026-12-16 14.00.00-ab12cd34.json",
-        r#"{"call":"[18:20.0] If we pass the fee on, the small plan looks expensive.\n[18:55.2] Agreed.\n[30:00.0] The office moves in March.","mic":"[18:42.1] Let’s go with the flat monthly price and absorb the Stripe fee.\n[19:10.0] So that's decided.","note":"","summary":"- Flat pricing agreed."}"#)?
+        r#"{"call":"[18:20.0] If we pass the fee on, the small plan looks expensive.\n[18:55.2] Agreed.\n[30:00.0] The office moves in March.","mic":"[18:42.1] Let’s go with the flat monthly price and absorb the Stripe fee.\n[19:10.0] So that's decided.","note":"","summary":"- Flat pricing agreed.","private_voice_notes":["private reminder"],"highlights":[{"at":1122100,"note":"private pencil","voice":"private waveform"}]}"#)?
     std.sys.write_text("$OMARCHY/2026-12-08 09.30.00-ef56ab78.json",
         r#"{"call":"[7:15.0] Stripe takes a bigger cut, so pricing has to cover it. \u001b[2J","mic":""}"#)?
     std.sys.write_text("$OMARCHY/2026-12-01 09.30.00-00000000.json", "{ broken")?
@@ -31,7 +31,7 @@ priv fn omarchy_meetings() needs { std.sys.Fs } fails { std.sys.IoError } {
 priv fn mac_meetings() needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all("$MAC/6F9619FF-8B86-D011-B42D-00C04FC964FF")?
     std.sys.write_text("$MAC/6F9619FF-8B86-D011-B42D-00C04FC964FF/meeting.json",
-        r#"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"Pricing review","started":787692800,"seconds":2520.4,"stage":"done","people":[{"name":"Priya","isMe":false}],"missedCall":false,"transcript":[{"start":1122.6,"end":1130,"speaker":"Priya","text":"Absorb the Stripe fee."},{"start":4000,"end":4001,"speaker":"You","text":"Bye."}],"asides":[{"start":5,"end":6,"speaker":"You","text":"Stripe is a secret worry."}],"notes":"Decisions\n- **Flat** pricing","timeline":{"people":[],"looks":[]}}"#)?
+        r#"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"Pricing review","started":787692800,"seconds":2520.4,"stage":"done","people":[{"name":"Priya","isMe":false}],"missedCall":false,"transcript":[{"start":1122.6,"end":1130,"speaker":"Priya","text":"Absorb the Stripe fee."},{"start":4000,"end":4001,"speaker":"You","text":"Bye."}],"savedHighlights":[{"id":"60A0B49F-4C46-4300-B0DD-86DF01FB3950","time":1125,"note":"secret reminder","emphasis":0.5,"line":0}],"asides":[{"start":5,"end":6,"speaker":"You","text":"Stripe is a secret worry."}],"notes":"Decisions\n- **Flat** pricing","timeline":{"people":[],"looks":[]}}"#)?
     std.sys.Fs.make_dir_all("$MAC/00000000-0000-0000-0000-000000000000")?
 }
 
@@ -75,6 +75,9 @@ test "searches and shows Omarchy's meetings" {
         assert !part.contains("March")
         assert !part.contains("Flat pricing")
         let (_, whole, _) = asked(["show", "ab12cd34"])?
+        assert !whole.contains("private") && !whole.contains("waveform")
+        let (_, hidden, _) = asked(["search", "private", "pencil", "waveform"])?
+        assert !hidden.contains("ab12cd34")
         assert whole.contains("March") && whole.contains("Summary: Flat pricing agreed.")
         let (_, json, _) = asked(["search", "--json", "--limit", "1", "what did we decide about stripe pricing"])?
         let value = std.json.Value.parse(json)?
@@ -99,6 +102,8 @@ test "reads the Mac's library, and never what was said while muted" {
         assert !whole.contains("secret")
         let (_, none, _) = asked(["search", "secret worry"])?
         assert none == "No meetings match.\n"
+        let (_, privateMark, _) = asked(["search", "secret reminder"])?
+        assert privateMark == "No meetings match.\n"
     }
 }
 
