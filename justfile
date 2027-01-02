@@ -195,6 +195,11 @@ cleanup-timing test="beforeAfter": _core
 check *args:
     @taskpolicy -b scripts/check.sh {{args}}
 
+# Public dictation, developer terms, AMI and QMSum. Pass all to run every supported speech model.
+[positional-arguments]
+eval-all model="cohere-nano":
+    scripts/public-eval.sh "$1"
+
 # Score dictation on the test set: code words right, word accuracy, speed.
 # Downloads about 570 MB once. `just eval --all` prints every prompt.
 # `just eval --project .` adds this repo's names, as when Claude Code works here.

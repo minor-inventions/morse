@@ -137,6 +137,7 @@ The SwiftUI app lives in
 meeting notes and search.
 
 [Architecture](docs/development.md#where-things-live) · [Performance measurements](docs/quality/scoreboard.md) ·
+[Public evaluations](docs/development.md#public-evaluations) ·
 [Documentation index](docs/README.md)
 
 ## Contributing
