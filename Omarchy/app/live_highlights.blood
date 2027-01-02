@@ -11,6 +11,9 @@ struct LiveHighlights {
     pose: morse.highlight.Reaction = morse.highlight.Reaction {}
     saved: bool = false
     until: u64 = 0
+    stopping: bool = false
+    confirmed: bool = false
+    voice_start: u64 = 0
     voicing: bool = false
     voices: Vec<u64> = []
     pending_voice: bool = false
@@ -18,6 +21,14 @@ struct LiveHighlights {
     bound: u64 = 0
     passive: bool = false
     revision: u64 = 0
+}
+
+fn Book.can_voice(b: Book) -> bool {
+    b.muted && b.live.confirmed && !b.chosen.mic.is_empty()
+}
+
+fn Book.recording_panel(b: Book) -> morse.highlight.Panel {
+    morse.highlight.panel(b.live.stopping, b.live.machine.editor == .Quick, b.live.voicing, b.can_voice())
 }
 
 fn LiveHighlights.animate_mark(mut h: LiveHighlights, reduced: bool) -> bool {
@@ -85,7 +96,10 @@ fn LiveHighlights.voice_status(mut h: LiveHighlights, status: str) {
     h.voicing = status.starts_with("voicing ")
     if h.voicing {
         let at = std.num.parse_u64(status[8..status.len()]) catch { _ => return }
+        h.voice_start = h.now
         h.voices.push(at)
+    } else if status == "voiced" && h.machine.editor == .Quick && h.draft.is_empty() {
+        h.react(.Hide)
     } else if status == "voice-unavailable" && h.provisional is .Some(at) {
         for i in 0..h.marks.len() {
             if h.marks[i].at == at && h.marks[i].note.is_empty() && (h.machine.strength == 0 || h.machine.start != at) {
@@ -124,11 +138,11 @@ fn recording_controls(mut v: ui.View<BookAction>, b: Book) {
     v.row("moments", ui.Box { gap: 10.0 }) { mut v =>
         control(mut v, "highlight", if b.live.ink > 0 { "Marked" } else { "Mark" }, t, b.live.ink > 0, .Highlight)
         control(mut v, "quick", if b.live.saved { "Note saved" } else { "Quick note" }, t, b.live.saved, .Quick)
-        if b.muted && !b.chosen.mic.is_empty() {
+        if b.can_voice() {
             control(mut v, "voice", if b.live.voicing { "Finish voice note" } else { "Voice note" }, t, b.live.voicing, .Voice)
         }
     }
-    if b.muted && !b.chosen.mic.is_empty() {
+    if b.can_voice() {
         book_text(mut v, "careful", "Mute in your call app before speaking. Morse only mutes its own recording.", t.ink, 13.0)
     }
     if b.live.bound != 3 {
@@ -138,47 +152,54 @@ fn recording_controls(mut v: ui.View<BookAction>, b: Book) {
 }
 
 const NOTE_W: f32 = 438.0
-const NOTE_H: f32 = 182.0
 const PAD_H: f32 = 410.0
 
 fn draw_notepad(b: Book, mut v: ui.View<BookAction>) {
     let t = b.theme
     let live = b.live
-    let pad = live.machine.editor == .Pad
     let bg = v.style(ui.Style { bg: .Some(t.bg), radius: t.radius })
     let field = v.style(ui.Style { bg: .Some(t.ink.with_alpha(0.08)), color: .Some(t.ink), radius: t.radius, font: ui.Font { size_pt: 15.0, face: ui.FACE_MONO }, pad: ui.Insets.all(9.0) })
-    let at = if live.machine.draft == 0 { live.now } else { live.machine.draft - 1 }
     v.col("pad", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets.all(16.0), style: bg }) { mut v =>
         v.row("head", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-            book_text(mut v, "label", if pad { "Private notes" } else { "Quick note" }, t.accent, 17.0)
-            control(mut v, "expand", if pad { "Quick note" } else { "Expand" }, t, false, if pad { .Shrink } else { .Expand })
+            book_text(mut v, "label", "Private notes", t.accent, 17.0)
+            control(mut v, "expand", "Quick note", t, false, .Shrink)
             control(mut v, "hide", "Hide", t, false, .Hide)
         }
-        if pad {
-            v.scroll("history", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
-                if live.marks.is_empty() { book_text(mut v, "empty", "Your marks and notes will appear here.", t.ink.with_alpha(0.75), 14.0) }
-                for i in 0..live.marks.len() {
-                    let mark = live.marks[live.marks.len() - 1 - i]
-                    let label = if live.voices.contains(mark.at) { "Voice note" } else if mark.note.is_empty() { "Marked" } else { "" }
-                    book_text(mut v, "at$i", "${morse.meeting.stamp(mark.at)}  $label", t.accent, 13.0)
-                    if !mark.note.is_empty() { book_text(mut v, "note$i", mark.note, t.ink, 14.0) }
-                }
+        v.scroll("history", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+            if live.marks.is_empty() { book_text(mut v, "empty", "Your marks and notes will appear here.", t.ink.with_alpha(0.75), 14.0) }
+            for i in 0..live.marks.len() {
+                let mark = live.marks[live.marks.len() - 1 - i]
+                let label = if live.voices.contains(mark.at) { "Voice note" } else if mark.note.is_empty() { "Marked" } else { "" }
+                book_text(mut v, "at$i", "${morse.meeting.stamp(mark.at)}  $label", t.accent, 13.0)
+                if !mark.note.is_empty() { book_text(mut v, "note$i", mark.note, t.ink, 14.0) }
             }
         }
-        let part = live.draft[live.previous.len()..live.draft.len()].clone()
-        let caption = if live.previous.is_empty() { "Only you  ·  ${morse.meeting.stamp(at)}" } else { live.previous.trim() }
-        v.scroll("context", ui.Box { h: .Fixed { pt: 32.0 } }) { mut v =>
-            book_text(mut v, "when", caption, t.ink.with_alpha(0.8), 13.0)
-        }
-        v.row("input", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-            v.field("draft", "Add a private note", part, ui.FieldSpec { style: field, h: .Fixed { pt: 38.0 } }, |move value| .EditNote { value: move value })
-            if part.is_empty() && !live.previous.is_empty() { v.on_key(.Backspace, ui.Mods {}, .JoinLine) }
-            v.on_key(.Enter, ui.Mods {}, .SaveNote)
-            v.on_key(.Enter, ui.Mods { shift: true }, .Newline)
-            v.on_key(.Escape, ui.Mods {}, .Hide)
-            control(mut v, "save", "Save", t, !live.draft.trim().is_empty(), .SaveNote)
-        }
+        note_input(mut v, b, field, false)
         book_text(mut v, "keys", "Enter saves  ·  Shift+Enter adds a line", t.ink.with_alpha(0.75), 12.0)
     }
     v.key(.Escape, ui.Mods {}, .Hide)
+}
+
+fn note_input(mut v: ui.View<BookAction>, b: Book, field: ui.StyleId, quick: bool) {
+    let t = b.theme
+    let live = b.live
+    let part = live.draft[live.previous.len()..live.draft.len()].clone()
+    if !quick || !live.previous.is_empty() {
+        let at = if live.machine.draft == 0 { live.now } else { live.machine.draft - 1 }
+        let caption = if live.previous.is_empty() { "Only you  ·  ${morse.meeting.stamp(at)}" } else { live.previous.trim() }
+        v.scroll("context", ui.Box { h: .Fixed { pt: 20.0 } }) { mut v =>
+            book_text(mut v, "when", caption, t.ink.with_alpha(0.8), 13.0)
+        }
+    }
+    v.row("input", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        v.field("draft", "Add a private note", part, ui.FieldSpec { style: field, h: .Fixed { pt: 38.0 } }, |move value| .EditNote { value: move value })
+        if part.is_empty() && !live.previous.is_empty() { v.on_key(.Backspace, ui.Mods {}, .JoinLine) }
+        v.on_key(.Enter, ui.Mods {}, .SaveNote)
+        v.on_key(.Enter, ui.Mods { shift: true }, .Newline)
+        v.on_key(.Escape, ui.Mods {}, .Hide)
+        if quick {
+            meeting_icon(mut v, "voice", "Record voice note", .Voice, t.ink, t.bg, t.radius, .Voice, b.can_voice() && !live.pending_voice)
+            meeting_icon(mut v, "save", "Save note", .Check, t.good, t.bg, t.radius, .SaveNote, !live.draft.trim().is_empty())
+        } else { control(mut v, "save", "Save", t, !live.draft.trim().is_empty(), .SaveNote) }
+    }
 }

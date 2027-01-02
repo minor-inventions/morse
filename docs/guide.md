@@ -794,8 +794,8 @@ choose **Take notes now** on the page or **Take Meeting Notes Now** in the menu 
 meeting after the app, calls the other side “Them”, and stops when you choose **Stop** or after 10
 quiet minutes.
 
-**While it records.** Morse's dot turns red, with a ring around it. His buttons show for a few seconds, then he
-shrinks back. Point at him to bring them back. If you dictate meanwhile, a red dot
+**While it records.** The red dot and timer are one button. Click either, then choose **Stop**
+to finish recording or **Cancel** to return to your note. If you dictate meanwhile, a red dot
 stays on the notch or the pill, and Morse leaves what you say to him out of the notes. People on the call
 still hear you unless you’re muted. If you share your whole screen, others may see him. Share one
 window to keep it private.
@@ -808,7 +808,7 @@ anyone agreed to something.
 **Quick note.** Press ⌃⇧N or click the pencil icon to type, muted or unmuted. Open it within five seconds
 of a mark to add to that moment. Otherwise the note marks when you opened it.
 Press Return to save and go back to the call, or Shift-Return for a new line. Press ⌃⇧N again
-or choose **Expand** for a floating notepad that stays open after you save. Drag it by its title.
+or click the diagonal arrows for a floating notepad that stays open after you save. Drag it by its title.
 Esc hides either view and keeps your draft. Morse saves an unfinished note when recording ends.
 
 **Review marks.** After the call, open **Your marks** in the meeting to see marked speech
@@ -853,16 +853,18 @@ summaries, a meeting's page offers to show you how the provider's model writes t
 has written one again, the page asks whether to use it for future meetings. Say no to either, or choose a model for
 summaries, and Morse doesn't ask again. **Try again**, on a meeting without a summary, waits for any call still being written up. Meetings from before Morse kept the model's name don't show one.
 
-**While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
-for yourself, click the waveform on the notch or pill, speak, then click the checkmark or unmute.
-It appears beside the mark after transcription and under **Your notes**. Removing the mark
-leaves the spoken note under **Your notes**. The transcript, summary, **Copy** and Markdown file leave it out.
-Morse says "You're muted" the first time, and his red dot shows a crossed-out microphone for as long as
-you are, or a pencil during a note. The menu bar has the same button. To skip the button, turn on **Add a note whenever I'm
-muted** in **Meetings**: then anything you say while muted is kept there, even to someone in the
-room. While Morse does something else the dot is plain. If it's
-plain when he isn't, Morse can't tell you're muted, and what you say goes in the transcript. This needs Accessibility and the
-meeting app in English, and works in Zoom, Meet and Teams.
+**While you're muted.** When Morse detects mute in the call, he leaves out what you say.
+Open Quick note on the pill or notch. The waveform lights up when you can record a voice note.
+Click it, speak, then click the checkmark or unmute. Your text draft stays available.
+After transcription the voice note appears beside the mark and under **Your notes**.
+Removing the mark leaves the voice note under **Your notes**. The transcript, summary, **Copy**
+and Markdown file leave it out.
+
+The menu bar also has a voice note button. If you turn on **Add a note whenever I'm muted**
+in **Meetings**, anything you say while Morse detects mute is kept as a note, even if you're
+talking to someone in the room. Mute detection needs Accessibility and the meeting app in
+English, and works in Zoom, Meet and Teams. If Morse can't detect mute, the waveform stays
+disabled and your speech can enter the transcript.
 
 **Names.** Your side is “You”. Morse names the others from the meeting's window, which needs
 Accessibility. Seeing who is talking in Meet, Teams and some Zoom views also needs Screen Recording.

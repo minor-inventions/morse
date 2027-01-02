@@ -357,7 +357,7 @@ print('[0:00.0] Track ' + marker.decode())""",
         lines, sent, saved = self.voice_recording([
             b"00", "voice 0", True, "voice 0", b"word", False, b"!!", "save " + json.dumps([mark]),
         ], [b"", b"[0:01.0] Private.\n"], follow=True)
-        self.assertEqual(lines, ["ready", "voice-unavailable", "voicing 0", "voiced", "live", "writing"])
+        self.assertEqual(lines, ["ready", "voice-unavailable", "muted", "voicing 0", "voiced", "live", "writing"])
         self.assertEqual(sent, [bytes(8), b"word"])
         self.assertEqual(saved["highlights"][0]["voice"], "Private.")
 
@@ -412,6 +412,17 @@ print('[0:00.0] Track ' + marker.decode())""",
         self.assertFalse(gate.muted)
         gate.update([{"id": 30, "info": None}])
         self.assertTrue(gate.muted)
+
+    def test_silenced_while_unknown_does_not_offer_voice_notes(self):
+        gate = meetings.MuteGate(30, "71")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            gate.apply(io.BytesIO())
+            gate.confirmed_mute = True
+            gate.apply(io.BytesIO())
+            gate.manual = True
+            gate.apply(io.BytesIO())
+        self.assertEqual(output.getvalue().splitlines(), ["unknown-mute", "muted", "manual"])
 
     def test_mute_erases_pending_audio_and_holds_back_unmute(self):
         gate = meetings.MuteGate(30, "71")

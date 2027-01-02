@@ -4,6 +4,9 @@ pub const CALLS: str = "morse-calls.service"
 
 enum BookAction {
     Review { action: ReviewAction }
+    AskStop
+    CancelStop
+    ConfirmStop
     Highlight
     Quick
     Voice
@@ -169,7 +172,7 @@ priv fn progress(mut v: ui.View<BookAction>, b: Book) {
         let pad = if secs < 10 { "0" } else { "" }
         book_text(mut v, "live", "● Recording   ${b.seconds / 60}:$pad$secs", t.urgent, 26.0)
         if !b.chosen.mic.is_empty() {
-            let state = if b.manual { "Muted in Morse" } else if b.muted { "Muted by PipeWire" }
+            let state = if b.manual { "Muted in Morse" } else if b.muted && !b.live.confirmed { "Mic silenced · mute state unknown" } else if b.muted { "Muted by PipeWire" }
                 else if monitor(b).is_empty() { "Mic on independently of the call app" } else { "Mic on · following PipeWire mute" }
             book_text(mut v, "mic", state, t.ink, 14.0)
             if !monitor(b).is_empty() {
@@ -221,6 +224,12 @@ fn act(mut b: Book, move msg: BookAction, move cmds: ui.Cmds<BookAction>) -> ui.
     b.notice = ""
     if b.stage == .Recording {
         match msg {
+            .AskStop | .CancelStop | .ConfirmStop => {
+                if msg is .ConfirmStop && b.live.stopping { b.action = .Stop }
+                b.live.stopping = msg is .AskStop
+                b.live.revision += 1
+                return move cmds
+            }
             .Highlight | .Quick | .Expand | .Shrink | .Hide | .EditNote { .. } | .Newline | .JoinLine | .SaveNote => {
                 b.live.react(move msg)
                 return move cmds
@@ -437,7 +446,7 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
         }
         if b.action is .Voice {
             b.action = .None
-            if b.stage == .Recording && b.muted && !b.chosen.mic.is_empty() {
+            if b.stage == .Recording && (b.live.voicing || b.can_voice()) {
                 let command = b.live.voice_command()
                 if !command.is_empty() { let _ = try child.write_all(std.bytes.of_str(command)) }
             }
@@ -492,7 +501,8 @@ priv fn run_capture(mut win: ui.Window, mut scene: ui.Scene<BookAction>, mut b: 
                     b.live.voice_status(status)
                     if status == "voice-unavailable" { b.notice = "Check the microphone and mute state before adding a voice note." }
                 }
-                if status == "manual" || status == "muted" || status == "live" {
+                if status == "manual" || status == "muted" || status == "live" || status == "unknown-mute" {
+                    b.live.confirmed = status == "manual" || status == "muted"
                     b.manual = status == "manual"
                     b.muted = status != "live"
                     b.live.revision += 1
@@ -593,9 +603,12 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
         let _ = win.present_offscreen(mut scene, frame, false)
         if !win.screenshot("$snapshot/$i.png") { return 3 }
     }
-    for name in ["recording", "highlight", "mark-single", "mark-burst", "mark-nod", "mark-still", "muted", "noting", "quick-note", "notepad"] {
-        let pill = name != "quick-note" && name != "notepad"
-        b.muted = name != "recording" && name != "highlight"
+    for name in ["recording", "hover-stop", "highlight", "mark-single", "mark-burst", "mark-nod", "mark-still", "muted", "noting", "confirm-stop", "quick-note", "voice-ready", "notepad"] {
+        let pill = name != "notepad"
+        b.muted = name != "recording" && name != "highlight" && name != "quick-note"
+        b.live.confirmed = b.muted
+        b.live.stopping = name == "confirm-stop"
+        b.live.voice_start = b.live.now - 6000
         b.live.voicing = name == "noting"
         b.live.ink = if name == "highlight" { 900 } else { 0 }
         b.buddy.reduced = name == "mark-still"
@@ -609,11 +622,14 @@ pub fn meetings_preview(mut win: ui.Window, theme: Look, snapshot: str) -> u8 ne
             b.live.react(.EditNote { value: "Ask Sam about the launch email." })
         }
         if name == "notepad" { b.live.react(.Expand) }
-        let w = if pill { MEET_W } else { NOTE_W }
-        let h = if pill { MEET_H } else if name == "notepad" { PAD_H } else { NOTE_H }
+        let (w, h) = if pill { panel_size(b.recording_panel()) } else { (NOTE_W, PAD_H) }
         let panel = ui.Window.open(w, h, "Meeting", .Dark, .Headless { scale: .Scale1x })
         defer panel.close()
         let panel_scene = ui.Scene.open<BookAction>(256, w, h)
+        if name == "hover-stop" {
+            let _ = panel_scene.step_host_with(b, mut panel, draw_highlight_pill)
+            panel_scene.input_with(mut b, .Move { x: 32.0, y: 22.0 }, draw_highlight_pill, act)
+        }
         let frame = if pill { panel_scene.step_host_with(b, mut panel, draw_highlight_pill) }
             else { panel_scene.step_host_with(b, mut panel, draw_notepad) }
         let _ = panel.present_offscreen(mut panel_scene, frame, false)

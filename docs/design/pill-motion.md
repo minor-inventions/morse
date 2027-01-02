@@ -72,10 +72,8 @@ only the ⌘V hint. A failed transcription shows the configured shortcut. Permis
 and model problems include a settings action under the explanation. The notch
 retains its compact inline controls.
 
-Meeting notes take the place of Morse at rest (`App/MeetFace.swift`). A call can last hours, so each change opens
-for 6 seconds, or 30 when there's something to answer, then shrinks: in the notch to his strip beside the
-camera, at the bottom to a 30 pt pill. The pointer opens it again. Small, it has no light. Muting, unmuting and
-saying a note each open it once per meeting. After that the compact dot shows the change. While Morse does
+Meeting notes take the place of Morse at rest (`App/MeetFace.swift`). The recording row stays visible.
+An offer or a result shrinks to a smaller form until the pointer returns. While Morse does
 something else, the red dot stays: beyond his face in the notch, on the top right corner of the pill.
 
 At rest the bottom pill is 32 × 16 pt, with most of the screen showing through its glass and he and his dot at 60%.
@@ -210,9 +208,10 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 - The row beside the camera is Morse: his dot, level bars or a result mark on the left, the face on the
   right. He's the dash, so at rest and on hover it's one dot beside him. The bars open from
   the middle, where the newest sound is. Words and buttons come down below.
-- During recording, the open notch adds a 50 pt row below the menu bar. Mark and Quick note stay
-  on the left, Stop on the right. The recording dot and timer sit together to the left of the camera.
-  The voice note button fills a reserved space when muted, so repeat clicks land on the same button.
+- During recording the red dot and timer share a button left of the camera. Hover shows Stop.
+  Mark, Quick note and Morse sit to the right. Confirmation and Quick note open below the row
+  in the notch and above it in the bottom pill. Cancel restores the previous input and draft.
+  The voice control stays inside Quick note, with a hint when unavailable.
 - On both desktops one tap lights the rim of the bookmark. With rapid taps, the bookmark moves
   slightly and Morse looks over, lifts his head and widens his eyes. He nods once as the taps
   stop. Each new tap picks up the current pose. Omarchy draws the gesture in whole pixel steps.

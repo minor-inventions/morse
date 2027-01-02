@@ -3,7 +3,8 @@ namespace morse_omarchy
 struct MeetingPanel {
     window: ui.Window
     scene: ui.Scene<BookAction>
-    editor: morse.highlight.Editor
+    panel: morse.highlight.Panel
+    pad: bool
     passive: bool
     seconds: u64 = 0
     revision: u64 = 0
@@ -15,35 +16,34 @@ struct MeetingPanels {
     keys: Option<std.sys.IoChild> = .None
     pending: str = ""
     started: bool = false
+    unavailable: Option<morse.highlight.Panel> = .None
 }
 
-priv fn open_panel(editor: morse.highlight.Editor, passive: bool) -> Option<MeetingPanel> needs { ui.WindowHost, ui.WaylandHost } {
-    let pill = editor == .Closed
-    let pad = editor == .Pad
-    let w = if pill { MEET_W } else { NOTE_W }
-    let h = if pill { MEET_H } else if pad { PAD_H } else { NOTE_H }
+priv fn open_panel(panel: morse.highlight.Panel, pad: bool, passive: bool) -> Option<MeetingPanel> needs { ui.WindowHost, ui.WaylandHost } {
+    let keyboard = pad || panel == .Typing || panel == .Ready
+    let (w, h) = if pad { (NOTE_W, PAD_H) } else { panel_size(panel) }
     let options = ui.WaylandOptions {
-        layer: .Some(.Overlay), bottom: if pill { .Some(24) } else if pad { .None } else { .Some(80) },
+        layer: .Some(.Overlay), bottom: if pad { .None } else { .Some(24) },
         top: if pad { .Some(64) } else { .None }, right: if pad { .Some(24) } else { .None },
-        keyboard: if pill { .None } else if passive { .OnDemand } else { .Exclusive },
+        keyboard: if !keyboard { .None } else if passive { .OnDemand } else { .Exclusive },
     }
-    let mode: ui.SurfaceMode = if pill { .OverlayHud { ignores_mouse: false } } else { .FloatingPanel { focus: .Activating } }
-    let win = ui.Window.open_layer(w, h, if pill { "morse-meeting" } else { "morse-note" }, .Dark, mode, options)
+    let mode: ui.SurfaceMode = if !keyboard { .OverlayHud { ignores_mouse: false } } else { .FloatingPanel { focus: .Activating } }
+    let win = ui.Window.open_layer(w, h, if pad { "morse-note" } else { "morse-meeting" }, .Dark, mode, options)
     if !win.is_open() { return .None }
-    if !win.uses_layer_shell() && pill { win.close(); return .None }
-    .Some(MeetingPanel { window: move win, scene: ui.Scene.open<BookAction>(256, w, h), editor, passive })
+    if !win.uses_layer_shell() && !keyboard { win.close(); return .None }
+    .Some(MeetingPanel { window: move win, scene: ui.Scene.open<BookAction>(256, w, h), panel, pad, passive })
 }
 
 priv fn MeetingPanel.pump(mut p: MeetingPanel, mut b: Book) -> bool needs { ui.WindowHost } {
     let events = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut events, 0, 32)
-    let changed = p.editor == .Closed && b.live.animate_mark(b.buddy.reduced)
+    let changed = !p.pad && b.live.animate_mark(b.buddy.reduced)
     if changed || b.live.revision != p.revision || b.seconds != p.seconds {
         p.scene.invalidate()
         p.revision = b.live.revision
         p.seconds = b.seconds
     }
-    if p.editor == .Closed {
+    if !p.pad {
         let frame = p.scene.step_host_with(b, mut p.window, draw_highlight_pill)
         let _ = p.window.present(mut p.scene, frame, p.scene.wants_frame())
         return p.window.poll_inputs_with(0, mut into, mut p.scene, mut b, ui.OutlineText { advance: 8.4 }, draw_highlight_pill, act)
@@ -104,6 +104,36 @@ priv fn MeetingPanels.events(mut p: MeetingPanels, mut b: Book, chunk: str) {
     }
 }
 
+/// A layer surface changes size and keyboard mode together. Keep the same text field when mute changes.
+priv fn MeetingPanels.recording_row(mut p: MeetingPanels, mut b: Book) needs { ui.WindowHost, ui.WaylandHost } {
+    let detail = b.recording_panel()
+    let layout = if detail == .Ready { morse.highlight.Panel.Typing } else { detail }
+    let previous = std.mem.replace(mut p.pill, .None)
+    if move previous is .Some(panel) {
+        if panel.panel == layout {
+            if panel.pump(mut b) { p.pill = .Some(move panel) }
+            else { panel.window.close(); b.live.react(.Hide); b.live.stopping = false }
+            return
+        }
+        panel.window.close()
+    }
+    if p.unavailable is .Some(failed) && failed == layout { return }
+    p.unavailable = .None
+    let created = open_panel(layout, false, false)
+    let .Some(panel) = move created else {
+        p.unavailable = .Some(layout)
+        if layout == .Typing { b.live.react(.Expand) }
+        return
+    }
+    if layout == .Typing {
+        let _ = panel.scene.step_host_with(b, mut panel.window, draw_highlight_pill)
+        let field = ui.key("meeting").child("quick").child("input").child("draft")
+        panel.scene.input_with(mut b, .Focus { id: field }, draw_highlight_pill, act)
+    }
+    if panel.pump(mut b) { p.pill = .Some(move panel) }
+    else { panel.window.close() }
+}
+
 fn MeetingPanels.step(mut p: MeetingPanels, mut b: Book) needs { ui.WindowHost, ui.WaylandHost, std.sys.Process } {
     if !p.started {
         p.started = true
@@ -112,17 +142,13 @@ fn MeetingPanels.step(mut p: MeetingPanels, mut b: Book) needs { ui.WindowHost, 
         let app = std.path.parent(b.adapter) ?? "."
         std.sys.arg(mut cmd, "$app/meeting_keys.py")
         p.worker(try std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true }))
-        p.pill = open_panel(.Closed, true)
     }
     p.listen(mut b)
-    let previous = std.mem.replace(mut p.pill, .None)
-    if move previous is .Some(panel) {
-        if panel.pump(mut b) { p.pill = .Some(move panel) } else { panel.window.close() }
-    }
+    p.recording_row(mut b)
     let editor = b.live.machine.editor
     let old = std.mem.replace(mut p.pad, .None)
     if move old is .Some(panel) {
-        if editor != panel.editor || panel.passive != b.live.passive {
+        if editor != .Pad || panel.passive != b.live.passive {
             panel.window.close()
         } else {
             if panel.pump(mut b) { p.pad = .Some(move panel) }
@@ -130,8 +156,8 @@ fn MeetingPanels.step(mut p: MeetingPanels, mut b: Book) needs { ui.WindowHost, 
             return
         }
     }
-    if editor == .Closed { return }
-    let created = open_panel(editor, b.live.passive)
+    if editor != .Pad { return }
+    let created = open_panel(.Compact, true, b.live.passive)
     let .Some(panel) = move created else {
         b.notice = "Could not open the notepad."
         b.live.react(.Hide)

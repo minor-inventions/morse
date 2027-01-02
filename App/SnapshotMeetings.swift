@@ -94,7 +94,8 @@
         /// Each thing meeting notes say, in the bottom pill and in the notch, open and small.
         private func shootMeets(_ look: String, _ folder: URL) async {
             guard let screen = NSScreen.main else { return }
-            let since = Date.now.addingTimeInterval(-724)
+            let sample = Self.launch([Person(name: "Alex Kim"), Person(name: "Priya Shah"), Person(name: "Sam Lee")])
+            let since = Date.now.addingTimeInterval(-sample.seconds)
             let states: [(String, Pill.Meet.State)] = [
                 ("offer", .offer("Microsoft Teams call")), ("recording", .recording(since: since, .heard)),
                 ("muted", .recording(since: since, .muted)), ("noting", .recording(since: since, .note)),
@@ -117,8 +118,7 @@
             let notch = NotchPanel(model: top, onPointer: {})
             defer { notch.hide(now: true) }
             let notes = model.meetings.notes
-            notes.previewEditor(
-                Self.launch([Person(name: "Alex Kim"), Person(name: "Priya Shah"), Person(name: "Sam Lee")]))
+            notes.previewEditor(sample)
             notes.quickNote()
             notes.highlightDraft = "Ask Sam about the launch"
             top.meetingNotes = notes

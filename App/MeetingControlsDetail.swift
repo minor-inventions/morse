@@ -83,7 +83,6 @@ struct MeetingControlsDetail: View {
                     Image(systemName: "waveform").frame(width: Look.Row.compact, height: Look.Row.compact)
                 }
                 .disabled(!ready)
-                .opacity(ready ? 1 : 0.45)
                 .help(hint)
                 .accessibilityLabel(hint)
                 save("Save note") { notes.saveNote() }

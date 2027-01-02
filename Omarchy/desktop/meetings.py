@@ -185,7 +185,7 @@ class MuteGate:
             f.seek(-tail, 1)
             f.write(bytes(tail))
             self.hold = 9600
-            print("manual" if self.manual else "muted", flush=True)
+            print("manual" if self.manual else "muted" if self.confirmed_mute else "unknown-mute", flush=True)
         else:
             if mic_fd is not None:
                 self.hold = queued_bytes(mic_fd) + 9600
@@ -430,11 +430,11 @@ def capture(chosen, audio, follow, monitor, voices, sound=None, loud=0.0):
                                 raise ValueError("Audio monitor unavailable")
                             break
                         pending = pending[end:]
-                        was = gate.muted
+                        was = gate.muted, gate.confirmed_mute
                         gate.update(update)
-                        if (was and not gate.muted) or not (gate.manual or gate.confirmed_mute):
+                        if (was[0] and not gate.muted) or not (gate.manual or gate.confirmed_mute):
                             voices.end()
-                        if gate.muted != was:
+                        if (gate.muted, gate.confirmed_mute) != was:
                             gate.apply(audio["mic"], mic_fd)
                     continue
                 if not chunk:

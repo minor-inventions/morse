@@ -39,7 +39,9 @@ telling voices apart, other meeting apps and sharing notes wait.
 On Mac and Omarchy, mark what someone just said from the keyboard or recording pill. The Mac notch
 offers the same icons. One tap lights the bookmark. Rapid taps give one mark more emphasis
 and Morse nods in acknowledgment.
-Type a private note in place or expand the floating notepad. Muting also allows a voice note.
+Quick note opens inside the recording controls and can detach as a floating notepad.
+When mute is confirmed, Quick note also offers voice input. Click the recording dot or timer
+to confirm stopping the meeting recording.
 Review marks in context or across meetings. The summary model can weigh marked speech.
 Typed and spoken notes stay out of the summary, exports and agent results.
 

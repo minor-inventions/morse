@@ -143,7 +143,10 @@ Or start by hand:
    again for a floating notepad. Enter saves, Shift+Enter adds a line and Esc hides your draft. Stopping
    and saving the meeting also saves the draft.
 
-   With a selected, muted mic, click the waveform on the pill to record a private voice note.
+   Click the red dot or timer and confirm **Stop** to finish. **Cancel** returns to your draft.
+
+   For a voice note, open Quick note. The waveform becomes available when a selected mic
+   is muted in Morse or the call stream reports mute. Click the waveform to start.
    Click the checkmark to finish. **Mute in the call app too** so people can't hear you.
    Morse transcribes the clip separately after the meeting.
 
