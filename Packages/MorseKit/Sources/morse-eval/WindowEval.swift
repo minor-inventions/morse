@@ -35,15 +35,16 @@ func windowEval(_ list: String?, model: String) async throws {
             let packages = production.adding(base)
             let hints = WordList.expandedWindow(context).filteringAmbiguousPhrases(in: .prose)
             let words = hints.adding(base)
+            let active = WordList(entries: hints.entries.filter { words.entries.contains($0) })
             let boosted = speaking && model != "cohere-nano" && ParakeetSpeech.boostTerms(for: words) != plain
             let other = boosted ? try await hear(words) : raw
             let trial = WindowTrial(
                 baseline: base.spell(raw), previous: old.spell(raw), packages: packages.spell(raw),
                 exact: words.spell(raw),
-                fuzzy: hints.guesses(in: raw).adding(words).spell(raw), aliases: words.spell(other),
-                combined: hints.guesses(in: other).adding(words).spell(other),
+                fuzzy: active.guesses(in: raw).adding(words).spell(raw), aliases: words.spell(other),
+                combined: active.guesses(in: other).adding(words).spell(other),
                 production: production.entries.filter { packages.entries.contains($0) }.map(\.written),
-                terms: hints.entries.filter { words.entries.contains($0) }.map(\.written), boosted: boosted)
+                terms: active.entries.map(\.written), boosted: boosted)
             print(String(decoding: try encoder.encode(trial), as: UTF8.self))
         }
     }
